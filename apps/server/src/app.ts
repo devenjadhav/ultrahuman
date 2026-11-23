@@ -1,4 +1,5 @@
-import Fastify from 'fastify';
+import Database from 'better-sqlite3';
+import Fastify,{LogController} from 'fastify';
 import {WebSocketServer,WebSocket} from 'ws';
 import {createReadStream,mkdirSync} from 'node:fs';
 import {writeFile} from 'node:fs/promises';
@@ -14,8 +15,11 @@ import * as schema from './validation.js';
 
 export function service(dir:string,port:number,factory?:ProviderFactory,poll=30000){
   const cache=join(dir,'attachments');mkdirSync(cache,{recursive:true,mode:0o700});
+  // Keep the queue single-writer even if another port points at this mailbox.
+  const lock=new Database(join(dir,'service.lock.sqlite'),{timeout:0});
+  try{lock.exec('BEGIN EXCLUSIVE');}catch{lock.close();throw new Error('Data directory in use by another server');}
   const store=new Store(join(dir,'mail.sqlite')),auth=new Auth(dir,'http://127.0.0.1:'+port+'/oauth2/callback',store);
-  const app=Fastify({disableRequestLogging:true,bodyLimit:32*1024*1024,logger:{redact:['req.headers.authorization','req.headers.cookie','access_token','refresh_token','code','client_secret']}});
+  const app=Fastify({logController:new LogController({disableRequestLogging:true}),bodyLimit:32*1024*1024,logger:{redact:['req.headers.authorization','req.headers.cookie','access_token','refresh_token','code','client_secret']}});
   const ws=new WebSocketServer({noServer:true,maxPayload:1024});
   const emit=(e:ServerEvent)=>{for(const c of ws.clients)if(c.readyState===WebSocket.OPEN){if(c.bufferedAmount>1048576)c.terminate();else c.send(JSON.stringify(e));}};
   const engine=new Engine(store,factory??(a=>new Gmail(a,force=>auth.token(a.id,force),cache)),emit,cache,poll);
@@ -52,8 +56,8 @@ export function service(dir:string,port:number,factory?:ProviderFactory,poll=300
   });
   app.get<Route>('/api/:account/search',async req=>{
     const {account}=req.params,q=schema.paging.parse(req.query);
-    const ids=q.remote==='1'?await engine.mergeSearch(account,q.q):[];
-    return store.page(account,`search:${q.q}`,q.cursor,q.limit,ids);
+    if(q.remote==='1')return engine.search(account,q.q,q.cursor,q.limit);
+    return store.page(account,`search:${q.q}`,q.cursor,q.limit);
   });
   app.get<Route>('/api/:account/threads/:id',req=>engine.open(req.params.account,req.params.id));
   app.get<Route>('/api/:account/attachments/:messageId/:attachmentId',async(req,res)=>{
@@ -86,12 +90,17 @@ export function service(dir:string,port:number,factory?:ProviderFactory,poll=300
   app.post<Route>('/api/:account/drafts',async req=>{
     const d=schema.draft.parse(req.body);checked(req.params.account,d);return engine.enqueue({type:'saveDraft',accountId:d.accountId,draft:d});
   });
-  app.get<Route>('/api/:account/labels',async req=>store.all<Label>('labels',req.params.account));
+  app.get<Route>('/api/:account/labels',async req=>store.labels(req.params.account));
   app.post<Route>('/api/:account/labels',async req=>{
     const name=z.object({name:z.string().min(1),color:z.object({background:z.string(),text:z.string()}).nullish()}).parse(req.body);
     return engine.enqueue({type:'createLabel',accountId:req.params.account,...name});
   });
   app.get<Route>('/api/:account/contacts',async req=>store.contacts(req.params.account,schema.paging.parse(req.query).q));
+  app.post<Route>('/api/:account/contacts',async req=>{
+    const person=z.object({email:z.email(),name:z.string().optional(),avatarUrl:z.url().optional(),company:z.string().optional(),title:z.string().optional(),location:z.string().optional()}).parse(req.body);
+    store.contact(req.params.account,person.email,person);
+    return store.contacts(req.params.account,person.email).find(c=>c.email===person.email.toLowerCase());
+  });
   app.post<Route>('/api/:account/contacts/import',async req=>{await engine.importContacts(req.params.account);return {ok:true};});
   app.get<Route>('/api/:account/snippets',async req=>[...store.all<Snippet>('snippets',''),...store.all<Snippet>('snippets',req.params.account)]);
   app.post<Route>('/api/:account/snippets',async req=>{
@@ -110,6 +119,6 @@ export function service(dir:string,port:number,factory?:ProviderFactory,poll=300
   app.get<Route>('/api/:account/sync',async req=>engine.status.get(req.params.account)??{phase:'idle'});
   app.post<Route>('/api/:account/sync',async req=>{engine.wake(req.params.account);return {ok:true};});
   app.addHook('preClose',async()=>{for(const c of ws.clients)c.terminate();ws.close();});
-  app.addHook('onClose',async()=>{await engine.stop();store.db.close();});
+  app.addHook('onClose',async()=>{await engine.stop();store.db.close();lock.close();});
   return {app,auth,store,engine};
 }

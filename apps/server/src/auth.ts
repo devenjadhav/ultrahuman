@@ -4,9 +4,11 @@ import {join} from 'node:path';
 import type {Account} from './types.js';
 import {Fault} from './types.js';
 import type {Store} from './store.js';
+import {googleEndpoints} from './endpoints.js';
 const scopes=['https://mail.google.com/',...['userinfo.email','userinfo.profile','contacts.readonly','contacts.other.readonly'].map(s=>'https://www.googleapis.com/auth/'+s)];
 interface Tokens {access_token:string;refresh_token?:string;expires_in:number;expires:number}
 export class Auth {
+  private urls=googleEndpoints();
   private states=new Map<string,{verifier:string;expires:number}>();
   private refreshing=new Map<string,Promise<string>>();
   constructor(readonly dir:string,readonly redirect:string,readonly store:Store){}
@@ -21,10 +23,10 @@ export class Auth {
     const state=randomBytes(32).toString('base64url'),verifier=randomBytes(48).toString('base64url');
     this.states.set(state,{verifier,expires:Date.now()+600000});
     const params=new URLSearchParams({client_id,redirect_uri:this.redirect,response_type:'code',access_type:'offline',prompt:'consent',scope:scopes.join(' '),state,code_challenge_method:'S256',code_challenge:createHash('sha256').update(verifier).digest('base64url')});
-    return {url:'https://accounts.google.com/o/oauth2/v2/auth?'+params};
+    return {url:this.urls.authorize+'?'+params};
   }
   private async exchange(params:Record<string,string>){
-    const response=await fetch('https://oauth2.googleapis.com/token',{method:'POST',body:new URLSearchParams({...this.credentials(),...params}),signal:AbortSignal.timeout(30000)});
+    const response=await fetch(this.urls.token,{method:'POST',body:new URLSearchParams({...this.credentials(),...params}),signal:AbortSignal.timeout(30000)});
     if(!response.ok)throw new Fault(response.status>=500?503:401,'Google token exchange failed');
     const tokens=await response.json() as Tokens;
     tokens.expires=Date.now()+tokens.expires_in*1000;
@@ -40,7 +42,7 @@ export class Auth {
     const pending=this.states.get(state);this.states.delete(state);
     if(!pending||pending.expires<Date.now()||!code)throw new Fault(400,'Invalid or expired authorization');
     const tokens=await this.exchange({code,grant_type:'authorization_code',code_verifier:pending.verifier,redirect_uri:this.redirect});
-    const res=await fetch('https://www.googleapis.com/oauth2/v2/userinfo',{headers:{Authorization:'Bearer '+tokens.access_token},signal:AbortSignal.timeout(30000)});
+    const res=await fetch(this.urls.userinfo,{headers:{Authorization:'Bearer '+tokens.access_token},signal:AbortSignal.timeout(30000)});
     if(!res.ok)throw new Fault(502,'Google profile unavailable');
     const profile=await res.json() as {email:string;name?:string;picture?:string;verified_email:boolean};
     if(!profile.verified_email||!profile.email)throw new Fault(403,'Google email unverified');

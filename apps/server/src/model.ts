@@ -38,9 +38,11 @@ export function draftMessage(d:Draft):Message {
   return flags({id:'local:'+d.id,threadId:d.threadId||'draft:'+d.id,accountId:d.accountId,internalDate:d.updatedAt,labelIds:['DRAFT'],from:d.from,to:d.to,cc:d.cc,bcc:d.bcc,replyTo:[],subject:d.subject,snippet:d.bodyHtml.replace(/<[^>]+>/g,' ').slice(0,180),bodyHtml:d.bodyHtml,attachments:d.attachments,hasAttachments:!!d.attachments.length,isUnread:false,isSent:false,isDraft:true,isStarred:false});
 }
 export function searchTerms(q:string){
-  return (q.match(/(?:[^\s":]+:)?(?:"[^"]*"|[^\s]+)/g)??[]).map(term=>{
-    const match=/^(from|to|cc|bcc|subject|label|list|filename|rfc822msgid|in|is|has):(.*)$/i.exec(term);
-    return {field:match?.[1]?.toLowerCase()??'',value:(match?.[2]??term).replace(/^"|"$/g,'').toLowerCase()};
+  return (q.match(/-?(?:[\w-]+:)?(?:"[^"]*"|[^\s]+)/g)??[]).map(term=>{
+    const negative=term.startsWith('-');
+    const text=negative?term.slice(1):term;
+    const match=/^(from|to|cc|bcc|subject|label|list|filename|rfc822msgid|in|is|has|after|before|category):(.*)$/i.exec(text);
+    return {negative,field:match?.[1]?.toLowerCase()??'',value:(match?.[2]??text).replace(/^"|"$/g,'').toLowerCase()};
   }).filter(t=>t.value);
 }
 export function fields(t:Thread,ms:Message[]) {
@@ -59,10 +61,17 @@ export function matches(rule:SplitRule,t:Thread,ms:Message[],other:boolean):bool
     case 'from':return ms.some(m=>rule.addresses.some(a=>a.toLowerCase()===m.from.email.toLowerCase())||rule.domains.some(d=>m.from.email.toLowerCase().endsWith('@'+d.toLowerCase().replace(/^@/,''))));
     case 'query':{
       const data:Record<string,string>=fields(t,ms);
-      return searchTerms(rule.query).every(({field,value})=>{
-        if(field==='has'&&value==='attachment')return t.hasAttachments;
-        if(field==='is'&&value==='read')return !t.unreadCount;
-        return (field?data[column(field)]??'':Object.values(data).join(' ')).toLowerCase().includes(value);
+      return searchTerms(rule.query).every(({field,value,negative})=>{
+        let hit:boolean;
+        if(field==='has'&&value==='attachment')hit=t.hasAttachments;
+        else if(field==='is'&&value==='read')hit=!t.unreadCount;
+        else if(field==='in'&&['anywhere','all'].includes(value))hit=true;
+        else if(field==='after'||field==='before'){
+          const date=Date.parse(value.replaceAll('/','-'));
+          hit=field==='after'?t.lastMessageAt>=date:t.lastMessageAt<date;
+        }else if(field==='category')hit=t.labelIds.includes('CATEGORY_'+value.toUpperCase());
+        else hit=(field?data[column(field)]??'':Object.values(data).join(' ')).toLowerCase().includes(value);
+        return negative?!hit:hit;
       });
     }
     case 'and':return rule.rules.every(r=>matches(r,t,ms,other));

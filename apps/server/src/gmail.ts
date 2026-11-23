@@ -7,9 +7,10 @@ import {setTimeout as delay} from 'node:timers/promises';
 import parser from 'stream-json';
 import {mime,normalize,messageId,type GmailMessage} from './mime.js';
 import {labelChange} from './model.js';
-import {Fault,type Account,type Contact,type Draft,type Label,type MailProvider,type Message,type Modifier,type ReplayContext} from './types.js';
+import {Fault,type Account,type Contact,type Draft,type Label,type MailProvider,type Message,type Modifier,type ReplayContext,type ReplayResult} from './types.js';
 
-const api='https://gmail.googleapis.com',root='/gmail/v1/users/me';
+import {googleEndpoints} from './endpoints.js';
+const root='/gmail/v1/users/me';
 const query=(params:Record<string,string|undefined>)=>new URLSearchParams(Object.entries(params).filter((e):e is [string,string]=>e[1]!==undefined)).toString();
 export function cachePath(dir:string,a:string,m:string,id:string){return join(dir,createHash('sha256').update(JSON.stringify([a,m,id])).digest('hex'));}
 export const transient=(status:number)=>status===429||status===408||status>=500;
@@ -25,6 +26,7 @@ export function historyIds(history:Change[]){
   return [...ids];
 }
 export class Gmail implements MailProvider {
+  private urls=googleEndpoints();
   private available=0;
   constructor(readonly account:Account,readonly token:(force?:boolean)=>Promise<string>,readonly cache:string){}
   private async request(url:string,init:RequestInit={},read=true,cost=1){
@@ -43,9 +45,9 @@ export class Gmail implements MailProvider {
       await delay(Math.max(Number.isFinite(seconds)?Math.min(seconds,120)*1000:0,500*2**attempt+Math.random()*300));
     }
   }
-  private async get<T>(path:string):Promise<T>{return (await this.request(api+root+path)).json() as Promise<T>;}
+  private async get<T>(path:string):Promise<T>{return (await this.request(this.urls.gmail+root+path)).json() as Promise<T>;}
   private async mutate<T>(path:string,method:string,body?:unknown):Promise<T>{
-    const res=await this.request(api+root+path,{method,headers:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)},false);
+    const res=await this.request(this.urls.gmail+root+path,{method,headers:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)},false);
     const text=await res.text();return (text?JSON.parse(text):undefined) as T;
   }
   async profile(){return (await this.get<{historyId:string}>('/profile')).historyId;}
@@ -72,7 +74,7 @@ export class Gmail implements MailProvider {
       }
       const boundary='batch_'+randomUUID();
       const body=group.map((id,i)=>'--'+boundary+'\r\nContent-Type: application/http\r\nContent-ID: <item-'+i+'>\r\n\r\nGET '+root+'/threads/'+encodeURIComponent(id)+'?format='+(full?'full':'metadata')+' HTTP/1.1\r\n\r\n').join('')+'--'+boundary+'--\r\n';
-      const res=await this.request(api+'/batch/gmail/v1',{method:'POST',headers:{'Content-Type':'multipart/mixed; boundary='+boundary},body},true,group.length*10);
+      const res=await this.request(this.urls.batch+'/batch/gmail/v1',{method:'POST',headers:{'Content-Type':'multipart/mixed; boundary='+boundary},body},true,group.length*10);
       const sep=/boundary="?([^";\s]+)/i.exec(res.headers.get('content-type')??'')?.[1];
       if(!sep)throw new Fault(502,'Missing batch boundary');
       const parts=(await res.text()).split('--'+sep).slice(1,-1);
@@ -93,7 +95,7 @@ export class Gmail implements MailProvider {
     for(const other of [false,true]){
       let page:string|undefined;
       do{
-        const url='https://people.googleapis.com/v1/'+(other?'otherContacts':'people/me/connections')+'?'+query({[other?'readMask':'personFields']:'names,emailAddresses,photos',pageToken:page,pageSize:'1000'});
+        const url=this.urls.people+'/v1/'+(other?'otherContacts':'people/me/connections')+'?'+query({[other?'readMask':'personFields']:'names,emailAddresses,photos',pageToken:page,pageSize:'1000'});
         const res=await (await this.request(url)).json() as {otherContacts?:Person[];connections?:Person[];nextPageToken?:string};
         for(const p of res.connections??res.otherContacts??[])for(const addr of p.emailAddresses??[]){
           const contact:Partial<Contact>&{email:string}={email:addr.value};
@@ -106,7 +108,7 @@ export class Gmail implements MailProvider {
     }
   }
   async download(mid:string,id:string,file:string){
-    const res=await this.request(api+root+'/messages/'+encodeURIComponent(mid)+'/attachments/'+encodeURIComponent(id));
+    const res=await this.request(this.urls.gmail+root+'/messages/'+encodeURIComponent(mid)+'/attachments/'+encodeURIComponent(id));
     if(!res.body)throw new Fault(502,'Empty attachment response');
     await pipeline(Readable.fromWeb(res.body as Parameters<typeof Readable.fromWeb>[0]),parser.parser({packStrings:false}),async function*(tokens){
       let key='',carry='',seen=false;
@@ -124,7 +126,16 @@ export class Gmail implements MailProvider {
       if(!seen)throw new Fault(502,'Missing attachment data');
     },createWriteStream(file,{flags:'wx',mode:0o600}));
   }
-  async replay(m:Modifier,ctx:ReplayContext):Promise<{providerDraftId?:string;label?:Label}>{
+  async draftId(message:Message){
+    let page:string|undefined;
+    do{
+      const result=await this.get<{drafts?:{id:string;message:{id:string}}[];nextPageToken?:string}>('/drafts?'+query({q:message.rfc822MessageId?'rfc822msgid:'+message.rfc822MessageId:undefined,pageToken:page,maxResults:'500'}));
+      const hit=result.drafts?.find(d=>d.message.id===message.id);
+      if(hit)return hit.id;
+      page=result.nextPageToken;
+    }while(page);
+  }
+  async replay(m:Modifier,ctx:ReplayContext):Promise<ReplayResult>{
     if(m.type==='remind'||(m.type==='sendDraft'&&m.sendAt))return {};
     if(m.type==='createLabel'){
       const existing=(await this.labels()).find(l=>l.name===m.name);
@@ -140,13 +151,17 @@ export class Gmail implements MailProvider {
         if(id)try{await this.mutate('/drafts/'+encodeURIComponent(id),'DELETE');}catch(e){if(!(e instanceof Fault&&e.statusCode===404))throw e;}
         return {};
       }
-      if(m.type==='sendDraft'&&(await this.list(undefined,'in:sent rfc822msgid:'+messageId(ctx.key))).ids.length)return {};
+      if(m.type==='saveDraft'&&!id&&ctx.retry){
+        const previous=await this.get<{drafts?:{id:string}[]}>('/drafts?'+query({q:'rfc822msgid:'+messageId(ctx.key)}));
+        id=previous.drafts?.[0]?.id;
+      }
+      if(m.type==='sendDraft'&&ctx.retry&&(await this.list(undefined,'in:sent rfc822msgid:'+messageId(ctx.key))).ids.length)return {};
       const message={threadId:d.threadId,raw:await mime(d,ctx)};
       if(m.type==='sendDraft'){
         await this.mutate(id?'/drafts/send':'/messages/send','POST',id?{id,message}:message);return {};
       }
-      const saved=await this.mutate<{id:string}>(id?'/drafts/'+encodeURIComponent(id):'/drafts',id?'PUT':'POST',{message});
-      return {providerDraftId:saved.id};
+      const saved=await this.mutate<{id:string;message:{id:string;threadId:string}}>(id?'/drafts/'+encodeURIComponent(id):'/drafts',id?'PUT':'POST',{message});
+      return {providerDraftId:saved.id,message:saved.message};
     }
     if(m.type==='unsubscribe'){
       const mailto=/<mailto:([^>]+)>/i.exec(ctx.parent?.listUnsubscribe??'')?.[1];

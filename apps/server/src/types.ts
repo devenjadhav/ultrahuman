@@ -7,15 +7,18 @@ export interface ReplayContext {
   draft?: Draft;
   parent?: Message;
   key: string;
+  retry?: boolean;
   attachment: (messageId: string, id: string) => Promise<string>;
 }
+export interface ReplayResult { label?: Label; providerDraftId?: string; message?: {id:string;threadId:string} }
 export interface MailProvider {
+  draftId?(message: Message):Promise<string|undefined>;
   profile(): Promise<string>;
   labels(): Promise<Label[]>;
   list(page?: string, query?: string): Promise<MailPage>;
   history(start: string, page?: string): Promise<HistoryPage>;
   threads(ids: string[], full?: boolean): Promise<Map<string, Message[]>>;
-  replay(modifier: Modifier, context: ReplayContext): Promise<{ label?: Label; providerDraftId?: string }>;
+  replay(modifier: Modifier, context: ReplayContext): Promise<ReplayResult>;
   contacts(): AsyncIterable<Partial<Contact> & {email:string}>;
   download(messageId: string, attachmentId: string, file: string): Promise<void>;
 }

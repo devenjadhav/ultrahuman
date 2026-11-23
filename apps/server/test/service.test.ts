@@ -1,3 +1,4 @@
+import {once} from 'node:events';
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
 import {mkdtempSync,rmSync,readFileSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -137,4 +138,57 @@ it('serves the core HTTP contract, validates accounts and blocks cross-origin ac
   expect((await inject({method:'POST',url:'/api/test/drafts',payload:{...draft,accountId:'elsewhere'}})).statusCode).toBe(400);
   expect((await inject({method:'POST',url:'/api/test/drafts',payload:draft})).json()).toHaveProperty('id');
   expect((await inject('/api/test/lists/drafts')).json().threads[0].subject).toBe(draft.subject);
+});
+it('paginates a merged Gmail search and falls back to disk offline',async()=>{
+  remote.set('p1',[msg('p1',[],30)]);remote.set('p2',[msg('p2',[],5)]);svc.store.update(a,'local',[{...msg('local',[],10),subject:'needle'}]);
+  list.mockResolvedValueOnce({ids:['p1'],next:'next'}).mockResolvedValueOnce({ids:['p2']});
+  const page=await svc.engine.search(a,'needle',undefined,1);expect(page.threads[0]?.id).toBe('p1');
+  const next=await svc.engine.search(a,'needle',page.nextCursor!,1);expect(next.threads[0]?.id).toBe('local');
+  const last=await svc.engine.search(a,'needle',next.nextCursor!,1);expect(last.threads[0]?.id).toBe('p2');
+  list.mockRejectedValueOnce(new Error('offline'));expect(await svc.engine.search(a,'subject:needle',undefined,5)).toMatchObject({partial:true,threads:[{id:'local'}]});
+});
+it('recovers the inflight queue after restart and preserves complete request ids',async()=>{
+  for(const id of ['x','y'])svc.store.update(a,id,[msg(id)]);
+  const m:Modifier={type:'trash',accountId:a,threadIds:['x','y']};
+  const id=enqueue(m),j=svc.store.job(id)!;j.status='inflight';svc.store.write(j);
+  expect(()=>service(dir,7778,()=>provider)).toThrow('Data directory in use');
+  await svc.app.close();svc=service(dir,7777,()=>provider);
+  expect(svc.engine.getJob(id).status).toBe('pending');await svc.engine.replayOne(a);
+  expect(svc.engine.getJob(id)).toMatchObject({modifier:m,status:'done'});
+});
+it('reconciles the synthetic draft and provider message into one thread',async()=>{
+  replay.mockResolvedValueOnce({providerDraftId:'d1',message:{id:'remote',threadId:'provider-thread'}});
+  enqueue({type:'saveDraft',accountId:a,draft});await svc.engine.replayOne(a);
+  svc.store.update(a,'provider-thread',[msg('remote',['DRAFT'],100,'provider-thread')]);
+  expect(ids('drafts')).toEqual(['provider-thread']);expect(svc.store.page(a,'drafts').threads[0]?.messageCount).toBe(1);
+  enqueue({type:'discardDraft',accountId:a,draftId:draft.id});expect(ids('drafts')).toEqual([]);
+  await svc.engine.replayOne(a);expect(ids('drafts')).toEqual([]);
+});
+it('consumes OAuth state once, verifies PKCE, writes 0600 tokens and shares refreshes',async()=>{
+  const {createHash}=await import('node:crypto');const {statSync}=await import('node:fs');
+  vi.stubEnv('GOOGLE_CLIENT_ID','client');vi.stubEnv('GOOGLE_CLIENT_SECRET','secret');
+  try{
+    const url=new URL(svc.auth.start().url),state=url.searchParams.get('state')!;
+    const fetcher=vi.fn(async(urlStr:string,init:RequestInit)=>{
+      if(urlStr.endsWith('/userinfo'))return Response.json({email:'second@example.org',name:'Second',verified_email:true});
+      const body=init.body as URLSearchParams;
+      if(body.has('code_verifier'))expect(createHash('sha256').update(body.get('code_verifier')!).digest('base64url')).toBe(url.searchParams.get('code_challenge'));
+      return Response.json({access_token:'token',expires_in:3600,refresh_token:'refresh'});
+    });vi.stubGlobal('fetch',fetcher);
+    expect(url.searchParams.get('redirect_uri')).toBe('http://127.0.0.1:7777/oauth2/callback');
+    const acct=await svc.auth.callback(state,'auth-code');expect(acct.id).not.toBe(a);expect(acct.position).toBe(1);
+    expect(statSync(join(dir,'tokens',acct.id+'.json')).mode&0o777).toBe(0o600);
+    await expect(svc.auth.callback(state,'auth-code')).rejects.toThrow('Invalid');
+    await Promise.all([svc.auth.token(acct.id,true),svc.auth.token(acct.id,true)]);expect(fetcher).toHaveBeenCalledTimes(3);
+  }finally{vi.unstubAllEnvs();}
+});
+it('publishes committed thread changes over the loopback WebSocket',async()=>{
+  const {WebSocket}=await import('ws');
+  const url=await svc.app.listen({host:'127.0.0.1',port:0});
+  const ws=new WebSocket(url.replace('http:','ws:')+'/events',{origin:'http://localhost:5173'});
+  try{
+    await once(ws,'open');const message=once(ws,'message');
+    svc.store.update(a,'w',[msg('w')]);enqueue({type:'star',accountId:a,threadIds:['w'],starred:true});
+    expect(JSON.parse(String((await message)[0]))).toMatchObject({type:'threads.changed',accountId:a,threadIds:['w']});
+  }finally{ws.terminate();}
 });

@@ -1,6 +1,6 @@
 import {access,rename,rm} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
-import type {Account,Draft,MailProvider,Modifier,ProviderFactory,QueuedModifier,ServerEvent,SyncStatus,ThreadMeta} from './types.js';
+import type {Account,Draft,ListId,MailProvider,Modifier,ProviderFactory,QueuedModifier,ServerEvent,SyncStatus,ThreadMeta} from './types.js';
 import {Fault} from './types.js';
 import {Store,type Job} from './store.js';
 import {cachePath,transient} from './gmail.js';
@@ -9,13 +9,14 @@ interface Checkpoint {
   start:string; initial:boolean; page?:string; done:number; labelsAt:number; lastSyncedAt?:number;
 }
 function publicJob(job:Job):QueuedModifier{
-  const {targets,next,...value}=job;return value;
+  const {targets,next,original,...value}=job;return {...value,modifier:original??value.modifier};
 }
 export class Engine {
   private providers=new Map<string,MailProvider>();
   private lanes=new Map<string,Promise<unknown>>();
   private syncing=new Set<string>();
   private imports=new Map<string,Promise<void>>();
+  private searches=new Map<string,{ids:Set<string>;next?:string;exhausted:boolean;expires:number}>();
   private downloads=new Map<string,Promise<string>>();
   private due=new Map<string,number>();
   private failures=new Map<string,number>();
@@ -41,7 +42,7 @@ export class Engine {
   }
   private report(a:string,status:SyncStatus){this.status.set(a,status);this.emit({type:'sync.status',accountId:a,status});}
   private changed(a:string,ids:string[]){if(ids.length)this.emit({type:'threads.changed',accountId:a,threadIds:ids});}
-  private event(j:Job){this.changed(j.modifier.accountId,j.targets);this.emit({type:'modifier.status',id:j.id,status:j.status,error:j.lastError});}
+  private event(j:Job){if(j.modifier.type==='createLabel')this.emit({type:'labels.changed',accountId:j.modifier.accountId});this.changed(j.modifier.accountId,j.targets);this.emit({type:'modifier.status',id:j.id,status:j.status,error:j.lastError});}
   enqueue(m:Modifier){
     const previous=this.store.jobs(m.accountId).at(-1);
     const j=this.store.enqueue(m);
@@ -65,12 +66,13 @@ export class Engine {
       const source=m.type==='saveDraft'?m.draft:draft;
       const parentId=m.type==='unsubscribe'?m.messageId:source?.inReplyToMessageId;
       const parent=parentId?this.store.message(a,parentId):source?.threadId?this.store.messages(a,source.threadId).filter(m=>!m.isDraft).at(-1):undefined;
-      const context={key:j.id,draft,parent,attachment:(mid:string,id:string)=>this.attachment(a,mid,id)};
+      const context={key:j.id,retry:j.attempts>1,draft,parent,attachment:(mid:string,id:string)=>this.attachment(a,mid,id)};
       const p=this.provider(a);
       // Checkpoint each acknowledged target. A rejected later target can then roll back independently.
       if('threadIds'in m||'messageIds'in m){
         const ids='threadIds'in m?m.threadIds:m.messageIds;
         while(ids.length>1){
+          j.original??=structuredClone(m);
           const id=ids[0]!,one='threadIds'in m?{...m,threadIds:[id]}:{...m,messageIds:[id]};
           await p.replay(one,context);
           const tid='threadIds'in m?id:this.store.message(a,id)!.threadId;
@@ -85,7 +87,7 @@ export class Engine {
       }
       const result=await p.replay(m,context);
       this.store.finish(j,undefined,result);
-      if(result.label)this.emit({type:'labels.changed',accountId:a});
+
       if(m.type==='sendDraft'&&!m.sendAt)this.due.set(a,0);
     }catch(e){
       const status=e instanceof Fault?e.statusCode:503;
@@ -155,15 +157,52 @@ export class Engine {
           this.store.update(a,id,remote.get(id)??[],true);
         }catch(e){if(!this.store.messages(a,id).length)throw e;}
       }
+      const p=this.provider(a);
+      if(p.draftId&&this.store.full(a,id)){
+        for(const m of this.store.messages(a,id)){
+          if(m.isDraft&&!this.store.hasDraftLink(a,m.id)){
+            const did=await p.draftId(m);if(did)this.store.importDraft(m,did);
+          }
+        }
+      }
       const thread=this.store.db.transaction(()=>this.store.project(a,id,true))();
       if(!thread)throw new Fault(404,'Thread not found');return thread;
     });
   }
-  mergeSearch(a:string,q:string){
+  search(a:string,q:string,cursor:string|undefined,limit:number){
     return this.lane(a,async()=>{
-      const p=this.provider(a),page=await p.list(undefined,q);
-      const data=await p.threads(page.ids);for(const [id,ms] of data)this.store.update(a,id,ms);
-      return page.ids;
+      const key=JSON.stringify([a,q]),list:ListId=`search:${q}`;
+      for(const [k,v] of this.searches)if(v.expires<Date.now())this.searches.delete(k);
+      let state=this.searches.get(key);
+      if(!state){
+        state={ids:new Set(),exhausted:false,expires:Date.now()+120000};
+        this.searches.set(key,state);
+        if(this.searches.size>64)this.searches.delete(this.searches.keys().next().value!);
+      }
+      state.expires=Date.now()+120000;
+      const page=()=>this.store.page(a,list,cursor,limit,[...state.ids]);
+      let result=page();
+      while(!state.exhausted){
+        // Once there is a provider hit older than the local page boundary, subsequent
+        // provider pages cannot change that page. The next cursor continues both sources.
+        const last=result.threads.at(-1);
+        if(last&&result.nextCursor&&state.ids.size){
+          const oldest=this.store.db.prepare('SELECT min(sort) FROM threads WHERE account=? AND id IN (SELECT value FROM json_each(?))').pluck().get(a,JSON.stringify([...state.ids])) as number|null;
+          if(oldest!==null&&oldest<last.lastMessageAt)break;
+        }
+        try{
+          const p=this.provider(a),batch=await p.list(state.next,q);
+          const data=await p.threads(batch.ids);
+          this.store.db.transaction(()=>{for(const [id,ms] of data)this.store.update(a,id,ms);})();
+          for(const id of data.keys())state.ids.add(id);
+          state.next=batch.next;state.exhausted=!batch.next;
+        }catch(e){
+          if(e instanceof Fault&&e.statusCode===400)throw e;
+          return {...result,partial:true};
+        }
+        result=page();
+      }
+      return result;
     });
   }
   attachment(a:string,mid:string,id:string){
@@ -194,7 +233,9 @@ export class Engine {
       s.put('kv',a,'notified:'+id,true);
       this.changed(a,[id]);this.emit({type:'notification',accountId:a,threadId:id,messageId:last.id,title:t.subject,body:t.snippet});
     }
-    for(const d of s.all<Draft>('drafts',a))if(d.scheduledSendAt&&d.scheduledSendAt<=now){
+    const scheduled=s.db.prepare("SELECT json FROM drafts WHERE account=? AND json_extract(json,'$.scheduledSendAt')<=?").all(a,now) as {json:string}[];
+    for(const row of scheduled){
+      const d=JSON.parse(row.json) as Draft;
       if(!s.get('kv',a,'sendFailed:'+d.id))this.enqueue({type:'sendDraft',accountId:a,draftId:d.id});
     }
   }
