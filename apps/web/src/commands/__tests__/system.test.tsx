@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { useEffect, useMemo, type PropsWithChildren } from 'react'
+import { useEffect, useMemo, useState, type PropsWithChildren } from 'react'
 import {
   act,
   cleanup,
@@ -198,6 +198,49 @@ describe('mailbox keyboard entry points', () => {
     expect(key(';', {}, field)).toBe(true)
     key('k', { ctrlKey: true }, field)
     expect(screen.getByRole('combobox')).toBeDefined()
+  })
+  it('restores the underlying frame and original keys when a child registration unmounts', async () => {
+    const custom = vi.fn()
+    function Pane() {
+      useScope('thread')
+      const command = useMemo<AppCommand>(
+        () => ({
+          id: 'MARK_DONE',
+          title: 'Regional done',
+          section: 'Actions',
+          keys: ['q'],
+          scopes: ['thread'],
+          run: custom,
+        }),
+        [],
+      )
+      useRegionalCommand(command)
+      return null
+    }
+    function Stack() {
+      useScope('list')
+      const [show, setShow] = useState(false)
+      return (
+        <>
+          <button onClick={() => setShow(!show)}>Toggle pane</button>
+          <output>{useCommandSystem().region}</output>
+          {show && <Pane />}
+        </>
+      )
+    }
+    const { box, ready } = setup(<Stack />)
+    await ready()
+    const id = box.list('inbox').ids[0]!
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle pane' }))
+    expect(screen.getByText('thread')).toBeDefined()
+    key('e')
+    expect(custom).not.toHaveBeenCalled()
+    key('q')
+    expect(custom).toHaveBeenCalledOnce()
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle pane' }))
+    expect(screen.getByText('list')).toBeDefined()
+    key('e')
+    expect(box.state.threads[id]?.isInInbox).toBe(false)
   })
   it('suppresses list shortcuts in an input and releases a regional registration on unmount', async () => {
     const run = vi.fn()

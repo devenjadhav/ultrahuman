@@ -19,9 +19,12 @@ export function bindingTable(
   backtick: boolean,
 ) {
   const groups = new Map<string, { key: string; ids: string[]; scope: Scope }>()
+  const seen = new Set<string>()
   for (const c of commands) {
-    if (c.id.startsWith('PALETTE_') || c.scopes.includes('electron')) continue
+    if (c.id.startsWith('PALETTE_') || region === 'electron') continue
     if (!c.scopes.includes(region) && !c.scopes.includes('global')) continue
+    if (seen.has(c.id)) continue
+    seen.add(c.id)
     for (const key of keysFor(c, platform, region, ai, backtick)) {
       const scope = c.scopes.includes(region) ? engineScope(region) : 'global'
       const path = scope + ':' + parseCombo(key, platform).join(' ')

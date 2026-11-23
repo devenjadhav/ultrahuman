@@ -79,7 +79,7 @@ export function present(
     ts.length > 0 && ts.every((t) => t.labelIds.includes(label))
   switch (id) {
     case 'SIGNATURE_S':
-      return { ...c, title: 'Signatures' }
+      return { ...c, title: ctx.microsoft ? 'Signature' : 'Signatures' }
     case 'OPEN_GMAIL':
       return {
         ...c,

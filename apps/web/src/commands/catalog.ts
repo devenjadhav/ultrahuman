@@ -129,6 +129,9 @@ function applicable(id: string, c: CommandContext) {
     return !!c.ai
   if (id === 'DISCARD_DRAFT' && c.region === 'list')
     return c.threads.some((t) => t.hasDrafts)
+  if (c.demo && ['SWITCH_ACCOUNT_N', 'ADD_ACCOUNT', 'SIGN_OUT'].includes(id))
+    return false
+  if (c.microsoft && id === 'BLOCKED_SENDERS') return false
   if (id === 'SHORTCUTS_HELP') return true
   if (
     [

@@ -442,7 +442,10 @@ export function useCommandMailbox(
         const index = arg.key
           ? Number(arg.key.slice(-1)) - 1
           : accounts.findIndex((a) => a.id === value)
-        if (accounts[index])
+        if (index === accountIndex) {
+          cursor.setFocus(0)
+          go(splits.length ? 'important' : 'inbox')
+        } else if (accounts[index])
           go(
             preferences.getState().lastLists[accounts[index]!.id] ?? 'inbox',
             index,
