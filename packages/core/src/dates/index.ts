@@ -54,6 +54,8 @@ export function parseNaturalDate(
   const today = civil(now, zone),
     wall = new Date(today)
   let s = input.trim().toLowerCase().replace(/\s+/g, ' ')
+  const namedHours: Record<string,string> = {dawn:'6am',breakfast:'8am',midday:'noon',lunch:'noon',teatime:'3pm',dinner:'7pm',dusk:'9pm'}
+  s = s.replace(/\b(dawn|breakfast|midday|lunch|teatime|dinner|dusk)$/, name=>namedHours[name]!)
   const d = settings.defaults ?? {},
     morning = d.morningHour ?? 8
   let confidence = 1
@@ -108,7 +110,7 @@ export function parseNaturalDate(
       ? result(resolveWall(wall, zone), 'relative')
       : null
   }
-  if (['forever', 'someday', 'never'].includes(s))
+  if (['forever', 'someday', 'never','whenever','meh','shrug'].includes(s))
     return result(new Date(s === 'never' ? 5e12 : 4e12), 'preset')
   if (s === 'later' || s === 'a few hours') {
     const wall = civil(+now + 4 * 3600000, zone)
@@ -215,6 +217,14 @@ export function parseNaturalDate(
     if (found) return found
   }
   return null
+}
+// Picker aliases have different rounding from the original free-text API.
+export function parsePickerDate(input:string,settings:DateSettings & {now?:Instant}={}) {
+  if (input.trim().toLowerCase() === 'later today') {
+    const found = parseNaturalDate('a few hours',settings)
+    return found && {...found,matchedText:input.trim()}
+  }
+  return parseNaturalDate(input,settings)
 }
 export interface Preset {
   id: string
@@ -328,7 +338,7 @@ export function getSendLaterPresets(
       const wall = new Date(local)
       const delta = i === 2 ? (8 - local.getUTCDay()) % 7 || 7 : Number(!today)
       wall.setUTCDate(wall.getUTCDate() + delta)
-      wall.setUTCHours(i === 1 ? 13 : 8, 0, 0, 0)
+      wall.setUTCHours(i === 1 ? 13 : settings.defaults?.morningHour ?? 8, i===1 ? 0 : settings.defaults?.morningMinute ?? 0, 0, 0)
       return preset(label, resolveWall(wall, settings.timeZone))
     }),
     now,

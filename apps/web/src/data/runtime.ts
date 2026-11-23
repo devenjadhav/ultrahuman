@@ -4,6 +4,7 @@ import { Client, ApiError } from './api/client'
 import { endpoints as url } from './api/endpoints'
 import { Mailbox } from './store'
 import { EventBus, connect } from './events'
+import { HistorySync } from './history'
 import { Modifiers } from './modifiers'
 type NotificationEvent = Extract<ServerEvent, { type: 'notification' }>
 export function notify(e: NotificationEvent) {
@@ -36,6 +37,7 @@ export class Runtime {
     readonly bus = new EventBus(),
     readonly notifier = notify,
   ) {}
+  private history?: HistorySync
   loadAccounts = async () => {
     try {
       this.accounts.setState({
@@ -44,6 +46,7 @@ export class Runtime {
         ),
         error: undefined,
       })
+      for (const account of this.accounts.getState().items) this.history?.refresh(account.id)
     } catch (e) {
       this.accounts.setState({ error: String(e) })
     }
@@ -67,6 +70,7 @@ export class Runtime {
     }
   }
   start(live = true) {
+    this.history = new HistorySync(this.api)
     void this.loadAccounts()
     const off = this.bus.subscribe((e) => {
       switch (e.type) {
@@ -104,6 +108,7 @@ export class Runtime {
         })
       : () => {}
     return () => {
+      this.history?.stop()
       off()
       stop()
     }

@@ -38,6 +38,7 @@ export interface ReplayContext {
   draft?: Draft;
   parent?: Message;
   key: string;
+  beginOneClick?: () => void;
   retry?: boolean;
   attachment: (messageId: string, id: string) => Promise<string>;
 }

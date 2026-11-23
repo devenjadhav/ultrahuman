@@ -177,6 +177,10 @@ export class Engine {
       const context = {
         key: j.id,
         retry: j.attempts > 1,
+        beginOneClick: () => {
+          if (this.store.get('kv',a,'oneClick:'+j.id)) throw new Fault(409,'Prior one-click delivery unconfirmed');
+          this.store.put('kv',a,'oneClick:'+j.id,true);
+        },
         draft,
         parent,
         attachment: (mid: string, id: string) => this.attachment(a, mid, id),

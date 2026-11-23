@@ -1,7 +1,7 @@
 import { randomUUID, createHash } from 'node:crypto';
 import { createWriteStream, writeFileSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
-import { readFile, rename, rm } from 'node:fs/promises';
+import { open, rename, rm } from 'node:fs/promises';
 import { pipeline } from 'node:stream/promises';
 import { Readable } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -13,6 +13,7 @@ import {
   type GmailMessage,
   type Part,
 } from './mime.js';
+import { oneClick } from './unsubscribe.js';
 import { labelChange } from './model.js';
 import {
   Fault,
@@ -201,15 +202,22 @@ export class Gmail implements MailProvider {
     ) {
       const id = part.body.attachmentId,
         path = cachePath(this.cache, this.account.id, messageId, id);
+      const readPrefix = async (file:string) => {
+        const handle = await open(file,'r');
+        try {
+          const {buffer,bytesRead} = await handle.read(Buffer.alloc(256*1024),0,256*1024,0);
+          return buffer.subarray(0,bytesRead);
+        } finally { await handle.close(); }
+      };
       let data: Buffer;
       try {
-        data = await readFile(path);
+        data = await readPrefix(path);
       } catch {
         const tmp = path + '.' + randomUUID();
         try {
           await this.download(messageId, id, tmp);
           await rename(tmp, path);
-          data = await readFile(path);
+          data = await readPrefix(path);
         } finally {
           await rm(tmp, { force: true });
         }
@@ -481,10 +489,22 @@ export class Gmail implements MailProvider {
     if (m.type === 'unsubscribe') {
       if (ctx.retry && (await this.list(undefined, 'in:sent rfc822msgid:' + messageId(ctx.key))).ids.length)
         return {};
+      const msg = ctx.parent;
+      const headerUrl = /<(https?:\/\/[^<>\s]+)>/i.exec(msg?.listUnsubscribe ?? '')?.[1];
+      if (headerUrl?.toLowerCase().startsWith('https://') && /^list-unsubscribe=one-click$/i.test(msg?.listUnsubscribePost?.trim() ?? '')) {
+        await oneClick(new URL(headerUrl), () => ctx.beginOneClick?.());
+        return {};
+      }
       const mailto = /<mailto:([^>]+)>/i.exec(
         ctx.parent?.listUnsubscribe ?? '',
       )?.[1];
-      if (!mailto) throw new Fault(422, 'No mailto unsubscribe address');
+      if (!mailto) {
+        const anchor = msg?.bodyHtml?.matchAll(/<a\b[^>]*?\shref\s*=\s*(["'])(https?:\/\/[^"'<>]+)\1[^>]*>([\s\S]*?)<\/a>/gi);
+        const bodyLink = Array.from(anchor ?? []).find(match => /unsubscribe|manage\s+preferences/i.test(match[3]!.replace(/<[^>]*>/g,'')))?.[2]?.replaceAll('&amp;','&');
+        const actionUrl = headerUrl ?? bodyLink;
+        if (actionUrl && URL.canParse(actionUrl)) return {actionUrl:new URL(actionUrl).href};
+        throw new Fault(422,'No unsubscribe target');
+      }
       const url = new URL('mailto:' + mailto);
       const d: Draft = {
         id: ctx.key,
@@ -504,6 +524,7 @@ export class Gmail implements MailProvider {
       });
       return {};
     }
+    if (m.type === 'modifyLabels' && !m.add.length && !m.remove.length) return {};
     const message = 'messageIds' in m,
       ids = message ? m.messageIds : m.threadIds,
       [addLabelIds, removeLabelIds] = labelChange(m);

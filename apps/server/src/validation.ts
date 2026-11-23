@@ -45,6 +45,8 @@ const labels = { add: z.array(id).max(500), remove: z.array(id).max(500) };
 export const modifier: z.ZodType<Modifier> = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('modifyLabels'),
+    cancelReminder: z.boolean().optional(),
+    assignSplit:id.nullish(),
     accountId,
     threadIds: ids,
     ...labels,
@@ -78,6 +80,7 @@ export const modifier: z.ZodType<Modifier> = z.discriminatedUnion('type', [
     accountId,
     draftId: id,
     sendAt: time.nullish(),
+    undoUntil:time.optional(),
     abortOnReply: z.boolean().optional(),
   }),
   z.object({ type: z.literal('saveDraft'), accountId, draft }),

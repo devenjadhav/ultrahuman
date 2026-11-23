@@ -18,6 +18,9 @@ import { Client } from '../api/client'
 import { endpoints as url } from '../api/endpoints'
 export interface ListState {
   ids: string[]
+  viewport?: {start:number;end:number}
+  countComplete?:boolean
+  countEstimated?:boolean
   partial?: boolean
   partialReason?: ListPage['partialReason']
   unreadCount: number
@@ -283,6 +286,7 @@ export class Mailbox {
       let ids = mode === 'more' ? [...old.ids] : []
       let partialReason: ListPage['partialReason']
       let partial = false
+      let countComplete, countEstimated
       let unreadCount: number | undefined
       let total = 0,
         pages = mode === 'more' ? old.pages : 0
@@ -300,6 +304,8 @@ export class Mailbox {
           }
           this.patch(l,{partial:true,partialReason:'pending'})
         },signal) : await this.api.get<ListPage>(path, signal)
+        countComplete=page.countComplete
+        countEstimated=page.countEstimated
         partial ||= !!page.partial
         partialReason = page.partialReason ?? partialReason
         if (version !== this.generation.get(l)) return
@@ -343,7 +349,7 @@ export class Mailbox {
         cursor,
         total,
         pages,
-        partial, partialReason,
+        partial, partialReason, countComplete,countEstimated,
         unreadCount:
           unreadCount ??
           ids.filter(

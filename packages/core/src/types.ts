@@ -59,6 +59,8 @@ export interface Label {
   color?: { background: string; text: string } | null;
   messageListVisibility?: 'show' | 'hide';
   labelListVisibility?: 'labelShow' | 'labelShowIfUnread' | 'labelHide';
+  kind?: 'label' | 'folder' | 'category';
+  parentId?: LabelId | null;
   threadsTotal?: number;
   threadsUnread?: number;
 }
@@ -117,6 +119,7 @@ export interface ThreadMeta {
   isDone?: boolean;                      // Superhuman "Done" == archived (no INBOX)
   readStatusSeen?: boolean;
   splitId?: string | null;               // which Split Inbox it currently matches
+  assignedSplit?: string | null;
   notes?: string;
   snoozeOnlyIfNoReply?: boolean;
   sendError?: string;
@@ -169,6 +172,8 @@ export interface ListPage {
   threads: Thread[];
   nextCursor?: string | null;
   totalEstimate?: number;
+  countComplete?: boolean;
+  countEstimated?: boolean;
   unreadCount?: number;
   partial?: boolean;
   partialReason?: 'pending' | 'failed' | 'offline';
@@ -233,14 +238,14 @@ export interface Draft {
  * (Superhuman's "modifiers" table). The UI applies them instantly.
  */
 export type Modifier =
-  | { type: 'modifyLabels'; accountId: AccountId; threadIds: ThreadId[]; add: LabelId[]; remove: LabelId[] }
+  | { type: 'modifyLabels'; accountId: AccountId; threadIds: ThreadId[]; add: LabelId[]; remove: LabelId[]; cancelReminder?: boolean; assignSplit?: string | null }
   | { type: 'modifyMessageLabels'; accountId: AccountId; messageIds: MessageId[]; add: LabelId[]; remove: LabelId[] }
   | { type: 'trash'; accountId: AccountId; threadIds: ThreadId[] }
   | { type: 'untrash'; accountId: AccountId; threadIds: ThreadId[] }
   | { type: 'deleteForever'; accountId: AccountId; threadIds: ThreadId[] }
   | { type: 'snooze'; accountId: AccountId; threadIds: ThreadId[]; until: UnixMillis | null; onlyIfNoReply?: boolean }
   | { type: 'remind'; accountId: AccountId; threadIds: ThreadId[]; at: UnixMillis | null; onlyIfNoReply: boolean; archive?: boolean }
-  | { type: 'sendDraft'; accountId: AccountId; draftId: DraftId; sendAt?: UnixMillis | null; abortOnReply?: boolean }
+  | { type: 'sendDraft'; accountId: AccountId; draftId: DraftId; sendAt?: UnixMillis | null; undoUntil?: UnixMillis; abortOnReply?: boolean }
   | { type: 'saveDraft'; accountId: AccountId; draft: Draft }
   | { type: 'discardDraft'; accountId: AccountId; draftId: DraftId }
   | { type: 'markRead'; accountId: AccountId; threadIds: ThreadId[]; read: boolean }

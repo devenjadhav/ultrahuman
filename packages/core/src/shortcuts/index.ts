@@ -42,7 +42,7 @@ function keyName(key: string) {
 }
 function chord(parts: string[], platform: Platform) {
   const keys = parts.map((k) =>
-    k === 'mod' ? (platform === 'mac' ? 'meta' : 'ctrl') : keyName(k),
+    k === 'ctralt' ? (platform === 'mac' ? 'ctrl' : 'alt') : k === 'mod' ? (platform === 'mac' ? 'meta' : 'ctrl') : keyName(k),
   )
   const plain = keys.filter((k) => !modifiers.includes(k))
   if (plain.length !== 1) throw new Error('Expected one key per chord')
@@ -111,6 +111,7 @@ export function normalizeKeyEvent(e: KeyboardEvent): string | null {
 export function formatKeysForDisplay(
   combo: string,
   platform: Platform = currentPlatform(),
+  style: 'glyph' | 'keycap' = 'glyph',
 ): string[] {
   const display: Record<string, string> = {
     meta: platform === 'mac' ? '⌘' : 'Win',
@@ -122,7 +123,14 @@ export function formatKeysForDisplay(
     left: '←',
     right: '→',
     escape: 'Esc',
+    ctralt: platform === 'mac' ? '⌃' : 'Alt',
   }
+  if (style === 'keycap') Object.assign(display, {
+    meta:platform==='mac'?'⌘':'ctrl', ctrl:platform==='mac'?'control':'ctrl',
+    alt:platform==='mac'?'option':'alt',ctralt:platform==='mac'?'control':'alt',shift:'shift',
+    tab:'tab',enter:'enter',escape:'esc',backspace:platform==='mac'?'delete':'backspace',
+    delete:platform==='mac'?'forward delete':'delete',space:'space',i:'i',
+  })
   return combo
     .trim()
     .split(/\s+/)

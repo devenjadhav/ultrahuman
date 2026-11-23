@@ -601,7 +601,7 @@ export class Store {
         createdAt: Date.now(),
         attempts: 0,
         status: 'pending',
-        next: 0,
+        next: m.type === 'sendDraft' && m.undoUntil ? Math.min(m.undoUntil,Date.now()+30000) : 0,
         targets: [...new Set(targets)],
       };
       if ((m.type === 'remind' && m.onlyIfNoReply) || m.type === 'snooze' || (m.type === 'sendDraft' && m.sendAt) || (m.type === 'saveDraft' && m.draft.scheduledSendAt))
@@ -611,7 +611,7 @@ export class Store {
             this.messages(a, id).map((msg) => msg.id),
           ]),
         );
-      if (m.type === 'snooze')
+      if (m.type === 'snooze' || (m.type === 'remind' && m.archive))
         for (const id of job.targets) this.del('kv', a, 'wakeAttempt:' + id);
       const tail = this.jobs(a).at(-1);
       const sameDraft =
@@ -729,7 +729,7 @@ export class Store {
           }
           this.put('thread_meta', a, id, meta);
           this.update(a, id, changed);
-          if (m.type === 'snooze' && m.until !== null && m.onlyIfNoReply !== false &&
+          if (((m.type === 'snooze' && m.until !== null && m.onlyIfNoReply !== false) || (m.type === 'remind' && m.archive && m.at !== null && m.onlyIfNoReply)) &&
               changed.some(msg => this.isReply(a,msg,j.knownMessages?.[id] ?? j.createdAt)))
             this.enqueue({type:'modifyLabels',accountId:a,threadIds:[id],add:['INBOX'],remove:[]});
         }
@@ -841,6 +841,8 @@ export class Store {
       listId: list,
       threads,
       ...totals,
+      countComplete: this.get<{initial:boolean}>('sync',a,'checkpoint')?.initial === false,
+      countEstimated: this.get<{initial:boolean}>('sync',a,'checkpoint')?.initial !== false,
       nextCursor: more
         ? Buffer.from(
             JSON.stringify([a, list, last!.lastMessageAt, last!.id]),

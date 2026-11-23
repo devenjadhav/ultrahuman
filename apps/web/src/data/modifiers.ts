@@ -131,6 +131,7 @@ function applyResource(box: Mailbox, m: Modifier) {
   }
 }
 export class Modifiers {
+  lastUndo?: {expires:number;undo:()=>Promise<boolean>}
   private pending = new Map<
     string,
     { box: Mailbox; finish: (ok: boolean) => void }
@@ -184,7 +185,7 @@ export class Modifiers {
       inverse = inverses(modifier, box),
       settle = box.begin(modifier),
       resource = applyResource(box, modifier),
-      expires = Date.now() + 8000
+      expires = modifier.type === 'sendDraft' && modifier.undoUntil ? Math.min(modifier.undoUntil,Date.now()+30000) : Date.now() + 8000
     let undone = false,
       failed = false
     const finish = (ok: boolean) => {
@@ -220,18 +221,26 @@ export class Modifiers {
         box.error(e)
         return undefined
       })
-    return {
+    const cancellableSend = modifier.type === 'sendDraft' && !!modifier.undoUntil
+    const ticket = {
       submitted,
       expires,
-      canUndo: inverse.length > 0,
+      canUndo: inverse.length > 0 || cancellableSend,
       undo: async () => {
-        if (undone || Date.now() > expires || !inverse.length) return false
+        if (undone || Date.now() > expires || (!inverse.length && !cancellableSend)) return false
         undone = true
-        if (!(await submitted) || failed) return false
+        const id = await submitted
+        if (!id || failed) return false
+        if (cancellableSend) {
+          try { return (await this.cancel(box.id,id)).cancelled }
+          catch {return false}
+        }
         for (const m of inverse)
           if (!(await this.dispatchModifier(m).submitted)) return false
         return true
       },
     }
+    if (ticket.canUndo) this.lastUndo=ticket
+    return ticket
   }
 }

@@ -92,6 +92,14 @@ export function apply(
   m: Modifier,
 ): Message[] {
   if (m.type === 'deleteForever') return [];
+  if (m.type === 'modifyLabels') {
+    if (m.cancelReminder) { meta.reminder = null; meta.snoozedUntil = null; }
+    if (m.assignSplit !== undefined) meta.assignedSplit = m.assignSplit;
+  }
+  if (m.type === 'remind' && m.archive) {
+    meta.snoozedUntil = m.at;
+    meta.snoozeOnlyIfNoReply = m.onlyIfNoReply;
+  }
   if (m.type === 'remind')
     meta.reminder =
       m.at === null ? null : { at: m.at, onlyIfNoReply: m.onlyIfNoReply };
@@ -267,7 +275,7 @@ export function membership(
       (s) => s.rule.kind !== 'other' && matches(s.rule, t, ms, false),
     );
     for (const s of splits)
-      if (matches(s.rule, t, ms, !claimed)) ids.push(`split:${s.id}`);
+      if (t.meta.assignedSplit ? s.id === t.meta.assignedSplit : matches(s.rule, t, ms, !claimed)) ids.push(`split:${s.id}`);
   }
   if (t.isStarred) ids.push('starred');
   if (t.hasDrafts) ids.push('drafts');

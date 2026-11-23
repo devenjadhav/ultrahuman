@@ -93,6 +93,7 @@ export function useList(a: string, l: ListId) {
       getThreadAt: (i: number) => b.state.threads[b.list(l).ids[i] ?? ''],
       loadMore: () => b.load(l, 'more', owner.current?.signal),
       refresh: () => b.load(l, 'refresh', owner.current?.signal),
+      setViewport: (start:number,end:number) => b.patch(l,{viewport:{start,end}}),
       setAnchor: (anchor: number) => b.patch(l, { anchor }),
       onRangeEnd: (i: number) => {
         if (i >= b.list(l).ids.length - 5)
@@ -110,7 +111,7 @@ export function useThread(a:string,id:string,markRead?:boolean): ReturnType<type
 export function useThread(a:string,id:string,markRead:boolean|undefined,withStatus:true): {
   thread: ReturnType<typeof useThreadRow>; loading:boolean; error?: {status?:number; message:string}
 }
-export function useThread(a: string, id: string, markRead = true, withStatus = false) {
+export function useThread(a: string, id: string, markRead:boolean = true, withStatus:boolean = false): ReturnType<typeof useThreadRow> | {thread:ReturnType<typeof useThreadRow>;loading:boolean;error?:{status?:number;message:string}} {
   const b = useMailbox(a),
     runtime = useRuntime()
   const [result,setResult] = useState<{box:Mailbox; id:string; error?:{status?:number;message:string}}>()

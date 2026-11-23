@@ -58,6 +58,8 @@ export function apply(t: Thread, m: Modifier): Thread | undefined {
       case 'deleteForever':
         return undefined
       case 'modifyLabels':
+        if (m.cancelReminder) {meta.reminder=null;meta.snoozedUntil=null}
+        if (m.assignSplit !== undefined) meta.splitId=meta.assignedSplit=m.assignSplit
         add = m.add
         remove = m.remove
         break
@@ -81,7 +83,7 @@ export function apply(t: Thread, m: Modifier): Thread | undefined {
         ;(m.until ? remove : add).push('INBOX')
         break
       case 'remind':
-        if (m.archive) remove.push('INBOX')
+        if (m.archive) {remove.push('INBOX'); meta.snoozedUntil=m.at; meta.snoozeOnlyIfNoReply=m.onlyIfNoReply}
         meta.reminder = m.at
           ? { at: m.at, onlyIfNoReply: m.onlyIfNoReply }
           : null
