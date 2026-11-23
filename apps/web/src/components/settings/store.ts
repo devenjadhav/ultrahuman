@@ -7,6 +7,7 @@ import type {Theme} from './theme'
 export const palette = {thistle:'#714cb6',orchid:'#733192',bubblegum:'#8d3d62',sea:'#1141a8',water:'#1173a8',shell:'#146a80',woods:'#148072',grass:'#148018',leaf:'#468014',wine:'#c25000',blush:'#d95972',honey:'#db8000'}
 export type Color=keyof typeof palette
 export interface AccountSettings {
+ archive?:import('./Archive').ArchivePolicy
  theme?:Theme
  color?:Color
  defaultAlias?:string

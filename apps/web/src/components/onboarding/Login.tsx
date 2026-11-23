@@ -1,3 +1,4 @@
+import {MailWordmark} from '../settings/icons'
 import {useEffect,useRef,useState} from 'react'
 import type {Account} from '@ultrahuman/core'
 import {useRuntime,useAccounts} from '../../data/hooks'
@@ -56,7 +57,7 @@ export function AuthButtons({onConnected,login=false}:{login?:boolean}&Props){
  {flow.url&&<button className={cls} onClick={()=>open(flow.url!).catch(e=>set({...flow,message:String(e)}))}>Open browser again</button>}<button onClick={cancel}>Cancel</button></>}
  </div><p role={flow.phase==='error'?'alert':'status'} className="AddAccountOverlay-message">{flow.message??(pending?'Connecting your account…':'')}</p></>
 }
-export function LogIn(props:Props){return <main className="LogIn-Wrapper"><div className="LogIn"><div className="LogIn-inner"><div className="LogIn-form"><strong className="LogIn-brand">Superhuman Mail</strong><p className="LogIn-prompt">The most productive email app <em>ever made.</em></p><AuthButtons {...props} login/></div></div></div></main>}
+export function LogIn(props:Props){return <main className="LogIn-Wrapper"><div className="LogIn"><div className="LogIn-inner"><div className="LogIn-form"><MailWordmark/><p className="LogIn-prompt">The most productive email app <em>ever made.</em></p><AuthButtons {...props} login/></div></div></div></main>}
 export function AddAccountOverlay({onSwitch,...props}:Props&{onSwitch:(a:Account)=>void}){
  const list=settings.visibleAccounts(useAccounts()),mac=/Mac/.test(navigator.platform)
  return <div className="AddAccountOverlay"><p className="AddAccountOverlay-description">Your Superhuman Mail subscription covers every one of your accounts: work, personal, or otherwise. Hit <kbd>{mac?'control':'alt'}</kbd> {!mac&&<kbd>shift</kbd>} <kbd>0</kbd> to add one from anywhere.</p><div className="AddAccountOverlay-accountList">{list.map((a,i)=><button key={a.id} onClick={()=>onSwitch(a)} className="AddAccountOverlay-connectedAccount"><b>{a.email}</b><kbd>{mac?'control':'alt'} {i+1}</kbd></button>)}</div><AuthButtons {...props}/></div>

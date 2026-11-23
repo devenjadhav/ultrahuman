@@ -1,10 +1,17 @@
 import {useState,useRef} from 'react'
 import type {Snippet,SplitInbox,SplitRule} from '@ultrahuman/core'
 import {parse} from '@ultrahuman/core/search'
-import {useRuntime,useCatalog} from '../../data/hooks'
+import {useStore} from 'zustand'
+import {useRuntime,useCatalog,useMailbox} from '../../data/hooks'
 import {plainText,escapedHtml,settings,useSettings} from './store'
 import {Dialog,Toggle,Actions} from './primitives'
 import {openSettings} from './controller'
+function useSettingsCatalog(id:string){
+ const catalog=useCatalog(id),box=useMailbox(id)
+ const initial=useRef(catalog)
+ const error=useStore(box.store,s=>s.error)
+ return {...catalog,loading:initial.current.splits===catalog.splits&&initial.current.snippets===catalog.snippets,error}
+}
 export const templates=[
  {name:'VIP',description:'Messages from your most important contacts.',query:'',color:'#baa1d4'},
  {name:'Team',description:'Conversations from your teammates.',query:'',color:'#9ebcd5'},
@@ -28,12 +35,13 @@ function ruleSummary(rule:SplitRule):string {
  switch(rule.kind){case 'query':return rule.query;case 'from':return [...rule.addresses,...rule.domains].map(v=>'from:'+v).join(' OR ');case 'label':return rule.labelIds.map(v=>'label:'+v).join(' OR ');case 'and':case 'or':return rule.rules.map(r=>'('+ruleSummary(r)+')').join(rule.kind==='or'?' OR ':' ');case 'not':return '-('+ruleSummary(rule.rule)+')';case 'important':return 'is:important';case 'all':return 'in:anywhere';case 'other':return 'Other'}
 }
 export function Splits({id,section,close}:{id:string;section:string;close:()=>void}){
- const rt=useRuntime(),data=useCatalog(id),p=useSettings(id)
+ const rt=useRuntime(),data=useSettingsCatalog(id),p=useSettings(id)
  const [draft,edit]=useState<{split?:SplitInbox;template?:Template}>()
  const [error,fail]=useState(''),[busy,setBusy]=useState(false)
  const splits=data.splits.filter(s=>!p.removedSplits.includes(s.id)).sort((a,b)=>a.position-b.position)
  const rank=(s:SplitInbox)=>p.splitOrder.includes(s.id)?p.splitOrder.indexOf(s.id):Infinity
  splits.sort((a,b)=>rank(a)-rank(b))
+ if(data.loading)return <Dialog title="Split Inbox" close={close}><p role={data.error?"alert":"status"}>{data.error??"Loading Split Inboxes…"}</p></Dialog>
  if(draft)return <SplitEditor id={id} splits={splits} {...draft} close={()=>edit(undefined)}/>
  const library=section==='split-inbox-library', hide=section==='hide-empty-split-inboxes'
  async function toggle(s:SplitInbox,value:boolean){setBusy(true);try{await settings.saveSplit(rt,{...s,hideWhenEmpty:value});fail('')}catch(e){fail(String(e))}finally{setBusy(false)}}
@@ -68,7 +76,8 @@ function SplitEditor({id,splits,split,template,close}:{id:string;splits:SplitInb
 }
 const variables=['first_name','last_name','full_name','sender_first_name','sender_last_name','sender_full_name']
 export function Snippets({id,close}:{id:string;close:()=>void}){
- const {snippets}=useCatalog(id),p=useSettings(id),[draft,edit]=useState<Snippet>()
+ const {snippets,loading,error}=useSettingsCatalog(id),p=useSettings(id),[draft,edit]=useState<Snippet>()
+ if(loading)return <Dialog title="Snippets" close={close}><p role={error?"alert":"status"}>{error??"Loading snippets…"}</p></Dialog>
  if(draft)return <SnippetEditor id={id} draft={draft} close={()=>edit(undefined)}/>
  return <Dialog title="Snippets" close={close}>{snippets.filter(s=>!p.removedSnippets.includes(s.id)).map(s=><button className="Settings-listrow" onClick={()=>edit(s)} key={s.id}><b>{s.name}</b><kbd>{s.shortcut}</kbd></button>)}<h2>Tips</h2><p>Instantly insert phrases, paragraphs, or whole emails. Type less, do more!</p><Actions><button className="isPrimary" onClick={()=>edit({id:crypto.randomUUID(),accountId:id,name:'',bodyHtml:'',usageCount:0,updatedAt:0})}>Create Snippet</button></Actions></Dialog>
 }

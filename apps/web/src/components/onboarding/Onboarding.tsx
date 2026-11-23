@@ -1,3 +1,4 @@
+import {MailWordmark} from '../settings/icons'
 import {useEffect,useState,type ReactNode} from 'react'
 import type {Account} from '@ultrahuman/core'
 import {useAccounts,useRuntime,useCatalog} from '../../data/hooks'
@@ -61,7 +62,7 @@ export function MobileDownloadDialog(){
  const [message,status]=useState('')
  return <div className="MobileDownloadDialog"><section><h2>Get Superhuman Mail for iPhone, iPad, or Android</h2><p>Download the most productive email app ever made:</p><ul>{['Focus on what matters with Split Inbox','Find what you need instantly with Ask AI','Respond in seconds with Write with Voice'].map(t=><li key={t}>{t}</li>)}</ul><img src={qr} alt="QR code to https://superhuman.com/mobile"/><button className="isPrimary" onClick={()=>navigator.clipboard.writeText('https://superhuman.com/mobile').then(()=>status('"https://superhuman.com/mobile" copied to clipboard.')).catch(e=>status(String(e)))}>Copy link</button><p role="status">{message}</p></section><aside><img src={phones} alt=""/></aside></div>
 }
-export function Install({start}:{start:()=>void}){return <main className="LogIn-Wrapper"><div className="LogIn"><section className="LogIn-inner"><b className="LogIn-brand">Superhuman Mail</b><p className="LogIn-prompt">The most productive email app <em>ever made.</em></p><button className="LogIn-button" onClick={start}>Get Started Now</button></section></div></main>}
+export function Install({start}:{start:()=>void}){return <main className="LogIn-Wrapper"><div className="LogIn"><section className="LogIn-inner"><MailWordmark/><p className="LogIn-prompt">The most productive email app <em>ever made.</em></p><button className="LogIn-button" onClick={start}>Get Started Now</button></section></div></main>}
 export function FirstRunGate({ready,children}:{ready:boolean;children:ReactNode}){
  const accounts=useAccounts();useSettings('')
  const available=settings.visibleAccounts(accounts),[newAccount,setup]=useState<Account>(),[tutorial,practice]=useState(false)
