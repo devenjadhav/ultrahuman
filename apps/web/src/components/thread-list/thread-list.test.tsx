@@ -591,6 +591,15 @@ describe('search row matches', () => {
       [],
     )
   })
+  it('keeps indexed text unmarked for operator-only filters outside from and to', async () => {
+    const hits = await searchRow('subject:Meeting', {
+      subject: [{ text: 'Meeting notes', matched: true }],
+      snippet: [{ text: 'Here are the notes.', matched: true }],
+    })
+    expect([...hits('subject'), ...hits('snippet'), ...hits('from')]).toEqual(
+      [],
+    )
+  })
   it('prefers field-specific page runs, including an indexed snippet and address hits', async () => {
     const hits = await searchRow('notes from:fieldnotes.example', {
       subject: [
