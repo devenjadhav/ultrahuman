@@ -8,7 +8,8 @@ export const test = base.extend({
       if (!r.ok) throw Error(await r.text())
       return r.text()
     }
-    stack.account = await control('/reset', 'POST')
+    if (!/@visual|interactive boot budget fake/.test(info.title)) stack.account = await control('/reset', 'POST')
+    stack.logs = () => control('/logs')
     stack.fault = () => control('/fault', 'POST')
     stack.api = path => json(stack.server + '/api/' + stack.account + path)
     stack.provider = (path, init = {}) => json(stack.gmail + '/gmail/v1/users/me/' + path,

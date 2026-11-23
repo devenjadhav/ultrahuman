@@ -1,13 +1,13 @@
 import { fork, spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { cp, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
-import { createServer as vite } from 'vite'
+import { build, preview } from 'vite'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const host = '127.0.0.1'
@@ -29,7 +29,7 @@ async function stop(child) {
   const timer = setTimeout(() => child.kill('SIGKILL'), 3000)
   try { await closed } finally { clearTimeout(timer) }
 }
-export default async function setup() {
+async function start() {
   const dir = await mkdtemp(join(tmpdir(), 'uh-e2e-'))
   let service, mock, web, fake, control, account, logs = '', generation = 0
   function capture(child, name) {
@@ -51,21 +51,28 @@ export default async function setup() {
     const server = 'http://' + host + ':' + port
     async function reset() {
       await stop(service)
+      const profile = join(dir, String(generation + 1))
+      if (generation === 1) await cp(join(dir, '1'), join(dir, 'baseline'), { recursive: true })
+      if (generation) await cp(join(dir, 'baseline'), profile, { recursive: true })
+      generation++
       logs = ''
       await checked(gmail + '/admin/reset', { method: 'POST', headers })
       service = spawn(process.execPath, ['--import', 'tsx', 'apps/server/src/mock.ts'], {
         cwd: root, env: { ...process.env, GOOGLE_API_ORIGIN_OVERRIDE: gmail,
           ULTRAHUMAN_PORT: String(port), ULTRAHUMAN_POLL_MS: '1000',
-          ULTRAHUMAN_DATA_DIR: join(dir, String(++generation)) },
+          ULTRAHUMAN_DATA_DIR: profile },
       })
       capture(service, 'sync')
       await expect.poll(async () => fetch(server + '/api/health').then(r => r.ok, () => false)).toBe(true)
+      if (generation === 1) {
       const start = await (await checked(server + '/api/accounts/google/start', { method: 'POST' })).json()
       const cb = new URL('/oauth2/callback', server)
       cb.searchParams.set('code', 'demo-code')
       cb.searchParams.set('state', new URL(start.url).searchParams.get('state'))
       await checked(cb)
+      }
       account = (await (await checked(server + '/api/accounts')).json())[0].id
+      await expect.poll(async () => (await (await checked(server + '/api/' + account + '/sync')).json()).lastSyncedAt, {timeout:20000}).toBeTruthy()
       await expect.poll(async () => (await (await checked(server + '/api/' + account + '/lists/inbox')).json()).threads.length).toBeGreaterThan(0)
     }
     await reset()
@@ -74,14 +81,16 @@ export default async function setup() {
       const webPort = await bind(socket, Number((isFake ? 0 : process.env.E2E_WEB_PORT) || 0))
       await new Promise(resolve => socket.close(resolve))
       const proxy = { target: server, changeOrigin: true, ws: true, headers: { origin: server } }
-      const instance = await vite({ root: join(root, 'apps/web'), logLevel: 'error',
+      const options = { root: join(root, 'apps/web'), logLevel: 'error',
         cacheDir: join(dir, isFake ? 'vite-fake' : 'vite'),
         define: { 'import.meta.env.VITE_ULTRAHUMAN_SERVER_URL': 'window.location.origin',
           'import.meta.env.VITE_ULTRAHUMAN_FAKE': JSON.stringify(isFake ? '1' : '0') },
-        server: { host, port: webPort, strictPort: true,
-          hmr: false, proxy: { '/api': proxy, '/events': proxy } } })
-      await instance.listen()
-      return instance
+        build: { outDir: join(dir, isFake ? 'fake' : 'real'), reportCompressedSize: false },
+        preview: { host, port: webPort, strictPort: true,
+          hmr: false, proxy: { '/api': proxy, '/events': proxy } } }
+      await build(options)
+      const instance = await preview(options)
+      return { resolvedUrls: instance.resolvedUrls, close: () => new Promise(resolve => { instance.httpServer.close(resolve); instance.httpServer.closeAllConnections() }) }
     }
     web = await renderer(false)
     fake = await renderer(true)
@@ -99,4 +108,13 @@ export default async function setup() {
       control: 'http://' + host + ':' + await bind(control) })
     return close
   } catch (error) { console.error(logs); await close(); throw error }
+}
+
+export default async function setup(config) {
+  if (config.workers !== 1) throw Error('The isolated mailbox requires one worker per Playwright invocation')
+  try { return await start() }
+  catch (error) {
+    console.warn('Retrying stack boot after cleanup:', error.message)
+    return await start()
+  }
 }

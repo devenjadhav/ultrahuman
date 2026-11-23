@@ -1,6 +1,6 @@
 import { createGmailMock } from '@ultrahuman/gmail-mock'
 const mock = await createGmailMock({
-  seed: Number(process.env.E2E_SEED ?? 42), threads: 60, now: Date.UTC(2026, 0, 15, 12),
+  seed: Number(process.env.E2E_SEED ?? 42), threads: 40, now: Date.UTC(2026, 0, 15, 12),
 }).listen(Number(process.env.E2E_MOCK_PORT ?? 0))
 let fault = false
 mock.server.prependListener('request', (req, res) => {
