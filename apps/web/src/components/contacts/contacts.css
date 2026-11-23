@@ -299,3 +299,21 @@
 .ContactPane .ContactCopy:focus-visible {
   opacity: 1;
 }
+.ContactHeader .Avatar {
+  flex-shrink: 0;
+}
+.ContactPane-name,
+.ContactEmail,
+.ContactInsights {
+  user-select: text;
+}
+.ContactNetworks a {
+  padding-bottom: 4px;
+}
+.ContactPicker:focus-within input {
+  border-bottom-color: var(--origin-color-border-focus-default);
+}
+.ContactSelectorItem[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.55;
+}

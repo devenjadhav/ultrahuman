@@ -1,2 +1,38 @@
-@font-face {font-family: SuperMailSans; font-weight:400; src:url(./supermail-regular.woff2)}
-@font-face {font-family: SuperMailSans; font-weight:700; src:url(./supermail-bold.woff2)}
+@font-face {
+  font-family: SuperMailSans;
+  font-weight: 400;
+  src: url(./supermail-regular.woff2);
+}
+@font-face {
+  font-family: SuperMailSans;
+  font-weight: 700;
+  src: url(./supermail-bold.woff2);
+}
+html {
+  font-size: 18px;
+}
+@media (max-width: 1680px) {
+  html {
+    font-size: 17px;
+  }
+}
+@media (max-width: 1440px) {
+  html {
+    font-size: 15px;
+  }
+}
+@media (max-width: 1280px) {
+  html {
+    font-size: 13.5px;
+  }
+}
+@media (max-width: 1152px) {
+  html {
+    font-size: 12px;
+  }
+}
+@media (max-width: 1024px) {
+  html {
+    font-size: 10px;
+  }
+}

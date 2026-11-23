@@ -7,6 +7,9 @@ import { Avatar } from './Avatar'
 import { Icon } from './icons'
 import { usePaneProfile } from './profile'
 
+import domains from './popular-domains.json'
+const popularDomains = new Set(domains)
+
 export type ContactIntent = {
   type: 'compose-to' | 'instant-intro' | 'edit-profile'
   email: string
@@ -186,6 +189,7 @@ export function ContactPaneView(p: PaneViewProps) {
     c?.company ||
     c?.twitter ||
     c?.linkedin ||
+    c?.website ||
     c?.timeZone
   )
   const aliases = c?.aliases ?? []
@@ -201,10 +205,7 @@ export function ContactPaneView(p: PaneViewProps) {
   )
   const website =
     c?.website ||
-    (domain &&
-    !/^(gmail|googlemail|hotmail|live|outlook|yahoo|icloud|aol|protonmail|msn)\.com$/i.test(
-      domain,
-    )
+    (domain && !popularDomains.has(domain.toLowerCase())
       ? 'https://' + domain
       : undefined)
   return (

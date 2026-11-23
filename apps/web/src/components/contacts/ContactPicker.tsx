@@ -13,8 +13,14 @@ const fold = (s: string) =>
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
 function Highlight({ text, query }: { text: string; query: string }) {
-  const value = fold(text)
-  let term = fold(query.trim())
+  // Keep offsets in the original string when combining marks change its length.
+  const lower = text.toLowerCase()
+  const folded = fold(text)
+  const value = folded.length === lower.length ? folded : lower
+  let term =
+    folded.length === lower.length
+      ? fold(query.trim())
+      : query.trim().toLowerCase()
   if (!value.includes(term)) term = term.split(/\s+/).pop() ?? ''
   const i = value.indexOf(term)
   if (!term || i < 0) return <>{text}</>
