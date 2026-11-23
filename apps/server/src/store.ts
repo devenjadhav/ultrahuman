@@ -1,24 +1,85 @@
 import Database from 'better-sqlite3';
-import {randomUUID} from 'node:crypto';
-import type {Contact,Draft,ListId,ListPage,Message,Modifier,QueuedModifier,ReplayResult,SplitInbox,Thread,ThreadMeta} from './types.js';
-import {Fault} from './types.js';
-import {aggregate,apply,column,draftMessage,fields,membership,searchTerms} from './model.js';
+import { randomUUID } from 'node:crypto';
+import type {
+  Account,
+  Contact,
+  Draft,
+  ListId,
+  ListPage,
+  Message,
+  Modifier,
+  QueuedModifier,
+  ReplayResult,
+  SplitInbox,
+  Thread,
+  ThreadMeta,
+} from './types.js';
+import { Fault } from './types.js';
+import {
+  aggregate,
+  apply,
+  column,
+  draftMessage,
+  fields,
+  membership,
+  searchTerms,
+} from './model.js';
 
-type Collection='accounts'|'labels'|'base_drafts'|'drafts'|'snippets'|'splits'|'sync'|'thread_meta'|'kv';
-const collections:Collection[]=['accounts','labels','base_drafts','drafts','snippets','splits','sync','thread_meta','kv'];
-export type Job=QueuedModifier & {targets:string[];next:number;original?:Modifier};
-const unpack=<T>(row:unknown):T|undefined=>row?JSON.parse((row as {json:string}).json):undefined;
-export function score(sent:number,received:number,last:number,now=Date.now()){
-  return (4*Math.log1p(sent)+Math.log1p(received))/(1+Math.max(0,now-last)/(30*86400000));
+type Collection =
+  | 'accounts'
+  | 'labels'
+  | 'base_drafts'
+  | 'drafts'
+  | 'snippets'
+  | 'splits'
+  | 'sync'
+  | 'thread_meta'
+  | 'kv';
+const collections: Collection[] = [
+  'accounts',
+  'labels',
+  'base_drafts',
+  'drafts',
+  'snippets',
+  'splits',
+  'sync',
+  'thread_meta',
+  'kv',
+];
+export type Job = QueuedModifier & {
+  targets: string[];
+  next: number;
+  original?: Modifier;
+  knownMessages?: Record<string, string[]>;
+};
+const unpack = <T>(row: unknown): T | undefined =>
+  row ? JSON.parse((row as { json: string }).json) : undefined;
+export function score(
+  sent: number,
+  received: number,
+  last: number,
+  now = Date.now(),
+) {
+  return (
+    (4 * Math.log1p(sent) + Math.log1p(received)) /
+    (1 + Math.max(0, now - last) / (30 * 86400000))
+  );
 }
 export class Store {
-  db:Database.Database;
-  constructor(path:string){
-    this.db=new Database(path);
+  db: Database.Database;
+  constructor(path: string) {
+    this.db = new Database(path);
     this.db.pragma('journal_mode=WAL');
-    this.db.function('frecency',(sent,received,last)=>score(Number(sent),Number(received),Number(last)));
-    this.db.transaction(()=>{
-      for(const t of collections)this.db.exec('CREATE TABLE IF NOT EXISTS '+t+'(account TEXT,id TEXT,json TEXT NOT NULL, PRIMARY KEY(account,id))');
+    this.db.function('frecency', (sent, received, last) =>
+      score(Number(sent), Number(received), Number(last)),
+    );
+    this.db.transaction(() => {
+      for (const t of collections)
+        this.db.exec(
+          'CREATE TABLE IF NOT EXISTS ' +
+            t +
+            '(account TEXT,id TEXT,json TEXT NOT NULL, PRIMARY KEY(account,id))',
+        );
       this.db.exec(`
         CREATE TABLE IF NOT EXISTS migrations(version INTEGER PRIMARY KEY,applied_at INTEGER);
         INSERT OR IGNORE INTO migrations VALUES(1,unixepoch());
@@ -33,246 +94,689 @@ export class Store {
         CREATE TABLE IF NOT EXISTS modifiers(id TEXT PRIMARY KEY,account TEXT,status TEXT,next INTEGER,json TEXT);
         CREATE INDEX IF NOT EXISTS queue ON modifiers(account,status);
         CREATE TABLE IF NOT EXISTS contacts(account TEXT,id TEXT,json TEXT,score REAL,score_data TEXT,likely_non_person INTEGER,PRIMARY KEY(account,id));
-        CREATE INDEX IF NOT EXISTS reminder_time ON thread_meta(account,json_extract(json,'$.reminder.at'));
+        CREATE INDEX IF NOT EXISTS reminder_time ON threads(account,json_extract(json,'$.meta.reminder.at'));
         CREATE INDEX IF NOT EXISTS scheduled_time ON drafts(account,json_extract(json,'$.scheduledSendAt'));
         CREATE INDEX IF NOT EXISTS drafts_by_thread ON drafts(account,coalesce(json_extract(json,'$.threadId'),'draft:'||id));
         CREATE TABLE IF NOT EXISTS interactions(account TEXT,message TEXT,email TEXT,at INTEGER,sent INTEGER,PRIMARY KEY(account,message,email));
         CREATE INDEX IF NOT EXISTS by_email ON interactions(account,email);
       `);
-      this.db.exec("UPDATE modifiers SET status='pending',json=json_set(json,'$.status','pending') WHERE status='inflight'");
+      this.db.exec(
+        "UPDATE modifiers SET status='pending',json=json_set(json,'$.status','pending') WHERE status='inflight'",
+      );
     })();
   }
-  get<T>(t:Collection,a:string,id:string){return unpack<T>(this.db.prepare('SELECT json FROM '+t+' WHERE account=? AND id=?').get(a,id));}
-  all<T>(t:Collection,a:string){return this.db.prepare('SELECT json FROM '+t+' WHERE account=? ORDER BY rowid').all(a).map(r=>unpack<T>(r)!);}
-  put(t:Collection,a:string,id:string,value:unknown){this.db.prepare('INSERT OR REPLACE INTO '+t+' VALUES(?,?,?)').run(a,id,JSON.stringify(value));}
-  del(t:Collection,a:string,id:string){this.db.prepare('DELETE FROM '+t+' WHERE account=? AND id=?').run(a,id);}
-  messages(a:string,id:string){return this.db.prepare('SELECT json FROM messages WHERE account=? AND thread_id=? ORDER BY timestamp,id').all(a,id).map(r=>unpack<Message>(r)!);}
-  message(a:string,id:string){return unpack<Message>(this.db.prepare('SELECT json FROM messages WHERE account=? AND id=?').get(a,id));}
-  full(a:string,id:string){return !!this.db.prepare('SELECT 1 FROM messages WHERE account=? AND thread_id=? GROUP BY thread_id HAVING min(full)=1').get(a,id);}
-  contact(a:string,email:string,details:Partial<Contact>={}){
-    email=email.toLowerCase();
-    const old=unpack<Contact>(this.db.prepare('SELECT json FROM contacts WHERE account=? AND id=?').get(a,email));
-    const counts=this.db.prepare('SELECT count(*)-total(sent) received,total(sent) sent,max(at) last FROM interactions WHERE account=? AND email=?').get(a,email) as {sent:number;received:number;last:number|null};
-    const c:Contact={...old,...details,email,id:email,accountId:a,sentCount:counts.sent,receivedCount:counts.received,lastInteractionAt:counts.last??undefined,
-      score:score(counts.sent,counts.received,counts.last??0),likelyNonPerson:/no[._-]?reply|notifications?|mailer-daemon|postmaster|bounce/i.test(email.split('@')[0]!)};
-    this.db.prepare('INSERT OR REPLACE INTO contacts VALUES(?,?,?,?,?,?)').run(a,email,JSON.stringify(c),c.score,JSON.stringify(counts),Number(c.likelyNonPerson));
+  get<T>(t: Collection, a: string, id: string) {
+    return unpack<T>(
+      this.db
+        .prepare('SELECT json FROM ' + t + ' WHERE account=? AND id=?')
+        .get(a, id),
+    );
   }
-  contacts(a:string,q:string){
-    return this.db.prepare(`SELECT json FROM contacts WHERE account=? AND (instr(id,lower(?)) OR instr(lower(json_extract(json,'$.name')),lower(?)))
-      ORDER BY likely_non_person,frecency(json_extract(score_data,'$.sent'),json_extract(score_data,'$.received'),json_extract(score_data,'$.last')) DESC,id LIMIT 50`).all(a,q,q).map(r=>{const c=unpack<Contact>(r)!;return {...c,score:score(c.sentCount,c.receivedCount,c.lastInteractionAt??0)};});
+  all<T>(t: Collection, a: string) {
+    return this.db
+      .prepare('SELECT json FROM ' + t + ' WHERE account=? ORDER BY rowid')
+      .all(a)
+      .map((r) => unpack<T>(r)!);
   }
-  update(a:string,id:string,incoming:Message[],full=false){
-    this.db.transaction(()=>{
-      const old=new Map(this.messages(a,id).map(m=>[m.id,m]));
-      const missing=new Set(old.keys());
-      for(const msg of incoming){
+  put(t: Collection, a: string, id: string, value: unknown) {
+    this.db
+      .prepare('INSERT OR REPLACE INTO ' + t + ' VALUES(?,?,?)')
+      .run(a, id, JSON.stringify(value));
+  }
+  del(t: Collection, a: string, id: string) {
+    this.db
+      .prepare('DELETE FROM ' + t + ' WHERE account=? AND id=?')
+      .run(a, id);
+  }
+  messages(a: string, id: string) {
+    return this.db
+      .prepare(
+        'SELECT json FROM messages WHERE account=? AND thread_id=? ORDER BY timestamp,id',
+      )
+      .all(a, id)
+      .map((r) => unpack<Message>(r)!);
+  }
+  message(a: string, id: string) {
+    return unpack<Message>(
+      this.db
+        .prepare('SELECT json FROM messages WHERE account=? AND id=?')
+        .get(a, id),
+    );
+  }
+  full(a: string, id: string) {
+    return !!this.db
+      .prepare(
+        'SELECT 1 FROM messages WHERE account=? AND thread_id=? GROUP BY thread_id HAVING min(full)=1',
+      )
+      .get(a, id);
+  }
+  contact(a: string, email: string, details: Partial<Contact> = {}) {
+    email = email.toLowerCase();
+    const old = unpack<Contact>(
+      this.db
+        .prepare('SELECT json FROM contacts WHERE account=? AND id=?')
+        .get(a, email),
+    );
+    const counts = this.db
+      .prepare(
+        'SELECT count(*)-total(sent) received,total(sent) sent,max(at) last FROM interactions WHERE account=? AND email=?',
+      )
+      .get(a, email) as { sent: number; received: number; last: number | null };
+    const c: Contact = {
+      ...old,
+      ...details,
+      email,
+      id: email,
+      accountId: a,
+      sentCount: counts.sent,
+      receivedCount: counts.received,
+      lastInteractionAt: counts.last ?? undefined,
+      score: score(counts.sent, counts.received, counts.last ?? 0),
+      likelyNonPerson:
+        /no[._-]?reply|notifications?|mailer-daemon|postmaster|bounce/i.test(
+          email.split('@')[0]!,
+        ),
+    };
+    this.db
+      .prepare('INSERT OR REPLACE INTO contacts VALUES(?,?,?,?,?,?)')
+      .run(
+        a,
+        email,
+        JSON.stringify(c),
+        c.score,
+        JSON.stringify(counts),
+        Number(c.likelyNonPerson),
+      );
+    return c;
+  }
+  contacts(a: string, q: string) {
+    return this.db
+      .prepare(
+        `SELECT json FROM contacts WHERE account=? AND (instr(id,lower(?)) OR instr(lower(json_extract(json,'$.name')),lower(?)))
+      ORDER BY likely_non_person,frecency(json_extract(score_data,'$.sent'),json_extract(score_data,'$.received'),json_extract(score_data,'$.last')) DESC,id LIMIT 50`,
+      )
+      .all(a, q, q)
+      .map((r) => {
+        const c = unpack<Contact>(r)!;
+        return {
+          ...c,
+          score: score(c.sentCount, c.receivedCount, c.lastInteractionAt ?? 0),
+        };
+      });
+  }
+  private isReply(a: string, msg: Message, baseline: number | string[]) {
+    if (msg.isSent || msg.isDraft) return false;
+    if (
+      Array.isArray(baseline)
+        ? baseline.includes(msg.id)
+        : msg.internalDate <= baseline
+    )
+      return false;
+    const account = this.get<Account>('accounts', '', a);
+    const from = msg.from.email.toLowerCase();
+    return (
+      !account ||
+      ![account.email, ...account.aliases.map((alias) => alias.email)].some(
+        (email) => email.toLowerCase() === from,
+      )
+    );
+  }
+  update(a: string, id: string, incoming: Message[], full = false) {
+    this.db.transaction(() => {
+      const old = new Map(this.messages(a, id).map((m) => [m.id, m]));
+      const missing = new Set(old.keys());
+      for (const msg of incoming) {
         missing.delete(msg.id);
-        const prev=old.get(msg.id);
-        const cached=!full&&prev&&this.db.prepare('SELECT 1 FROM messages WHERE account=? AND id=? AND full=1').get(a,msg.id);
-        const m=cached?{...prev,...msg,bodyText:prev!.bodyText,bodyHtml:prev!.bodyHtml,attachments:prev!.attachments,hasAttachments:prev!.hasAttachments}:msg;
-        this.db.prepare('INSERT OR REPLACE INTO messages VALUES(?,?,?,?,?,?)').run(a,m.id,id,m.internalDate,JSON.stringify(m),Number(Boolean(full||cached)));
-        if(prev)continue;
-        if(!m.isSent&&!m.isDraft){
-          const meta=this.get<ThreadMeta>('thread_meta',a,id);
-          const armed=this.get<number>('kv',a,'armed:'+id);
-          if(meta?.reminder?.onlyIfNoReply&&armed!==undefined&&m.internalDate>armed){
-            meta.reminder=null;this.put('thread_meta',a,id,meta);
+        const prev = old.get(msg.id);
+        const cached =
+          !full &&
+          prev &&
+          this.db
+            .prepare(
+              'SELECT 1 FROM messages WHERE account=? AND id=? AND full=1',
+            )
+            .get(a, msg.id);
+        const m = cached
+          ? {
+              ...prev,
+              ...msg,
+              bodyText: prev!.bodyText,
+              bodyHtml: prev!.bodyHtml,
+              attachments: prev!.attachments,
+              hasAttachments: prev!.hasAttachments,
+            }
+          : msg;
+        this.db
+          .prepare('INSERT OR REPLACE INTO messages VALUES(?,?,?,?,?,?)')
+          .run(
+            a,
+            m.id,
+            id,
+            m.internalDate,
+            JSON.stringify(m),
+            Number(Boolean(full || cached)),
+          );
+        if (prev) continue;
+        if (!m.isSent && !m.isDraft) {
+          const meta = this.get<ThreadMeta>('thread_meta', a, id);
+          const armed = this.get<number | string[]>('kv', a, 'armed:' + id);
+          if (
+            meta?.reminder?.onlyIfNoReply &&
+            armed !== undefined &&
+            this.isReply(a, m, armed)
+          ) {
+            meta.reminder = null;
+            this.put('thread_meta', a, id, meta);
           }
         }
-        if(!m.isDraft)for(const addr of m.isSent?[...m.to,...m.cc,...m.bcc]:[m.from]){
-          if(!addr.email)continue;
-          this.db.prepare('INSERT OR IGNORE INTO interactions VALUES(?,?,?,?,?)').run(a,m.id,addr.email.toLowerCase(),m.internalDate,+m.isSent);
-          this.contact(a,addr.email,addr.name?{name:addr.name}:{});
+        if (!m.isDraft)
+          for (const addr of m.isSent
+            ? [...m.to, ...m.cc, ...m.bcc]
+            : [m.from]) {
+            if (!addr.email) continue;
+            this.db
+              .prepare('INSERT OR IGNORE INTO interactions VALUES(?,?,?,?,?)')
+              .run(
+                a,
+                m.id,
+                addr.email.toLowerCase(),
+                m.internalDate,
+                +m.isSent,
+              );
+            this.contact(a, addr.email, addr.name ? { name: addr.name } : {});
+          }
+      }
+      for (const key of missing) {
+        this.db
+          .prepare('DELETE FROM messages WHERE account=? AND id=?')
+          .run(a, key);
+        const draft = this.db
+          .prepare(
+            'SELECT draft FROM draft_links WHERE account=? AND message=?',
+          )
+          .pluck()
+          .get(a, key) as string | undefined;
+        if (draft) {
+          this.unlinkDraft(a, draft);
+          this.del('base_drafts', a, draft);
+          this.projectDraft(a, draft);
         }
       }
-      for(const key of missing){
-        this.db.prepare('DELETE FROM messages WHERE account=? AND id=?').run(a,key);
-        const draft=this.db.prepare('SELECT draft FROM draft_links WHERE account=? AND message=?').pluck().get(a,key) as string|undefined;
-        if(draft){
-          this.unlinkDraft(a,draft);this.del('base_drafts',a,draft);this.projectDraft(a,draft);
-        }
-      }
-      this.project(a,id);
+      this.project(a, id);
     })();
   }
-  jobs(a:string):Job[]{return this.db.prepare("SELECT json FROM modifiers WHERE account=? AND status IN ('pending','inflight') ORDER BY rowid").all(a).map(r=>unpack<Job>(r)!);}
-  job(id:string){return unpack<Job>(this.db.prepare('SELECT json FROM modifiers WHERE id=?').get(id));}
-  write(job:Job){this.db.prepare(`INSERT INTO modifiers VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET status=excluded.status,next=excluded.next,json=excluded.json`).run(job.id,job.modifier.accountId,job.status,job.next,JSON.stringify(job));}
-  project(a:string,id:string,body=false):Thread|undefined {
-    const row=this.db.prepare('SELECT rowid FROM threads WHERE account=? AND id=?').get(a,id) as {rowid:number}|undefined;
-    if(row)this.db.prepare('DELETE FROM thread_search WHERE rowid=?').run(row.rowid);
-    this.db.prepare('DELETE FROM list_ids WHERE account=? AND thread_id=?').run(a,id);
-    const linked=new Set(this.db.prepare('SELECT message FROM draft_links WHERE account=? AND thread=?').pluck().all(a,id));
-    let ms=this.messages(a,id).filter(m=>!linked.has(m.id));
-    const meta=this.get<ThreadMeta>('thread_meta',a,id)??{};
-    for(const j of this.jobs(a))if(j.targets.includes(id))ms=apply(ms,meta,j.modifier);
-    const drafts=this.db.prepare("SELECT json FROM drafts WHERE account=? AND coalesce(json_extract(json,'$.threadId'),'draft:'||id)=?").all(a,id);
-    for(const row of drafts){
-      const d=unpack<Draft>(row)!;
-      if(d.scheduledSendAt)meta.scheduledSendAt=d.scheduledSendAt;
+  jobs(a: string): Job[] {
+    return this.db
+      .prepare(
+        "SELECT json FROM modifiers WHERE account=? AND status IN ('pending','inflight') ORDER BY rowid",
+      )
+      .all(a)
+      .map((r) => unpack<Job>(r)!);
+  }
+  job(id: string) {
+    return unpack<Job>(
+      this.db.prepare('SELECT json FROM modifiers WHERE id=?').get(id),
+    );
+  }
+  write(job: Job) {
+    this.db
+      .prepare(
+        `INSERT INTO modifiers VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET status=excluded.status,next=excluded.next,json=excluded.json`,
+      )
+      .run(
+        job.id,
+        job.modifier.accountId,
+        job.status,
+        job.next,
+        JSON.stringify(job),
+      );
+  }
+  project(a: string, id: string, body = false): Thread | undefined {
+    const row = this.db
+      .prepare('SELECT rowid FROM threads WHERE account=? AND id=?')
+      .get(a, id) as { rowid: number } | undefined;
+    if (row)
+      this.db.prepare('DELETE FROM thread_search WHERE rowid=?').run(row.rowid);
+    this.db
+      .prepare('DELETE FROM list_ids WHERE account=? AND thread_id=?')
+      .run(a, id);
+    const linked = new Set(
+      this.db
+        .prepare('SELECT message FROM draft_links WHERE account=? AND thread=?')
+        .pluck()
+        .all(a, id),
+    );
+    let ms = this.messages(a, id).filter((m) => !linked.has(m.id));
+    const meta = this.get<ThreadMeta>('thread_meta', a, id) ?? {};
+    for (const j of this.jobs(a))
+      if (j.targets.includes(id)) {
+        ms = apply(ms, meta, j.modifier);
+        if (
+          j.modifier.type === 'remind' &&
+          meta.reminder?.onlyIfNoReply &&
+          ms.some((m) =>
+            this.isReply(a, m, j.knownMessages?.[id] ?? j.createdAt),
+          )
+        )
+          meta.reminder = null;
+      }
+    const drafts = this.db
+      .prepare(
+        "SELECT json FROM drafts WHERE account=? AND coalesce(json_extract(json,'$.threadId'),'draft:'||id)=?",
+      )
+      .all(a, id);
+    for (const row of drafts) {
+      const d = unpack<Draft>(row)!;
+      if (d.scheduledSendAt) meta.scheduledSendAt = d.scheduledSendAt;
       ms.push(draftMessage(d));
     }
-    if(!ms.length){this.db.prepare('DELETE FROM threads WHERE account=? AND id=?').run(a,id);return;}
-    ms.sort((l,r)=>l.internalDate-r.internalDate||l.id.localeCompare(r.id));
-    const t=aggregate(ms,meta);
-    const lists=membership(t,ms,this.all<SplitInbox>('splits',a));
-    t.meta.splitId=lists.find(l=>l.startsWith('split:'))?.slice(6)??null;
-    this.db.prepare('INSERT INTO threads VALUES(?,?,?,?,?,?) ON CONFLICT(account,id) DO UPDATE SET json=excluded.json,sort=excluded.sort,unread=excluded.unread,has_attachments=excluded.has_attachments').run(a,id,JSON.stringify(t),t.lastMessageAt,+!!t.unreadCount,+t.hasAttachments);
-    const search=fields(t,ms);
-    const names=this.all<import('./types.js').Label>('labels',a).filter(l=>t.labelIds.includes(l.id)).map(l=>l.name);
-    search.labels=[search.labels,...lists,...names].join(' ');
-    const rid=this.db.prepare('SELECT rowid FROM threads WHERE account=? AND id=?').pluck().get(a,id) as number;
-    this.db.prepare('INSERT INTO thread_search(rowid,subject,content,"from","to",cc,bcc,attachments,labels,list,rfc822msgid) VALUES(?,?,?,?,?,?,?,?,?,?,?)').run(rid,...Object.values(search));
-    for(const list of lists){
-      this.db.prepare('INSERT OR IGNORE INTO lists VALUES(?,?)').run(a,list);
-      this.db.prepare('INSERT INTO list_ids VALUES(?,?,?,?)').run(a,list,id,t.lastMessageAt);
+    if (!ms.length) {
+      this.db
+        .prepare('DELETE FROM threads WHERE account=? AND id=?')
+        .run(a, id);
+      return;
     }
-    return body?{...t,messages:ms}:t;
+    ms.sort(
+      (l, r) => l.internalDate - r.internalDate || l.id.localeCompare(r.id),
+    );
+    const t = aggregate(ms, meta);
+    const lists = membership(t, ms, this.all<SplitInbox>('splits', a));
+    t.meta.splitId =
+      lists.find((l) => l.startsWith('split:'))?.slice(6) ?? null;
+    this.db
+      .prepare(
+        'INSERT INTO threads VALUES(?,?,?,?,?,?) ON CONFLICT(account,id) DO UPDATE SET json=excluded.json,sort=excluded.sort,unread=excluded.unread,has_attachments=excluded.has_attachments',
+      )
+      .run(
+        a,
+        id,
+        JSON.stringify(t),
+        t.lastMessageAt,
+        +!!t.unreadCount,
+        +t.hasAttachments,
+      );
+    const search = fields(t, ms);
+    const names = this.all<import('./types.js').Label>('labels', a)
+      .filter((l) => t.labelIds.includes(l.id))
+      .map((l) => l.name);
+    search.labels = [search.labels, ...lists, ...names].join(' ');
+    const rid = this.db
+      .prepare('SELECT rowid FROM threads WHERE account=? AND id=?')
+      .pluck()
+      .get(a, id) as number;
+    this.db
+      .prepare(
+        'INSERT INTO thread_search(rowid,subject,content,"from","to",cc,bcc,attachments,labels,list,rfc822msgid) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
+      )
+      .run(rid, ...Object.values(search));
+    for (const list of lists) {
+      this.db.prepare('INSERT OR IGNORE INTO lists VALUES(?,?)').run(a, list);
+      this.db
+        .prepare('INSERT INTO list_ids VALUES(?,?,?,?)')
+        .run(a, list, id, t.lastMessageAt);
+    }
+    return body ? { ...t, messages: ms } : t;
   }
-  private unlinkDraft(a:string,id:string){
-    this.db.prepare('DELETE FROM messages WHERE account=? AND id=(SELECT message FROM draft_links WHERE account=? AND draft=?)').run(a,a,id);
-    this.db.prepare('DELETE FROM draft_links WHERE account=? AND draft=?').run(a,id);
+  private unlinkDraft(a: string, id: string) {
+    this.db
+      .prepare(
+        'DELETE FROM messages WHERE account=? AND id=(SELECT message FROM draft_links WHERE account=? AND draft=?)',
+      )
+      .run(a, a, id);
+    this.db
+      .prepare('DELETE FROM draft_links WHERE account=? AND draft=?')
+      .run(a, id);
   }
-  hasDraftLink(a:string,id:string){return !!this.db.prepare('SELECT 1 FROM draft_links WHERE account=? AND message=?').get(a,id);}
-  importDraft(m:Message,providerDraftId:string){
-    const id='gmail:'+providerDraftId;
-    const d:Draft={id,providerDraftId,threadId:m.threadId,accountId:m.accountId,kind:m.inReplyTo?'reply':'new',from:m.from,to:m.to,cc:m.cc,bcc:m.bcc,subject:m.subject,
-      bodyHtml:m.bodyHtml??(m.bodyText??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('\n','<br>'),attachments:m.attachments,updatedAt:m.internalDate};
-    this.db.transaction(()=>{
-      this.db.prepare('INSERT OR REPLACE INTO draft_links VALUES(?,?,?,?)').run(m.accountId,id,m.id,m.threadId);
-      this.put('base_drafts',m.accountId,id,d);this.projectDraft(m.accountId,id);this.project(m.accountId,m.threadId);
+  hasDraftLink(a: string, id: string) {
+    return !!this.db
+      .prepare('SELECT 1 FROM draft_links WHERE account=? AND message=?')
+      .get(a, id);
+  }
+  importDraft(m: Message, providerDraftId: string) {
+    const id = 'gmail:' + providerDraftId;
+    const d: Draft = {
+      id,
+      providerDraftId,
+      threadId: m.threadId,
+      accountId: m.accountId,
+      kind: m.inReplyTo ? 'reply' : 'new',
+      from: m.from,
+      to: m.to,
+      cc: m.cc,
+      bcc: m.bcc,
+      subject: m.subject,
+      bodyHtml:
+        m.bodyHtml ??
+        (m.bodyText ?? '')
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;')
+          .replaceAll('\n', '<br>'),
+      attachments: m.attachments,
+      updatedAt: m.internalDate,
+    };
+    this.db.transaction(() => {
+      this.db
+        .prepare('INSERT OR REPLACE INTO draft_links VALUES(?,?,?,?)')
+        .run(m.accountId, id, m.id, m.threadId);
+      this.put('base_drafts', m.accountId, id, d);
+      this.projectDraft(m.accountId, id);
+      this.project(m.accountId, m.threadId);
     })();
   }
-  projectDraft(a:string,id:string){
-    let d=this.get<Draft>('base_drafts',a,id);
-    for(const {modifier:m} of this.jobs(a)){
-      if(m.type==='saveDraft'&&m.draft.id===id)d={...m.draft,threadId:m.draft.threadId??d?.threadId,providerDraftId:d?.providerDraftId};
-      if('draftId'in m&&m.draftId===id)d=m.type==='sendDraft'&&m.sendAt&&d?{...d,scheduledSendAt:m.sendAt}:undefined;
+  projectDraft(a: string, id: string) {
+    let d = this.get<Draft>('base_drafts', a, id);
+    for (const { modifier: m } of this.jobs(a)) {
+      if (m.type === 'saveDraft' && m.draft.id === id)
+        d = {
+          ...m.draft,
+          threadId: m.draft.threadId ?? d?.threadId,
+          providerDraftId: d?.providerDraftId,
+        };
+      if ('draftId' in m && m.draftId === id)
+        d =
+          m.type === 'sendDraft' && m.sendAt && d
+            ? { ...d, scheduledSendAt: m.sendAt }
+            : undefined;
     }
-    if(d)this.put('drafts',a,id,d);else this.del('drafts',a,id);
+    if (d) this.put('drafts', a, id, d);
+    else this.del('drafts', a, id);
   }
-  refresh(job:Job){
-    const m=job.modifier;
-    const did=m.type==='saveDraft'?m.draft.id:'draftId'in m?m.draftId:undefined;
-    if(did){
-      const before=this.get<Draft>('drafts',m.accountId,did);
-      this.projectDraft(m.accountId,did);
-      const after=this.get<Draft>('drafts',m.accountId,did);
-      for(const d of [before,after])if(d?.threadId&&!job.targets.includes(d.threadId))job.targets.push(d.threadId);
+  refresh(job: Job) {
+    const m = job.modifier;
+    const did =
+      m.type === 'saveDraft'
+        ? m.draft.id
+        : 'draftId' in m
+          ? m.draftId
+          : undefined;
+    if (did) {
+      const before = this.get<Draft>('drafts', m.accountId, did);
+      this.projectDraft(m.accountId, did);
+      const after = this.get<Draft>('drafts', m.accountId, did);
+      for (const d of [before, after])
+        if (d?.threadId && !job.targets.includes(d.threadId))
+          job.targets.push(d.threadId);
     }
-    for(const id of job.targets)this.project(m.accountId,id);
+    for (const id of job.targets) this.project(m.accountId, id);
   }
-  labels(a:string){
-    const labels=this.all<import('./types.js').Label>('labels',a);
-    for(const j of this.jobs(a)){const m=j.modifier;if(m.type==='createLabel'&&!labels.some(l=>l.name===m.name))labels.push({id:'pending:'+j.id,accountId:a,name:m.name,color:m.color,type:'user'});}
+  labels(a: string) {
+    const labels = this.all<import('./types.js').Label>('labels', a);
+    for (const j of this.jobs(a)) {
+      const m = j.modifier;
+      if (m.type === 'createLabel' && !labels.some((l) => l.name === m.name))
+        labels.push({
+          id: 'pending:' + j.id,
+          accountId: a,
+          name: m.name,
+          color: m.color,
+          type: 'user',
+        });
+    }
     return labels;
   }
-  enqueue(m:Modifier){
-    return this.db.transaction(()=>{
-      const a=m.accountId;
-      const did=m.type==='saveDraft'?m.draft.id:'draftId'in m?m.draftId:undefined;
-      const old=did?this.get<Draft>('drafts',a,did):undefined;
-      if('draftId'in m&&!old)throw new Fault(404,'Draft not found');
-      const targets='threadIds'in m?m.threadIds:'messageIds'in m?m.messageIds.map(id=>{
-        const msg=this.message(a,id);if(!msg)throw new Fault(404,'Message not found');return msg.threadId;
-      }):did?[...(old?[old.threadId||'draft:'+did]:[]),m.type==='saveDraft'?m.draft.threadId||'draft:'+did:old!.threadId||'draft:'+did]:[];
-      if('threadIds'in m&&targets.some(id=>!this.messages(a,id).length))throw new Fault(404,'Thread not found');
-      const job:Job={id:randomUUID(),modifier:m,createdAt:Date.now(),attempts:0,status:'pending',next:0,targets:[...new Set(targets)]};
-      const tail=this.jobs(a).at(-1);
-      const sameDraft=m.type==='saveDraft'&&tail?.modifier.type==='saveDraft'&&tail.modifier.draft.id===m.draft.id;
-      const sameFlags=tail?.modifier.type===m.type&&['markRead','star','remind','snooze'].includes(m.type)&&JSON.stringify(tail.targets)===JSON.stringify(job.targets);
-      if(tail?.status==='pending'&&!tail.attempts&&(sameDraft||sameFlags)){
-        job.targets=[...new Set([...job.targets,...tail.targets])];
-        tail.status='done';this.write(tail);
+  enqueue(m: Modifier) {
+    return this.db.transaction(() => {
+      const a = m.accountId;
+      const did =
+        m.type === 'saveDraft'
+          ? m.draft.id
+          : 'draftId' in m
+            ? m.draftId
+            : undefined;
+      const old = did ? this.get<Draft>('drafts', a, did) : undefined;
+      if ('draftId' in m && !old) throw new Fault(404, 'Draft not found');
+      const targets =
+        'threadIds' in m
+          ? m.threadIds
+          : 'messageIds' in m
+            ? m.messageIds.map((id) => {
+                const msg = this.message(a, id);
+                if (!msg) throw new Fault(404, 'Message not found');
+                return msg.threadId;
+              })
+            : did
+              ? [
+                  ...(old ? [old.threadId || 'draft:' + did] : []),
+                  m.type === 'saveDraft'
+                    ? m.draft.threadId || 'draft:' + did
+                    : old!.threadId || 'draft:' + did,
+                ]
+              : [];
+      if (
+        'threadIds' in m &&
+        targets.some((id) => !this.messages(a, id).length)
+      )
+        throw new Fault(404, 'Thread not found');
+      const job: Job = {
+        id: randomUUID(),
+        modifier: m,
+        createdAt: Date.now(),
+        attempts: 0,
+        status: 'pending',
+        next: 0,
+        targets: [...new Set(targets)],
+      };
+      if (m.type === 'remind' && m.onlyIfNoReply)
+        job.knownMessages = Object.fromEntries(
+          job.targets.map((id) => [
+            id,
+            this.messages(a, id).map((msg) => msg.id),
+          ]),
+        );
+      if (m.type === 'snooze')
+        for (const id of job.targets) this.del('kv', a, 'wakeAttempt:' + id);
+      const tail = this.jobs(a).at(-1);
+      const sameDraft =
+        m.type === 'saveDraft' &&
+        tail?.modifier.type === 'saveDraft' &&
+        tail.modifier.draft.id === m.draft.id;
+      const sameFlags =
+        tail?.modifier.type === m.type &&
+        ['markRead', 'star', 'remind', 'snooze'].includes(m.type) &&
+        JSON.stringify(tail.targets) === JSON.stringify(job.targets);
+      if (
+        tail?.status === 'pending' &&
+        !tail.attempts &&
+        (sameDraft || sameFlags)
+      ) {
+        job.targets = [...new Set([...job.targets, ...tail.targets])];
+        tail.status = 'done';
+        this.write(tail);
       }
-      if(m.type==='saveDraft')this.del('kv',a,'sendFailed:'+m.draft.id);
-      this.write(job);this.refresh(job);return job;
+      if (m.type === 'remind')
+        for (const id of job.targets) this.del('kv', a, 'notified:' + id);
+      if (m.type === 'saveDraft') this.del('kv', a, 'sendFailed:' + m.draft.id);
+      this.write(job);
+      this.refresh(job);
+      return job;
     })();
   }
-  finish(j:Job,error?:string,result:ReplayResult={}){
-    this.db.transaction(()=>{
-      const m=j.modifier,a=m.accountId;
-      j.status=error?'failed':'done';j.lastError=error;this.write(j);
-      if(!error){
-        if(m.type==='saveDraft'){
-          const previous=this.get<Draft>('base_drafts',a,m.draft.id);
-          this.put('base_drafts',a,m.draft.id,{...m.draft,threadId:result.message?.threadId??m.draft.threadId??previous?.threadId,providerDraftId:result.providerDraftId??previous?.providerDraftId});
-          if(result.message){
-            this.unlinkDraft(a,m.draft.id);
-            this.db.prepare('INSERT OR REPLACE INTO draft_links VALUES(?,?,?,?)').run(a,m.draft.id,result.message.id,result.message.threadId);
+  finish(j: Job, error?: string, result: ReplayResult = {}) {
+    this.db.transaction(() => {
+      const m = j.modifier,
+        a = m.accountId;
+      j.status = error ? 'failed' : 'done';
+      j.lastError = error;
+      this.write(j);
+      if (!error) {
+        if (m.type === 'saveDraft') {
+          const previous = this.get<Draft>('base_drafts', a, m.draft.id);
+          this.put('base_drafts', a, m.draft.id, {
+            ...m.draft,
+            threadId:
+              result.message?.threadId ??
+              m.draft.threadId ??
+              previous?.threadId,
+            providerDraftId:
+              result.providerDraftId ?? previous?.providerDraftId,
+          });
+          if (result.message) {
+            this.unlinkDraft(a, m.draft.id);
+            this.db
+              .prepare('INSERT OR REPLACE INTO draft_links VALUES(?,?,?,?)')
+              .run(a, m.draft.id, result.message.id, result.message.threadId);
           }
         }
-        if('draftId'in m){
-          const d=this.get<Draft>('base_drafts',a,m.draftId);
-          if(m.type==='sendDraft'&&m.sendAt&&d)this.put('base_drafts',a,d.id,{...d,scheduledSendAt:m.sendAt});
-          else {this.del('base_drafts',a,m.draftId);this.unlinkDraft(a,m.draftId);}
+        if ('draftId' in m) {
+          const d = this.get<Draft>('base_drafts', a, m.draftId);
+          if (m.type === 'sendDraft' && m.sendAt && d)
+            this.put('base_drafts', a, d.id, {
+              ...d,
+              scheduledSendAt: m.sendAt,
+            });
+          else {
+            this.del('base_drafts', a, m.draftId);
+            this.unlinkDraft(a, m.draftId);
+          }
         }
-        if(result.label){
-          const label=result.label;this.put('labels',a,label.id,label);
-          for(const queued of this.jobs(a)){
-            const action=queued.modifier;
-            if(action.type==='modifyLabels'||action.type==='modifyMessageLabels'){
-              const resolve=(id:string)=>id==='pending:'+j.id?label.id:id;
-              action.add=action.add.map(resolve);action.remove=action.remove.map(resolve);
-              this.write(queued);this.refresh(queued);
+        if (result.label) {
+          const label = result.label;
+          this.put('labels', a, label.id, label);
+          for (const queued of this.jobs(a)) {
+            const action = queued.modifier;
+            if (
+              action.type === 'modifyLabels' ||
+              action.type === 'modifyMessageLabels'
+            ) {
+              const resolve = (id: string) =>
+                id === 'pending:' + j.id ? label.id : id;
+              action.add = action.add.map(resolve);
+              action.remove = action.remove.map(resolve);
+              this.write(queued);
+              this.refresh(queued);
             }
           }
         }
-        for(const id of j.targets){
-          const meta=this.get<ThreadMeta>('thread_meta',a,id)??{};
-          const changed=apply(this.messages(a,id),meta,m);
-          if(m.type==='remind'){
-            this.put('kv',a,'armed:'+id,j.createdAt);
-            this.del('kv',a,'notified:'+id);
-            if(meta.reminder?.onlyIfNoReply&&changed.some(msg=>!msg.isSent&&!msg.isDraft&&msg.internalDate>j.createdAt))meta.reminder=null;
+        for (const id of j.targets) {
+          const meta = this.get<ThreadMeta>('thread_meta', a, id) ?? {};
+          const changed = apply(this.messages(a, id), meta, m);
+          if (m.type === 'remind') {
+            const baseline = j.knownMessages?.[id] ?? j.createdAt;
+            this.put('kv', a, 'armed:' + id, baseline);
+
+            if (
+              meta.reminder?.onlyIfNoReply &&
+              changed.some((msg) => this.isReply(a, msg, baseline))
+            )
+              meta.reminder = null;
           }
-          this.put('thread_meta',a,id,meta);
-          this.update(a,id,changed);
+          this.put('thread_meta', a, id, meta);
+          this.update(a, id, changed);
         }
       }
       this.refresh(j);
     })();
   }
-  page(a:string,list:ListId,cursor?:string,limit=50,remote:string[]=[]):ListPage & {unreadCount:number}{
-    let join='',predicate='t.account=?';
-    const args:(string|number)[]=[a];
-    if(list.startsWith('search:')){
-      const terms=searchTerms(list.slice(7));
-      if(!terms.some(t=>['in','label'].includes(t.field)&&['trash','spam','all','anywhere'].includes(t.value))){
-        predicate+=" AND NOT(json_extract(t.json,'$.isInTrash') OR json_extract(t.json,'$.isInSpam'))";
+  page(
+    a: string,
+    list: ListId,
+    cursor?: string,
+    limit = 50,
+    remote: string[] = [],
+  ): ListPage & { unreadCount: number } {
+    let join = '',
+      predicate = 't.account=?';
+    const args: (string | number)[] = [a];
+    if (list.startsWith('search:')) {
+      const terms = searchTerms(list.slice(7));
+      if (
+        !terms.some(
+          (t) =>
+            ['in', 'label'].includes(t.field) &&
+            ['trash', 'spam', 'all', 'anywhere'].includes(t.value),
+        )
+      ) {
+        predicate +=
+          " AND NOT(json_extract(t.json,'$.isInTrash') OR json_extract(t.json,'$.isInSpam'))";
       }
-      for(const {field,value,negative} of terms){
-        if(field==='in'&&['all','anywhere'].includes(value))continue;
-        let clause:string;
-        if(field==='has'&&value==='attachment')clause='t.has_attachments=1';
-        else if(field==='is'&&value==='read')clause='t.unread=0';
-        else if(field==='before'||field==='after'){
-          clause=field==='after'?'t.sort>=?':'t.sort<?';
-          const date=Date.parse(value.replaceAll('/','-'));if(!Number.isFinite(date))throw new Fault(400,'Invalid search date');
+      for (const { field, value, negative } of terms) {
+        if (field === 'in' && ['all', 'anywhere'].includes(value)) continue;
+        let clause: string;
+        if (field === 'has' && value === 'attachment')
+          clause = 't.has_attachments=1';
+        else if (field === 'is' && value === 'read') clause = 't.unread=0';
+        else if (field === 'before' || field === 'after') {
+          clause = field === 'after' ? 't.sort>=?' : 't.sort<?';
+          const date = Date.parse(value.replaceAll('/', '-'));
+          if (!Number.isFinite(date))
+            throw new Fault(400, 'Invalid search date');
           args.push(date);
-        }else{
-          const col=field==='category'?'labels':column(field);
-          const text=field==='category'?'category_'+value:value;
-          const expression=(field?'"'+col+'":':'')+'"'+text.replaceAll('"','""')+'"';
-          clause='t.rowid IN (SELECT rowid FROM thread_search WHERE thread_search MATCH ?)';args.push(expression);
+        } else {
+          const col = field === 'category' ? 'labels' : column(field);
+          const text = field === 'category' ? 'category_' + value : value;
+          const expression =
+            (field ? '"' + col + '":' : '') +
+            '"' +
+            text.replaceAll('"', '""') +
+            '"';
+          clause =
+            't.rowid IN (SELECT rowid FROM thread_search WHERE thread_search MATCH ?)';
+          args.push(expression);
         }
-        predicate+=' AND '+(negative?'NOT ':'')+'('+clause+')';
+        predicate += ' AND ' + (negative ? 'NOT ' : '') + '(' + clause + ')';
       }
-      if(remote.length){predicate='('+predicate+') OR (t.account=? AND t.id IN (SELECT value FROM json_each(?)))';args.push(a,JSON.stringify(remote));predicate='('+predicate+')';}
-    }else{join='JOIN list_ids l ON l.account=t.account AND l.thread_id=t.id';predicate+=' AND l.list=?';args.push(list);}
-    const base=' FROM threads t '+join+' WHERE '+predicate;
-    const totals=this.db.prepare('SELECT count(*) totalEstimate,coalesce(sum(t.unread),0) unreadCount'+base).get(...args) as {totalEstimate:number;unreadCount:number};
-    let after='';
-    if(cursor){
-      try{
-        const [account,l,sort,id]=JSON.parse(Buffer.from(cursor,'base64url').toString());
-        if(account!==a||l!==list||!Number.isFinite(sort)||typeof id!=='string')throw Error();
-        after=' AND (t.sort,t.id)<(?,?)';args.push(sort,id);
-      }catch{throw new Fault(400,'Invalid cursor');}
+      if (remote.length) {
+        predicate =
+          '(' +
+          predicate +
+          ') OR (t.account=? AND t.id IN (SELECT value FROM json_each(?)))';
+        args.push(a, JSON.stringify(remote));
+        predicate = '(' + predicate + ')';
+      }
+    } else {
+      join = 'JOIN list_ids l ON l.account=t.account AND l.thread_id=t.id';
+      predicate += ' AND l.list=?';
+      args.push(list);
     }
-    const threads=this.db.prepare('SELECT t.json'+base+after+' ORDER BY t.sort DESC,t.id DESC LIMIT ?').all(...args,limit+1).map(r=>unpack<Thread>(r)!);
-    const more=threads.length>limit;if(more)threads.pop();
-    const last=threads.at(-1);
-    return {accountId:a,listId:list,threads,...totals,nextCursor:more?Buffer.from(JSON.stringify([a,list,last!.lastMessageAt,last!.id])).toString('base64url'):null};
+    const base = ' FROM threads t ' + join + ' WHERE ' + predicate;
+    const totals = this.db
+      .prepare(
+        'SELECT count(*) totalEstimate,coalesce(sum(t.unread),0) unreadCount' +
+          base,
+      )
+      .get(...args) as { totalEstimate: number; unreadCount: number };
+    let after = '';
+    if (cursor) {
+      try {
+        const [account, l, sort, id] = JSON.parse(
+          Buffer.from(cursor, 'base64url').toString(),
+        );
+        if (
+          account !== a ||
+          l !== list ||
+          !Number.isFinite(sort) ||
+          typeof id !== 'string'
+        )
+          throw Error();
+        after = ' AND (t.sort,t.id)<(?,?)';
+        args.push(sort, id);
+      } catch {
+        throw new Fault(400, 'Invalid cursor');
+      }
+    }
+    const threads = this.db
+      .prepare(
+        'SELECT t.json' +
+          base +
+          after +
+          ' ORDER BY t.sort DESC,t.id DESC LIMIT ?',
+      )
+      .all(...args, limit + 1)
+      .map((r) => unpack<Thread>(r)!);
+    const more = threads.length > limit;
+    if (more) threads.pop();
+    const last = threads.at(-1);
+    return {
+      accountId: a,
+      listId: list,
+      threads,
+      ...totals,
+      nextCursor: more
+        ? Buffer.from(
+            JSON.stringify([a, list, last!.lastMessageAt, last!.id]),
+          ).toString('base64url')
+        : null,
+    };
   }
 }
