@@ -9,6 +9,9 @@ import {SplitTabs,useFolders} from '../split-inbox/SplitTabs'
 import {useMountedController, type ListCallbacks, type UndoTicket} from './controller'
 import {ThreadListItem,ThreadActions} from './ThreadListItem'
 import {bindListKeys} from './preview/keys'
+import {useColumns} from './columns'
+import {ContextMenu} from './ContextMenu'
+import {useRowHover} from './pointer'
 import {GetMeToZero} from './GetMeToZero'
 import {CheckBox, Icon} from './icons'
 import {emptyMessage, inboxFamily,listEntries,listTitle} from './model'
@@ -22,6 +25,8 @@ export interface ListViewProps extends ListCallbacks {
   unreadMode?:boolean
   hideEmptySplits?:boolean
   backdropUrl?:string
+  onPreviewThread?(id:string):void
+  onReply?(id:string,mode:'reply'|'replyAll'|'forward'):void
   onAchievements?():void
 }
 export function ListView(props:ListViewProps) {
@@ -31,8 +36,19 @@ export function ListView(props:ListViewProps) {
 type Menu = {kind:'snooze'|'label'|'command';ids:string[]}|{kind:'settings'|'folders'|'achievements'|'zero'}
 export function ListDialog({title,close,children}:{title:string;close:()=>void;children:ReactNode}) {
   const ref = useRef<HTMLDialogElement>(null)
-  useEffect(()=>{const el = ref.current; el?.showModal();return ()=>el?.close()},[])
-  return <dialog ref={ref} className="ThreadList-dialog" aria-label={title} onCancel={close} onClick={e=>{if(e.target===e.currentTarget)close()}}>
+  useEffect(()=>{
+    const el = ref.current
+    el?.showModal()
+    el?.querySelector<HTMLElement>('input:not([type=checkbox]),:scope > button')?.focus()
+    return ()=>el?.close()
+  },[title])
+  return <dialog ref={ref} className="ThreadList-dialog" aria-label={title} onCancel={close} onKeyDown={e=>{
+    if(e.key!=='ArrowDown' && e.key!=='ArrowUp')return
+    const buttons=Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>(':scope > button:not(:disabled)'))
+    if(!buttons.length)return
+    e.preventDefault()
+    buttons[(buttons.indexOf(document.activeElement as HTMLButtonElement)+(e.key==='ArrowUp'?-1:1)+buttons.length)%buttons.length]?.focus()
+  }} onClick={e=>{if(e.target===e.currentTarget)close()}}>
     <header><strong>{title}</strong><button onClick={close} aria-label="Close">×</button></header>{children}
   </dialog>
 }
@@ -44,7 +60,10 @@ function ThreadList(props:ListViewProps) {
   const sync = useSyncStatus(), errors = useErrorToast()
   const [hideEmpty,setHideEmpty] = useState(()=>localStorage.getItem(accountId+':hideEmptySplits')==='true')
   const folders = useFolders(listId,splits,props.hideEmptySplits ?? hideEmpty,unreadMode)
+  const [selectingAll,setSelectingAll]=useState(false)
   const [menu,setMenu] = useState<Menu|null>(null), [ticket,setTicket] = useState<{value:UndoTicket;description:string}|null>(null)
+  const [context,setContext]=useState<{x:number;y:number;id:string}|null>(null)
+  const closeContext=useCallback(()=>setContext(null),[])
   const [showBanner,setShowBanner] = useState(false), [shadow,setShadow] = useState(list.anchor>0)
   const [now,setNow] = useState(Date.now)
   useEffect(()=>{const timer = setInterval(()=>setNow(Date.now()),60000);return ()=>clearInterval(timer)},[])
@@ -78,7 +97,7 @@ function ThreadList(props:ListViewProps) {
   useLayoutEffect(()=>{
     const previous = previousRows.current
     previousRows.current = {ids:list.ids,departing:list.departing}
-    if (!previous.ids.length) return
+    if (!previous.ids.length || (previous.ids===list.ids && previous.departing===list.departing)) return
     const known = new Set(previous.ids)
     const oldTail = list.ids.indexOf(previous.ids.at(-1)!)
     const added = list.ids.filter((id,i)=>(!known.has(id) && i<oldTail) || (previous.departing.has(id) && !list.departing.has(id)))
@@ -96,6 +115,7 @@ function ThreadList(props:ListViewProps) {
     if (!el) return
     let timer: ReturnType<typeof setTimeout>
     const onScroll = () => {
+      setContext(null)
       offset.current = el.scrollTop
       setShadow(el.scrollTop > 0)
       if (!el.scrollTop) setShowBanner(false)
@@ -110,7 +130,7 @@ function ThreadList(props:ListViewProps) {
   const undo = useCallback(()=>{if(ticket?.value.canUndo) {void ticket.value.undo();setTicket(null)}},[ticket])
   useEffect(()=>{if(ticket){const timer=setTimeout(()=>setTicket(null),8000);return ()=>clearTimeout(timer)}},[ticket])
   const c = useMountedController(listId,{
-    ...props, onListChange:choose,
+    ...props, setSelectingAll, onListChange:choose,
     onOpenThread:props.onOpenThread ?? (threadId=>navigate({kind:'thread',accountIndex,threadId})),
     onUndoTicket:props.onUndoTicket ?? ((value,description)=>setTicket({value,description})),
     onLabel:props.onLabel ?? (ids=>setMenu({kind:'label',ids})),
@@ -127,12 +147,13 @@ function ThreadList(props:ListViewProps) {
     onEscape:props.onEscape ?? (()=>{if(listId!=='inbox')choose('inbox')}),
   })
   useEffect(()=>{
-    if (!props.localKeys || menu) return
+    if (!props.localKeys || menu || context) return
     return bindListKeys(c,delta=>{
       const l=box.list(listId), n=Math.max(1,Math.floor((scroll.current?.clientHeight ?? 36)/36))
       c.focus(Math.max(0,Math.min(l.ids.length-1,l.focus+delta*n)))
     },undo)
-  },[props.localKeys,c,menu,undo,box,listId])
+  },[props.localKeys,c,menu,context,undo,box,listId])
+  const hover = useRowHover(c, props.onPreviewThread)
   const highlighted = items.find(item=>item.index===indexByRank[list.focus])
   const transform = highlighted ? `translateY(${highlighted.start}px) scaleY(${highlighted.size/36})` : ''
   const focusedId = list.ids[list.focus], selected = list.selected.size
@@ -142,7 +163,7 @@ function ThreadList(props:ListViewProps) {
   const zero = list.loaded && !list.error && !list.ids.length && empty==="You've hit Inbox Zero!"
   useEffect(()=>{if(zero){document.documentElement.classList.add('isInboxZero');return ()=>document.documentElement.classList.remove('isInboxZero')}},[zero])
   const title = listTitle(listId,labels,splits)
-  const senderWidth = Math.max(20,((v.scrollRect?.width??800)-100)*.225-32)
+  const {senderWidth,centerWidth} = useColumns(scroll)
   const foldersMenu = props.onFolders ?? (()=>setMenu({kind:'folders'}))
   return <section className={'ThreadListView Focus-THREAD_LIST '+(list.loaded?'isVisible':'isLoadingSkeleton')} aria-label={title}>
     {zero && <div className="Backdrop" style={props.backdropUrl ? {backgroundImage:'url('+JSON.stringify(props.backdropUrl)+')'} : undefined}><div className="shadows"/></div>}
@@ -162,7 +183,16 @@ function ThreadList(props:ListViewProps) {
       <div className={'ThreadListView-header-gradient'+(shadow?' show':'')}/>
     </header>
     {showBanner && <button className="ShowNewMessages isVisible" onClick={c.showNewMessages} title="Shift N"><span className="ShowNewMessages-inner">Show New Messages</span></button>}
-    <div ref={scroll} className={'ThreadList'+(unreadMode?' isUnreadMode':'')} role="listbox" aria-label={title+' conversations'} aria-multiselectable="true" aria-activedescendant={highlighted?'ThreadListItem-'+focusedId:undefined} tabIndex={0} onDragStart={e=>e.preventDefault()}>
+    <div ref={scroll} {...hover} onContextMenu={e=>{
+      const row=(e.target as Element).closest<HTMLElement>('.ThreadListItem[rank]')
+      if (!row) return
+      const id=row.id.slice('ThreadListItem-'.length)
+      if(list.departing.has(id))return
+      e.preventDefault()
+      if(!list.selected.has(id))c.clearSelection()
+      c.focus(Number(row.getAttribute('rank')),false)
+      setContext({x:e.clientX,y:e.clientY,id})
+    }} className={'ThreadList'+(unreadMode?' isUnreadMode':'')} role="listbox" aria-label={title+' conversations'} aria-multiselectable="true" aria-activedescendant={highlighted?'ThreadListItem-'+focusedId:undefined} tabIndex={0} onDragStart={e=>e.preventDefault()}>
       <span className={'ThreadListHighlight'+(!highlighted?' isHidden':'')+(list.selected.has(focusedId??'')?' isSelected':'')} aria-hidden="true">
         {['background','bar'].map(part=><span key={part} className={'ThreadListHighlight-component ThreadListHighlight-'+part} style={{transform}}/>)}
       </span>
@@ -171,7 +201,7 @@ function ThreadList(props:ListViewProps) {
           {items.map(item=>{
             const row=entries[item.index]!
             return row.heading ? <div className="ThreadListSeparator" key={row.id}><time dateTime={new Date(row.date!).toISOString()}>{row.heading}</time></div> :
-              <ThreadListItem key={row.id} {...{...row,listId,labels,account,c,unreadMode,senderWidth,now}} selected={list.selected.has(row.id)} highlighted={row.rank===list.focus} multi={!!selected} departing={list.departing.has(row.id)} arriving={arrivals.has(row.id)}/>
+              <ThreadListItem key={row.id} {...{...row,listId,labels,account,c,unreadMode,senderWidth,centerWidth,now}} selected={list.selected.has(row.id)} highlighted={row.rank===list.focus} multi={!!selected} departing={list.departing.has(row.id)} arriving={arrivals.has(row.id)}/>
           })}
         </div>
       </div>
@@ -183,8 +213,10 @@ function ThreadList(props:ListViewProps) {
       {sync.phase==='offline' && list.ids.length>0 && <div className="ThreadList-status">{listId.startsWith('search:')?'Search results may be partial when offline.':'Earlier conversations are not available offline.'}</div>}
     </div>
     {zero && <div className="ShareInboxZero-container"><div className="ShareInboxZero"><button className="ShareInboxZero-clickable" title="Achievements 🎉" onClick={props.onAchievements ?? (()=>setMenu({kind:'achievements'}))}><span className="ShareInboxZero-copy">{empty}</span> ♨</button></div></div>}
-    {!!selected && <div className="ThreadListHint"><div className="ThreadListHint-content">Selected {selected} conversation{selected===1?'':'s'} in {listId.startsWith('search:')?'this search':title}.</div></div>}
+    {selectingAll && <div className="ThreadListHint" role="status">Selecting conversations…</div>}
+    {!!selected && !selectingAll && <div className="ThreadListHint"><div className="ThreadListHint-content">Selected {selected} conversation{selected===1?'':'s'} in {listId.startsWith('search:')?'this search':title}.</div></div>}
     {(errors.error || ticket) && <aside className="ThreadList-feedback" role="status">{errors.error ?? ticket?.description}{errors.error ? <button onClick={errors.dismiss}>Dismiss</button> : ticket?.value.canUndo && <button onClick={undo}>Undo</button>}</aside>}
+    {context && box.state.threads[context.id] && <ContextMenu {...context} c={c} thread={box.state.threads[context.id]!} close={closeContext} onReply={props.onReply}/>}
     {menu && <ListDialog title={{snooze:'Remind Me',label:'Label',command:'Thread actions',settings:'Split Inbox Settings',folders:'Folders',achievements:'Achievements 🎉',zero:'Get Me To Zero'}[menu.kind]} close={()=>setMenu(null)}>
       {menu.kind==='snooze' && getSnoozePresets(Date.now()).map(p=><button key={p.id} onClick={()=>{c.snoozeUntil(+p.date,menu.ids);setMenu(null)}}>{p.label}</button>)}
       {menu.kind==='label' && labels.filter(l=>l.type==='user').map(l=>{

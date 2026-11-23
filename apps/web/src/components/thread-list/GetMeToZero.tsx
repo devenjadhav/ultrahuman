@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import {loadRemaining} from './paging'
 import {useMailbox} from '../../data/hooks'
 import type {ThreadListController} from './controller'
 
@@ -12,7 +13,7 @@ export function GetMeToZero({c,close}:{c:ThreadListController;close:()=>void}) {
     setBusy(true)
     try {
       await box.load('inbox','first')
-      while(live.current && box.list('inbox').cursor && !box.list('inbox').error) await box.load('inbox','more')
+      await loadRemaining(box,'inbox',()=>live.current)
       if (!live.current) return
       if(box.list('inbox').error) throw Error(box.list('inbox').error)
       const cutoff=new Date()
