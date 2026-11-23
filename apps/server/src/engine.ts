@@ -167,10 +167,12 @@ export class Engine {
                 ? { ...m, threadIds: [id] }
                 : { ...m, messageIds: [id] };
           await p.replay(one, context);
+          // A message may have vanished from the mailbox since enqueue; never let a
+          // lookup failure become a retried-forever exception at the head of the queue.
           const tid =
-            'threadIds' in m ? id : this.store.message(a, id)!.threadId;
+            'threadIds' in m ? id : this.store.message(a, id)?.threadId;
           this.store.db.transaction(() => {
-            const accepted = { ...j, targets: [tid], modifier: one };
+            const accepted = { ...j, targets: tid ? [tid] : [], modifier: one };
             this.store.finish(accepted);
             ids.shift();
             j.targets =
@@ -178,13 +180,16 @@ export class Engine {
                 ? [...ids]
                 : [
                     ...new Set(
-                      ids.map((i) => this.store.message(a, i)!.threadId),
+                      ids.flatMap((i) => {
+                        const t = this.store.message(a, i)?.threadId;
+                        return t ? [t] : [];
+                      }),
                     ),
                   ];
             this.store.write(j);
-            this.store.project(a, tid);
+            if (tid) this.store.project(a, tid);
           })();
-          this.changed(a, [tid]);
+          if (tid) this.changed(a, [tid]);
         }
       }
       const result = await p.replay(m, context);
@@ -477,7 +482,9 @@ export class Engine {
       this.syncing.add(a);
       void (async () => {
         this.schedule(a);
-        await this.replayOne(a);
+        // Drain ready modifiers rather than one per second; replayOne returns false
+        // once the queue is empty or its head is backing off.
+        for (let n = 0; n < 25 && (await this.replayOne(a)); n++);
         if (Date.now() >= (this.due.get(a) ?? 0)) {
           const more = await this.syncPage(a);
           this.failures.delete(a);

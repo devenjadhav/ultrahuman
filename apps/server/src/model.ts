@@ -49,7 +49,10 @@ export function aggregate(messages: Message[], meta: ThreadMeta): Thread {
     isInTrash: labels.includes('TRASH'),
     meta: {
       ...meta,
-      isDone: !labels.some((l) => ['INBOX', 'TRASH', 'SPAM'].includes(l)),
+      // Matches core labelIdsToListMembership: a snoozed thread is neither in Inbox nor Done.
+      isDone:
+        meta.snoozedUntil == null &&
+        !labels.some((l) => ['INBOX', 'TRASH', 'SPAM'].includes(l)),
     },
   };
 }
