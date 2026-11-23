@@ -133,8 +133,16 @@ export function applyModifierLocally(t: Thread, m: Modifier): Thread | null {
     ? [...new Set(messages!.flatMap((msg) => msg.labelIds))]
     : change(t.labelIds, add, remove)
   const has = (id: string) => labelIds.includes(id)
-  if (add.includes('INBOX') || remove.includes('INBOX'))
-    meta.isDone = !has('INBOX') && !meta.snoozedUntil && !has('TRASH')
+  if (
+    [...add, ...remove].some(
+      (id) => id === 'INBOX' || id === 'SPAM' || id === 'TRASH',
+    )
+  )
+    meta.isDone =
+      !has('INBOX') &&
+      meta.snoozedUntil == null &&
+      !has('TRASH') &&
+      !has('SPAM')
   const unreadCount = targeted
     ? messages!.filter((msg) => msg.isUnread).length
     : !has('UNREAD')

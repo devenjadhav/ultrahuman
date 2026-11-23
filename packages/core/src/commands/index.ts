@@ -135,6 +135,18 @@ export class CommandRegistry<C extends CommandContext = CommandContext> {
         (!c.when || c.when(ctx)),
     )
   }
+  async run(id: string, ctx: C, args?: unknown): Promise<unknown> {
+    const command = this.get(id)
+    if (
+      !command ||
+      (command.scope !== 'global' && command.scope !== ctx.scope) ||
+      (command.when && !command.when(ctx))
+    )
+      throw new Error('Command unavailable: ' + id)
+    const value = await command.run(ctx, args)
+    this.recent.record(id)
+    return value
+  }
   suggestCommands(query: string, ctx: C) {
     return this.list(ctx)
       .flatMap((command) => {

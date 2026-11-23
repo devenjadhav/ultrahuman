@@ -31,7 +31,7 @@ function clock(s: string): [number, number] | null {
   return [m[3] ? (hour % 12) + (m[3] === 'pm' ? 12 : 0) : hour, minute]
 }
 function similar(a: string, b: string): boolean {
-  if (a.length < 4) return false
+  if (a.length < 4 || Math.abs(a.length - b.length) > 1) return false
   for (let i = 0; i < Math.max(a.length, b.length); i++) {
     const drop = (s: string) => s.slice(0, i) + s.slice(i + 1)
     if (
@@ -222,12 +222,12 @@ export interface Preset {
   date: Date
   keyHint: string
 }
-function preset(label: string, date: Date, index: number): Preset {
+function preset(label: string, date: Date): Preset {
   return {
     id: label.toLowerCase().replaceAll(' ', '-'),
     label,
     date,
-    keyHint: String(index + 1),
+    keyHint: 'Enter',
   }
 }
 export interface PresetSettings extends DateSettings {
@@ -252,9 +252,7 @@ function includePrevious(
         +previous.date === Number(s.scheduledFor)))
   )
     return rows
-  return [preset('last used', new Date(previous.date), 0), ...rows].map(
-    (p, i) => ({ ...p, keyHint: String(i + 1) }),
-  )
+  return [preset('last used', new Date(previous.date)), ...rows]
 }
 export function getSnoozePresets(now: Instant, settings: PresetSettings = {}) {
   const weekend =
@@ -284,15 +282,14 @@ export function getSnoozePresets(now: Instant, settings: PresetSettings = {}) {
       (n === 1 ? '' : 's')
     return includePrevious(
       [
-        preset(label, resolveWall(wall, settings.timeZone), 0),
-        ...['tomorrow', 'on Monday', weekend].map((l, i) =>
+        preset(label, resolveWall(wall, settings.timeZone)),
+        ...['tomorrow', 'on Monday', weekend].map((l) =>
           preset(
             l,
             parseNaturalDate(l === 'on Monday' ? 'monday' : l, {
               ...settings,
               now,
             })!.date,
-            i + 1,
           ),
         ),
       ],
@@ -301,7 +298,7 @@ export function getSnoozePresets(now: Instant, settings: PresetSettings = {}) {
     )
   }
   return includePrevious(
-    ['tomorrow', 'next week', weekend, 'someday', 'never'].map((label, i) =>
+    ['tomorrow', 'next week', weekend, 'someday', 'never'].map((label) =>
       preset(
         label,
         label === 'someday'
@@ -309,7 +306,6 @@ export function getSnoozePresets(now: Instant, settings: PresetSettings = {}) {
           : label === 'never'
             ? new Date(5e12)
             : parseNaturalDate(label, { ...settings, now })!.date,
-        i,
       ),
     ),
     now,
@@ -333,7 +329,7 @@ export function getSendLaterPresets(
       const delta = i === 2 ? (8 - local.getUTCDay()) % 7 || 7 : Number(!today)
       wall.setUTCDate(wall.getUTCDate() + delta)
       wall.setUTCHours(i === 1 ? 13 : 8, 0, 0, 0)
-      return preset(label, resolveWall(wall, settings.timeZone), i)
+      return preset(label, resolveWall(wall, settings.timeZone))
     }),
     now,
     settings,

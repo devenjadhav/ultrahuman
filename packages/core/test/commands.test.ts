@@ -5,7 +5,7 @@ import {
   fuzzyScore,
   type Command,
   type Usage,
-} from '../src/commands/index'
+} from '@ultrahuman/core/commands'
 it('scores boundaries, consecutive characters and exact prefixes and reports half-open ranges', () => {
   expect(fuzzyScore('mt', 'MoveThread')?.ranges).toEqual([
     [0, 1],
@@ -54,4 +54,22 @@ it('filters by availability and ranks recently used commands across reloads', ()
   expect(new RecentCommands(storage, () => now).score('b')).toBeLessThan(before)
   remove()
   expect(reg.get('a')).toBeUndefined()
+})
+it('records successful executions and checks availability immediately before running', async () => {
+  const registry = new CommandRegistry(),
+    command: Command = {
+      id: 'schedule',
+      scope: 'compose',
+      section: 'Compose',
+      title: 'Send Later',
+      args: { kind: 'time' },
+      run: (_ctx, value) => value,
+    }
+  registry.register(command)
+  await expect(registry.run(command.id, { scope: 'list' }, 42)).rejects.toThrow(
+    'unavailable',
+  )
+  expect(registry.recent.score(command.id)).toBe(0)
+  expect(await registry.run(command.id, { scope: 'compose' }, 42)).toBe(42)
+  expect(registry.recent.score(command.id)).toBeGreaterThan(0)
 })

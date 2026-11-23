@@ -5,7 +5,7 @@ import {
   normalizeKeyEvent,
   describeSequence,
   formatKeysForDisplay,
-} from '../src/shortcuts/index'
+} from '@ultrahuman/core/shortcuts'
 function event(key: string, props: Partial<KeyboardEvent> = {}): KeyboardEvent {
   return {
     key,
@@ -38,7 +38,7 @@ it.each([
 )
 it('canonicalizes platform keys and sequences', () => {
   expect(parseCombo('mod+k', 'windows')).toEqual(['ctrl+k'])
-  expect(parseCombo('mod+shift+enter')).toEqual(['meta+shift+enter'])
+  expect(parseCombo('mod+shift+enter', 'mac')).toEqual(['meta+shift+enter'])
   expect(parseCombo('g ?')).toEqual(['g', 'shift+/'])
   expect(formatKeysForDisplay('mod+shift+k', 'mac')).toEqual(['⌘', '⇧', 'K'])
   expect(formatKeysForDisplay('mod+shift+k', 'windows')).toEqual([

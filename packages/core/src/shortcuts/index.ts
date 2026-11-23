@@ -1,4 +1,9 @@
 export type Platform = 'mac' | 'windows' | 'linux' | 'win'
+function currentPlatform(): Platform {
+  const name = globalThis.navigator?.platform ?? ''
+  if (/mac|iphone|ipad|ipod/i.test(name)) return 'mac'
+  return /win/i.test(name) ? 'windows' : 'linux'
+}
 export type Scope =
   | 'global'
   | 'list'
@@ -54,7 +59,10 @@ function splitChord(word: string) {
     ? [...word.slice(0, -1).split('+').filter(Boolean), '+']
     : word.split('+')
 }
-export function parseCombo(combo: string, platform: Platform = 'mac') {
+export function parseCombo(
+  combo: string,
+  platform: Platform = currentPlatform(),
+) {
   return combo
     .trim()
     .toLowerCase()
@@ -102,7 +110,7 @@ export function normalizeKeyEvent(e: KeyboardEvent): string | null {
 }
 export function formatKeysForDisplay(
   combo: string,
-  platform: Platform = 'mac',
+  platform: Platform = currentPlatform(),
 ): string[] {
   const display: Record<string, string> = {
     meta: platform === 'mac' ? '⌘' : 'Win',
@@ -131,7 +139,10 @@ export function formatKeysForDisplay(
       }),
     ])
 }
-export function describeSequence(combo: string, platform: Platform = 'mac') {
+export function describeSequence(
+  combo: string,
+  platform: Platform = currentPlatform(),
+) {
   return combo
     .trim()
     .split(/\s+/)
@@ -156,7 +167,7 @@ export class ShortcutEngine {
   private detach?: () => void
   private active = true
   constructor(
-    readonly platform: Platform = 'mac',
+    readonly platform: Platform = currentPlatform(),
     readonly timeout = 1000,
   ) {}
   setEnabled(enabled: boolean) {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import * as d from '../src/dates/index'
+import * as d from '@ultrahuman/core/dates'
 const settings = { now: new Date('2026-11-23T10:14Z'), timeZone: 'UTC' }
 describe('English natural dates from Monday, November 23', () => {
   it.each([

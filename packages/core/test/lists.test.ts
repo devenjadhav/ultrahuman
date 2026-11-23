@@ -4,7 +4,7 @@ import {
   labelIdsToListMembership as lists,
   labelDisplayName,
   isSystemLabel,
-} from '../src/lists'
+} from '@ultrahuman/core/lists'
 import type { Message, Thread, Modifier } from '../src/types'
 const thread: Thread = {
   id: 't',

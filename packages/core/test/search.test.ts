@@ -9,7 +9,7 @@ import {
   toFts5,
   explain,
   normalizeDateToken,
-} from '../src/search/index'
+} from '@ultrahuman/core/search'
 const db = new DatabaseSync(':memory:')
 db.exec(`CREATE TABLE threads(id TEXT,account TEXT,json TEXT,sort INTEGER,unread INTEGER,has_attachments INTEGER);
  CREATE TABLE messages(thread_id TEXT,account TEXT,json TEXT);

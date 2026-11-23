@@ -62,6 +62,12 @@ export function tokenize(input: string): Token[] {
   }
   return tokens
 }
+function group(type: 'and' | 'or', children: Ast[]): Ast {
+  const flat = children.flatMap((child) =>
+    child.type === type ? child.children : [child],
+  )
+  return flat.length === 1 ? flat[0]! : { type, children: flat }
+}
 export function parse(query: string): Ast {
   const tokens = tokenize(query)
   let pos = 0
@@ -89,13 +95,13 @@ export function parse(query: string): Ast {
         let item = proximity()
         while (operator('AND')) {
           pos++
-          item = { type: 'and', children: [item, proximity()] }
+          item = group('and', [item, proximity()])
         }
         children.push(item)
       }
       if (tokens[pos++]?.kind !== '}' || !children.length)
         throw new SyntaxError('Expected nonempty brace group')
-      return children.length === 1 ? children[0]! : { type: 'or', children }
+      return group('or', children)
     }
     if (t.kind === 'word') {
       if (['AND', 'OR', 'AROUND'].includes(t.value.toUpperCase()))
@@ -150,7 +156,7 @@ export function parse(query: string): Ast {
       if (operator('AND')) pos++
       children.push(proximity())
     }
-    return children.length === 1 ? children[0]! : { type: 'and', children }
+    return group('and', children)
   }
   function disjunction(): Ast {
     const children = [conjunction()]
@@ -158,7 +164,7 @@ export function parse(query: string): Ast {
       pos++
       children.push(conjunction())
     }
-    return children.length === 1 ? children[0]! : { type: 'or', children }
+    return group('or', children)
   }
   if (!tokens.length) return { type: 'and', children: [] }
   const ast = disjunction()
@@ -216,7 +222,7 @@ export interface SqlPredicate {
   sql: string
   params: (string | number)[]
 }
-interface Plan {
+export interface SearchPlan {
   match: string
   where: SqlPredicate[]
 }
@@ -231,12 +237,15 @@ const columns: Partial<Record<Field, string>> = {
   list: 'list',
   rfc822msgid: 'rfc822msgid',
 }
-const predicate = (sql: string, ...params: (number | string)[]): Plan => ({
+const predicate = (
+  sql: string,
+  ...params: (number | string)[]
+): SearchPlan => ({
   match: '',
   where: [{ sql, params }],
 })
-const fulltext = (match: string): Plan => ({ match, where: [] })
-function asPredicate(p: Plan): SqlPredicate {
+const fulltext = (match: string): SearchPlan => ({ match, where: [] })
+function asPredicate(p: SearchPlan): SqlPredicate {
   const predicates = [...p.where]
   if (p.match)
     predicates.push({
@@ -250,7 +259,7 @@ function asPredicate(p: Plan): SqlPredicate {
     params: predicates.flatMap((w) => w.params),
   }
 }
-function fieldPlan(field: Field, value: string, now: Date): Plan {
+function fieldPlan(field: Field, value: string, now: Date): SearchPlan {
   const col = columns[field],
     v = value.toLowerCase()
   if (field === 'to') return fulltext('{to cc bcc} : ' + fts(value))
@@ -321,7 +330,7 @@ function fieldPlan(field: Field, value: string, now: Date): Plan {
     boundary,
   )
 }
-function compile(ast: Ast, now: Date): Plan {
+function compile(ast: Ast, now: Date): SearchPlan {
   switch (ast.type) {
     case 'term':
       return fulltext(fts(ast.value))
@@ -391,7 +400,7 @@ function includesMailboxSelector(ast: Ast): boolean {
       return false
   }
 }
-export function toFts5(ast: Ast, now = new Date()): Plan {
+export function toFts5(ast: Ast, now = new Date()): SearchPlan {
   const plan = compile(ast, now)
   if (!includesMailboxSelector(ast))
     plan.where.push({
