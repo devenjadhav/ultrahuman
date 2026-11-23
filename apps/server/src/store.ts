@@ -535,14 +535,21 @@ export class Store {
                 if (!msg) throw new Fault(404, 'Message not found');
                 return msg.threadId;
               })
-            : did
-              ? [
-                  ...(old ? [old.threadId || 'draft:' + did] : []),
-                  m.type === 'saveDraft'
-                    ? m.draft.threadId || 'draft:' + did
-                    : old!.threadId || 'draft:' + did,
-                ]
-              : [];
+            : m.type === 'unsubscribe'
+              ? [m.threadId]
+              : did
+                ? [
+                    ...(old ? [old.threadId || 'draft:' + did] : []),
+                    m.type === 'saveDraft'
+                      ? m.draft.threadId || 'draft:' + did
+                      : old!.threadId || 'draft:' + did,
+                  ]
+                : [];
+      if (
+        m.type === 'unsubscribe' &&
+        this.message(a, m.messageId)?.threadId !== m.threadId
+      )
+        throw new Fault(404, 'Message not found');
       if (
         'threadIds' in m &&
         targets.some((id) => !this.messages(a, id).length)

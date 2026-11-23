@@ -4,8 +4,13 @@ const id = z.string().min(1).max(2048),
   ids = z.array(id).min(1).max(500),
   time = z.number().int().nonnegative(),
   accountId = id;
-const addr = z.object({ email: z.email(), name: z.string().optional() }),
-  recipients = z.array(addr);
+// Gmail caps label names at 225 characters.
+export const labelName = z.string().min(1).max(225);
+const addr = z.object({
+    email: z.email(),
+    name: z.string().max(1024).optional(),
+  }),
+  recipients = z.array(addr).max(500);
 const attachment = z.object({
   id,
   messageId: id,
@@ -28,12 +33,12 @@ export const draft = z.object({
   bcc: recipients,
   subject: z.string(),
   bodyHtml: z.string(),
-  attachments: z.array(attachment),
+  attachments: z.array(attachment).max(100),
   scheduledSendAt: time.nullish(),
   updatedAt: time,
   providerDraftId: id.optional(),
 });
-const labels = { add: z.array(id), remove: z.array(id) };
+const labels = { add: z.array(id).max(500), remove: z.array(id).max(500) };
 export const modifier: z.ZodType<Modifier> = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('modifyLabels'),
@@ -86,7 +91,7 @@ export const modifier: z.ZodType<Modifier> = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('createLabel'),
     accountId,
-    name: id,
+    name: labelName,
     color: z.object({ background: z.string(), text: z.string() }).nullish(),
   }),
   z.object({
