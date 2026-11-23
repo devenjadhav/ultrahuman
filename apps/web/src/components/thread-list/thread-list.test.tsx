@@ -377,3 +377,73 @@ it('publishes one account-scoped controller and resolves select-all across every
   root.rerender(<Shell show={false} />)
   expect(controller).toBeUndefined()
 })
+
+it('offers new messages when mail arrives above a scrolled viewport', async () => {
+  const runtime = fakeServer(),
+    box = runtime.mailbox('demo')
+  render(
+    <DataContext.Provider value={runtime}>
+      <ListView accountId="demo" listId="all" localKeys />
+    </DataContext.Provider>,
+  )
+  await waitFor(() =>
+    expect(screen.getAllByRole('option').length).toBeGreaterThan(1),
+  )
+  const scroller = screen.getByRole('listbox')
+  fireEvent.scroll(scroller, { target: { scrollTop: 180 } })
+  const old = box.list('all')
+  act(() => {
+    box.ingest([{ ...thread, id: 'arrived', lastMessageAt: Date.now() + 1000 }])
+    box.patch('all', {
+      ids: ['arrived', ...old.ids],
+      total: old.total + 1,
+      focus: old.focus + 1,
+    })
+  })
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Show New Messages' }),
+  )
+  expect(box.list('all').focus).toBe(0)
+  expect(screen.queryByRole('button', { name: 'Show New Messages' })).toBeNull()
+})
+
+it('renders file-type cards for search hits and passes the attachment to the viewer', async () => {
+  const runtime = fakeServer(),
+    box = runtime.mailbox('demo')
+  const t = await box.detail('t1')
+  const attachment = {
+    id: 'pdf',
+    messageId: 'm1',
+    filename: 'Notes.pdf',
+    mimeType: 'application/pdf',
+    size: 3200,
+    isInline: false,
+  }
+  const hydrated = {
+    ...t,
+    hasAttachments: true,
+    messages: t.messages!.map((m) => ({
+      ...m,
+      hasAttachments: true,
+      attachments: [attachment],
+    })),
+  }
+  vi.spyOn(box, 'detail').mockResolvedValue(hydrated)
+  box.ingest([hydrated])
+  box.patch('search:Notes', { ids: [t.id], total: 1, loaded: true })
+  const preview = vi.fn()
+  render(
+    <DataContext.Provider value={runtime}>
+      <ListView
+        accountId="demo"
+        listId="search:Notes"
+        onPreviewAttachment={preview}
+      />
+    </DataContext.Provider>,
+  )
+  const link = await screen.findByRole('link', { name: /pdf.*Notes/i })
+  expect(link.closest('.ThreadListItem-with-attachments')).not.toBeNull()
+  expect(link.querySelector('.isPdf')).not.toBeNull()
+  fireEvent.click(link)
+  expect(preview).toHaveBeenCalledWith(t.id, attachment)
+})

@@ -23,6 +23,10 @@ export function CheckBox({ checked }: { checked: boolean }) {
   )
 }
 const paths = {
+  camera: [
+    '0 0 16 16',
+    'M1 5h3l2-2h4l2 2h3v8H1z M10.5 9A2.5 2.5 0 1 1 5.5 9a2.5 2.5 0 0 1 5 0',
+  ],
   clip: [
     '0 0 18 8',
     'M15 2H6c-1.1 0-2 .9-2 2s.9 2 2 2h8V5H6c-.6 0-1-.4-1-1s.4-1 1-1h9c1.1 0 2 .9 2 2s-.9 2-2 2H4C2.3 7 1 5.7 1 4s1.3-3 3-3h10V0H4C1.8 0 0 1.8 0 4s1.8 4 4 4h11c1.7 0 3-1.3 3-3s-1.3-3-3-3z',
@@ -67,7 +71,11 @@ const paths = {
 } as const
 export function Icon({ name }: { name: keyof typeof paths }) {
   const [viewBox, d] = paths[name]
-  const line = name === 'done' || name === 'folders' || name === 'flame'
+  const line =
+    name === 'done' ||
+    name === 'folders' ||
+    name === 'flame' ||
+    name === 'camera'
   return (
     <svg
       width="16"

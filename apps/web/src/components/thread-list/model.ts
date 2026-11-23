@@ -71,15 +71,20 @@ export function fitNames(
 
 export function senderInfo(t: Thread, listId: ListId, account?: Account) {
   const messages = t.messages ?? []
-  const drafts = messages.filter((m) => m.isDraft)
   let contacts = t.participants
-  if (t.hasDrafts && messages.length) contacts = messages.at(-1)!.to
-  else if (listId === 'sent' && messages.some((m) => m.isSent))
+  if (t.hasDrafts && messages.length) {
+    const last = messages.at(-1)!
+    contacts = [...last.to, ...(last.cc ?? []), ...(last.bcc ?? [])]
+  } else if (listId === 'sent' && messages.some((m) => m.isSent))
     contacts = messages.filter((m) => m.isSent).flatMap((m) => m.to)
   else if (messages.length) contacts = messages.map((m) => m.from)
   return {
     names: senderNames(contacts, account),
-    prefix: t.hasDrafts ? (drafts.length > 1 ? 'Drafts' : 'Draft') : '',
+    prefix: t.hasDrafts
+      ? (messages.length || t.messageCount) > 1
+        ? 'Drafts'
+        : 'Draft'
+      : '',
   }
 }
 

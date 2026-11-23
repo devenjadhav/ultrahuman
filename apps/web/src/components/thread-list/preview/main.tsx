@@ -79,6 +79,13 @@ function Preview({ runtime }: { runtime: Runtime }) {
         <ListView
           accountId={account.id}
           listId={list}
+          onSpotlight={() =>
+            window.open(
+              new URL('./inbox-zero.jpg', import.meta.url).href,
+              '_blank',
+              'noopener,noreferrer',
+            )
+          }
           backdropUrl={new URL('./inbox-zero.jpg', import.meta.url).href}
           unreadMode={unreadMode}
           localKeys={!dialog}

@@ -1,6 +1,12 @@
 import { memo, useEffect, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
-import type { Account, Label, ListId, Thread } from '@ultrahuman/core'
+import type {
+  Account,
+  Attachment,
+  Label,
+  ListId,
+  Thread,
+} from '@ultrahuman/core'
 import { useMailbox, useThread, useThreadRow } from '../../data/hooks'
 import { endpoints } from '../../data/api/endpoints'
 import type { ThreadListController } from './controller'
@@ -44,7 +50,13 @@ function fileType(filename: string) {
   return { ext, kind: '' }
 }
 
-function AttachmentCards({ id }: { id: string }) {
+function AttachmentCards({
+  id,
+  onPreview,
+}: {
+  id: string
+  onPreview?: RowProps['onPreviewAttachment']
+}) {
   const box = useMailbox(),
     thread = useThread(box.id, id, false)
   const files =
@@ -89,10 +101,16 @@ function AttachmentCards({ id }: { id: string }) {
                 className="SmallAttachmentCard"
                 href={
                   new URL(
-                    a.url ?? endpoints.attachment(box.id, a.messageId, a.id),
+                    endpoints.attachment(box.id, a.messageId, a.id),
                     box.api.base,
                   ).href
                 }
+                onClick={(e) => {
+                  if (onPreview && !e.ctrlKey && !e.metaKey) {
+                    e.preventDefault()
+                    onPreview(id, a)
+                  }
+                }}
                 download={a.filename}
                 title={a.filename}
               >
@@ -239,6 +257,7 @@ function Status({
 }
 
 export interface RowProps {
+  onPreviewAttachment?(threadId: string, attachment: Attachment): void
   id: string
   rank: number
   listId: ListId
@@ -270,6 +289,7 @@ export const ThreadListItem = memo(function ThreadListItem({
   unreadMode,
   senderWidth,
   centerWidth = 600,
+  onPreviewAttachment,
   now,
 }: RowProps) {
   const t = useThreadRow(id)
@@ -450,7 +470,9 @@ export const ThreadListItem = memo(function ThreadListItem({
           </span>
         )}
       </div>
-      {withAttachments && <AttachmentCards id={id} />}
+      {withAttachments && (
+        <AttachmentCards id={id} onPreview={onPreviewAttachment} />
+      )}
     </div>
   )
 })

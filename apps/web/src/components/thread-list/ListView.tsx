@@ -8,7 +8,7 @@ import {
 } from 'react'
 import type { ReactNode } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import type { ListId } from '@ultrahuman/core'
+import type { ListId, Attachment } from '@ultrahuman/core'
 import { getSnoozePresets } from '@ultrahuman/core/dates'
 import {
   AccountContext,
@@ -47,6 +47,8 @@ export interface ListViewProps extends ListCallbacks {
   backdropUrl?: string
   onPreviewThread?(id: string): void
   onReply?(id: string, mode: 'reply' | 'replyAll' | 'forward'): void
+  onPreviewAttachment?(threadId: string, attachment: Attachment): void
+  onSpotlight?(): void
   onAchievements?(): void
 }
 export function ListView(props: ListViewProps) {
@@ -606,6 +608,7 @@ function ThreadList(props: ListViewProps) {
                 </div>
               ) : (
                 <ThreadListItem
+                  onPreviewAttachment={props.onPreviewAttachment}
                   key={row.id}
                   {...{
                     ...row,
@@ -692,6 +695,16 @@ function ThreadList(props: ListViewProps) {
                 <Icon name="flame" />
               </span>
             </button>
+            {props.onSpotlight && (
+              <button
+                className="InboxZeroSpotlight"
+                title="Inbox Zero image"
+                aria-label="Inbox Zero image"
+                onClick={props.onSpotlight}
+              >
+                <Icon name="camera" />
+              </button>
+            )}
           </div>
         </div>
       )}
