@@ -1,0 +1,260 @@
+[
+ {
+  "title": "Notifications",
+  "description": "Automated updates from apps and services.",
+  "chips": [
+   {
+    "id": "security_signin",
+    "label": "Security & sign-in",
+    "emoji": "🔐",
+    "action": "inbox"
+   },
+   {
+    "id": "fraud_account_alerts",
+    "label": "Fraud & account alerts",
+    "emoji": "🚨",
+    "action": "inbox"
+   },
+   {
+    "id": "payments_bills",
+    "label": "Payments & bills",
+    "emoji": "💳",
+    "action": "inbox"
+   },
+   {
+    "id": "renewals_expiries",
+    "label": "Renewals & expiries",
+    "emoji": "🔁",
+    "action": "inbox"
+   },
+   {
+    "id": "tax_legal_documents",
+    "label": "Tax & legal documents",
+    "emoji": "📄",
+    "action": "inbox"
+   },
+   {
+    "id": "out_for_delivery_problems",
+    "label": "Out for delivery & problems",
+    "emoji": "🚚",
+    "action": "inbox"
+   },
+   {
+    "id": "invites_schedule_changes",
+    "label": "Invites & schedule changes",
+    "emoji": "📆",
+    "action": "inbox"
+   },
+   {
+    "id": "appointments_tripday",
+    "label": "Appointments & trip-day alerts",
+    "emoji": "🗓️",
+    "action": "inbox"
+   },
+   {
+    "id": "reviews_mentions_assignments",
+    "label": "Comments, mentions & assignments",
+    "emoji": "💬",
+    "action": "inbox"
+   },
+   {
+    "id": "incidents_failures",
+    "label": "Incidents & failures",
+    "emoji": "🔥",
+    "action": "inbox"
+   },
+   {
+    "id": "sign_complete_requests",
+    "label": "Sign & complete requests",
+    "emoji": "✍️",
+    "action": "inbox"
+   },
+   {
+    "id": "health_care_messages",
+    "label": "Health & care messages",
+    "emoji": "🏥",
+    "action": "inbox"
+   },
+   {
+    "id": "civic_notices_deadlines",
+    "label": "Civic notices & deadlines",
+    "emoji": "🏛️",
+    "action": "inbox"
+   },
+   {
+    "id": "recalls_safety",
+    "label": "Recalls & safety",
+    "emoji": "⚠️",
+    "action": "inbox"
+   },
+   {
+    "id": "account_closures_data_export",
+    "label": "Account closure & data export",
+    "emoji": "📤",
+    "action": "inbox"
+   },
+   {
+    "id": "voicemail_fax",
+    "label": "Voicemail & fax",
+    "emoji": "☎️",
+    "action": "inbox"
+   },
+   {
+    "id": "receipts_statements",
+    "label": "Receipts, statements & transactions",
+    "emoji": "🧾",
+    "action": "archive"
+   },
+   {
+    "id": "order_tracking_updates",
+    "label": "Order & tracking updates",
+    "emoji": "📦",
+    "action": "archive"
+   },
+   {
+    "id": "bookings_itineraries_rsvps",
+    "label": "Bookings, itineraries & RSVPs",
+    "emoji": "✈️",
+    "action": "archive"
+   },
+   {
+    "id": "activity_shares_digests",
+    "label": "Activity, shares & digests",
+    "emoji": "📊",
+    "action": "archive"
+   },
+   {
+    "id": "social_likes_vanity",
+    "label": "Social: likes & follows",
+    "emoji": "❤️",
+    "action": "archive"
+   },
+   {
+    "id": "social_requests_dms",
+    "label": "Social: requests & DMs",
+    "emoji": "👥",
+    "action": "archive"
+   },
+   {
+    "id": "service_maintenance_updates",
+    "label": "Service, maintenance & product updates",
+    "emoji": "🔧",
+    "action": "inbox"
+   },
+   {
+    "id": "account_profile_changes",
+    "label": "Account & profile changes",
+    "emoji": "⚙️",
+    "action": "archive"
+   },
+   {
+    "id": "claims_benefits_records",
+    "label": "Claims & benefits records",
+    "emoji": "🧩",
+    "action": "inbox"
+   },
+   {
+    "id": "surveys_feedback",
+    "label": "Surveys & feedback",
+    "emoji": "📝",
+    "action": "archive"
+   },
+   {
+    "id": "ticket_status_autoreplies",
+    "label": "Ticket status & auto-replies",
+    "emoji": "🎟️",
+    "action": "inbox"
+   },
+   {
+    "id": "everything_else",
+    "label": "Other Notifications",
+    "emoji": "⋯",
+    "action": "archive"
+   }
+  ]
+ },
+ {
+  "title": "News",
+  "description": "Newsletters and periodic content from publishers.",
+  "chips": [
+   {
+    "id": "subscriptions_paid",
+    "label": "Subscriptions you pay for",
+    "emoji": "💵",
+    "action": "inbox"
+   },
+   {
+    "id": "newsletters_you_open",
+    "label": "Newsletters you open",
+    "emoji": "📰",
+    "action": "inbox"
+   },
+   {
+    "id": "breaking_market_alerts",
+    "label": "Breaking & market alerts",
+    "emoji": "📈",
+    "action": "archive"
+   },
+   {
+    "id": "digests_feeds",
+    "label": "Digests & feeds",
+    "emoji": "🗞️",
+    "action": "archive"
+   },
+   {
+    "id": "everything_else",
+    "label": "Other News",
+    "emoji": "⋯",
+    "action": "archive"
+   }
+  ]
+ },
+ {
+  "title": "Promotions",
+  "description": "Marketing emails and sales outreach.",
+  "chips": [
+   {
+    "id": "expiring_wishlist_offers",
+    "label": "Expiring & wishlist offers",
+    "emoji": "⏳",
+    "action": "inbox"
+   },
+   {
+    "id": "recruiter_outreach",
+    "label": "Recruiter outreach",
+    "emoji": "🎯",
+    "action": "inbox"
+   },
+   {
+    "id": "sales_marketing",
+    "label": "Sales & marketing",
+    "emoji": "📣",
+    "action": "archive"
+   },
+   {
+    "id": "cold_sales_sdr",
+    "label": "Cold sales & SDR",
+    "emoji": "📨",
+    "action": "archive"
+   },
+   {
+    "id": "partnership_pr_outreach",
+    "label": "Partnership & PR outreach",
+    "emoji": "🤝",
+    "action": "archive"
+   },
+   {
+    "id": "fundraising_political",
+    "label": "Fundraising & political",
+    "emoji": "🗳️",
+    "action": "archive"
+   },
+   {
+    "id": "everything_else",
+    "label": "Other Promotions",
+    "emoji": "⋯",
+    "action": "archive"
+   }
+  ]
+ }
+]

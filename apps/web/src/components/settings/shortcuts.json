@@ -1,0 +1,1361 @@
+[
+ {
+  "title": "Superhuman Command",
+  "keys": [
+   "mod+k",
+   "mod+shift+k"
+  ],
+  "scope": "global"
+ },
+ {
+  "title": "Shortcuts",
+  "keys": [
+   "?"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Ask AI",
+  "keys": [
+   "?",
+   "mod+shift+?",
+   "mod+?",
+   "mod+shift+/"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "New Ask AI Conversation",
+  "keys": [
+   "mod+shift+j"
+  ],
+  "scope": "global"
+ },
+ {
+  "title": "Compose",
+  "keys": [
+   "c"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Pop Out Compose",
+  "keys": [
+   "shift+c"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Search",
+  "keys": [
+   "/",
+   "mod+/",
+   "&"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Use Snippet",
+  "keys": [
+   "mod+;"
+  ],
+  "scope": "global"
+ },
+ {
+  "title": "Use Snippet Inline",
+  "keys": [
+   ";"
+  ],
+  "scope": "compose"
+ },
+ {
+  "title": "Write with AI",
+  "keys": [
+   "mod+j"
+  ],
+  "scope": "global"
+ },
+ {
+  "title": "Toggle Focus",
+  "keys": [
+   "mod+d"
+  ],
+  "scope": "global"
+ },
+ {
+  "title": "Share Conversation",
+  "keys": [
+   "mod+s"
+  ],
+  "scope": "global"
+ },
+ {
+  "title": "Copy Private Link to Current Location",
+  "keys": [
+   "ctrl+/",
+   "alt+/"
+  ],
+  "scope": "global"
+ },
+ {
+  "title": "Switch Accounts",
+  "keys": [
+   "ctralt+1",
+   "ctralt+2",
+   "ctralt+3",
+   "ctralt+4",
+   "ctralt+5",
+   "ctralt+6",
+   "ctralt+7",
+   "ctralt+8",
+   "ctralt+9"
+  ],
+  "scope": "global"
+ },
+ {
+  "title": "Add Account",
+  "keys": [
+   "ctrl+0",
+   "alt+shift+0"
+  ],
+  "scope": "global"
+ },
+ {
+  "title": "Open Day",
+  "keys": [
+   "0"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Cycle sidebars (compose-safe)",
+  "keys": [
+   "mod+shift+0",
+   "alt+0"
+  ],
+  "scope": "global"
+ },
+ {
+  "title": "Open Week",
+  "keys": [
+   "2"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Previous Day/Week",
+  "keys": [
+   "-",
+   "mod+shift+-",
+   "alt+-"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Next Day/Week",
+  "keys": [
+   "=",
+   "plus",
+   "mod+shift+=",
+   "alt+="
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Go to today",
+  "keys": [
+   "mod+shift+0",
+   "t"
+  ],
+  "scope": "calendar"
+ },
+ {
+  "title": "Create Event",
+  "keys": [
+   "b"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Create Empty Event",
+  "keys": [
+   "shift+b"
+  ],
+  "scope": "global"
+ },
+ {
+  "title": "Share Availability",
+  "keys": [
+   "mod+shift+a"
+  ],
+  "scope": "thread"
+ },
+ {
+  "title": "Instant Intro",
+  "keys": [
+   "mod+shift+i"
+  ],
+  "scope": "thread"
+ },
+ {
+  "title": "View Raw Email Data",
+  "keys": [
+   "|",
+   "ctrl+|"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Undo",
+  "keys": [
+   "z",
+   "mod+z"
+  ],
+  "scope": "alert"
+ },
+ {
+  "title": "Open",
+  "keys": [
+   "enter",
+   "o"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Back",
+  "keys": [
+   "escape",
+   "backspace"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Previous Conversation",
+  "keys": [
+   "k",
+   "up",
+   "ctralt+k",
+   "p",
+   "ctralt+p"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Next Conversation",
+  "keys": [
+   "j",
+   "down",
+   "ctralt+j",
+   "n",
+   "ctralt+n"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Open Label Menu",
+  "keys": [
+   "left"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Superhuman Focus right",
+  "keys": [
+   "right"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Jump to Top",
+  "keys": [
+   "mod+up",
+   "home",
+   "g g"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Jump to Bottom",
+  "keys": [
+   "mod+down",
+   "end",
+   "shift+g"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Page Up",
+  "keys": [
+   "pageup",
+   "shift+space"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Page Down",
+  "keys": [
+   "pagedown",
+   "space"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Reply All",
+  "keys": [
+   "a",
+   "enter"
+  ],
+  "scope": "thread"
+ },
+ {
+  "title": "Reply",
+  "keys": [
+   "r"
+  ],
+  "scope": "thread"
+ },
+ {
+  "title": "Forward",
+  "keys": [
+   "f"
+  ],
+  "scope": "thread"
+ },
+ {
+  "title": "Select Conversation",
+  "keys": [
+   "x"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Select All From Here",
+  "keys": [
+   "mod+a"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Select All",
+  "keys": [
+   "mod+shift+a"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Clear Selection",
+  "keys": [
+   "mod+alt+a",
+   "escape"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Extend selection up",
+  "keys": [
+   "shift+up",
+   "shift+k"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Extend selection down",
+  "keys": [
+   "shift+down",
+   "shift+j"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Next Split Inbox",
+  "keys": [
+   "tab"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Previous Split Inbox",
+  "keys": [
+   "shift+tab"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Filter: Unread",
+  "keys": [
+   "shift+u"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Filter: Starred",
+  "keys": [
+   "shift+s"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Filter: Important",
+  "keys": [
+   "shift+i"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Filter: No reply",
+  "keys": [
+   "shift+r"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Copy Message / Conversation Contents",
+  "keys": [
+   "mod+c"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Mark Done (Archive)",
+  "keys": [
+   "e"
+  ],
+  "scope": "thread"
+ },
+ {
+  "title": "Mark not Done",
+  "keys": [
+   "shift+e"
+  ],
+  "scope": "thread"
+ },
+ {
+  "title": "Remove from Label",
+  "keys": [
+   "y"
+  ],
+  "scope": "thread"
+ },
+ {
+  "title": "Remove Label, Next",
+  "keys": [
+   "["
+  ],
+  "scope": "thread"
+ },
+ {
+  "title": "Remove Label, Previous",
+  "keys": [
+   "]"
+  ],
+  "scope": "thread"
+ },
+ {
+  "title": "Remove all Labels",
+  "keys": [
+   "shift+y"
+  ],
+  "scope": "thread"
+ },
+ {
+  "title": "Mark as Spam",
+  "keys": [
+   "!"
+  ],
+  "scope": "thread"
+ },
+ {
+  "title": "Trash",
+  "keys": [
+   "#",
+   "del",
+   "\\",
+   "alt+3"
+  ],
+  "scope": "thread"
+ },
+ {
+  "title": "Star",
+  "keys": [
+   "s"
+  ],
+  "scope": "thread"
+ },
+ {
+  "title": "Mark Read or Unread",
+  "keys": [
+   "u"
+  ],
+  "scope": "thread"
+ },
+ {
+  "title": "Mute",
+  "keys": [
+   "shift+m"
+  ],
+  "scope": "thread"
+ },
+ {
+  "title": "Mute hint",
+  "keys": [
+   "m"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Summarize",
+  "keys": [
+   "i"
+  ],
+  "scope": "thread"
+ },
+ {
+  "title": "Unsubscribe",
+  "keys": [
+   "mod+u"
+  ],
+  "scope": "thread"
+ },
+ {
+  "title": "Remind Me (Snooze)",
+  "keys": [
+   "h",
+   "mod+shift+h"
+  ],
+  "scope": "thread"
+ },
+ {
+  "title": "Add or Remove Label",
+  "keys": [
+   "l"
+  ],
+  "scope": "thread"
+ },
+ {
+  "title": "Move",
+  "keys": [
+   "v"
+  ],
+  "scope": "thread"
+ },
+ {
+  "title": "Open Links & Attachments",
+  "keys": [
+   "mod+o"
+  ],
+  "scope": "thread"
+ },
+ {
+  "title": "Show New Messages",
+  "keys": [
+   "shift+n"
+  ],
+  "scope": "thread"
+ },
+ {
+  "title": "Comment",
+  "keys": [
+   "m",
+   "mod+shift+m",
+   "mod+alt+m"
+  ],
+  "scope": "thread"
+ },
+ {
+  "title": "Expand/Collapse Header",
+  "keys": [
+   "shift+h"
+  ],
+  "scope": "thread"
+ },
+ {
+  "title": "Expand Message",
+  "keys": [
+   "o"
+  ],
+  "scope": "thread"
+ },
+ {
+  "title": "Expand All Messages",
+  "keys": [
+   "shift+o"
+  ],
+  "scope": "thread"
+ },
+ {
+  "title": "Reply All, Pop Out Draft",
+  "keys": [
+   "shift+enter",
+   "shift+a"
+  ],
+  "scope": "thread"
+ },
+ {
+  "title": "Reply, Pop Out Draft",
+  "keys": [
+   "shift+r"
+  ],
+  "scope": "thread"
+ },
+ {
+  "title": "Forward, Pop Out Draft",
+  "keys": [
+   "shift+f"
+  ],
+  "scope": "thread"
+ },
+ {
+  "title": "Jump to Top (thread)",
+  "keys": [
+   "mod+up",
+   "home",
+   "shift+p"
+  ],
+  "scope": "thread"
+ },
+ {
+  "title": "Jump to Bottom (thread)",
+  "keys": [
+   "mod+down",
+   "end"
+  ],
+  "scope": "thread"
+ },
+ {
+  "title": "Previous Message",
+  "keys": [
+   "p",
+   "ctralt+p",
+   "up",
+   "ctralt+k"
+  ],
+  "scope": "thread"
+ },
+ {
+  "title": "Next Message",
+  "keys": [
+   "n",
+   "ctralt+n",
+   "down",
+   "ctralt+j"
+  ],
+  "scope": "thread"
+ },
+ {
+  "title": "Cycle Through Links",
+  "keys": [
+   "tab"
+  ],
+  "scope": "thread"
+ },
+ {
+  "title": "Reply All, Change To",
+  "keys": [
+   "mod+shift+o"
+  ],
+  "scope": "thread"
+ },
+ {
+  "title": "Reply All, Change CC",
+  "keys": [
+   "mod+shift+c"
+  ],
+  "scope": "thread"
+ },
+ {
+  "title": "Reply All, Change BCC",
+  "keys": [
+   "mod+shift+b"
+  ],
+  "scope": "thread"
+ },
+ {
+  "title": "Reply All, Change Subject",
+  "keys": [
+   "mod+shift+s"
+  ],
+  "scope": "thread"
+ },
+ {
+  "title": "Reply All, Change From",
+  "keys": [
+   "mod+shift+f"
+  ],
+  "scope": "thread"
+ },
+ {
+  "title": "Delete Comment",
+  "keys": [
+   "mod+backspace"
+  ],
+  "scope": "thread"
+ },
+ {
+  "title": "Comment Emoji Reaction",
+  "keys": [
+   ":"
+  ],
+  "scope": "thread"
+ },
+ {
+  "title": "Action pane: back",
+  "keys": [
+   "enter"
+  ],
+  "scope": "action-pane"
+ },
+ {
+  "title": "Action pane: move right",
+  "keys": [
+   "right",
+   "tab"
+  ],
+  "scope": "action-pane"
+ },
+ {
+  "title": "Action pane: navigate",
+  "keys": [
+   "up",
+   "down",
+   "k",
+   "j",
+   "ctralt+k",
+   "ctralt+j",
+   "ctralt+p",
+   "ctralt+n"
+  ],
+  "scope": "action-pane"
+ },
+ {
+  "title": "Go to Inbox / Important",
+  "keys": [
+   "g i"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Go to Other",
+  "keys": [
+   "g o"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Go to All Mail",
+  "keys": [
+   "g a"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Go to Sent",
+  "keys": [
+   "g t"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Go to Done",
+  "keys": [
+   "g e"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Go to Drafts",
+  "keys": [
+   "g d"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Go to Reminders",
+  "keys": [
+   "g h"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Go to Muted",
+  "keys": [
+   "g m",
+   "g shift+m"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Go to Snippets",
+  "keys": [
+   "g ;"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Go to Spam",
+  "keys": [
+   "g !"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Go to Trash",
+  "keys": [
+   "g #"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Go to Starred",
+  "keys": [
+   "g s"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Back to list",
+  "keys": [
+   "g u"
+  ],
+  "scope": "thread"
+ },
+ {
+  "title": "Go to Label \u2026",
+  "keys": [
+   "g l",
+   "g f"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Go to\u2026 panel",
+  "keys": [
+   "g"
+  ],
+  "scope": "list"
+ },
+ {
+  "title": "Label switcher: navigate",
+  "keys": [
+   "up",
+   "k",
+   "ctralt+k",
+   "p",
+   "ctralt+p",
+   "down",
+   "j",
+   "ctralt+j",
+   "n",
+   "ctralt+n"
+  ],
+  "scope": "label-switcher"
+ },
+ {
+  "title": "Label switcher: select",
+  "keys": [
+   "enter"
+  ],
+  "scope": "label-switcher"
+ },
+ {
+  "title": "Label switcher: close",
+  "keys": [
+   "esc",
+   "mod+right",
+   "right"
+  ],
+  "scope": "label-switcher"
+ },
+ {
+  "title": "Label switcher: top/bottom",
+  "keys": [
+   "mod+up",
+   "home",
+   "shift+k",
+   "mod+down",
+   "end",
+   "shift+j",
+   "pageup",
+   "shift+space",
+   "pagedown",
+   "space"
+  ],
+  "scope": "label-switcher"
+ },
+ {
+  "title": "Header: navigate",
+  "keys": [
+   "down",
+   "j",
+   "ctralt+j",
+   "escape",
+   "enter",
+   "left",
+   "right"
+  ],
+  "scope": "list-header"
+ },
+ {
+  "title": "AI Home: navigate",
+  "keys": [
+   "k",
+   "up",
+   "p",
+   "j",
+   "down",
+   "n"
+  ],
+  "scope": "ai-home"
+ },
+ {
+  "title": "AI Home: mark task done",
+  "keys": [
+   "e"
+  ],
+  "scope": "ai-home"
+ },
+ {
+  "title": "AI Home: dismiss task",
+  "keys": [
+   "#"
+  ],
+  "scope": "ai-home"
+ },
+ {
+  "title": "AI Home: open task",
+  "keys": [
+   "enter"
+  ],
+  "scope": "ai-home"
+ },
+ {
+  "title": "Send",
+  "keys": [
+   "mod+enter"
+  ],
+  "scope": "compose"
+ },
+ {
+  "title": "Send + Mark Done",
+  "keys": [
+   "mod+shift+enter"
+  ],
+  "scope": "compose"
+ },
+ {
+  "title": "Send Instantly",
+  "keys": [
+   "mod+shift+z"
+  ],
+  "scope": "compose"
+ },
+ {
+  "title": "Send later",
+  "keys": [
+   "mod+shift+l"
+  ],
+  "scope": "compose"
+ },
+ {
+  "title": "Remind me",
+  "keys": [
+   "mod+shift+h"
+  ],
+  "scope": "compose"
+ },
+ {
+  "title": "Attach",
+  "keys": [
+   "mod+shift+u"
+  ],
+  "scope": "compose"
+ },
+ {
+  "title": "Insert Emoji",
+  "keys": [
+   ":"
+  ],
+  "scope": "compose"
+ },
+ {
+  "title": "Discard Draft",
+  "keys": [
+   "mod+shift+,",
+   "mod+shift+."
+  ],
+  "scope": "compose"
+ },
+ {
+  "title": "Pop Out Draft / Pop In Draft",
+  "keys": [
+   "mod+shift+p"
+  ],
+  "scope": "compose"
+ },
+ {
+  "title": "Pop Out Draft & Search",
+  "keys": [
+   "mod+/"
+  ],
+  "scope": "compose"
+ },
+ {
+  "title": "Share Draft",
+  "keys": [
+   "mod+s"
+  ],
+  "scope": "compose"
+ },
+ {
+  "title": "Leave compose",
+  "keys": [
+   "esc"
+  ],
+  "scope": "compose"
+ },
+ {
+  "title": "Shift date",
+  "keys": [
+   "mod+shift+-",
+   "mod+shift+=",
+   "alt+-",
+   "alt+="
+  ],
+  "scope": "compose"
+ },
+ {
+  "title": "Bold",
+  "keys": [
+   "mod+b"
+  ],
+  "scope": "compose"
+ },
+ {
+  "title": "Italics",
+  "keys": [
+   "mod+i"
+  ],
+  "scope": "compose"
+ },
+ {
+  "title": "Underline",
+  "keys": [
+   "mod+u"
+  ],
+  "scope": "compose"
+ },
+ {
+  "title": "Hyperlink",
+  "keys": [
+   "mod+k"
+  ],
+  "scope": "compose"
+ },
+ {
+  "title": "Color",
+  "keys": [
+   "mod+o"
+  ],
+  "scope": "compose"
+ },
+ {
+  "title": "Strikethrough",
+  "keys": [
+   "mod+shift+x"
+  ],
+  "scope": "compose"
+ },
+ {
+  "title": "Numbers",
+  "keys": [
+   "mod+shift+7"
+  ],
+  "scope": "compose"
+ },
+ {
+  "title": "Bullets",
+  "keys": [
+   "mod+shift+8"
+  ],
+  "scope": "compose"
+ },
+ {
+  "title": "Quote",
+  "keys": [
+   "mod+shift+9"
+  ],
+  "scope": "compose"
+ },
+ {
+  "title": "Indent List / Outdent List",
+  "keys": [
+   "tab",
+   "shift+tab"
+  ],
+  "scope": "compose"
+ },
+ {
+  "title": "Increase / Decrease Indent",
+  "keys": [
+   "mod+]",
+   "mod+["
+  ],
+  "scope": "compose"
+ },
+ {
+  "title": "Backtick as Escape",
+  "keys": [
+   "`",
+   "alt+shift+`"
+  ],
+  "scope": "compose"
+ },
+ {
+  "title": "Recipients: navigate",
+  "keys": [
+   "left",
+   "right",
+   "shift+left",
+   "shift+right"
+  ],
+  "scope": "recipient-list"
+ },
+ {
+  "title": "Recipients: move to other field",
+  "keys": [
+   "alt+up",
+   "alt+down"
+  ],
+  "scope": "recipient-list"
+ },
+ {
+  "title": "Recipients: select all / undo / redo",
+  "keys": [
+   "mod+a",
+   "mod+z",
+   "mod+shift+z",
+   "mod+y",
+   "escape"
+  ],
+  "scope": "recipient-list"
+ },
+ {
+  "title": "Colour picker",
+  "keys": [
+   "left",
+   "right",
+   "up",
+   "down",
+   "mod+left",
+   "mod+right",
+   "mod+up",
+   "mod+down",
+   "tab",
+   "shift+tab",
+   "mod+o",
+   "mod+shift+o",
+   "enter",
+   "space",
+   "esc"
+  ],
+  "scope": "color-picker"
+ },
+ {
+  "title": "Save Event",
+  "keys": [
+   "mod+enter"
+  ],
+  "scope": "calendar"
+ },
+ {
+  "title": "Discard Event",
+  "keys": [
+   "mod+shift+,",
+   "mod+shift+."
+  ],
+  "scope": "calendar"
+ },
+ {
+  "title": "Meet With",
+  "keys": [
+   "m"
+  ],
+  "scope": "calendar"
+ },
+ {
+  "title": "CRM contact form",
+  "keys": [
+   "esc",
+   "mod+enter",
+   "mod+shift+,",
+   "mod+shift+."
+  ],
+  "scope": "crm-form"
+ },
+ {
+  "title": "Palette: move highlight",
+  "keys": [
+   "up",
+   "down",
+   "mod+up",
+   "mod+down"
+  ],
+  "scope": "command"
+ },
+ {
+  "title": "Palette: run command",
+  "keys": [
+   "enter",
+   "tab"
+  ],
+  "scope": "command"
+ },
+ {
+  "title": "Palette: dropdown",
+  "keys": [
+   "right",
+   "left",
+   "enter",
+   "tab",
+   "esc",
+   "j",
+   "k",
+   "up",
+   "down"
+  ],
+  "scope": "command"
+ },
+ {
+  "title": "Palette: escape",
+  "keys": [
+   "esc"
+  ],
+  "scope": "command"
+ },
+ {
+  "title": "Palette: copy highlighted title (dev)",
+  "keys": [
+   "mod+c"
+  ],
+  "scope": "command"
+ },
+ {
+  "title": "New Tab",
+  "keys": [
+   "mod+t"
+  ],
+  "scope": "electron"
+ },
+ {
+  "title": "New Window",
+  "keys": [
+   "mod+n"
+  ],
+  "scope": "electron"
+ },
+ {
+  "title": "Close Tab",
+  "keys": [
+   "mod+w"
+  ],
+  "scope": "electron"
+ },
+ {
+  "title": "Close Window",
+  "keys": [
+   "mod+shift+w"
+  ],
+  "scope": "electron"
+ },
+ {
+  "title": "Next Tab",
+  "keys": [
+   "mod+shift+]"
+  ],
+  "scope": "electron"
+ },
+ {
+  "title": "Previous Tab",
+  "keys": [
+   "mod+shift+["
+  ],
+  "scope": "electron"
+ },
+ {
+  "title": "Print",
+  "keys": [
+   "mod+p"
+  ],
+  "scope": "electron"
+ },
+ {
+  "title": "Reload",
+  "keys": [
+   "mod+r"
+  ],
+  "scope": "electron"
+ },
+ {
+  "title": "Increase / Decrease / Reset Font Size",
+  "keys": [
+   "mod+=",
+   "mod+-",
+   "mod+0"
+  ],
+  "scope": "electron"
+ },
+ {
+  "title": "Find Within Page",
+  "keys": [
+   "mod+f",
+   "mod+g",
+   "escape",
+   "ctrl+["
+  ],
+  "scope": "electron"
+ },
+ {
+  "title": "Paste and Match Style",
+  "keys": [
+   "mod+shift+v"
+  ],
+  "scope": "electron"
+ },
+ {
+  "title": "Quit Superhuman",
+  "keys": [
+   "ctrl+q"
+  ],
+  "scope": "electron"
+ },
+ {
+  "title": "Developer: Baseline Grid",
+  "keys": [
+   "ctralt+g"
+  ],
+  "scope": "global"
+ },
+ {
+  "title": "Developer: Toggle Theme (Carbon/Snow)",
+  "keys": [
+   "ctralt+t"
+  ],
+  "scope": "global"
+ },
+ {
+  "title": "Developer: Toggle Theme Same Tone",
+  "keys": [
+   "ctrl+shift+t"
+  ],
+  "scope": "global"
+ },
+ {
+  "title": "Developer: Debug Inbox Zero Images",
+  "keys": [
+   "alt+left",
+   "alt+right",
+   "alt+down",
+   "alt+up"
+  ],
+  "scope": "list"
+ }
+]
