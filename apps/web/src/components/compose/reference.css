@@ -1,0 +1,1965 @@
+/* Compose selectors from build 38dcdc18d91b0a52a609. */
+.ContactSelectorItem {
+    display: table-row;
+    position: relative;
+    cursor: pointer;
+    color: rgba(0, 0, 0, .5)
+}
+
+@media screen {
+    .Theme-carbon .ContactSelectorItem {
+        color: rgba(0, 0, 0, .5)
+    }
+}
+
+.Theme-light .ContactSelectorItem,
+.Theme-dark .ContactSelectorItem {
+    color: var(--origin-color-text-base-default)
+}
+
+.ContactSelectorItem.isSelected {
+    background: hsl(220, 45%, 97%)
+}
+
+@media screen {
+    .Theme-carbon .ContactSelectorItem.isSelected {
+        background: hsl(220, 45%, 97%)
+    }
+}
+
+.Theme-light .ContactSelectorItem.isSelected,
+.Theme-dark .ContactSelectorItem.isSelected {
+    background: var(--origin-color-fill-active-default)
+}
+
+.ContactSelectorItem-avatar {
+    display: table-cell;
+    vertical-align: middle;
+    padding-left: 18px
+}
+
+.ContactSelectorItem-avatar .Avatar {
+    margin: 0
+}
+
+.ContactSelectorItem-name {
+    display: table-cell;
+    font-family: "Superhuman Adelle", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji"
+}
+
+.ContactSelectorItem-name {
+    -webkit-font-smoothing: antialiased;
+    font-size: 13px
+}
+
+@media(max-resolution: 1dppx) {
+    .ContactSelectorItem-name {
+        font-size: calc(13px + 1px)
+    }
+
+    .Platform-windows .ContactSelectorItem-name {
+        font-size: 14.01px !important
+    }
+
+    .ContactSelectorItem-name {
+        letter-spacing: .005em
+    }
+}
+
+.ContactSelectorItem-name {
+    line-height: 28px;
+    color: rgba(0, 0, 0, .5)
+}
+
+@media screen {
+    .Theme-carbon .ContactSelectorItem-name {
+        color: rgba(0, 0, 0, .5)
+    }
+}
+
+.Theme-light .ContactSelectorItem-name,
+.Theme-dark .ContactSelectorItem-name {
+    color: var(--origin-color-text-base-default)
+}
+
+.ContactSelectorItem-name {
+    padding: 4px 16px 0;
+    min-width: 165px;
+    max-width: 450px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis
+}
+
+.ContactSelectorItem-name.ComposeAssistant {
+    max-width: 300px
+}
+
+.ContactSelectorItem-email {
+    display: table-cell;
+    font-family: "Superhuman Adelle", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji"
+}
+
+.ContactSelectorItem-email {
+    -webkit-font-smoothing: antialiased;
+    font-size: 13px
+}
+
+@media(max-resolution: 1dppx) {
+    .ContactSelectorItem-email {
+        font-size: calc(13px + 1px)
+    }
+
+    .Platform-windows .ContactSelectorItem-email {
+        font-size: 14.01px !important
+    }
+
+    .ContactSelectorItem-email {
+        letter-spacing: .005em
+    }
+}
+
+.ContactSelectorItem-email {
+    line-height: 28px;
+    color: rgba(0, 0, 0, .45)
+}
+
+@media screen {
+    .Theme-carbon .ContactSelectorItem-email {
+        color: rgba(0, 0, 0, .45)
+    }
+}
+
+.Theme-light .ContactSelectorItem-email,
+.Theme-dark .ContactSelectorItem-email {
+    color: var(--origin-color-text-base-subdued)
+}
+
+.ContactSelectorItem-email {
+    padding: 4px 16px 0;
+    max-width: 450px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis
+}
+
+.ContactSelectorItem-email.ComposeAssistant {
+    max-width: 300px
+}
+
+.ContactSelectorList {
+    box-shadow: var(--origin-elevation-base-low)
+}
+
+.ContactSelectorList {
+    background: #fff
+}
+
+@media screen {
+    .Theme-carbon .ContactSelectorList {
+        background: #27292d
+    }
+}
+
+.Theme-light .ContactSelectorList,
+.Theme-dark .ContactSelectorList {
+    background: var(--origin-color-background-base-default)
+}
+
+.ContactSelectorList {
+    position: absolute;
+    z-index: 2000;
+    padding: 11px 0;
+    border-radius: var(--origin-radius-small)
+}
+
+.ContactSelectorList {
+    border: 1px solid rgba(0, 0, 0, 0)
+}
+
+.Theme-light .ContactSelectorList {
+    border: 1px solid var(--origin-color-border-base-default)
+}
+
+.ContactSelectorList {
+    margin: 7px -1px -1px -1px
+}
+
+.ContactSelectorList {
+    max-height: 100%;
+    font-kerning: none
+}
+
+body.griddy .ContactSelectorList {
+    background-image: -webkit-linear-gradient(rgba(0, 0, 0, 0) 0, rgba(0, 0, 0, 0) 3.4px, rgba(0, 0, 0, 0.2) 4px);
+    background-position: top;
+    background-size: 1px 4px;
+    z-index: 3001
+}
+
+.ContactSelectorScrollBar {
+    max-height: calc(100vh - 38px);
+    width: 100%
+}
+
+.ContactSelectorScrollBar-content {
+    width: 100%;
+    display: table
+}
+
+@media screen {
+
+    .Theme-carbon .ComposePaneView-compose-form-container:not(.isMarketing) .DropdownSelector-button,
+.Theme-dark .ComposePaneView-compose-form-container:not(.isMarketing) .DropdownSelector-button {
+        color: hsla(0, 0%, 100%, .75)
+    }
+}
+
+.Sandbox {
+    display: block;
+    border: 0;
+    width: 100%
+}
+
+.RecipientList,
+.From {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    align-items: baseline;
+    padding-left: 50px;
+    font-family: "Superhuman Adelle", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji"
+}
+
+.RecipientList,
+.From {
+    -webkit-font-smoothing: antialiased;
+    font-size: 14px
+}
+
+@media(max-resolution: 1dppx) {
+
+    .RecipientList,
+.From {
+        font-size: calc(14px + 1px);
+        letter-spacing: 0
+    }
+}
+
+.RecipientList,
+.From {
+    font-weight: normal;
+    line-height: 20px;
+    position: relative;
+    top: 3px;
+    top: -1px
+}
+
+@media screen and (resolution: 1dppx),
+screen and (max-resolution: 96dpi) {
+
+    .RecipientList,
+.From {
+        top: 0
+    }
+}
+
+.RecipientList,
+.From {
+    cursor: text;
+    font-weight: bold;
+    color: rgba(0, 0, 0, .8)
+}
+
+@media screen {
+
+    .Theme-carbon .MessagePane-expanded:not(.isMarketing) .RecipientList,
+html.Theme-carbon:not(.isMarketing) .RecipientList,
+.Theme-carbon .ComposePaneView-compose-form-container:not(.isMarketing) .RecipientList,
+.Theme-dark .MessagePane-expanded:not(.isMarketing) .RecipientList,
+html.Theme-dark:not(.isMarketing) .RecipientList,
+.Theme-dark .ComposePaneView-compose-form-container:not(.isMarketing) .RecipientList,
+.Theme-carbon .MessagePane-expanded:not(.isMarketing) .From,
+html.Theme-carbon:not(.isMarketing) .From,
+.Theme-carbon .ComposePaneView-compose-form-container:not(.isMarketing) .From,
+.Theme-dark .MessagePane-expanded:not(.isMarketing) .From,
+html.Theme-dark:not(.isMarketing) .From,
+.Theme-dark .ComposePaneView-compose-form-container:not(.isMarketing) .From {
+        color: hsla(0, 0%, 100%, .8)
+    }
+}
+
+.RecipientList,
+.From {
+    margin-bottom: 4px;
+    position: relative
+}
+
+.RecipientList-label,
+.From-label {
+    position: absolute;
+    left: 0;
+    cursor: pointer;
+    padding: 4px 0 1px 0;
+    border: 1px solid rgba(0, 0, 0, 0);
+    margin-bottom: 1px
+}
+
+.RecipientList-input input {
+    padding: 4px 0 1px 6px;
+    border: 1px solid rgba(0, 0, 0, 0);
+    margin-bottom: 1px;
+    border: 1px solid rgba(0, 0, 0, 0);
+    background-color: rgba(0, 0, 0, 0);
+    font: inherit;
+    color: inherit;
+    line-height: inherit;
+    position: relative;
+    resize: none;
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    user-select: none;
+    white-space: nowrap;
+    top: 0;
+    margin-right: 16px
+}
+
+.RecipientList-input input::-webkit-input-placeholder {
+    color: rgba(0, 0, 0, .5)
+}
+
+@media screen {
+
+    .Theme-carbon .MessagePane-expanded:not(.isMarketing) .RecipientList-input input::-webkit-input-placeholder,
+html.Theme-carbon:not(.isMarketing) .RecipientList-input input::-webkit-input-placeholder,
+.Theme-carbon .ComposePaneView-compose-form-container:not(.isMarketing) .RecipientList-input input::-webkit-input-placeholder,
+.Theme-dark .MessagePane-expanded:not(.isMarketing) .RecipientList-input input::-webkit-input-placeholder,
+html.Theme-dark:not(.isMarketing) .RecipientList-input input::-webkit-input-placeholder,
+.Theme-dark .ComposePaneView-compose-form-container:not(.isMarketing) .RecipientList-input input::-webkit-input-placeholder {
+        color: hsla(0, 0%, 100%, .5)
+    }
+}
+
+.RecipientList.List-empty input[value=""] {
+    top: -1px
+}
+
+.From .DropdownSelector {
+    padding: 0 0 4px 6px
+}
+
+.From .DropdownSelector-button {
+    padding-top: 2px;
+    margin-bottom: 2px
+}
+
+.Recipient {
+    position: relative;
+    cursor: move;
+    padding: 4px 16px 1px 6px;
+    border: 1px solid rgba(0, 0, 0, 0);
+    margin-bottom: 1px;
+    margin-right: 1px;
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    background: none;
+    border-radius: 2px;
+    transition: background 50ms linear, border 50ms linear
+}
+
+.Recipient .tail {
+    position: absolute;
+    width: 30px;
+    padding-left: 14px;
+    transform: translateX(-6px);
+    right: -14px;
+    transition: transform 25ms linear;
+    cursor: pointer
+}
+
+.Recipient.isSelected,
+.Recipient:hover {
+    background: #fafafa
+}
+
+@media screen {
+
+    .Theme-carbon .MessagePane-expanded:not(.isMarketing) .Recipient.isSelected,
+html.Theme-carbon:not(.isMarketing) .Recipient.isSelected,
+.Theme-carbon .ComposePaneView-compose-form-container:not(.isMarketing) .Recipient.isSelected,
+.Theme-dark .MessagePane-expanded:not(.isMarketing) .Recipient.isSelected,
+html.Theme-dark:not(.isMarketing) .Recipient.isSelected,
+.Theme-dark .ComposePaneView-compose-form-container:not(.isMarketing) .Recipient.isSelected,
+.Theme-carbon .MessagePane-expanded:not(.isMarketing) .Recipient:hover,
+html.Theme-carbon:not(.isMarketing) .Recipient:hover,
+.Theme-carbon .ComposePaneView-compose-form-container:not(.isMarketing) .Recipient:hover,
+.Theme-dark .MessagePane-expanded:not(.isMarketing) .Recipient:hover,
+html.Theme-dark:not(.isMarketing) .Recipient:hover,
+.Theme-dark .ComposePaneView-compose-form-container:not(.isMarketing) .Recipient:hover {
+        background: #555b64
+    }
+}
+
+.Recipient.isSelected .tail,
+.Recipient:hover .tail {
+    transform: translateX(-14px);
+    background: linear-gradient(to right, rgba(250, 250, 250, 0) 0, #fafafa 12px, #fafafa 100%) no-repeat
+}
+
+@media screen {
+
+    .Theme-carbon .MessagePane-expanded:not(.isMarketing) .Recipient.isSelected .tail,
+html.Theme-carbon:not(.isMarketing) .Recipient.isSelected .tail,
+.Theme-carbon .ComposePaneView-compose-form-container:not(.isMarketing) .Recipient.isSelected .tail,
+.Theme-dark .MessagePane-expanded:not(.isMarketing) .Recipient.isSelected .tail,
+html.Theme-dark:not(.isMarketing) .Recipient.isSelected .tail,
+.Theme-dark .ComposePaneView-compose-form-container:not(.isMarketing) .Recipient.isSelected .tail,
+.Theme-carbon .MessagePane-expanded:not(.isMarketing) .Recipient:hover .tail,
+html.Theme-carbon:not(.isMarketing) .Recipient:hover .tail,
+.Theme-carbon .ComposePaneView-compose-form-container:not(.isMarketing) .Recipient:hover .tail,
+.Theme-dark .MessagePane-expanded:not(.isMarketing) .Recipient:hover .tail,
+html.Theme-dark:not(.isMarketing) .Recipient:hover .tail,
+.Theme-dark .ComposePaneView-compose-form-container:not(.isMarketing) .Recipient:hover .tail {
+        background: linear-gradient(to right, rgba(85, 91, 100, 0) 0, #555b64 12px, #555b64 100%) no-repeat
+    }
+}
+
+.Recipient:hover {
+    border: 1px solid #f3f3f3
+}
+
+@media screen {
+
+    .Theme-carbon .MessagePane-expanded:not(.isMarketing) .Recipient:hover,
+html.Theme-carbon:not(.isMarketing) .Recipient:hover,
+.Theme-carbon .ComposePaneView-compose-form-container:not(.isMarketing) .Recipient:hover,
+.Theme-dark .MessagePane-expanded:not(.isMarketing) .Recipient:hover,
+html.Theme-dark:not(.isMarketing) .Recipient:hover,
+.Theme-dark .ComposePaneView-compose-form-container:not(.isMarketing) .Recipient:hover {
+        border: 1px solid #636973
+    }
+}
+
+.Recipient.isSelected {
+    text-overflow: clip;
+    border: 1px solid #aeb1dd
+}
+
+.Recipient.isInvalid {
+    text-overflow: clip
+}
+
+.Recipient.isInvalid .tail {
+    background: linear-gradient(to right, rgba(239, 142, 142, 0) 0, #ef8e8e 12px, #ef8e8e 100%) no-repeat;
+    transform: translateX(-14px)
+}
+
+.Recipient.isInvalid .cross {
+    content: url(data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOSIgaGVpZ2h0PSI4IiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjxnIGZpbGw9IiNGRkYiIGZpbGwtcnVsZT0iZXZlbm9kZCI+PHBhdGggZD0iTS42MS44MThsLjcwOC0uNzA3IDcuMDcxIDcuMDcxLS43MDcuNzA3eiIvPjxwYXRoIGQ9Ik03LjY4Mi4xMWwuNzA3LjcwOC03LjA3MSA3LjA3MS0uNzA3LS43MDd6Ii8+PC9nPjwvc3ZnPg==)
+}
+
+.Recipient.isInvalid {
+    color: #fff;
+    background-color: #ef8e8e;
+    border: 1px solid #e28686
+}
+
+.Recipient.isSelected.isInvalid {
+    border: 1px solid rgb(125.84, 30.16, 30.16)
+}
+
+@media screen {
+
+    .Theme-carbon .MessagePane-expanded:not(.isMarketing) .Recipient.isSelected.isInvalid,
+html.Theme-carbon:not(.isMarketing) .Recipient.isSelected.isInvalid,
+.Theme-carbon .ComposePaneView-compose-form-container:not(.isMarketing) .Recipient.isSelected.isInvalid,
+.Theme-dark .MessagePane-expanded:not(.isMarketing) .Recipient.isSelected.isInvalid,
+html.Theme-dark:not(.isMarketing) .Recipient.isSelected.isInvalid,
+.Theme-dark .ComposePaneView-compose-form-container:not(.isMarketing) .Recipient.isSelected.isInvalid {
+        border: 1px solid #fff
+    }
+}
+
+.Recipient .cross {
+    content: url(data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOSIgaGVpZ2h0PSI4IiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjxnIGZpbGw9IiNCOUI5QjkiIGZpbGwtcnVsZT0iZXZlbm9kZCI+PHBhdGggZD0iTS42MS44MThsLjcwOC0uNzA3IDcuMDcxIDcuMDcxLS43MDcuNzA3eiIvPjxwYXRoIGQ9Ik03LjY4Mi4xMWwuNzA3LjcwOC03LjA3MSA3LjA3MS0uNzA3LS43MDd6Ii8+PC9nPjwvc3ZnPg==);
+    transform: scale(0);
+    transition: transform 25ms ease-in-out
+}
+
+.Recipient .separator {
+    position: relative;
+    left: -7px;
+    opacity: 1;
+    transition: opacity 25ms linear;
+    color: rgba(0, 0, 0, .2)
+}
+
+@media screen {
+
+    .Theme-carbon .MessagePane-expanded:not(.isMarketing) .Recipient .separator,
+html.Theme-carbon:not(.isMarketing) .Recipient .separator,
+.Theme-carbon .ComposePaneView-compose-form-container:not(.isMarketing) .Recipient .separator,
+.Theme-dark .MessagePane-expanded:not(.isMarketing) .Recipient .separator,
+html.Theme-dark:not(.isMarketing) .Recipient .separator,
+.Theme-dark .ComposePaneView-compose-form-container:not(.isMarketing) .Recipient .separator {
+        color: hsla(0, 0%, 100%, .2)
+    }
+}
+
+.Recipient.hideSeparator .separator {
+    opacity: 0
+}
+
+.Recipient.isSelected .cross,
+.Recipient:hover .cross,
+.Recipient.isInvalid .cross {
+    transform: scale(1)
+}
+
+.Recipient.isSelected .separator,
+.Recipient:hover .separator,
+.Recipient.isInvalid .separator {
+    opacity: 0
+}
+
+.Attach {
+    font-size: 0
+}
+
+.Attach-file-input {
+    display: none
+}
+
+.Attachment {
+    position: relative;
+    cursor: pointer;
+    border-radius: 4px;
+    min-width: 120px;
+    max-width: 154.16px;
+    box-shadow: none;
+    transition: box-shadow 250ms
+}
+
+.Attachment:hover {
+    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, .3)
+}
+
+@media screen {
+    .Theme-carbon .Attachment:hover {
+        box-shadow: 0 1px 3px 0 rgba(0, 0, 0, .7)
+    }
+}
+
+.Attachment:active {
+    box-shadow: none
+}
+
+.Attachment {
+    background-color: var(--origin-color-background-elevated-accent)
+}
+
+.Theme-carbon .MessagePane-expanded.isMarketing .Attachment {
+    background-color: #dce2ea
+}
+
+.Theme-light .MessagePane-expanded.isMarketing .Attachment,
+.Theme-dark .MessagePane-expanded.isMarketing .Attachment {
+    background-color: var(--origin-neutral-10)
+}
+
+.Theme-dark .MessagePane-expanded:not(.isMarketing) .Attachment,
+.Theme-light .MessagePane-expanded:not(.isMarketing) .Attachment {
+    background-color: var(--origin-color-background-elevated-accent)
+}
+
+.Attachment::after {
+    display: block;
+    content: "";
+    padding-top: 66.67%
+}
+
+.Attachment>span {
+    display: block
+}
+
+.Attachment-image {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    transition: opacity .256s linear
+}
+
+.Attachment-image img {
+    width: 100%;
+    height: 100%;
+    -o-object-fit: cover;
+    object-fit: cover
+}
+
+.Attachment-container {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    padding: 8px
+}
+
+.Attachment-name {
+    font-family: "Superhuman Adelle", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji"
+}
+
+.Attachment-name {
+    -webkit-font-smoothing: antialiased;
+    font-size: 12px
+}
+
+@media(max-resolution: 1dppx) {
+    .Attachment-name {
+        font-size: calc(12px + 1px);
+        letter-spacing: .005em
+    }
+}
+
+.Attachment-name {
+    font-weight: normal;
+    line-height: 16px;
+    position: relative;
+    top: 1px;
+    color: rgba(0, 0, 0, .7)
+}
+
+@media screen {
+
+    .Theme-carbon .MessagePane-expanded:not(.isMarketing) .Attachment-name,
+html.Theme-carbon:not(.isMarketing) .Attachment-name,
+.Theme-carbon .ComposePaneView-compose-form-container:not(.isMarketing) .Attachment-name,
+.Theme-dark .MessagePane-expanded:not(.isMarketing) .Attachment-name,
+html.Theme-dark:not(.isMarketing) .Attachment-name,
+.Theme-dark .ComposePaneView-compose-form-container:not(.isMarketing) .Attachment-name {
+        color: hsla(0, 0%, 100%, .7)
+    }
+}
+
+.Attachment-name {
+    max-height: 32px;
+    overflow: hidden;
+    word-wrap: break-word;
+    white-space: pre-line;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    transition: all .125s linear;
+    transition-property: max-height, -webkit-line-clamp
+}
+
+.Attachment-bottom-container {
+    position: absolute;
+    left: 8px;
+    bottom: 9px
+}
+
+.Attachment-bottom-container {
+    width: calc(100% - 16px);
+    display: flex;
+    justify-content: space-between;
+    height: 16px
+}
+
+.Attachment-fileType {
+    font-family: "Superhuman Adelle", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji"
+}
+
+.Attachment-fileType {
+    -webkit-font-smoothing: antialiased;
+    font-size: 12px
+}
+
+@media(max-resolution: 1dppx) {
+    .Attachment-fileType {
+        font-size: calc(12px + 1px);
+        letter-spacing: .005em
+    }
+}
+
+.Attachment-fileType {
+    font-weight: normal;
+    line-height: 12px;
+    position: relative;
+    top: 3px
+}
+
+@media(max-resolution: 1dppx) {
+    .Attachment-fileType {
+        font-size: 12px
+    }
+}
+
+.Attachment-fileType {
+    font-weight: bold;
+    color: #8a9ab0;
+    text-transform: uppercase;
+    white-space: nowrap;
+    position: relative;
+    padding-right: 6px;
+    padding-left: 6px;
+    cursor: pointer;
+    z-index: 0;
+    max-width: 100%
+}
+
+.Attachment-fileType {
+    opacity: 1;
+    transition: opacity .125s linear
+}
+
+.Attachment-fileType::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: -5px;
+    height: 19px;
+    width: 100%;
+    background: #fff;
+    z-index: -1;
+    border-radius: 2px
+}
+
+.Attachment-fileType {
+    margin-bottom: 1px;
+    max-width: calc(100% - 20px)
+}
+
+.Attachment-fileType.hide {
+    opacity: 0
+}
+
+.Attachment-remove {
+    cursor: pointer;
+    position: absolute;
+    top: 9px;
+    right: 8px;
+    z-index: 2;
+    width: 12px;
+    height: 12px;
+    background-image: url(data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOSIgaGVpZ2h0PSI4IiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjxnIGZpbGw9IiNGRkYiIGZpbGwtcnVsZT0iZXZlbm9kZCI+PHBhdGggZD0iTS42MS44MThsLjcwOC0uNzA3IDcuMDcxIDcuMDcxLS43MDcuNzA3eiIvPjxwYXRoIGQ9Ik03LjY4Mi4xMWwuNzA3LjcwOC03LjA3MSA3LjA3MS0uNzA3LS43MDd6Ii8+PC9nPjwvc3ZnPg==);
+    background-repeat: no-repeat;
+    background-size: contain;
+    background-size: 12px;
+    background-position: left center;
+    display: inline-block;
+    opacity: 0;
+    transition: 150ms ease
+}
+
+.Attachment-container:hover .Attachment-remove {
+    opacity: 1
+}
+
+.Attachment-container:hover .Attachment-remove:hover {
+    opacity: .7
+}
+
+.MessagePane .AttachmentList {
+    margin: 16px 0 0 -8px
+}
+
+.ComposeForm .AttachmentList {
+    margin: 4px 0 4px 4px
+}
+
+.AttachmentList {
+    display: flex;
+    flex-wrap: wrap
+}
+
+.AttachmentList .Attachment {
+    flex: 0;
+    flex-basis: calc(25% - 8px);
+    margin: 0 4px 8px 4px
+}
+
+.ContactSelectorList {
+    box-shadow: var(--origin-elevation-base-low)
+}
+
+.ContactSelectorList {
+    background: #fff
+}
+
+@media screen {
+
+    .Theme-carbon .ContactSelectorList {
+        background: #27292d
+    }
+}
+
+.Theme-light .ContactSelectorList,
+.Theme-dark .ContactSelectorList {
+    background: var(--origin-color-background-base-default)
+}
+
+.ContactSelectorList {
+    position: absolute;
+    z-index: 2000;
+    padding: 11px 0;
+    border-radius: var(--origin-radius-small)
+}
+
+.ContactSelectorList {
+    border: 1px solid rgba(0, 0, 0, 0)
+}
+
+.Theme-light .ContactSelectorList {
+    border: 1px solid var(--origin-color-border-base-default)
+}
+
+.ContactSelectorList {
+    margin: 7px -1px -1px -1px
+}
+
+.ContactSelectorList {
+    max-height: 100%;
+    font-kerning: none
+}
+
+body.griddy .ContactSelectorList {
+    background-image: -webkit-linear-gradient(rgba(0, 0, 0, 0) 0, rgba(0, 0, 0, 0) 3.4px, rgba(0, 0, 0, 0.2) 4px);
+    background-position: top;
+    background-size: 1px 4px;
+    z-index: 3001
+}
+
+.ContactSelectorScrollBar {
+    max-height: calc(100vh - 38px);
+    width: 100%
+}
+
+.ContactSelectorScrollBar-content {
+    width: 100%;
+    display: table
+}
+
+@media screen {
+
+    .Theme-carbon .ComposePaneView-compose-form-container:not(.isMarketing) .DropdownSelector-button,
+.Theme-dark .ComposePaneView-compose-form-container:not(.isMarketing) .DropdownSelector-button {
+        color: hsla(0, 0%, 100%, .75)
+    }
+}
+
+.ComposeFormButtons {
+    float: right;
+    position: relative;
+    display: flex;
+    top: -4px
+}
+
+.ComposeFormButtons {
+    right: -8px
+}
+
+.ComposeFormButtons.headerExpanded {
+    top: -2px
+}
+
+.ComposeFormButtons-icon {
+    padding: 8px
+}
+
+.ComposeForm-collapsed-header {
+    font-family: "Superhuman Adelle", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji"
+}
+
+.ComposeForm-collapsed-header {
+    -webkit-font-smoothing: antialiased;
+    font-size: 14px
+}
+
+@media(max-resolution: 1dppx) {
+    .ComposeForm-collapsed-header {
+        font-size: calc(14px + 1px);
+        letter-spacing: 0
+    }
+}
+
+.ComposeForm-collapsed-header {
+    font-weight: normal;
+    line-height: 24px;
+    position: relative;
+    top: 1px;
+    font-weight: bold;
+    cursor: pointer;
+    color: rgba(0, 0, 0, .8)
+}
+
+@media screen {
+
+    .Theme-carbon .MessagePane-expanded:not(.isMarketing) .ComposeForm-collapsed-header,
+html.Theme-carbon:not(.isMarketing) .ComposeForm-collapsed-header,
+.Theme-carbon .ComposePaneView-compose-form-container:not(.isMarketing) .ComposeForm-collapsed-header,
+.Theme-dark .MessagePane-expanded:not(.isMarketing) .ComposeForm-collapsed-header,
+html.Theme-dark:not(.isMarketing) .ComposeForm-collapsed-header,
+.Theme-dark .ComposePaneView-compose-form-container:not(.isMarketing) .ComposeForm-collapsed-header {
+        color: hsla(0, 0%, 100%, .8)
+    }
+}
+
+.ComposeForm-collapsed-header:focus .ComposeForm-collapsed-header-text {
+    box-shadow: 0 2px var(--origin-color-border-base-active)
+}
+
+.ComposeForm-collapsed-header {
+    position: relative;
+    flex-grow: 1;
+    pointer-events: none
+}
+
+.ComposeForm-collapsed-header .ComposeForm-collapsed-header-text {
+    position: relative;
+    top: -1px
+}
+
+@media screen and (resolution: 1dppx),
+screen and (max-resolution: 96dpi) {
+    .ComposeForm-collapsed-header .ComposeForm-collapsed-header-text {
+        top: 0
+    }
+}
+
+.ComposeForm-collapsed-header .ComposeForm-collapsed-header-text {
+    pointer-events: auto;
+    display: inline
+}
+
+.FileDropZone {
+    background: hsla(0, 0%, 100%, .98) url(data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjIiIGhlaWdodD0iMjYiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMSAxKSIgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIj48cGF0aCBkPSJNMjAgOS42NzR2MTIuODI4QzIwIDIzLjMzIDE5LjQwMSAyNCAxOC42NzIgMjRIMS4zMjhDLjU5NCAyNCAwIDIzLjMzMyAwIDIyLjQ5OVYxLjVDMCAuNjcyLjU5NiAwIDEuMzMzIDBoMTAuMTEzIiBzdHJva2U9IiM3RjdGN0YiIHN0cm9rZS13aWR0aD0iMiIvPjxyZWN0IGZpbGw9IiM3RjdGN0YiIHg9IjkiIHk9IjUiIHdpZHRoPSIxMSIgaGVpZ2h0PSIyIiByeD0iMiIvPjxyZWN0IGZpbGw9IiM3RjdGN0YiIHRyYW5zZm9ybT0icm90YXRlKDkwIDE0LjUgNikiIHg9IjkiIHk9IjUiIHdpZHRoPSIxMSIgaGVpZ2h0PSIyIiByeD0iMiIvPjwvZz48L3N2Zz4=) center center no-repeat;
+    border: 2px dashed rgba(0, 0, 0, .1);
+    border-radius: 2px;
+    bottom: 0;
+    display: none;
+    left: 0;
+    opacity: .8;
+    position: absolute;
+    right: 0;
+    top: 0
+}
+
+@media screen {
+    .Theme-carbon .FileDropZone {
+        background: #27292d url(data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjIiIGhlaWdodD0iMjYiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMSAxKSIgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIj48cGF0aCBkPSJNMjAgOS42NzR2MTIuODI4QzIwIDIzLjMzIDE5LjQwMSAyNCAxOC42NzIgMjRIMS4zMjhDLjU5NCAyNCAwIDIzLjMzMyAwIDIyLjQ5OVYxLjVDMCAuNjcyLjU5NiAwIDEuMzMzIDBoMTAuMTEzIiBzdHJva2U9IiM3RjdGN0YiIHN0cm9rZS13aWR0aD0iMiIvPjxyZWN0IGZpbGw9IiM3RjdGN0YiIHg9IjkiIHk9IjUiIHdpZHRoPSIxMSIgaGVpZ2h0PSIyIiByeD0iMiIvPjxyZWN0IGZpbGw9IiM3RjdGN0YiIHRyYW5zZm9ybT0icm90YXRlKDkwIDE0LjUgNikiIHg9IjkiIHk9IjUiIHdpZHRoPSIxMSIgaGVpZ2h0PSIyIiByeD0iMiIvPjwvZz48L3N2Zz4=) center center no-repeat
+    }
+}
+
+.FileDropZone::after {
+    font-family: "Superhuman Adelle", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji"
+}
+
+.FileDropZone::after {
+    -webkit-font-smoothing: antialiased;
+    font-size: 12px
+}
+
+@media(max-resolution: 1dppx) {
+    .FileDropZone::after {
+        font-size: calc(12px + 1px);
+        letter-spacing: .005em
+    }
+}
+
+.FileDropZone::after {
+    font-weight: normal;
+    line-height: 12px;
+    position: relative;
+    top: 3px;
+    font-weight: bold;
+    color: rgba(0, 0, 0, .8);
+    content: "Drop files here";
+    margin-top: 1.5rem;
+    position: absolute;
+    text-align: center;
+    top: 50%;
+    width: 100%
+}
+
+.FileDropZone-isDragging {
+    display: block
+}
+
+@media screen {
+    .Theme-carbon .FileDropZone-isDragging {
+        border: 2px dashed hsla(0, 0%, 100%, .85)
+    }
+}
+
+.Superhuman-quoting-start {
+    display: block !important;
+    height: 16px !important;
+    margin: 0 0 8px 0 !important;
+    background-color: rgba(0, 0, 0, 0) !important;
+    position: relative !important
+}
+
+.Superhuman-quoting-start.short-width {
+    width: 16px !important
+}
+
+.Superhuman-quoting-start {
+    font-family: "Superhuman Adelle", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji"
+}
+
+.Superhuman-quoting-start {
+    -webkit-font-smoothing: antialiased;
+    font-size: 14px
+}
+
+@media(max-resolution: 1dppx) {
+    .Superhuman-quoting-start {
+        font-size: calc(14px + 1px);
+        letter-spacing: 0
+    }
+}
+
+.Superhuman-quoting-start {
+    line-height: 16px;
+    color: rgba(0, 0, 0, .75) !important
+}
+
+@media screen {
+
+    .Theme-carbon .MessagePane-expanded:not(.isMarketing) .Superhuman-quoting-start,
+html.Theme-carbon:not(.isMarketing) .Superhuman-quoting-start,
+.Theme-carbon .ComposePaneView-compose-form-container:not(.isMarketing) .Superhuman-quoting-start,
+.Theme-dark .MessagePane-expanded:not(.isMarketing) .Superhuman-quoting-start,
+html.Theme-dark:not(.isMarketing) .Superhuman-quoting-start,
+.Theme-dark .ComposePaneView-compose-form-container:not(.isMarketing) .Superhuman-quoting-start {
+        color: hsla(0, 0%, 100%, .85) !important
+    }
+}
+
+.Superhuman-quoting-start span {
+    display: block !important;
+    position: absolute !important;
+    left: 0 !important;
+    width: 24px !important;
+    height: 24px !important;
+    background-color: rgba(0, 0, 0, 0) !important;
+    color: rgba(0, 0, 0, .75) !important
+}
+
+@media screen {
+
+    .Theme-carbon .MessagePane-expanded:not(.isMarketing) .Superhuman-quoting-start span,
+html.Theme-carbon:not(.isMarketing) .Superhuman-quoting-start span,
+.Theme-carbon .ComposePaneView-compose-form-container:not(.isMarketing) .Superhuman-quoting-start span,
+.Theme-dark .MessagePane-expanded:not(.isMarketing) .Superhuman-quoting-start span,
+html.Theme-dark:not(.isMarketing) .Superhuman-quoting-start span,
+.Theme-dark .ComposePaneView-compose-form-container:not(.isMarketing) .Superhuman-quoting-start span {
+        color: hsla(0, 0%, 100%, .75) !important
+    }
+}
+
+.Superhuman-quoting-start span {
+    cursor: pointer !important;
+    -webkit-user-select: none !important;
+    opacity: .4
+}
+
+.Superhuman-quoting-start span::before {
+    content: "…" !important;
+    width: 0 !important;
+    height: 0 !important;
+    font-family: sans-serif !important
+}
+
+.Superhuman-quoting-start span {
+    left: -4px !important;
+    padding-left: 4px !important;
+    transition: padding-left 100ms
+}
+
+.Superhuman-quoting-start:hover span,
+.Superhuman-quoting-start:focus span {
+    width: 28px !important;
+    padding-left: 8px !important
+}
+
+.Superhuman-quoting-focussable {
+    position: absolute;
+    height: 12px;
+    width: 22px;
+    top: 6px;
+    left: 0;
+    border-radius: 2px;
+    transition: left 100ms
+}
+
+.Superhuman-quoting-start:hover .Superhuman-quoting-focussable {
+    left: 4px;
+    box-shadow: rgba(0, 0, 0, .2) 0 0 8px
+}
+
+.Superhuman-quoting-start:focus .Superhuman-quoting-focussable {
+    left: 4px;
+    box-shadow: 0 0 6px 1px #aeb1dd, 0 2px 12px 0 rgba(174, 177, 221, .5)
+}
+
+.ComposeForm {
+    display: flex;
+    flex-direction: column
+}
+
+.ComposeForm.isReply {
+    height: initial;
+    min-height: 162px;
+    max-height: calc(100vh - calc(20 * 4px + 4px + 32px))
+}
+
+.isElectronNativeWithoutBackdrop .ComposeForm.isReply {
+    max-height: calc(calc(100vh - var(--native-tabbar-height)) - calc(20 * 4px + 4px + 32px))
+}
+
+.isStatusBarVisible .ComposeForm.isReply {
+    max-height: calc(100vh - calc(20 * 4px + 4px + 32px) - 32px)
+}
+
+.isElectronNativeWithoutBackdrop .isStatusBarVisible .ComposeForm.isReply {
+    max-height: calc(calc(100vh - var(--native-tabbar-height)) - calc(20 * 4px + 4px + 32px) - 32px)
+}
+
+.ComposeForm.standAlone {
+    height: initial;
+    padding-top: 2px;
+    min-height: 178px
+}
+
+.ComposeForm {
+    max-height: calc(100vh - calc(20 * 4px + 8px + 16px + 16px))
+}
+
+.isElectronNativeWithoutBackdrop .ComposeForm {
+    max-height: calc(calc(100vh - var(--native-tabbar-height)) - calc(20 * 4px + 8px + 16px + 16px))
+}
+
+.isStatusBarVisible .ComposeForm {
+    max-height: calc(100vh - calc(20 * 4px + 8px + 16px + 16px) - 32px)
+}
+
+.isElectronNativeWithoutBackdrop .isStatusBarVisible .ComposeForm {
+    max-height: calc(calc(100vh - var(--native-tabbar-height)) - calc(20 * 4px + 8px + 16px + 16px) - 32px)
+}
+
+@media(min-height: 1440px) {
+    .ComposePaneView .ComposeForm {
+        max-height: 70vh
+    }
+
+    .isElectronNativeWithoutBackdrop .ComposePaneView .ComposeForm {
+        max-height: calc(.7*calc(100vh - var(--native-tabbar-height)))
+    }
+}
+
+.ComposeForm .FileDropZone {
+    z-index: 1
+}
+
+.ComposeForm {
+    --smart-send-base: rgba(0, 0, 0, 0.35);
+    --simple-flourish-base: rgba(0, 0, 0, 0.6);
+    --wwai-base: #333333;
+    --wwai-mid: rgb(76.5, 76.5, 76.5);
+    --wwai-light: rgb(127.5, 127.5, 127.5);
+    --wwai-lighter: #999999
+}
+
+@media screen {
+
+    .Theme-carbon .MessagePane-expanded:not(.isMarketing) .ComposeForm,
+html.Theme-carbon:not(.isMarketing) .ComposeForm,
+.Theme-carbon .ComposePaneView-compose-form-container:not(.isMarketing) .ComposeForm,
+.Theme-dark .MessagePane-expanded:not(.isMarketing) .ComposeForm,
+html.Theme-dark:not(.isMarketing) .ComposeForm,
+.Theme-dark .ComposePaneView-compose-form-container:not(.isMarketing) .ComposeForm {
+        --smart-send-base: rgba(255, 255, 255, 0.35);
+        --simple-flourish-base: rgba(255, 255, 255, 0.6);
+        --wwai-base: rgb(208.8, 209, 209.2);
+        --wwai-mid: rgb(185.7, 186, 186.3);
+        --wwai-light: rgb(139.5, 140, 140.5);
+        --wwai-lighter: rgb(116.4, 117, 117.6)
+    }
+}
+
+.ComposeForm-subject {
+    font-family: "Superhuman Adelle", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji"
+}
+
+.ComposeForm-subject {
+    -webkit-font-smoothing: antialiased;
+    font-size: 14px
+}
+
+@media(max-resolution: 1dppx) {
+    .ComposeForm-subject {
+        font-size: calc(14px + 1px);
+        letter-spacing: 0
+    }
+}
+
+.ComposeForm-subject {
+    font-weight: normal;
+    line-height: 20px;
+    position: relative;
+    top: 3px;
+    font-weight: bold;
+    color: rgba(0, 0, 0, .8)
+}
+
+@media screen {
+
+    .Theme-carbon .MessagePane-expanded:not(.isMarketing) .ComposeForm-subject,
+html.Theme-carbon:not(.isMarketing) .ComposeForm-subject,
+.Theme-carbon .ComposePaneView-compose-form-container:not(.isMarketing) .ComposeForm-subject,
+.Theme-dark .MessagePane-expanded:not(.isMarketing) .ComposeForm-subject,
+html.Theme-dark:not(.isMarketing) .ComposeForm-subject,
+.Theme-dark .ComposePaneView-compose-form-container:not(.isMarketing) .ComposeForm-subject {
+        color: hsla(0, 0%, 100%, .8)
+    }
+}
+
+.ComposeForm-subject {
+    width: 100%;
+    padding-right: 2rem;
+    padding-top: 14px;
+    border: 0;
+    background-color: rgba(0, 0, 0, 0);
+    position: relative;
+    resize: none;
+    top: 2px
+}
+
+.ComposeForm-subject::-webkit-input-placeholder {
+    color: rgba(0, 0, 0, .5)
+}
+
+@media screen {
+
+    .Theme-carbon .MessagePane-expanded:not(.isMarketing) .ComposeForm-subject::-webkit-input-placeholder,
+html.Theme-carbon:not(.isMarketing) .ComposeForm-subject::-webkit-input-placeholder,
+.Theme-carbon .ComposePaneView-compose-form-container:not(.isMarketing) .ComposeForm-subject::-webkit-input-placeholder,
+.Theme-dark .MessagePane-expanded:not(.isMarketing) .ComposeForm-subject::-webkit-input-placeholder,
+html.Theme-dark:not(.isMarketing) .ComposeForm-subject::-webkit-input-placeholder,
+.Theme-dark .ComposePaneView-compose-form-container:not(.isMarketing) .ComposeForm-subject::-webkit-input-placeholder {
+        color: hsla(0, 0%, 100%, .5)
+    }
+}
+
+@media(max-resolution: 1dppx) {
+    .ComposeForm-subject {
+        line-height: 24px;
+        margin-top: -2px
+    }
+}
+
+.ComposeForm-subject-in-reply {
+    margin-bottom: 8px;
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    user-select: none;
+    cursor: pointer;
+    display: inline-block;
+    width: inherit
+}
+
+.ComposeForm-subject-in-reply:focus {
+    box-shadow: 0 2px var(--origin-color-border-base-active)
+}
+
+.ComposeForm-draft {
+    color: #6ebd77
+}
+
+@media screen {
+    .Theme-carbon .ComposeForm-draft {
+        color: #6ebd77
+    }
+}
+
+.Theme-light .ComposeForm-draft,
+.Theme-dark .ComposeForm-draft {
+    color: var(--origin-color-actions-draft)
+}
+
+.ComposeForm-contentEditableWrapper {
+    margin-top: 20px;
+    min-height: 48px
+}
+
+.isReply .ComposeForm-contentEditableWrapper,
+.isPopoutReply .ComposeForm-contentEditableWrapper {
+    margin-top: 0;
+    min-height: 32px
+}
+
+.isReply.ccBccFromShown .ComposeForm-contentEditableWrapper,
+.isPopoutReply.ccBccFromShown .ComposeForm-contentEditableWrapper {
+    margin-top: 12px
+}
+
+.ComposeForm-actionPane {
+    display: flex;
+    margin-top: 20px;
+    margin-bottom: 16px;
+    container: compose-form-action-pane/inline-size
+}
+
+.ComposeForm-actionPane-spacer {
+    flex: 1 2 32px;
+    min-width: 32px
+}
+
+@media(max-width: 865px) {
+    .ComposeForm-actionPane-spacer {
+        min-width: 24px
+    }
+}
+
+.ComposeForm-line {
+    height: 1px;
+    border-width: 0;
+    background: #ededed
+}
+
+@media screen {
+
+    .Theme-carbon .MessagePane-expanded:not(.isMarketing) .ComposeForm-line,
+html.Theme-carbon:not(.isMarketing) .ComposeForm-line,
+.Theme-carbon .ComposePaneView-compose-form-container:not(.isMarketing) .ComposeForm-line,
+.Theme-dark .MessagePane-expanded:not(.isMarketing) .ComposeForm-line,
+html.Theme-dark:not(.isMarketing) .ComposeForm-line,
+.Theme-dark .ComposePaneView-compose-form-container:not(.isMarketing) .ComposeForm-line {
+        background: #5f6165
+    }
+}
+
+.Theme-carbon .ComposePaneView-compose-form-container.isMarketing .ComposeForm-line {
+    background: rgb(215.7, 215.8, 215.9)
+}
+
+.ComposeForm-line {
+    margin-bottom: -1px;
+    margin-top: 16px
+}
+
+.ComposeForm-icons {
+    display: flex;
+    align-items: center;
+    gap: 24px
+}
+
+.ComposeForm-icons {
+    font-size: 0;
+    max-height: 15px
+}
+
+.ComposeForm-submit-clickable {
+    padding: 10px 10px;
+    margin: -10px -10px;
+    cursor: pointer;
+    margin-right: 22px
+}
+
+@container compose-form-action-pane (max-width: 480px) {
+    .ComposeForm-submit-clickable {
+        margin-right: 12px
+    }
+}
+
+.ComposeForm-submit-clickable {
+    display: flex;
+    flex: 1 1 auto
+}
+
+.ComposeForm-submit-text {
+    font-family: "Superhuman Adelle", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji"
+}
+
+.ComposeForm-submit-text {
+    -webkit-font-smoothing: antialiased;
+    font-size: 12px
+}
+
+@media(max-resolution: 1dppx) {
+    .ComposeForm-submit-text {
+        font-size: calc(12px + 1px);
+        letter-spacing: .005em
+    }
+}
+
+.ComposeForm-submit-text {
+    font-weight: normal;
+    line-height: 16px;
+    position: relative;
+    top: 1px;
+    font-weight: bold;
+    color: rgba(0, 0, 0, .8)
+}
+
+@media screen {
+
+    .Theme-carbon .MessagePane-expanded:not(.isMarketing) .ComposeForm-submit-text,
+html.Theme-carbon:not(.isMarketing) .ComposeForm-submit-text,
+.Theme-carbon .ComposePaneView-compose-form-container:not(.isMarketing) .ComposeForm-submit-text,
+.Theme-dark .MessagePane-expanded:not(.isMarketing) .ComposeForm-submit-text,
+html.Theme-dark:not(.isMarketing) .ComposeForm-submit-text,
+.Theme-dark .ComposePaneView-compose-form-container:not(.isMarketing) .ComposeForm-submit-text {
+        color: hsla(0, 0%, 100%, .8)
+    }
+}
+
+.ComposeForm-submit-text {
+    white-space: normal
+}
+
+.reminder .ComposeForm-submit-text,
+.schedule .ComposeForm-submit-text {
+    color: rgba(0, 0, 0, .6)
+}
+
+@media screen {
+
+    .Theme-carbon .MessagePane-expanded:not(.isMarketing) .reminder .ComposeForm-submit-text,
+html.Theme-carbon:not(.isMarketing) .reminder .ComposeForm-submit-text,
+.Theme-carbon .ComposePaneView-compose-form-container:not(.isMarketing) .reminder .ComposeForm-submit-text,
+.Theme-dark .MessagePane-expanded:not(.isMarketing) .reminder .ComposeForm-submit-text,
+html.Theme-dark:not(.isMarketing) .reminder .ComposeForm-submit-text,
+.Theme-dark .ComposePaneView-compose-form-container:not(.isMarketing) .reminder .ComposeForm-submit-text,
+.Theme-carbon .MessagePane-expanded:not(.isMarketing) .schedule .ComposeForm-submit-text,
+html.Theme-carbon:not(.isMarketing) .schedule .ComposeForm-submit-text,
+.Theme-carbon .ComposePaneView-compose-form-container:not(.isMarketing) .schedule .ComposeForm-submit-text,
+.Theme-dark .MessagePane-expanded:not(.isMarketing) .schedule .ComposeForm-submit-text,
+html.Theme-dark:not(.isMarketing) .schedule .ComposeForm-submit-text,
+.Theme-dark .ComposePaneView-compose-form-container:not(.isMarketing) .schedule .ComposeForm-submit-text {
+        color: hsla(0, 0%, 100%, .6)
+    }
+}
+
+.ComposeForm-submit-text.secondary {
+    color: rgba(0, 0, 0, .35)
+}
+
+@media screen {
+
+    .Theme-carbon .MessagePane-expanded:not(.isMarketing) .ComposeForm-submit-text.secondary,
+html.Theme-carbon:not(.isMarketing) .ComposeForm-submit-text.secondary,
+.Theme-carbon .ComposePaneView-compose-form-container:not(.isMarketing) .ComposeForm-submit-text.secondary,
+.Theme-dark .MessagePane-expanded:not(.isMarketing) .ComposeForm-submit-text.secondary,
+html.Theme-dark:not(.isMarketing) .ComposeForm-submit-text.secondary,
+.Theme-dark .ComposePaneView-compose-form-container:not(.isMarketing) .ComposeForm-submit-text.secondary {
+        color: hsla(0, 0%, 100%, .35)
+    }
+}
+
+.ComposeForm-submit-text:focus {
+    border-bottom: 2px solid;
+    border-color: #aeb1dd
+}
+
+@media screen {
+    .Theme-carbon .ComposeForm-submit-text:focus {
+        border-color: #aeb1dd
+    }
+}
+
+.Theme-light .ComposeForm-submit-text:focus,
+.Theme-dark .ComposeForm-submit-text:focus {
+    border-color: var(--origin-color-border-base-active)
+}
+
+.ComposeForm-submit-text:focus {
+    margin-bottom: -2px
+}
+
+.ComposeForm-footerPushDown {
+    cursor: text;
+    min-height: 196px;
+    margin-bottom: 8px
+}
+
+.isReply .ComposeForm-footerPushDown {
+    min-height: 32px
+}
+
+.ComposeForm-footerPushDown {
+    margin-left: 12px
+}
+
+.ComposeForm-Sticky-Header,
+.ComposeForm-Sticky-Footer {
+    flex: 0 0 auto
+}
+
+.ComposeForm-header {
+    max-height: 300px;
+    min-height: 40px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    margin: -12px -8px -4px -8px;
+    padding: 4px 8px 4px 8px;
+    flex: 0 0 auto
+}
+
+@media(max-height: 480px) {
+    .ComposeForm-header {
+        flex: 0 1 auto
+    }
+
+    .isPoppedOutCompose .ComposeForm-header {
+        flex: 0 0 auto
+    }
+}
+
+@media(max-height: 480px)and (min-width: 981px) {
+    .ComposeForm-header:has(.Recipient:nth-of-type(4)) {
+        min-height: 44px
+    }
+}
+
+@media(max-height: 480px)and (max-width: 980px) {
+    .ComposeForm-header:has(.Recipient:nth-of-type(3)) {
+        min-height: 44px
+    }
+}
+
+@media(max-height: 480px)and (max-width: 880px) {
+    .ComposeForm-header:has(.Recipient:nth-of-type(2)) {
+        min-height: 44px
+    }
+}
+
+.ComposeForm-Scroll {
+    position: relative;
+    flex: 1 1 auto;
+    margin-top: 4px;
+    margin-left: -12px;
+    min-height: 0
+}
+
+.ComposeForm-Scrolling-Center {
+    position: relative;
+    min-height: 0
+}
+
+.TextFormatter.color-picker {
+    gap: 3px
+}
+
+.TextFormatter.color-picker .TextFormatter-button {
+    border-radius: 50%;
+    border: #45494e;
+    opacity: 1;
+    position: relative;
+    width: 26px;
+    height: 26px;
+    top: 9.375%;
+    margin: 0 auto;
+    padding: 0
+}
+
+.TextFormatter-tooltip {
+    padding: 7px;
+    box-shadow: none !important
+}
+
+.TextFormatter-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 3px;
+    width: 26px;
+    height: 26px;
+    color: #fff
+}
+
+@media screen {
+
+    .Theme-carbon .TextFormatter-button {
+        color: #000
+    }
+}
+
+.Theme-light .TextFormatter-button,
+.Theme-dark .TextFormatter-button {
+    color: var(--origin-color-tooltip-content-default)
+}
+
+.TextFormatter-button {
+    background: hsla(0, 0%, 100%, .15)
+}
+
+@media screen {
+
+    .Theme-carbon .TextFormatter-button {
+        background: hsla(0, 0%, 100%, .15)
+    }
+}
+
+.Theme-light .TextFormatter-button,
+.Theme-dark .TextFormatter-button {
+    background: hsla(0, 0%, 100%, .15)
+}
+
+.TextFormatter-button {
+    opacity: .6
+}
+
+.TextFormatter-button.isSelected {
+    opacity: 1
+}
+
+.TextFormatter-button.showKey {
+    color: #fff
+}
+
+@media screen {
+
+    .Theme-carbon .TextFormatter-button.showKey {
+        color: #fff
+    }
+}
+
+.Theme-light .TextFormatter-button.showKey,
+.Theme-dark .TextFormatter-button.showKey {
+    color: var(--origin-color-tooltip-content-default)
+}
+
+.TextFormatter-button.showKey {
+    background: hsla(0, 0%, 100%, .15)
+}
+
+@media screen {
+
+    .Theme-carbon .TextFormatter-button.showKey {
+        background: #555b64
+    }
+}
+
+.Theme-light .TextFormatter-button.showKey,
+.Theme-dark .TextFormatter-button.showKey {
+    background: hsla(0, 0%, 100%, .15)
+}
+
+.TextFormatter-color {
+    width: 12px;
+    height: 12px;
+    background-image: url(data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTUiIGhlaWdodD0iMTQiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PGcgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIj48ZWxsaXBzZSBmaWxsPSIjNEE5MEUyIiBjeD0iMTAuNzE0IiBjeT0iOS42OTIiIHJ4PSI0LjI4NiIgcnk9IjQuMzA4Ii8+PGVsbGlwc2UgZmlsbD0iIzVDQkE4NyIgY3g9IjcuNSIgY3k9IjQuMzA4IiByeD0iNC4yODYiIHJ5PSI0LjMwOCIvPjxlbGxpcHNlIGZpbGw9IiNERTU0NTQiIGN4PSI0LjI4NiIgY3k9IjkuNjkyIiByeD0iNC4yODYiIHJ5PSI0LjMwOCIvPjwvZz48L3N2Zz4=);
+    background-repeat: no-repeat;
+    background-size: contain;
+    background-size: 12px;
+    background-position: left center
+}
+
+.TextFormatter-input-link {
+    font-family: "Superhuman Adelle", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji"
+}
+
+.TextFormatter-input-link {
+    -webkit-font-smoothing: antialiased;
+    font-size: 12px
+}
+
+@media(max-resolution: 1dppx) {
+    .TextFormatter-input-link {
+        font-size: calc(12px + 1px);
+        letter-spacing: .005em
+    }
+}
+
+.TextFormatter-input-link {
+    line-height: 24px;
+    color: hsla(0, 0%, 100%, .8)
+}
+
+@media screen {
+    .Theme-carbon .TextFormatter-input-link {
+        color: rgba(0, 0, 0, .8)
+    }
+}
+
+.Theme-light .TextFormatter-input-link,
+.Theme-dark .TextFormatter-input-link {
+    color: var(--origin-color-text-light-default)
+}
+
+.TextFormatter-input-link {
+    background: rgba(0, 0, 0, 0);
+    border: 0;
+    padding: 3px 8px 0 8px;
+    margin-bottom: -1px;
+    width: 200px
+}
+
+.SnippetSelector-tooltip {
+    animation: none;
+    padding: 7px 0;
+    font-kerning: none;
+    color: #18191b;
+    background: #fff
+}
+
+@media screen {
+    .Theme-carbon .SnippetSelector-tooltip {
+        background: #27292d
+    }
+}
+
+.Theme-light .SnippetSelector-tooltip,
+.Theme-dark .SnippetSelector-tooltip {
+    background: var(--origin-color-background-base-default)
+}
+
+.SnippetSelector-tooltip {
+    min-width: 400px;
+    max-width: calc(100% - calc(40px + 4rem));
+    margin: -1px -1px -1px 1px;
+    border: 1px solid var(--origin-color-border-base-default)
+}
+
+.SnippetSelectorItem {
+    display: flex;
+    flex-wrap: nowrap;
+    max-width: 100%;
+    font-weight: normal
+}
+
+.SnippetSelectorItem.isSelected {
+    background: hsl(220, 45%, 97%)
+}
+
+@media screen {
+    .Theme-carbon .SnippetSelectorItem.isSelected {
+        background: #464b53
+    }
+}
+
+.Theme-light .SnippetSelectorItem.isSelected,
+.Theme-dark .SnippetSelectorItem.isSelected {
+    background: var(--origin-color-fill-active-default)
+}
+
+.SnippetSelectorItem-name,
+.SnippetSelectorItem-hint {
+    font-family: "Superhuman Adelle", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji"
+}
+
+.SnippetSelectorItem-name,
+.SnippetSelectorItem-hint {
+    -webkit-font-smoothing: antialiased;
+    font-size: 13px
+}
+
+@media(max-resolution: 1dppx) {
+
+    .SnippetSelectorItem-name,
+.SnippetSelectorItem-hint {
+        font-size: calc(13px + 1px)
+    }
+
+    .Platform-windows .SnippetSelectorItem-name,
+.Platform-windows .SnippetSelectorItem-hint {
+        font-size: 14.01px !important
+    }
+
+    .SnippetSelectorItem-name,
+.SnippetSelectorItem-hint {
+        letter-spacing: .005em
+    }
+}
+
+.SnippetSelectorItem-name,
+.SnippetSelectorItem-hint {
+    line-height: 28px;
+    color: rgba(0, 0, 0, .85)
+}
+
+@media screen {
+
+    .Theme-carbon .SnippetSelectorItem-name,
+.Theme-carbon .SnippetSelectorItem-hint {
+        color: #fff
+    }
+}
+
+.Theme-light .SnippetSelectorItem-name,
+.Theme-dark .SnippetSelectorItem-name,
+.Theme-light .SnippetSelectorItem-hint,
+.Theme-dark .SnippetSelectorItem-hint {
+    color: var(--origin-color-text-base-default)
+}
+
+.SnippetSelectorItem-name,
+.SnippetSelectorItem-hint {
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    padding-top: 4px;
+    padding-left: 17px
+}
+
+.SnippetSelectorItem-name.SnippetSelectorItem-hint,
+.SnippetSelectorItem-hint.SnippetSelectorItem-hint {
+    padding-right: 17px
+}
+
+.SnippetSelectorItem-hint {
+    color: rgba(0, 0, 0, .45)
+}
+
+@media screen {
+    .Theme-carbon .SnippetSelectorItem-hint {
+        color: hsla(0, 0%, 100%, .45)
+    }
+}
+
+.Theme-light .SnippetSelectorItem-hint,
+.Theme-dark .SnippetSelectorItem-hint {
+    color: var(--origin-color-text-base-subdued)
+}
+
+.SnippetSelectorItem-name,
+.SnippetSelectorItem-preview {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis
+}
+
+.SnippetSelectorItem-name {
+    max-width: max(50%, 275px);
+    flex-shrink: 0
+}
+
+.SnippetSelectorItem-preview {
+    font-family: "Superhuman Adelle", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji"
+}
+
+.SnippetSelectorItem-preview {
+    -webkit-font-smoothing: antialiased;
+    font-size: 13px
+}
+
+@media(max-resolution: 1dppx) {
+    .SnippetSelectorItem-preview {
+        font-size: calc(13px + 1px)
+    }
+
+    .Platform-windows .SnippetSelectorItem-preview {
+        font-size: 14.01px !important
+    }
+
+    .SnippetSelectorItem-preview {
+        letter-spacing: .005em
+    }
+}
+
+.SnippetSelectorItem-preview {
+    line-height: 28px;
+    flex-shrink: 99999999999999;
+    flex-grow: 1;
+    min-width: 50px;
+    color: rgba(0, 0, 0, .45)
+}
+
+@media screen {
+    .Theme-carbon .SnippetSelectorItem-preview {
+        color: hsla(0, 0%, 100%, .45)
+    }
+}
+
+.Theme-light .SnippetSelectorItem-preview,
+.Theme-dark .SnippetSelectorItem-preview {
+    color: var(--origin-color-text-base-subdued)
+}
+
+.SnippetSelectorItem-preview {
+    padding: 4px 17px 0
+}
+
+.ComposePaneView {
+    display: flex;
+    visibility: hidden;
+    transition: transform 100ms ease;
+    transform: translateX(var(--translateOnStillOverRightPane));
+    flex: 1 1 auto;
+    position: absolute;
+    z-index: 3;
+    pointer-events: none;
+    width: -moz-min-content;
+    width: min-content;
+    height: 100%;
+    top: 0;
+    left: 0
+}
+
+@media screen {
+    .hasPoppedOutDraft .ComposePaneView {
+        visibility: visible
+    }
+}
+
+.ComposePaneView .FileDropZone {
+    left: 2rem;
+    right: 2rem;
+    top: 12px
+}
+
+.ComposePaneView-compose-form-container {
+    bottom: 0;
+    width: -webkit-fill-available;
+    pointer-events: auto;
+    margin-left: 2rem;
+    margin-right: 2rem;
+    padding-left: 2rem;
+    padding-right: 2rem;
+    padding-top: 14px;
+    padding-bottom: 4px;
+    border-radius: 4px 4px 0 0;
+    box-shadow: 0 6px 15px 0 rgba(0, 0, 0, .1), 0 16px 2rem rgba(0, 0, 0, .05), 0 0 .5px rgba(0, 0, 0, .1)
+}
+
+@media screen {
+    .Theme-carbon .ComposePaneView-compose-form-container {
+        box-shadow: 0 0 12px 0 rgba(0, 0, 0, .03), 0 12px 2rem 0 rgba(0, 0, 0, .1), 0.15px 0.5px 0 0 rgba(255, 255, 255, 0.1) inset
+    }
+}
+
+.ComposePaneView-compose-form-container {
+    background: #fff
+}
+
+@media screen {
+    .Theme-carbon .ComposePaneView-compose-form-container {
+        background: #363a40
+    }
+}
+
+.Theme-light .ComposePaneView-compose-form-container,
+.Theme-dark .ComposePaneView-compose-form-container {
+    background: var(--origin-color-background-elevated-default)
+}
+
+.griddy .ComposePaneView-compose-form-container {
+    background: none
+}
+
+@media screen {
+    .Theme-carbon .ComposePaneView-compose-form-container.isMarketing {
+        background: rgb(231.9, 232, 232.1)
+    }
+}
+
+.ComposePane-messages {
+    overflow: visible;
+    clip-path: inset(-50px -50px 0 -50px)
+}

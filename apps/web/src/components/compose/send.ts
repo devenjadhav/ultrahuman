@@ -1,0 +1,75 @@
+import type { Draft, Modifier } from '@ultrahuman/core'
+import type { Mailbox } from '../../data/store'
+import type { Modifiers } from '../../data/modifiers'
+
+type Dispatch=Modifiers['dispatchModifier']
+type Phase='editing'|'saving'|'waiting'|'sending'|'undoing'|'undone'|'sent'|'failed'
+function completed(box:Mailbox,id:string) {
+  return new Promise<void>((resolve,reject)=>{
+    function check(){
+      const job=box.state.queue[id]
+      if(job?.status==='done'){off();resolve()}
+      if(job?.status==='failed'){off();reject(Error(job.lastError))}
+    }
+    const off=box.store.subscribe(check);check()
+  })
+}
+export class DraftSend {
+  phase:Phase='editing'
+  error=''
+  private listeners=new Set<()=>void>()
+  private timer?:ReturnType<typeof setTimeout>
+  private ticket?:ReturnType<Dispatch>
+  private instant?:()=>void
+  subscribe=(fn:()=>void)=>{this.listeners.add(fn);return ()=>{this.listeners.delete(fn)}}
+  snapshot=()=>this.phase
+  set(phase:Phase){this.phase=phase;this.listeners.forEach(f=>f())}
+  get canUndo(){return this.phase==='waiting'||(this.phase==='sending'&&!!this.ticket?.canUndo&&Date.now()<this.ticket.expires)}
+  undo=async ()=>{
+    if(!this.canUndo)return
+    clearTimeout(this.timer);this.instant=undefined
+    if(this.phase==='waiting'){this.set('undone');return}
+    this.set('undoing')
+    if(await this.ticket?.undo())this.set('undone')
+    else {this.error='Undo Send failed due to poor internet connectivity…';this.set('failed')}
+  }
+  sendNow=()=>{clearTimeout(this.timer);this.instant?.()}
+  async start(draft:Draft,box:Mailbox,dispatch:Dispatch,save:(d:Draft)=>void,flush:()=>Promise<void>,after:Modifier[]){
+    if(!['editing','undone','failed'].includes(this.phase))return
+    this.error='';this.ticket=undefined;this.set('saving')
+    try{
+      save(draft)
+      const saved=box.state.drafts[draft.id]
+      await flush()
+      // flush resolves after submission even on failure. Check the specific save.
+      const job=Object.values(box.state.queue).find(j=>j.modifier.type==='saveDraft'&&j.modifier.draft===saved)
+      if(!job)throw Error('Sorry! Failed to save draft.')
+      await completed(box,job.id)
+    }catch{this.error='Sorry! Failed to save draft.';this.set('failed');return}
+    const deliver=async ()=>{
+      if(this.phase!=='waiting')return
+      this.instant=undefined
+      if(draft.scheduledSendAt && draft.scheduledSendAt<=Date.now()){this.error='Selected time has passed. Please pick a new time to send.';this.set('failed');return}
+      this.set('sending')
+      try{
+        this.ticket=dispatch({type:'sendDraft',draftId:draft.id,accountId:draft.accountId,sendAt:draft.scheduledSendAt})
+        const id=await this.ticket.submitted
+        if(!id)throw Error()
+        await completed(box,id)
+      }catch{this.error='Sending failed. Please check your connection and try again shortly.';this.set('failed');return}
+      if(this.snapshot()!=='sending')return
+      for(const modifier of after) dispatch(modifier)
+      this.set('sent')
+    }
+    this.instant=()=>{void deliver()};this.set('waiting');this.timer=setTimeout(this.instant,10000)
+  }
+}
+const sends=new WeakMap<Mailbox,Map<string,DraftSend>>()
+export function senderFor(box:Mailbox,id:string){
+  let map=sends.get(box)
+  if(!map){map=new Map();sends.set(box,map)}
+  let send=map.get(id)
+  if(!send){send=new DraftSend();map.set(id,send)}
+  return send
+}
+

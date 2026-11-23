@@ -1,0 +1,16 @@
+* {box-sizing:border-box}
+body {margin:0;background:var(--origin-color-background-base-default,#fafafa);color:var(--origin-color-text-base-default,#222);font-family:SuperMailSans,"Superhuman Adelle",Arial,sans-serif}
+body.Theme-dark {background:var(--origin-color-background-base-default,#27292d);color:var(--origin-color-text-base-default,#eee)}
+.PreviewNav {height:64px;display:flex;align-items:center;gap:24px;padding:0 24px;border-bottom:1px solid var(--origin-color-border-base-default,#ccc5)}
+.PreviewNav nav {display:flex;flex:1;gap:4px;flex-wrap:wrap}
+.PreviewNav button,.PreviewCompose>button {background:transparent;color:inherit;font:13px/20px inherit;padding:5px 10px;border:0;cursor:pointer;border-radius:4px}
+.PreviewNav button[aria-pressed=true] {background:var(--origin-color-fill-active-default,#aaa3)}
+.PreviewPane {position:relative;max-width:780px;margin:0 auto;min-height:calc(100vh - 64px);padding:8vh 4rem 0}
+.PreviewMessage {font-size:14px;line-height:22px;border-bottom:1px solid var(--origin-color-border-base-default,#ccc5);margin-bottom:32px;padding-bottom:16px}
+.PreviewMessage p {white-space:pre-line}
+.PreviewCompose {max-width:640px;margin:auto}
+.PreviewCompose .ComposePaneView {right:0;left:auto}
+.PreviewCompose .ComposePaneView-compose-form-container {background:var(--origin-color-background-elevated-default,#fff)}
+.Theme-dark .PreviewCompose .ComposePaneView-compose-form-container {background:var(--origin-color-background-elevated-default,#363a40)}
+@media(max-width:600px){.PreviewNav{height:auto;min-height:64px;padding:8px;gap:8px}.PreviewPane{padding:36px 18px}}
+
