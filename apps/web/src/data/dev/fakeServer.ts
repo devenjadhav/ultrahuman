@@ -1,0 +1,255 @@
+import type {
+  Account,
+  Contact,
+  Draft,
+  Label,
+  ListId,
+  Message,
+  Modifier,
+  QueuedModifier,
+  Thread,
+} from '@ultrahuman/core'
+import { Client } from '../api/client'
+import { endpoints as url } from '../api/endpoints'
+import { EventBus } from '../events'
+import { apply, belongs } from '../local-rules'
+import { Runtime } from '../runtime'
+const people = [
+  'Mina Patel',
+  'Jon Bell',
+  'Amelia Chen',
+  'Rosa Lee',
+  'Oscar Green',
+]
+const subjects = [
+  'Quarterly planning notes',
+  'Dinner this Friday?',
+  'Revised illustrations',
+  'Your train reservation',
+  'Customer interview follow-up',
+  'Welcome to the reading group',
+  'Launch checklist',
+  'Receipts for October',
+  'Research schedule',
+  'Coffee next week?',
+]
+export function fakeServer() {
+  const bus = new EventBus(),
+    a = 'demo',
+    now = Date.now(),
+    base = 'http://local.test'
+  const account: Account = {
+    id: a,
+    provider: 'gmail',
+    email: 'alex@example.com',
+    displayName: 'Alex Morgan',
+    aliases: [],
+    position: 0,
+    createdAt: now,
+  }
+  const contacts: Contact[] = people.map((name, i) => ({
+    name,
+    email: name.toLowerCase().replace(' ', '.') + '@example.org',
+    accountId: a,
+    id: 'c' + i,
+    score: 9 - i,
+    sentCount: i + 1,
+    receivedCount: 10 - i,
+    likelyNonPerson: false,
+  }))
+  const threads = new Map<string, Thread>(),
+    drafts = new Map<string, Draft>(),
+    queue = new Map<string, QueuedModifier>()
+  const labels: Label[] = [
+    'INBOX',
+    'STARRED',
+    'IMPORTANT',
+    'UNREAD',
+    'SENT',
+    'TRASH',
+    'Work',
+  ].map((id) => ({
+    id,
+    name: id,
+    type: id === 'Work' ? 'user' : 'system',
+    accountId: a,
+  }))
+  for (let i = 0; i < 50; i++) {
+    const id = 't' + i,
+      contact = contacts[i % 5]!,
+      subject =
+        subjects[i % 10]! +
+        (i >= 10
+          ? ' · ' + new Date(now - i * 86400000).toLocaleDateString()
+          : ''),
+      time = now - i * 3600000
+    const labelIds = [
+      i % 7 ? 'INBOX' : 'SENT',
+      ...(i % 3 ? ['UNREAD'] : []),
+      ...(i % 4 ? [] : ['STARRED', 'IMPORTANT', 'Work']),
+    ]
+    const snippet =
+      'Hi Alex, following up on ' +
+      subject.toLowerCase() +
+      '. Let me know what you think.'
+    const message: Message = {
+      id: 'm' + i,
+      threadId: id,
+      accountId: a,
+      internalDate: time,
+      labelIds,
+      from: contact,
+      to: [{ email: account.email }],
+      cc: [],
+      bcc: [],
+      replyTo: [],
+      subject,
+      snippet,
+      hasAttachments: false,
+      attachments: [],
+      isUnread: labelIds.includes('UNREAD'),
+      isStarred: labelIds.includes('STARRED'),
+      isSent: labelIds.includes('SENT'),
+      isDraft: false,
+    }
+    threads.set(id, {
+      id,
+      accountId: a,
+      subject,
+      snippet,
+      labelIds,
+      participants: [contact],
+      lastMessageAt: time,
+      firstMessageAt: time,
+      messageCount: 1,
+      unreadCount: +message.isUnread,
+      hasAttachments: false,
+      hasDrafts: false,
+      isStarred: message.isStarred,
+      isImportant: labelIds.includes('IMPORTANT'),
+      isInInbox: labelIds.includes('INBOX'),
+      isInSpam: false,
+      isInTrash: false,
+      messages: [message],
+      meta: {
+        isDone: !labelIds.includes('INBOX'),
+        splitId: i % 4 ? 'other' : 'team',
+      },
+    })
+  }
+  const fetcher: typeof fetch = async (input, init) => {
+    init?.signal?.throwIfAborted()
+    const u = new URL(String(input)),
+      p = u.pathname,
+      last = decodeURIComponent(p.split('/').at(-1)!),
+      q = u.searchParams.get('q') ?? ''
+    const json = (v: unknown) => Response.json(v),
+      missing = () => new Response('Missing resource', { status: 404 })
+    if (p === url.sync(a)) return json({phase:'idle',lastSyncedAt:now})
+    if (p === url.accounts) return json([account])
+    if (p === url.labels(a))
+      return json(
+        labels.map((l) => ({
+          ...l,
+          threadsUnread: [...threads.values()].filter(
+            (t) => t.labelIds.includes(l.id) && t.unreadCount,
+          ).length,
+        })),
+      )
+    if (p === url.contacts(a, '').split('?')[0])
+      return json(
+        contacts.filter((c) =>
+          (c.name + c.email).toLowerCase().includes(q.toLowerCase()),
+        ),
+      )
+    if (p === url.splits(a))
+      return json([
+        {
+          id: 'team',
+          accountId: a,
+          name: 'Team',
+          position: 0,
+          hideWhenEmpty: false,
+          rule: { kind: 'important' },
+        },
+      ])
+    if (p === url.snippets(a)) return json([])
+    if (p === url.drafts(a)) {
+      if (init?.method === 'POST') {
+        const d: Draft = JSON.parse(String(init.body))
+        drafts.set(d.id, d)
+        return json(d)
+      }
+      return json([...drafts.values()])
+    }
+    if (p === url.thread(a, last)) {
+      const t = threads.get(last)
+      return t
+        ? json({
+            ...t,
+            messages: t.messages?.map((m) => ({
+              ...m,
+              bodyText: m.snippet + '\n\nBest,\n' + m.from.name,
+            })),
+          })
+        : missing()
+    }
+    const search = p === url.search(a, '').split('?')[0]
+    if (search || p === url.list(a, last as ListId)) {
+      const l: ListId = search ? `search:${q}` : (last as ListId)
+      const rows = [...threads.values()].filter((t) =>
+        search
+          ? (t.subject + ' ' + t.snippet)
+              .toLowerCase()
+              .includes(q.toLowerCase())
+          : belongs(t, l),
+      )
+      const start = Number(u.searchParams.get('cursor')),
+        end = start + 12
+      return json({
+        accountId: a,
+        listId: l,
+        threads: rows.slice(start, end).map(({ messages, ...t }) => t),
+        nextCursor: end < rows.length ? String(end) : null,
+        totalEstimate: rows.length,
+        unreadCount: rows.filter((t) => t.unreadCount > 0).length,
+      })
+    }
+    if (p === url.status(last))
+      return queue.has(last) ? json(queue.get(last)) : missing()
+    if (p === url.modifiers(a) && init?.method === 'POST') {
+      const m: Modifier = JSON.parse(String(init.body)),
+        id = crypto.randomUUID(),
+        threadIds: string[] = []
+      for (const [key, t] of threads) {
+        const next = apply(t, m)
+        if (next === t) continue
+        threadIds.push(key)
+        if (next) threads.set(key, next)
+        else threads.delete(key)
+      }
+      if (m.type === 'saveDraft') drafts.set(m.draft.id, m.draft)
+      if (m.type === 'sendDraft' || m.type === 'discardDraft')
+        drafts.delete(m.draftId)
+      if (m.type === 'createLabel')
+        labels.push({ id: m.name, name: m.name, accountId: a, type: 'user' })
+      const item: QueuedModifier = {
+        id,
+        modifier: m,
+        status: 'pending',
+        attempts: 1,
+        createdAt: Date.now(),
+      }
+      queue.set(id, item)
+      setTimeout(() => {
+        item.status = 'done'
+        bus.emit({ type: 'modifier.status', id, status: 'done' })
+        bus.emit({ type: 'threads.changed', accountId: a, threadIds })
+        bus.emit({ type: 'labels.changed', accountId: a })
+      }, 10)
+      return json({ id })
+    }
+    return missing()
+  }
+  return new Runtime(new Client(base, fetcher), bus)
+}

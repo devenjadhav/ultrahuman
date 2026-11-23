@@ -1,0 +1,381 @@
+import { createStore } from 'zustand/vanilla'
+import type {
+  Thread,
+  Draft,
+  Message,
+  ListId,
+  ListPage,
+  Modifier,
+  Contact,
+  Label,
+  SplitInbox,
+  Snippet,
+  SyncStatus,
+  QueuedModifier,
+} from '@ultrahuman/core'
+import { apply, belongs } from '../local-rules'
+import { Client } from '../api/client'
+import { endpoints as url } from '../api/endpoints'
+export interface ListState {
+  ids: string[]
+  unreadCount: number
+  cursor?: string | null
+  total: number
+  pending: boolean
+  loaded: boolean
+  error?: string
+  focus: number
+  selectionAnchor?: string
+  selected: ReadonlySet<string>
+  departing: ReadonlySet<string>
+  anchor: number
+  pages: number
+}
+export const emptyList: ListState = {
+  ids: [],
+  unreadCount: 0,
+  total: 0,
+  pending: false,
+  loaded: false,
+  focus: 0,
+  selected: new Set(),
+  departing: new Set(),
+  anchor: 0,
+  pages: 0,
+}
+interface Data {
+  drafts: Record<string, Draft>
+  threads: Record<string, Thread>
+  messages: Record<string, Message>
+  lists: Partial<Record<ListId, ListState>>
+  labels: Label[]
+  contacts: Record<string, Contact>
+  splits: SplitInbox[]
+  snippets: Snippet[]
+  sync: SyncStatus
+  queue: Record<string, QueuedModifier>
+  error?: string
+}
+type Entry = { modifier: Modifier; ids: Set<string>; result?: boolean }
+export class Mailbox {
+  readonly store = createStore<Data>(() => ({
+    drafts: {},
+    threads: {},
+    messages: {},
+    lists: {},
+    labels: [],
+    contacts: {},
+    splits: [],
+    snippets: [],
+    sync: { phase: 'idle' },
+    queue: {},
+  }))
+  private base = new Map<string, Thread>()
+  private journal: Entry[] = []
+  private departures = new Map<
+    ListId,
+    Map<string, ReturnType<typeof setTimeout>>
+  >()
+  private deferredDetails = new Set<string>()
+  private detailEpoch = new Map<string, number>()
+  private generation = new Map<ListId, number>()
+  constructor(
+    readonly id: string,
+    readonly api: Client,
+  ) {}
+  get state() {
+    return this.store.getState()
+  }
+  list(l: ListId) {
+    return this.state.lists[l] ?? emptyList
+  }
+  patch(l: ListId, p: Partial<ListState>) {
+    this.store.setState({
+      lists: { ...this.state.lists, [l]: { ...this.list(l), ...p } },
+    })
+  }
+  private render(ids: string[]) {
+    const threads = { ...this.state.threads },
+      messages = { ...this.state.messages }
+    for (const id of ids) {
+      let t = this.base.get(id)
+      for (const j of this.journal)
+        if (t && j.result !== false) t = apply(t, j.modifier)
+      if (t) {
+        threads[id] = t
+        for (const m of t.messages ?? [])
+          messages[m.id] = { ...messages[m.id], ...m }
+      } else {
+        for (const m of threads[id]?.messages ?? []) delete messages[m.id]
+        delete threads[id]
+      }
+    }
+    this.store.setState({ threads, messages })
+  }
+  ingest(rows: Thread[]) {
+    for (const t of rows) {
+      const old = this.base.get(t.id)
+      // The service also projects queued writes. Keep the rollback baseline until
+      // the corresponding job settles, even if its invalidation arrives first.
+      if (
+        old &&
+        this.journal.some((j) => j.ids.has(t.id) && j.result !== false)
+      ) {
+        if (t.messages) this.deferredDetails.add(t.id)
+        continue
+      }
+      this.base.set(t.id, { ...t, messages: t.messages ?? old?.messages })
+    }
+    this.render(rows.map((t) => t.id))
+  }
+  begin(modifier: Modifier) {
+    const ids =
+      'threadIds' in modifier
+        ? modifier.threadIds
+        : Object.values(this.state.threads)
+            .filter(
+              (t) =>
+                modifier.type === 'modifyMessageLabels' &&
+                t.messages?.some((x) => modifier.messageIds.includes(x.id)),
+            )
+            .map((t) => t.id)
+    const entry: Entry = { modifier, ids: new Set(ids) }
+    this.journal.push(entry)
+    const update = () => {
+      const before = this.state.threads
+      this.render(ids)
+      for (const [key, list] of Object.entries(this.state.lists)) {
+        const l = key as ListId
+        for (const id of ids) {
+          const prev = before[id],
+            next = this.state.threads[id]
+          if (!prev && !next) continue
+          const was = prev && belongs(prev, l),
+            now = next && belongs(next, l)
+          const unreadDelta =
+            Number(!!now && !!next?.unreadCount) -
+            Number(!!was && !!prev?.unreadCount)
+          if (unreadDelta && (list?.ids.includes(id) || (now && !was)))
+            this.patch(l, {
+              unreadCount: Math.max(0, this.list(l).unreadCount + unreadDelta),
+            })
+          if (was === now && next) continue
+          if (now) this.insert(l, id)
+          else if (
+            list?.ids.includes(id) &&
+            (!next || !l.startsWith('search:'))
+          )
+            this.depart(l, id)
+        }
+      }
+    }
+    update()
+    return (success: boolean) => {
+      if (entry.result !== undefined) return
+      entry.result = success
+      while (this.journal[0]?.result !== undefined) {
+        const j = this.journal.shift()!
+        if (j.result)
+          for (const id of j.ids) {
+            const t = this.base.get(id)
+            if (!t) continue
+            const next = apply(t, j.modifier)
+            if (next) this.base.set(id, next)
+            else this.base.delete(id)
+          }
+      }
+      update()
+      for (const id of this.deferredDetails) {
+        if (this.journal.some(j => j.ids.has(id))) continue
+        this.deferredDetails.delete(id)
+        if (this.base.has(id)) void this.detail(id).catch(this.error)
+      }
+    }
+  }
+  remove(id: string) {
+    this.base.delete(id)
+    this.render([id])
+    for (const key of Object.keys(this.state.lists)) {
+      const l = key as ListId
+      if (this.list(l).ids.includes(id)) this.depart(l, id)
+    }
+  }
+  private insert(l: ListId, id: string) {
+    clearTimeout(this.departures.get(l)?.get(id))
+    this.departures.get(l)?.delete(id)
+    const s = this.list(l)
+    const d = new Set(s.departing)
+    const restored = d.delete(id)
+    if (s.ids.includes(id) && !restored) return
+    const ids = s.ids.includes(id)
+      ? s.ids
+      : [...s.ids, id].sort(
+          (a, b) =>
+            (this.state.threads[b]?.lastMessageAt ?? 0) -
+            (this.state.threads[a]?.lastMessageAt ?? 0),
+        )
+    this.patch(l, {
+      ids,
+      departing: d,
+      total: s.total + 1,
+      focus: Math.max(0, ids.indexOf(s.ids[s.focus] ?? '')),
+    })
+  }
+  private depart(l: ListId, id: string) {
+    const s = this.list(l)
+    if (s.departing.has(id)) return
+    const d = new Set(s.departing).add(id),
+      selected = new Set(s.selected)
+    selected.delete(id)
+    let focus = s.focus
+    if (d.has(s.ids[focus] ?? '')) {
+      focus = s.ids.findIndex((v, i) => i >= focus && !d.has(v))
+      if (focus < 0)
+        focus = s.ids.reduce((last, v, i) => (d.has(v) ? last : i), 0)
+    }
+    this.patch(l, {
+      departing: d,
+      total: Math.max(0, s.total - 1),
+      focus,
+      selected,
+    })
+    let timers = this.departures.get(l)
+    if (!timers) {
+      timers = new Map()
+      this.departures.set(l, timers)
+    }
+    timers.set(
+      id,
+      setTimeout(() => {
+        timers.delete(id)
+        const current = this.list(l)
+        if (!current.departing.has(id)) return
+        const ids = current.ids.filter((x) => x !== id),
+          departing = new Set(current.departing)
+        departing.delete(id)
+        this.patch(l, {
+          ids,
+          departing,
+          focus: Math.max(0, ids.indexOf(current.ids[current.focus] ?? '')),
+        })
+      }, 500),
+    )
+  }
+  async load(
+    l: ListId,
+    mode: 'first' | 'more' | 'refresh' = 'first',
+    signal?: AbortSignal,
+  ) {
+    const old = this.list(l)
+    if (
+      (mode === 'first' && old.loaded) ||
+      (mode === 'more' && (old.pending || !old.cursor))
+    )
+      return
+    const version =
+      (this.generation.get(l) ?? 0) + (mode === 'first' && old.pending ? 0 : 1)
+    this.generation.set(l, version)
+    this.patch(l, { pending: true, error: undefined })
+    try {
+      let cursor = mode === 'more' ? old.cursor : undefined
+      let ids = mode === 'more' ? [...old.ids] : []
+      let unreadCount: number | undefined
+      let total = 0,
+        pages = mode === 'more' ? old.pages : 0
+      const rows: Thread[] = []
+      do {
+        const path = l.startsWith('search:')
+          ? url.search(this.id, l.slice(7), cursor ?? undefined)
+          : url.list(this.id, l, cursor ?? undefined)
+        if (mode === 'refresh') this.api.invalidate(path)
+        const page = await this.api.get<ListPage & { unreadCount?: number }>(
+          path,
+          signal,
+        )
+        if (version !== this.generation.get(l)) return
+        unreadCount = page.unreadCount
+        rows.push(...page.threads)
+        ids.push(...page.threads.map((t) => t.id))
+        cursor = page.nextCursor
+        total = page.totalEstimate ?? ids.length
+        pages++
+      } while (mode === 'refresh' && cursor && pages < old.pages)
+      this.ingest(rows)
+      const current = this.list(l)
+      ids = [...new Set(ids)].filter((id) => {
+        const t = this.state.threads[id],
+          base = this.base.get(id)
+        return t && (!base || !belongs(base, l) || belongs(t, l))
+      })
+      // A page requested before an optimistic insertion can arrive afterwards.
+      for (const id of current.ids) {
+        const t = this.state.threads[id],
+          base = this.base.get(id)
+        if (
+          t &&
+          base &&
+          !belongs(base, l) &&
+          belongs(t, l) &&
+          !ids.includes(id)
+        ) {
+          const index = ids.findIndex(
+            (other) =>
+              (this.state.threads[other]?.lastMessageAt ?? 0) < t.lastMessageAt,
+          )
+          ids.splice(index < 0 ? ids.length : index, 0, id)
+        }
+      }
+      for (const id of current.departing)
+        if (!ids.includes(id)) ids.splice(current.ids.indexOf(id), 0, id)
+      const sameFocus = ids.indexOf(current.ids[current.focus] ?? '')
+      this.patch(l, {
+        ids,
+        cursor,
+        total,
+        pages,
+        unreadCount:
+          unreadCount ??
+          ids.filter(
+            (id) =>
+              !current.departing.has(id) && this.state.threads[id]?.unreadCount,
+          ).length,
+        loaded: true,
+        pending: false,
+        focus:
+          sameFocus >= 0
+            ? sameFocus
+            : Math.max(0, Math.min(current.focus, ids.length - 1)),
+        selected: new Set(
+          [...current.selected].filter((id) => ids.includes(id)),
+        ),
+      })
+    } catch (e) {
+      if (version === this.generation.get(l))
+        this.patch(l, {
+          pending: false,
+          error: signal?.aborted ? undefined : String(e),
+        })
+    }
+  }
+  async detail(id: string, signal?: AbortSignal) {
+    const epoch = this.detailEpoch.get(id) ?? 0
+    const t = await this.api.get<Thread>(url.thread(this.id, id), signal)
+    if (epoch === (this.detailEpoch.get(id) ?? 0)) this.ingest([t])
+    return t
+  }
+  invalidateDetail(id: string) {
+    this.detailEpoch.set(id, (this.detailEpoch.get(id) ?? 0) + 1)
+    this.api.invalidate(url.thread(this.id, id))
+  }
+  async sync(signal?: AbortSignal) {
+    const previous = this.state.sync
+    const sync = await this.api.get<SyncStatus>(url.sync(this.id), signal)
+    if (this.state.sync === previous) this.store.setState({ sync })
+  }
+  async labels() {
+    this.store.setState({
+      labels: await this.api.get<Label[]>(url.labels(this.id)),
+    })
+  }
+  error = (e: unknown) => this.store.setState({ error: String(e) })
+}
