@@ -246,6 +246,7 @@
     .Theme-carbon .AutoCompleteList-divider {
         border-bottom: 1px solid #5f6165
     }
+}
 .SearchHistory {
     padding-top: calc(20px + 1px)
 }
@@ -729,6 +730,102 @@
 .SearchIcon, .SearchBar-clear { color: var(--origin-color-icon-base-default); background: transparent; border: 0; cursor: pointer }
 .SearchBar-clear { position: absolute; right: -24px; top: 4px }
 .SearchBar *, .AssistedSearch { box-sizing: border-box }
-.SemanticSearch-result { padding: 28px 3.5rem }
-.SemanticSearch-input { display: flex; gap: 12px; align-items: center }
-.SemanticSearch-input input { background: transparent; color: inherit; border: 0; font: inherit }
+.SemanticSearch-result-footer {
+    position: relative;
+    height: 40px;
+    display: flex;
+    align-items: flex-start;
+    padding: 8px 40px 8px 20px;
+    border: 1px solid;
+    border-color: #ccc
+}
+
+@media screen {
+    .Theme-carbon .SemanticSearch-result-footer {
+        border-color: #45494e
+    }
+}
+
+.Theme-light .SemanticSearch-result-footer,
+.Theme-dark .SemanticSearch-result-footer {
+    border-color: var(--origin-color-border-base-subdued)
+}
+
+.SemanticSearch-result-footer {
+    border-radius: 4px;
+    margin: 12px 3.5rem 0
+}
+
+@media screen {
+    .Theme-carbon .SemanticSearch-result-footer {
+        background: #2d2f34
+    }
+}
+
+.SemanticSearch-result-footer:has(.SemanticSearch-result-input:focus)::before {
+    content: "";
+    display: block;
+    width: 3px;
+    height: 100%;
+    background: #aeb1dd
+}
+
+@media screen {
+    .Theme-carbon .SemanticSearch-result-footer:has(.SemanticSearch-result-input:focus)::before {
+        background: #aeb1dd
+    }
+}
+
+.Theme-light .SemanticSearch-result-footer:has(.SemanticSearch-result-input:focus)::before,
+.Theme-dark .SemanticSearch-result-footer:has(.SemanticSearch-result-input:focus)::before {
+    background: var(--origin-color-border-base-active)
+}
+
+.SemanticSearch-result-footer:has(.SemanticSearch-result-input:focus)::before {
+    position: absolute;
+    top: 0;
+    left: 0;
+    border-top-left-radius: 4px;
+    border-bottom-left-radius: 4px
+}
+
+.SemanticSearch-result-input {
+    font-family: "Superhuman Adelle", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji"
+}
+
+.Theme-dark:not(.Theme-legacy-origin) .SemanticSearch-result-input,
+.Theme-light:not(.Theme-legacy-origin) .SemanticSearch-result-input {
+    font-family: SuperMailSans, "Superhuman Adelle", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji"
+}
+
+.SemanticSearch-result-input {
+    -webkit-font-smoothing: antialiased;
+    font-size: 14px
+}
+
+@media(max-resolution: 1dppx) {
+    .SemanticSearch-result-input {
+        font-size: calc(14px + 1px);
+        letter-spacing: 0
+    }
+}
+
+.SemanticSearch-result-input {
+    font-weight: normal;
+    line-height: 24px;
+    position: relative;
+    top: 1px;
+    flex: 1;
+    border: 0;
+    background: none
+}
+
+@media screen {
+    .Theme-carbon .SemanticSearch-result-input {
+        color: hsla(0, 0%, 100%, .9)
+    }
+
+}
+.SemanticSearch-result {padding-top:28px}
+.SemanticSearch-result-footer {box-sizing:border-box}
+.SemanticSearch-result-input {outline:none;min-width:0}
