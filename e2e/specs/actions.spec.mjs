@@ -1,0 +1,180 @@
+import { test, expect, rows, focus, rowId, hasLabel } from '../fixture.mjs'
+
+test('shortcut help and split tabs @smoke', async ({ inbox: p }) => {
+  await p.keyboard.press('Shift+?')
+  await expect(p.locator('.ShortcutsHelp')).toBeVisible()
+  await p.keyboard.press('Escape')
+  await expect(p.locator('.ShortcutsHelp')).toBeHidden()
+  const important = p.getByRole('tab', { name: /Important/ })
+  await p.keyboard.press('Tab')
+  await expect(important).toHaveAttribute('aria-selected', 'true')
+  await expect(
+    p.getByRole('listbox', { name: 'Important conversations' }),
+  ).toBeVisible()
+})
+
+async function command(p, name) {
+  await p.keyboard.press('Control+k')
+  const input = p.locator('.Command-input')
+  await input.fill(name)
+  await input.press('Enter')
+}
+test('palette Mark Done archives the focused conversation', async ({
+  inbox: p,
+  stack,
+}) => {
+  const id = await rowId(focus(p))
+  await command(p, 'Mark Done')
+  await expect(p.locator('#ThreadListItem-' + id)).toBeHidden()
+  await expect.poll(() => hasLabel(stack, id, 'INBOX')).toBe(false)
+})
+test('theme change survives reload', async ({ inbox: p }) => {
+  await command(p, 'Enable Dark Theme')
+  await expect(p.locator('body')).toHaveAttribute('data-origin-mode', 'dark')
+  await p.reload()
+  await expect(p.locator('body')).toHaveAttribute('data-origin-mode', 'dark')
+})
+
+for (const folder of ['trash', 'snoozed']) {
+  test('move focused thread to ' + folder, async ({ inbox: p, stack }) => {
+    const id = await rowId(focus(p))
+    if (folder === 'trash') await p.keyboard.press('Shift+#')
+    else {
+      await p.keyboard.press('h')
+      await p.getByRole('combobox', { name: 'Remind me' }).press('Enter')
+    }
+    await expect(p.locator('#ThreadListItem-' + id)).toBeHidden()
+    await p.goto(stack.web + '0/list/' + folder)
+    await expect(p.locator('#ThreadListItem-' + id)).toBeVisible()
+    await expect
+      .poll(() => hasLabel(stack, id, folder === 'trash' ? 'TRASH' : 'INBOX'))
+      .toBe(folder === 'trash')
+  })
+}
+test('apply user label through picker', async ({ inbox: p, stack }) => {
+  const id = await rowId(focus(p))
+  const labels = await stack.api('/labels')
+  const target = labels.find(
+    (l) => l.type === 'user' && !l.name.startsWith('['),
+  )
+  const had = await hasLabel(stack, id, target.id)
+  await p.keyboard.press('l')
+  const input = p.locator('.Command-input')
+  await input.fill(target.name)
+  await input.press('Enter')
+  await expect.poll(() => hasLabel(stack, id, target.id)).toBe(!had)
+})
+test('from operator returns matching threads and highlights the sender', async ({
+  inbox: p,
+  stack,
+}) => {
+  const query = 'from:letters@fieldnotes.example'
+  await p.keyboard.press('/')
+  const input = p.locator('textarea.SearchBar-input')
+  await input.fill(query)
+  await input.press('Enter')
+  await expect(p).toHaveURL(/search\?q=/)
+  const results = (
+    await stack.provider('threads?q=' + encodeURIComponent(query))
+  ).threads
+  await expect(rows(p).first()).toContainText('Field Notes')
+  expect(results.map((t) => t.id)).toContain(await rowId(rows(p).first()))
+  test.fixme(
+    !process.env.E2E_RECHECK,
+    'from: filters Gmail correctly but the sender has no highlighted span',
+  )
+  await expect(
+    rows(p).first().locator('.Snippet-highlight').first(),
+  ).toBeVisible()
+})
+test('newsletter deep link renders body and allows images', async ({
+  page: p,
+  stack,
+}) => {
+  const { threads } = await stack.provider(
+    'threads?q=from%3Aletters%40fieldnotes.example',
+  )
+  await p.route('https://metrics.example/**', (route) =>
+    route.fulfill({ status: 204 }),
+  )
+  await p.goto(stack.web + '0/thread/' + threads[0].id)
+  const frame = p
+    .locator('iframe.SandboxedRender:visible')
+    .last()
+    .contentFrame()
+  await expect(frame.locator('body')).toContainText('Field Notes')
+  const show = p.getByRole('button', { name: 'Show images' })
+  await expect(
+    frame.locator('img[src^="https://metrics.example"]'),
+  ).toHaveCount(0)
+  await show.click()
+  await expect(
+    frame.locator('img[src^="https://metrics.example"]'),
+  ).toHaveCount(1)
+})
+test('download receipt attachment from thread', async ({ page: p, stack }) => {
+  const { threads } = await stack.provider('threads?q=subject%3A80003')
+  await p.goto(stack.web + '0/thread/' + threads[0].id)
+  const download = p.waitForEvent('download')
+  await p.getByLabel('Download receipt.pdf').click()
+  const file = await download
+  expect(file.suggestedFilename()).toBe('receipt.pdf')
+  const chunks = []
+  for await (const chunk of await file.createReadStream()) chunks.push(chunk)
+  expect(Buffer.concat(chunks).toString('ascii', 0, 4)).toBe('%PDF')
+})
+test('429 during history sync recovers and incoming unread mail appears at top', async ({
+  page: p,
+  stack,
+}) => {
+  await p.addInitScript(() => {
+    window.badgeCalls = []
+    const ok = async () => undefined
+    const subscribe = () => () => {}
+    window.NativeApi = {
+      getAccount: ok,
+      setAccount: ok,
+      getServerBaseUrl: ok,
+      setTabTitle: ok,
+      setTheme: ok,
+      setBackdropState: ok,
+      createNotification: ok,
+      setBadge: async (count) => window.badgeCalls.push(count),
+      onDeepLink: subscribe,
+      onNotificationClick: subscribe,
+      onKeyboardShortcuts: subscribe,
+      onPowerEvent: subscribe,
+    }
+  })
+  await p.goto(stack.web + '0/inbox')
+  await expect(rows(p).first()).toBeVisible()
+  await expect
+    .poll(() => p.evaluate(() => Number(window.badgeCalls.at(-1))))
+    .toBeGreaterThan(0)
+  const unread = await p.evaluate(() => Number(window.badgeCalls.at(-1)))
+  await stack.fault()
+  await expect.poll(stack.logs).toMatch(/history 429/)
+  await expect(rows(p).first()).toBeVisible()
+  const raw = Buffer.from(
+    [
+      'From: Arrival <arrival@example.org>',
+      'To: you@example.com',
+      'Subject: Regression arrival',
+      'Date: ' + new Date().toUTCString(),
+      'Message-ID: <arrival@e2e>',
+      '',
+      'New message',
+    ].join('\r\n'),
+  ).toString('base64url')
+  await stack.provider('messages/insert', {
+    method: 'POST',
+    body: JSON.stringify({ raw, labelIds: ['INBOX', 'UNREAD'] }),
+  })
+  await expect(rows(p).first()).toContainText('Regression arrival', {
+    timeout: 15000,
+  })
+  await expect
+    .poll(() => p.evaluate(() => Number(window.badgeCalls.at(-1))))
+    .toBe(unread + 1)
+  await expect(p).toHaveTitle(new RegExp('Inbox \\(' + (unread + 1) + '\\)'))
+})

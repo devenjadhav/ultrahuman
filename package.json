@@ -5,7 +5,8 @@
   "description": "Ultrahuman — a from-scratch clone of the Superhuman email client, for personal use",
   "workspaces": [
     "packages/*",
-    "apps/*"
+    "apps/*",
+    "e2e"
   ],
   "engines": {
     "node": ">=22"
@@ -17,7 +18,10 @@
     "dev:server": "npm run dev -w @ultrahuman/server",
     "dev:web": "npm run dev -w @ultrahuman/web",
     "dev:desktop": "npm run dev -w @ultrahuman/desktop",
-    "dev:all": "concurrently -k -n gmail,server,web \"npm run dev -w @ultrahuman/gmail-mock\" \"npm run dev:mock -w @ultrahuman/server\" \"npm run dev -w @ultrahuman/web\""
+    "dev:all": "concurrently -k -n gmail,server,web \"npm run dev -w @ultrahuman/gmail-mock\" \"npm run dev:mock -w @ultrahuman/server\" \"npm run dev -w @ultrahuman/web\"",
+    "test:e2e": "playwright test -c e2e/playwright.config.mjs",
+    "test:e2e:ui": "npm run test:e2e -- --ui",
+    "test:e2e:update": "npm run test:e2e -- --update-snapshots --grep @visual"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
