@@ -19,7 +19,7 @@ export interface ComposeFormProps {
   signatures?:Signatures; includeSignatureOnReplies?:boolean; autoFocus?:boolean
   snippets?:Snippet[]
 }
-type LocalDraft=Draft & { reminderAt?:number|null }
+type LocalDraft=Draft & { reminderAt?:number|null; reminderIfNoReply?:boolean; abortOnReply?:boolean }
 type Dialog=AlertInfo & {action?:string;confirm?:()=>void}
 let popouts=0
 function HintButton({label,shortcut,description,children,className='',tabIndex,onClick}:{
@@ -35,7 +35,7 @@ export function ComposeForm(props:ComposeFormProps) {
 function DraftController(p:ComposeFormProps & {account:Account}){
   const {account,draftId,message}=p, box=useMailbox(), dispatch=useDispatchModifier()
   const {draft:stored,save,flush}=useDraft(draftId),catalog=useCatalog(account.id)
-  const seed=useMemo(()=>createDraft(draftId,p.kind,account,message,p.includeSignatureOnReplies===false&&p.kind!=='new'?{'default':'',[account.aliases.find(a=>a.isDefault)?.email ?? account.email]:''}:p.signatures),[draftId,p.kind,account,message,p.signatures,p.includeSignatureOnReplies])
+  const seed=useMemo(()=>createDraft(draftId,p.kind,account,message,p.includeSignatureOnReplies===false&&p.kind!=='new'?{[account.aliases.find(a=>a.isDefault)?.email ?? account.email]:''}:p.signatures),[draftId,p.kind,account,message,p.signatures,p.includeSignatureOnReplies])
   const current=useRef<LocalDraft>(stored ?? seed)
   const [ready,setReady]=useState(!!stored),[loadError,setLoadError]=useState(''),[attempt,retry]=useState(0)
   useEffect(()=>{
@@ -117,7 +117,7 @@ function DraftController(p:ComposeFormProps & {account:Account}){
     if(issue){setDialog({...issue,action:issue.bypass?(d.scheduledSendAt?'Schedule anyway':'Send anyway'):undefined,confirm:issue.bypass?()=>submit(markDone,[...skip,issue.bypass!]):undefined});return}
     if(d.reminderAt&&!d.threadId){setDialog({title:'Remind me',text:'A reminder requires a thread. Remove the reminder to send this new message.'});return}
     const after:Modifier[]=[]
-    if(d.threadId && d.reminderAt)after.push({type:'remind',accountId:account.id,threadIds:[d.threadId],at:d.reminderAt,onlyIfNoReply:true})
+    if(d.threadId && d.reminderAt)after.push({type:'remind',accountId:account.id,threadIds:[d.threadId],at:d.reminderAt,onlyIfNoReply:d.reminderIfNoReply!==false})
     if(d.threadId && markDone)after.push({type:'modifyLabels',accountId:account.id,threadIds:[d.threadId],add:[],remove:['INBOX']})
     void send.start(d,box,dispatch,save,flush,after)
   }
@@ -207,7 +207,7 @@ function DraftController(p:ComposeFormProps & {account:Account}){
       <div className="ComposeForm-actionPane">
         <HintButton label={draft.scheduledSendAt?'Schedule':'Send'} shortcut={keyLabel('enter')} tabIndex={7} className="ComposeForm-submit-text ComposeForm-submit-clickable" onClick={()=>submit()}>{draft.scheduledSendAt?'Schedule':'Send'}</HintButton>
         {(['schedule','reminder'] as const).map((mode,i)=>{const time=dates[mode],title=i?'Remind me':'Send later'
-          return <HintButton key={mode} label={title} shortcut={keyLabel(i?'shift+h':'shift+l')} description={i?'Follow up on time, every time':'Send at the perfect moment'} tabIndex={8+i} className={'ComposeForm-submit-clickable ComposeForm-submit-text '+mode+(time?'':' secondary')} onClick={()=>setDate(mode)}>{time?(i?'Remind: ':'Send: ')+formatSnoozeBadge(time)+(i?' if no reply':''):title}</HintButton>})}
+          return <HintButton key={mode} label={title} shortcut={keyLabel(i?'shift+h':'shift+l')} description={i?'Follow up on time, every time':'Send at the perfect moment'} tabIndex={8+i} className={'ComposeForm-submit-clickable ComposeForm-submit-text '+mode+(time?'':' secondary')} onClick={()=>setDate(mode)}>{time?(i?'Remind: ':'Send: ')+formatSnoozeBadge(time)+(i&&draft.reminderIfNoReply!==false?' if no reply':''):title}</HintButton>})}
         <div className="ComposeForm-actionPane-spacer"/><div className="ComposeForm-icons">
           <HintButton label="Write with AI" shortcut={keyLabel('j')} tabIndex={10} className="ComposeForm-icon InvokeAI" onClick={()=>setAI(true)}><IconAI size={16}/></HintButton>
           <HintButton label="Insert snippet" shortcut=";" tabIndex={11} className="ComposeForm-icon Snippet" onClick={openSnippets}><IconSnippets size={16}/></HintButton>
@@ -219,7 +219,7 @@ function DraftController(p:ComposeFormProps & {account:Account}){
     </div>
     {query!==null&&<div className="SnippetSelector-tooltip" role="listbox" aria-label="Use Snippet Inline">{snippets.length?snippets.map((s,i)=><button role="option" aria-selected={i===snippetIndex} className={'SnippetSelectorItem ComposeAssistant'+(i===snippetIndex?' isSelected':'')} key={s.id} onMouseDown={e=>e.preventDefault()} onMouseEnter={()=>setSnippetIndex(i)} onClick={()=>insertSnippet(s)}><span className="SnippetSelectorItem-name">{s.name}</span><span className="SnippetSelectorItem-preview">{htmlToText(s.bodyHtml)}</span><span>Me</span></button>):<span className="SnippetSelectorItem-hint">To create a Snippet, hit ⌘ K → "Snippets"</span>}</div>}
     {ai&&<div className="AIPrompt"><div className="AIPrompt-border-wrapper AIPrompt-write-mode"><div className="AIPrompt-form"><textarea autoFocus aria-label="Write with AI" placeholder="Write with AI"/><button aria-label="Close" onClick={()=>{setAI(false);body.current?.focus()}}>×</button></div></div></div>}
-    {date&&<DatePalette mode={date} current={dates[date]} onClose={()=>{setDate(null);body.current?.focus()}} onPick={time=>{patch(date==='schedule'?{scheduledSendAt:time}:{reminderAt:time});void flush();setDate(null);body.current?.focus()}}/>}
+    {date&&<DatePalette mode={date} current={dates[date]} showCondition={date==='reminder'||reply} initialOnlyIfNoReply={date==='reminder'?draft.reminderIfNoReply:draft.abortOnReply} onClose={()=>{setDate(null);body.current?.focus()}} onPick={(time,conditional)=>{patch(date==='schedule'?{scheduledSendAt:time,abortOnReply:reply&&conditional}:{reminderAt:time,reminderIfNoReply:conditional});void flush();setDate(null);body.current?.focus()}}/>}
     {dialog&&<div className="ComposeDialogBackdrop"><div className="ComposeAlert" role="alertdialog" aria-modal="true"><strong>{dialog.title}</strong><p>{dialog.text}</p><div>{dialog.action&&<button onClick={()=>{setDialog(null);dialog.confirm?.()}}>{dialog.action}</button>}<button autoFocus onClick={()=>{setDialog(null);body.current?.focus()}}>{dialog.action?'Cancel':'OK'}</button></div></div></div>}
   </div></div>
   const pendingText=phase==='undoing'?'Undoing…':phase==='sending'?'Still sending…':draft.scheduledSendAt?'Scheduling…':'Sending…'

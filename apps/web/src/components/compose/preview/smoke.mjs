@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
+import { chromium } from 'playwright-core'
+import { createServer } from 'vite'
+
+const server=await createServer({server:{host:'127.0.0.1',port:0,strictPort:false},logLevel:'error'})
+let browser
+try {
+  await server.listen()
+  const candidates=[process.env.CHROME_BIN,'/usr/bin/google-chrome','/usr/bin/chromium',chromium.executablePath()]
+  browser=await chromium.launch({executablePath:candidates.find(path=>path&&existsSync(path)),args:['--no-sandbox']})
+  const page=await browser.newPage()
+  page.setDefaultTimeout(6000)
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  await page.goto(server.resolvedUrls.local[0]+'compose-preview.html')
+  const button=name=>page.getByRole('button',{name,exact:true})
+  const body=page.frameLocator('iframe.Sandbox').getByRole('textbox')
+  const to=page.getByRole('combobox',{name:'To',exact:true})
+  await to.fill('Jon')
+  await page.getByRole('option',{name:/Jon Bell/}).click()
+  await page.getByPlaceholder('Subject').fill('Compose smoke test')
+  await body.fill('Selected text')
+  await body.press('Control+a')
+  await button('Bold').click()
+  assert.match(await body.innerHTML(),/<b>Selected text<\/b>/i)
+  await body.press('ArrowRight')
+  await body.press('End')
+  await body.press('Space')
+  await body.pressSequentially(';thanks')
+  await page.getByRole('option',{name:/Thank you/}).waitFor()
+  await body.press('Enter')
+  assert.match(await body.innerText(),/Thanks for your help, Jon!/)
+  await body.press('Control+Shift+l')
+  await page.getByRole('dialog',{name:'Send later'}).waitFor()
+  await page.getByPlaceholder('Try: 8 am, 3 days, aug 7').fill('3 days')
+  await page.getByPlaceholder('Try: 8 am, 3 days, aug 7').press('Enter')
+  await button('Schedule').click()
+  await button('Undo').click()
+  await button('Schedule').waitFor()
+  await button('Schedule').click()
+  await button('Instant Send').click()
+  await button('Compose again').waitFor()
+  for(const mode of ['Reply','Reply all','Forward']){
+    await button(mode).click()
+    await button('Show quoted content').click()
+    assert.match(await body.innerText(),mode==='Forward'?/Forwarded message/:/wrote:/)
+  }
+  await button('Popped out').click()
+  await button('Pop in draft').waitFor()
+  assert(await page.locator('html').evaluate(el=>el.classList.contains('hasPoppedOutDraft')))
+  await button('Dark theme').click()
+  assert(await page.locator('body').evaluate(el=>el.classList.contains('Theme-dark')))
+  await button('Pop in draft').click()
+  await button('Pop out draft').waitFor()
+  assert.deepEqual(errors,[])
+  console.log('Compose preview passed in Chromium.')
+} finally {
+  await browser?.close()
+  await server.close()
+}
+

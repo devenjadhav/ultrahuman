@@ -6,7 +6,7 @@ import { fakeServer } from '../../../data/dev/fakeServer'
 import { ComposeForm } from '../ComposeForm'
 import './preview.css'
 
-import.meta.glob(['../_tokens.dev.css','../../../../../../../packages/ui/src/styles/tokens.css','../../../../../../../packages/ui/src/styles/fonts.css'],{eager:true})
+import.meta.glob(['../_tokens.dev.css','../../../../../../packages/ui/src/styles/tokens.css','../../../../../../packages/ui/src/styles/fonts.css'],{eager:true})
 const runtime=fakeServer()
 runtime.start(false)
 const snippets:Snippet[]=[{id:'thanks',name:'Thank you',shortcut:';thanks',bodyHtml:'<div>Thanks for your help, {first_name}!</div>',usageCount:3,updatedAt:Date.now()}]
@@ -20,8 +20,8 @@ function Preview(){
   function choose(i:number){if(i===index&&!open)setGeneration(generation+1);setIndex(i);setOpen(true)}
   return <><header className="PreviewNav"><strong>Compose</strong><nav>{examples.map((s,i)=><button aria-pressed={index===i} key={s} onClick={()=>choose(i)}>{s}</button>)}</nav><button onClick={()=>setDark(!dark)}>{dark?'Light theme':'Dark theme'}</button></header>
     <main className="PreviewPane">{reply&&message&&<article className="PreviewMessage"><h1>{message.subject}</h1><b>{message.from.name}</b><p>{message.bodyText}</p></article>}
-    <section className="PreviewCompose">{open && account && (!reply||message)?<ComposeForm key={index+'-'+generation} draftId={'preview-'+index+'-'+generation} kind={kinds[index]!} poppedOut={undefined} message={reply?message:undefined} snippets={snippets}
-      {...(index===4?{initiallyPoppedOut:true}:{})} onClose={()=>setOpen(false)}/>:!open?<button onClick={()=>choose(index)}>Compose again</button>:null}</section></main></>
+    <section className="PreviewCompose">{open && account && (!reply||message)?<ComposeForm key={index+'-'+generation} draftId={'preview-'+index+'-'+generation} kind={kinds[index]!} message={reply?message:undefined} snippets={snippets}
+      initiallyPoppedOut={index===4} onClose={()=>setOpen(false)}/>:!open?<button onClick={()=>choose(index)}>Compose again</button>:null}</section></main></>
 }
 createRoot(document.getElementById('preview')!).render(<DataContext.Provider value={runtime}><AccountContext.Provider value="demo"><Preview/></AccountContext.Provider></DataContext.Provider>)
 

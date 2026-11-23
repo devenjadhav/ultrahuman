@@ -67,7 +67,8 @@ export const BodyEditor=forwardRef<BodyApi,Props>(function BodyEditor(props,ref)
   function resize(){
     const root=editor.current?.getRoot()
     if(!frame.current||!root)return
-    root.dataset.empty=String(!root.textContent?.replace(/\u200b/g,'').trim()&&!root.querySelector('img'))
+    const empty=String(!root.textContent?.replace(/\u200b/g,'').trim()&&!root.querySelector('img'))
+    if(root.dataset.empty!==empty)root.dataset.empty=empty
     frame.current.style.height=Math.max(20,Math.ceil(root.getBoundingClientRect().height/4)*4)+'px'
   }
   function position(){
