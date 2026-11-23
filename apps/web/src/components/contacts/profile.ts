@@ -1,0 +1,39 @@
+import { useContext, useEffect, useState } from 'react'
+import { useStore } from 'zustand'
+import type { Contact } from '@ultrahuman/core'
+import { AccountContext, useList, useMailbox } from '../../data/hooks'
+import { endpoints } from '../../data/api/endpoints'
+
+export function recentThreadsQuery(email:string) {
+  const address=email.trim().toLowerCase()
+  return `from:${address} OR to:${address}`
+}
+type Entry = {contact?:Contact; time:number}
+const profiles = new WeakMap<ReturnType<typeof useMailbox>,Map<string,Entry>>()
+export function useContactProfile(email:string, accountId?:string) {
+  const active=useContext(AccountContext)
+  const box=useMailbox(accountId ?? active)
+  const address=email.trim().toLowerCase()
+  const cache=profiles.get(box) ?? new Map<string,Entry>()
+  profiles.set(box,cache)
+  const [result,setResult]=useState<{box:typeof box; address:string; error?:string}>()
+  useEffect(()=>{
+    const cached=cache.get(address)
+    if(cached && Date.now()-cached.time<60000) return
+    const controller=new AbortController()
+    box.api.get<Contact[]>(endpoints.contacts(box.id,address),controller.signal).then(items=>{
+      if(controller.signal.aborted) return
+      cache.set(address,{contact:items.find(item=>item.email.toLowerCase()===address),time:Date.now()})
+      setResult({box,address})
+    }).catch(e=>{if(!controller.signal.aborted) setResult({box,address,error:String(e)})})
+    return ()=>controller.abort()
+  },[address,box,cache])
+  const query=recentThreadsQuery(address)
+  const list=useList(box.id,`search:${query}`)
+  const threads=useStore(box.store,s=>s.threads)
+  const recentThreads=list.ids.slice(0,5).flatMap(id=>threads[id] ? [threads[id]!] : [])
+  const contact=cache.get(address)?.contact
+  const error=(result?.box===box && result.address===address ? result.error : undefined) || list.error
+  return {contact,recentThreads,threadCount:list.total,lastInteractionAt:contact?.lastInteractionAt ?? recentThreads[0]?.lastMessageAt,
+    loading:!cache.has(address) && !error, mailLoading:!list.loaded && !list.error,error,query}
+}
