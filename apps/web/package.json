@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit --allowImportingTsExtensions -p tsconfig.json",
     "test": "vitest run",
     "build": "npm run typecheck && vite build",
-    "smoke:compose": "node src/components/compose/preview/smoke.mjs"
+    "smoke:compose": "node src/components/compose/preview/smoke.mjs",
+    "smoke:web": "node src/shell/smoke.mjs"
   },
   "dependencies": {
     "@tanstack/react-virtual": "^3.14.28",

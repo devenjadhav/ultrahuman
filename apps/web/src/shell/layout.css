@@ -1,0 +1,347 @@
+body {
+  font:
+    14px/1.45 SuperMailSans,
+    sans-serif;
+  color: var(--origin-color-text-base-default);
+  background: var(--origin-color-background-base-default);
+}
+.shell-host,
+.MainContainer,
+.Main {
+  height: 100%;
+}
+.MainContainer {
+  position: relative;
+  min-height: 300px;
+  isolation: isolate;
+}
+.Main {
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  position: relative;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.Main:hover {
+  scrollbar-color: var(--origin-color-border-base-default) transparent;
+}
+.Main::-webkit-scrollbar {
+  height: 11px;
+}
+.Main::-webkit-scrollbar-thumb {
+  background: var(--origin-color-border-base-default);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  border-radius: 100px;
+}
+.MainContainer button {
+  font-family: inherit;
+}
+.LeftRail,
+.LeftPane,
+.RightPane,
+.ContentPane {
+  box-sizing: border-box;
+}
+.LeftRail {
+  width: 40px;
+  flex: none;
+  padding-top: 36px;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  z-index: 3;
+  background: var(--origin-color-background-base-default);
+  border-right: 1px solid var(--origin-color-border-base-default);
+}
+.LeftRail-app-switcher {
+  display: grid;
+  gap: 3px;
+  padding: 2px;
+  border-radius: 16px;
+  background: var(--origin-color-background-base-accent);
+}
+.LeftRail button,
+.Footer-actions-bar button,
+.LeftPane button {
+  color: inherit;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+}
+.LeftRail button {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.LeftRail button.active {
+  background: var(--origin-color-background-base-default);
+  box-shadow: var(--origin-elevation-base-low);
+}
+.LeftPane {
+  width: 0;
+  min-width: 0;
+  position: relative;
+  overflow: clip;
+  z-index: 2;
+  transition:
+    min-width 200ms,
+    border 200ms;
+  background: var(--origin-color-background-base-accent);
+}
+.LeftPane-open {
+  min-width: clamp(300px, var(--pane-width, calc(16.735vw + 99px)), 416px);
+  border-right: 1px solid var(--origin-color-border-base-default);
+}
+.LeftPane-content {
+  display: grid;
+  padding: 32px 16px;
+  gap: 2px;
+  max-height: 100%;
+  overflow: auto;
+}
+.LeftPane-content strong {
+  padding: 12px;
+}
+.LeftPane-content button {
+  text-align: left;
+  padding: 8px 12px;
+  text-transform: capitalize;
+  border-radius: 4px;
+}
+.LeftPane-content button:hover,
+.Footer-actions-bar button:hover {
+  background: var(--origin-color-background-base-default);
+}
+.ContentPane {
+  flex: 1 1 auto;
+  min-width: 520px;
+  width: calc(640px + 8rem);
+  position: relative;
+  overflow: clip;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+}
+.shell-list {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.shell-list[hidden] {
+  display: none;
+}
+.shell-list > .ThreadListView {
+  flex: 1;
+  min-height: 0;
+}
+.ContentPane > .ThreadPaneView {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+.layout-ActionPane {
+  flex: 5.25 0 0;
+  min-width: calc(40px + 4rem);
+  max-width: 423px;
+}
+.Left-Pane-visible .ActionPane-floating,
+.hasPoppedOutDraft .ActionPane-floating {
+  flex-grow: 0;
+  max-width: 0;
+}
+.Left-Pane-visible .ActionPane-floating-back-button,
+.hasPoppedOutDraft .ActionPane-floating-back-button {
+  left: 8px;
+}
+.hasPoppedOutDraft .layout-ContentPane {
+  min-width: 720px;
+}
+.shell-draft {
+  padding: 32px 4rem;
+  box-sizing: border-box;
+  overflow: auto;
+  background: var(--origin-color-background-base-default);
+}
+.shell-draft > .ThreadPane-container {
+  max-width: calc(640px + 8rem);
+  margin: 0 auto;
+}
+.RightPane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 var(--pane-width, calc(17.595vw + 99px));
+  min-width: 260px;
+  max-width: 423px;
+  border-left: 1px solid var(--origin-color-border-base-default);
+  background: var(--origin-color-background-base-accent);
+}
+.shell-sidebar {
+  flex: 1;
+  overflow: auto;
+}
+.Footer-actions-bar {
+  height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  color: var(--origin-color-text-base-subdued);
+}
+.Footer-actions-bar button {
+  padding: 4px;
+  display: flex;
+}
+.FooterSyncStatus {
+  margin-right: auto;
+  letter-spacing: 2px;
+  font-size: 12px;
+}
+.Footer {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  z-index: 2;
+  min-width: 260px;
+}
+.isInboxZero .LeftRail,
+.isInboxZero .LeftPane {
+  backdrop-filter: blur(35px);
+}
+.shell-resize {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+  z-index: 2;
+}
+.shell-resize.left {
+  right: 0;
+}
+.shell-resize.right {
+  left: 0;
+}
+.shell-page {
+  max-width: 640px;
+  margin: 48px auto;
+  padding: 0 2rem;
+}
+.shell-page button {
+  padding: 6px 12px;
+  cursor: pointer;
+}
+.shell-popout > .ComposePaneView {
+  position: absolute;
+  right: 0;
+  left: auto;
+  top: 0;
+  height: 100%;
+  max-width: 100%;
+  z-index: 3;
+  pointer-events: auto;
+}
+.standalone-compose .shell-popout > .ComposePaneView,
+.standalone-compose .ComposePane-messages {
+  width: 100%;
+}
+.isStatusBarVisible .Main {
+  height: calc(100% - 32px);
+}
+.MainContainer > .MessageBar {
+  height: 32px;
+}
+body:has(.LayerTarget-modal > .Command, .LayerTarget-modal > .ShortcutsHelp)
+  .Main {
+  overflow: hidden;
+}
+.shell-list:has(> .ThreadListHeader.isSearch)
+  .ThreadListView
+  > .ThreadListHeader {
+  display: none;
+}
+@media print {
+  .LeftRail,
+  .LeftPane,
+  .ActionPane-floating,
+  .RightPane,
+  .NotificationsStack,
+  .shell-list[hidden] {
+    display: none !important;
+  }
+}
+.shell-sidebar > .ContactPane {
+  width: 100%;
+  max-width: none;
+}
+.shell-contact-toggle {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  z-index: 3;
+  border: 0;
+  border-radius: 4px;
+  background: var(--origin-color-background-base-accent);
+  color: var(--origin-color-text-base-subdued);
+  cursor: pointer;
+  font-size: 18px;
+}
+
+.ContentPane > .shell-draft-detached {
+  width: 0;
+  height: 0;
+  padding: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.shell-draft-detached .Notification-transition-layer {
+  pointer-events: auto;
+}
+.LeftRail-app-switcher {
+  position: relative;
+  width: 30px;
+  padding: 3px;
+  margin-top: -9px;
+}
+.LeftRail-app-switcher button {
+  width: 24px;
+  height: 24px;
+}
+.Footer-content {
+  container-type: inline-size;
+  container-name: footer-content;
+}
+.Footer-actions-bar {
+  padding: 22px 2rem 12px;
+  height: auto;
+}
+.FooterSyncStatus {
+  letter-spacing: 0.277em;
+}
+@container footer-content (max-width:320px) {
+  .FooterSyncStatus {
+    visibility: hidden;
+  }
+}
+.shell-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--origin-color-background-base-default) center / cover;
+}
+.isInboxZero .shell-backdrop .shadows {
+  height: 100%;
+  background: linear-gradient(to top, #0008, transparent 216px);
+}
+.isInboxZero .RightPane {
+  display: none;
+}
+.isInboxZero > .Footer {
+  color: white;
+}
