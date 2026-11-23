@@ -18,7 +18,7 @@ import './preview.css'
 const runtime = fakeServer(),
   today = dayOf(new Date(), browserZone)
 const provider = new FakeCalendarProvider(today)
-const sample = weekDays(today, 1)[0]!.replaceAll('-', '')
+const sample = weekDays(today, 0)[1]!.replaceAll('-', '')
 const ics = [
   'BEGIN:VCALENDAR',
   'METHOD:REQUEST',
