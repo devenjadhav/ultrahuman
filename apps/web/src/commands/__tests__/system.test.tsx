@@ -12,6 +12,9 @@ import {
 import { afterEach, describe, it, expect, vi } from 'vitest'
 import { AccountContext, DataContext } from '../../data/hooks'
 import { fakeServer } from '../../data/dev/fakeServer'
+import { createDraft } from '../../components/compose/model'
+import type { HelpFlags } from '../../components/shortcuts-help/groups'
+import { navigate, parseRoute } from '../../data/router'
 import { onAppIntent } from '../intents'
 import {
   CommandSystemProvider,
@@ -36,7 +39,7 @@ afterEach(() => {
   history.replaceState({}, '', '/0/inbox')
   vi.restoreAllMocks()
 })
-function setup(child?: React.ReactNode) {
+function setup(child?: React.ReactNode, flags?: HelpFlags) {
   const runtime = fakeServer(),
     box = runtime.mailbox('demo')
   function Shell({ children }: PropsWithChildren) {
@@ -44,7 +47,9 @@ function setup(child?: React.ReactNode) {
     return (
       <DataContext.Provider value={runtime}>
         <AccountContext.Provider value="demo">
-          <CommandSystemProvider>{children}</CommandSystemProvider>
+          <CommandSystemProvider flags={flags}>
+            {children}
+          </CommandSystemProvider>
         </AccountContext.Provider>
       </DataContext.Provider>
     )
@@ -64,6 +69,127 @@ const key = (
   target: EventTarget = window,
 ) => fireEvent.keyDown(target as Element, { key, ...options })
 describe('mailbox keyboard entry points', () => {
+  it('resolves Mod+S by selection and draft sharing state', async () => {
+    const { box, runtime, ready } = setup(undefined, { team: true })
+    await ready()
+    const ids = box.list('inbox').ids
+    const seen: string[] = []
+    const off = onAppIntent(({ id }) => seen.push(id))
+    try {
+      act(() => box.patch('inbox', { selected: new Set(ids.slice(0, 2)) }))
+      key('s', { ctrlKey: true })
+      expect(seen).toEqual([])
+      act(() => box.patch('inbox', { selected: new Set() }))
+      key('s', { ctrlKey: true })
+      expect(seen).toEqual(['SHARE_CONVERSATION'])
+      await act(async () => {
+        await box.detail(ids[0]!)
+      })
+      const thread = box.state.threads[ids[0]!]!
+      const account = runtime.accounts.getState().items[0]!
+      const draft = createDraft('reply', 'reply', account, thread.messages![0])
+      act(() => {
+        box.store.setState({ drafts: { [draft.id]: draft } })
+        navigate({ kind: 'compose', draftId: draft.id })
+      })
+      key('s', { ctrlKey: true })
+      expect(seen.at(-1)).toBe('TOGGLE_SHARE_DRAFT')
+      act(() =>
+        box.ingest([
+          { ...thread, meta: { ...thread.meta, sharedDraft: true } },
+        ]),
+      )
+      key('K', { ctrlKey: true, shiftKey: true })
+      const input = screen.getByRole('combobox')
+      fireEvent.change(input, { target: { value: 'Unshare Draft' } })
+      const option = screen.getByRole('option', { name: 'Unshare Draft' })
+      expect(option.querySelector('.Key')).toBeNull()
+    } finally {
+      off()
+    }
+  })
+  it('toggles U on the focused row, then marks a mixed selection read and toggles it back to unread', async () => {
+    const { box, ready } = setup()
+    await ready()
+    const ids = box.list('inbox').ids
+    const unread = (id: string) => box.state.threads[id]!.unreadCount > 0
+    const focused = ids[box.list('inbox').focus]!
+    const others = ids.filter((id) => id !== focused)
+    const otherStates = others.map(unread)
+    const original = unread(focused)
+    for (const next of [!original, original]) {
+      key('u')
+      expect(unread(focused)).toBe(next)
+      expect(others.map(unread)).toEqual(otherStates)
+    }
+    const selected = [others.find(unread)!, others.find((id) => !unread(id))!]
+    const unselected = ids.filter((id) => !selected.includes(id))
+    const unselectedStates = unselected.map(unread)
+    act(() => box.patch('inbox', { selected: new Set(selected) }))
+    for (const next of [false, true]) {
+      key('u')
+      expect(selected.map(unread)).toEqual([next, next])
+      expect(unselected.map(unread)).toEqual(unselectedStates)
+    }
+    act(() => navigate({ kind: 'thread', accountIndex: 0, threadId: focused }))
+    key('u')
+    expect(unread(focused)).toBe(!original)
+    expect(selected.map(unread)).toEqual([true, true])
+  })
+  it('adds and removes each filter on the current query, including from an open search result', async () => {
+    const { box, ready } = setup()
+    await ready()
+    const query = 'subject:is:unread "keep is:unread here"'
+    act(() => navigate({ kind: 'search', accountIndex: 0, q: query }))
+    const search = (q: string) =>
+      expect(parseRoute(location.href)).toEqual({
+        kind: 'search',
+        accountIndex: 0,
+        q,
+      })
+    for (const [letter, token] of [
+      ['U', 'is:unread'],
+      ['I', 'is:important'],
+      ['S', 'is:starred'],
+    ] as const) {
+      key(letter, { shiftKey: true })
+      search(query + ' ' + token)
+      act(() =>
+        navigate({
+          kind: 'thread',
+          accountIndex: 0,
+          threadId: box.list('inbox').ids[0]!,
+        }),
+      )
+      key(letter, { shiftKey: true })
+      search(query)
+    }
+  })
+  it.each(['outlook', 'imap'] as const)(
+    'only binds the unread filter on %s',
+    async (provider) => {
+      const { runtime, ready } = setup()
+      await ready()
+      await waitFor(() =>
+        expect(runtime.accounts.getState().items).toHaveLength(1),
+      )
+      act(() =>
+        runtime.accounts.setState(({ items }) => ({
+          items: items.map((account) => ({ ...account, provider })),
+        })),
+      )
+      for (const letter of ['I', 'S']) {
+        expect(key(letter, { shiftKey: true })).toBe(true)
+        expect(parseRoute(location.href).kind).toBe('list')
+      }
+      key('U', { shiftKey: true })
+      expect(parseRoute(location.href)).toEqual({
+        kind: 'search',
+        accountIndex: 0,
+        q: 'is:unread',
+      })
+    },
+  )
   it('moves, selects, stars and archives the target and undoes the modifier', async () => {
     const { box, ready } = setup()
     await ready()

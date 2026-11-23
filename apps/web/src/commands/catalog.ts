@@ -133,10 +133,19 @@ function applicable(id: string, c: CommandContext) {
     return false
   if (c.microsoft && id === 'BLOCKED_SENDERS') return false
   if (id === 'SHORTCUTS_HELP') return true
+  if (id === 'SHARE_CONVERSATION') {
+    const thread = c.threads[0]
+    return (
+      !!c.team &&
+      c.selectionCount <= 1 &&
+      c.threads.length === 1 &&
+      !!thread &&
+      !(thread.hasDrafts && thread.messageCount === 1)
+    )
+  }
   if (
     [
       'COMPOSE_COMMENT',
-      'SHARE_CONVERSATION',
       'DELETE_COMMENT',
       'ADD_REACTION',
       'TOGGLE_SHARE_DRAFT',
@@ -149,17 +158,15 @@ function applicable(id: string, c: CommandContext) {
   if (id === 'WRITE_WITH_AI' && !c.ai) return false
   if (id === 'OPEN_OUTLOOK') return !!c.microsoft
   if (
-    c.microsoft &&
     [
-      'MUTE',
       'FILTER_STARRED',
       'FILTER_IMPORTANT',
       'FILTER_NO_REPLY',
-      'GO_TO_MUTED',
       'GO_TO_STARRED',
     ].includes(id)
   )
-    return false
+    return c.gmail ?? !c.microsoft
+  if (c.microsoft && ['MUTE', 'GO_TO_MUTED'].includes(id)) return false
   if (id === 'REMOVE_REMINDER')
     return c.threads.some((t) => t.meta.reminder || t.meta.snoozedUntil)
   if (id === 'SET_THEME_LIGHT') return c.theme !== 'snow'
@@ -305,8 +312,10 @@ for (const title of [
   if (!base.some((c) => c.title === title)) extra('thread', { [title]: [] })
 }
 
+const searchFilters = ['FILTER_UNREAD', 'FILTER_STARRED', 'FILTER_IMPORTANT']
 const scopeAdditions: Record<string, string[]> = {
   'list-header': [
+    ...searchFilters,
     'COMPOSE',
     'POP_OUT_COMPOSE',
     'ASK_AI',
@@ -319,6 +328,7 @@ const scopeAdditions: Record<string, string[]> = {
     'INSTANT_EVENT',
   ],
   'ai-home': [
+    ...searchFilters,
     'COMPOSE',
     'POP_OUT_COMPOSE',
     'ASK_AI',
@@ -333,14 +343,29 @@ const scopeAdditions: Record<string, string[]> = {
     'JUMP_BOTTOM',
     'BACK',
   ],
-  'label-switcher': ['COMPOSE', 'POP_OUT_COMPOSE', 'SEARCH'],
-  thread: [
-    'FILTER_UNREAD',
-    'FILTER_STARRED',
-    'FILTER_IMPORTANT',
-    'ELECTRON_PRINT',
+  'label-switcher': ['COMPOSE', 'POP_OUT_COMPOSE', 'SEARCH', ...searchFilters],
+  thread: [...searchFilters, 'ELECTRON_PRINT'],
+  'read-only-snippet': [
+    ...searchFilters,
+    'GO_TO_INBOX',
+    'GO_TO_STARRED',
+    'GO_TO_THREAD_LIST',
+    'CHANGE_SUBJECT',
+  ],
+  'recipient-list': [
+    'INSTANT_INTRO',
+    'ATTACH',
+    'CHANGE_SUBJECT',
+    'TOGGLE_SHARE_DRAFT',
   ],
   'action-pane': [
+    ...searchFilters,
+    'GO_TO_INBOX',
+    'GO_TO_STARRED',
+    'GO_TO_THREAD_LIST',
+    'INSTANT_INTRO',
+    'TOGGLE_SUMMARY',
+    'UNSUBSCRIBE',
     'SNOOZE',
     'LABEL',
     'MOVE',

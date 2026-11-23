@@ -1,4 +1,35 @@
-// Spec 06 §4.2 and its machine-readable companion. Region overlap and platform resolution are tested separately.
+// Effective renderer regions for the U/I/S rows of spec 06 §4.2. The shell
+// represents message headers, calendar invites and auto-responses as "thread".
+const listAndReader = ['list', 'thread', 'action-pane']
+const filterRegions = [
+  ...listAndReader,
+  'list-header',
+  'ai-home',
+  'label-switcher',
+  'read-only-snippet',
+]
+const goToRegions = [...filterRegions, 'calendar']
+export const uisScopes: Record<string, readonly string[]> = {
+  SHARE_CONVERSATION: ['global'],
+  INSTANT_INTRO: [...listAndReader, 'compose', 'recipient-list'],
+  FILTER_UNREAD: filterRegions,
+  FILTER_STARRED: filterRegions,
+  FILTER_IMPORTANT: filterRegions,
+  STAR: listAndReader,
+  MARK_UNREAD: listAndReader,
+  TOGGLE_SUMMARY: listAndReader,
+  UNSUBSCRIBE: listAndReader,
+  CHANGE_SUBJECT: ['thread', 'read-only-snippet', 'compose', 'recipient-list'],
+  GO_TO_INBOX: goToRegions,
+  GO_TO_STARRED: goToRegions,
+  GO_TO_THREAD_LIST: ['thread', 'action-pane', 'read-only-snippet'],
+  ATTACH: ['compose', 'recipient-list'],
+  TOGGLE_SHARE_DRAFT: ['compose', 'recipient-list'],
+  FORMAT_ITALIC: ['compose'],
+  FORMAT_UNDERLINE: ['compose'],
+}
+
+// Spec 06 §4.2 and its machine-readable companion.
 export const shortcutRows: Record<string, [string, string[]][]> = {
   global: [
     ['COMMAND_PALETTE', ['mod+k', 'mod+shift+k']],

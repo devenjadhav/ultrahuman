@@ -11,10 +11,68 @@ import {
   initialState,
   paletteReducer,
 } from '../../components/command-palette/state'
-import { shortcutRows } from './spec-map'
+import shortcutSpec from '../../../../../docs/spec/shortcuts.json'
+import { shortcutRows, uisScopes } from './spec-map'
 import type { AppCommand, CommandContext } from '../catalog'
 
 describe('§4.2 keyboard map', () => {
+  const audited = shortcutSpec.filter((c) =>
+    c.keys.some((key) => /(?:^|[ +])[uis]$/.test(key)),
+  )
+  it('matches every U/I/S key and focus region in the spec, including modified keys and sequences', () => {
+    expect(audited.map((c) => c.id).sort()).toEqual(
+      Object.keys(uisScopes).sort(),
+    )
+    const bound = catalog.filter((c) =>
+      c.keys.some((key) => /(?:^|[ +])[uis]$/.test(key)),
+    )
+    expect(bound.map((c) => c.id).sort()).toEqual(Object.keys(uisScopes).sort())
+    for (const { id, keys, scope } of audited) {
+      const c = bound.find((c) => c.id === id)!
+      expect(c.keys, id).toEqual(keys)
+      expect(c.scopes, id).toContain(scope)
+      expect([...c.scopes].sort(), id).toEqual([...uisScopes[id]!].sort())
+    }
+  })
+  it.each(['mac', 'windows'] as const)(
+    'dispatches each scoped U/I/S binding on %s',
+    (platform) => {
+      for (const region of new Set(Object.values(uisScopes).flat())) {
+        const engine = new ShortcutEngine(platform)
+        let fired: string | undefined
+        const dispose = bindRegion(
+          engine,
+          bindingTable(catalog, region, platform, true, true),
+          region,
+          (id) => {
+            fired = id
+            return true
+          },
+        )
+        for (const { id, keys } of audited.filter((c) =>
+          uisScopes[c.id]!.includes(region),
+        )) {
+          for (const combo of keys) {
+            fired = undefined
+            for (const stroke of combo.split(' ')) {
+              const parts = stroke.split('+')
+              const mod = parts.includes('mod')
+              engine.dispatch(
+                new KeyboardEvent('keydown', {
+                  key: parts.at(-1)!,
+                  metaKey: mod && platform === 'mac',
+                  ctrlKey: mod && platform === 'windows',
+                  shiftKey: parts.includes('shift'),
+                }),
+              )
+            }
+            expect(fired, region + ' ' + combo).toBe(id)
+          }
+        }
+        dispose()
+      }
+    },
+  )
   it('gives each command a unique id and an executable action', () => {
     expect(new Set(catalog.map((c) => c.id)).size).toBe(catalog.length)
     for (const c of catalog) {

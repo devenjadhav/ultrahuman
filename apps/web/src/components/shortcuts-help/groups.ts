@@ -1,4 +1,5 @@
 export interface HelpFlags {
+  gmail?: boolean
   microsoft?: boolean
   ai?: boolean
   team?: boolean
@@ -8,6 +9,7 @@ export interface HelpFlags {
   developer?: boolean
 }
 export function helpGroups(flags: HelpFlags = {}) {
+  const gmail = flags.gmail ?? !flags.microsoft
   return {
     developer: [
       {
@@ -326,7 +328,7 @@ export function helpGroups(flags: HelpFlags = {}) {
       {
         name: 'Go to Starred',
         key: 'G then S',
-        hide: flags.microsoft,
+        hide: !gmail,
       },
       {
         name: 'Go to Drafts',
@@ -504,17 +506,17 @@ export function helpGroups(flags: HelpFlags = {}) {
       {
         name: 'Starred',
         key: 'shift S',
-        hide: flags.microsoft,
+        hide: !gmail,
       },
       {
         name: 'Important',
         key: 'shift I',
-        hide: flags.microsoft,
+        hide: !gmail,
       },
       {
         name: 'No reply',
         key: 'shift R',
-        hide: flags.microsoft,
+        hide: !gmail,
       },
     ],
     calendar: [

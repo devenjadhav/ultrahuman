@@ -5,6 +5,7 @@ import {
 } from '@ultrahuman/core/dates'
 import type { Contact } from '@ultrahuman/core'
 import type { AppCommand } from '../../commands/catalog'
+import { filters, searchTerms } from '../../commands/filters'
 import type { CommandArgument } from '../../commands/intents'
 import { commandPreferences } from '../../commands/preferences'
 import type { CommandMailbox } from '../../commands/mailbox'
@@ -378,18 +379,16 @@ export function pickerRows(
       return result
     }
     case 'filter': {
-      const names =
-        accounts.find((a) => a.id === accountId)?.provider === 'outlook'
-          ? ['Unread']
-          : ['Unread', 'Starred', 'Important', 'No reply']
-      const q = mail.route.kind === 'search' ? mail.route.q.split(/\s+/) : []
-      const rows: PickerRow[] = names.map((s, i) => ({
-        ...row(s, s.toLowerCase().replace(' ', '-')),
-        keys: ['shift+u', 'shift+s', 'shift+i', 'shift+r'][i],
-        inUse: q.includes(
-          'is:' + ['unread', 'starred', 'important', 'sh_no_reply'][i],
-        ),
-      }))
+      const gmail =
+        accounts.find((a) => a.id === accountId)?.provider === 'gmail'
+      const terms = searchTerms(mail.filterQuery.toLowerCase())
+      const rows: PickerRow[] = filters
+        .filter((item) => gmail || item.id === 'unread')
+        .map(({ title, id, key, token }) => ({
+          ...row(title, id),
+          keys: key,
+          inUse: terms.includes(token),
+        }))
       if (rows.some((r) => r.inUse))
         rows.push({ ...row('Clear filter', 'clear'), footer: true })
       return rows
