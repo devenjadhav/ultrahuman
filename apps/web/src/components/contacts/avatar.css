@@ -1,0 +1,344 @@
+.Avatar {
+    width: 100%;
+    height: 100%;
+    max-height: 56px;
+    max-width: 56px;
+    position: relative
+}
+
+.Avatar-image {
+    display: block;
+    width: 100%;
+    height: 100%;
+    position: absolute;
+    border-radius: 50%
+}
+
+.Avatar-image.Avatar-square {
+    border-radius: 4px
+}
+
+.Avatar-image.Avatar-comment {
+    border-radius: 2px;
+    background-clip: content-box
+}
+
+.Avatar-image.Avatar-comment::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    border-radius: 2px;
+    border: .5px solid;
+    border-color: rgba(0, 0, 0, .08)
+}
+
+@media screen {
+    .Theme-carbon .Avatar-image.Avatar-comment::after {
+        border-color: hsla(0, 0%, 100%, .08)
+    }
+}
+
+.Theme-light .Avatar-image.Avatar-comment::after,
+.Theme-dark .Avatar-image.Avatar-comment::after {
+    border-color: var(--origin-color-border-base-subdued)
+}
+
+.Avatar-image {
+    background-size: cover;
+    background-position: center center
+}
+
+.Avatar-default-image-background[fill*=red] {
+    fill: #bfc8d2
+}
+
+@media screen {
+    .Theme-carbon .Avatar-default-image-background[fill*=red] {
+        fill: #363a40
+    }
+}
+
+.Theme-light .Avatar-default-image-background[fill*=red],
+.Theme-dark .Avatar-default-image-background[fill*=red] {
+    fill: var(--origin-color-icon-base-subdued)
+}
+
+.Avatar-default-image-background[fill*=red] .Theme-snow:not(.Theme-light) {
+    opacity: .45
+}
+
+.Theme-carbon:not(.Theme-dark) .Avatar-default-image-background[fill*=red] {
+    opacity: 1
+}
+
+.Avatar-small .Avatar-default-image-background[fill*=red] {
+    fill: #c9d0d9
+}
+
+@media screen {
+    .Theme-carbon .Avatar-small .Avatar-default-image-background[fill*=red] {
+        fill: #606774
+    }
+}
+
+.Theme-light .Avatar-small .Avatar-default-image-background[fill*=red],
+.Theme-dark .Avatar-small .Avatar-default-image-background[fill*=red] {
+    fill: var(--origin-color-icon-base-subdued)
+}
+
+@media screen {
+
+    .Theme-snow:not(.Theme-light) .Avatar-small .Avatar-default-image-background[fill*=red],
+    .Theme-carbon:not(.Theme-dark) .Avatar-small .Avatar-default-image-background[fill*=red] {
+        opacity: 1
+    }
+}
+
+.Avatar-default-image:not(.Avatar-square, .Avatar-comment) svg {
+    border-radius: 50%
+}
+
+.Theme-light .Avatar-default-image-body [fill],
+.Theme-dark .Avatar-default-image-body [fill] {
+    fill: color-mix(var(--origin-color-icon-base-subdued), #fff 50%)
+}
+
+.Theme-snow:not(.Theme-light) .Avatar-default-image-body {
+    opacity: .6
+}
+
+.Theme-carbon:not(.Theme-dark) .Avatar-default-image-body {
+    opacity: .07
+}
+
+.Theme-snow:not(.Theme-light) .Avatar-small .Avatar-default-image-body {
+    opacity: .45
+}
+
+.Theme-carbon:not(.Theme-dark) .Avatar-small .Avatar-default-image-body {
+    opacity: .2
+}
+
+.crm-badge-salesforce svg,
+.crm-badge-hubspot svg {
+    height: 18px;
+    width: 18px
+}
+
+.crm-badge-salesforce defs stop,
+.crm-badge-hubspot defs stop {
+    transition: .1s linear
+}
+
+.crm-badge-hubspot a:hover defs stop:first-child {
+    stop-color: #e9c370
+}
+
+.crm-badge-hubspot a:hover defs stop:last-child {
+    stop-color: #de3856
+}
+
+@media screen {
+    .Theme-carbon .crm-badge-hubspot a:hover defs stop:first-child {
+        stop-color: #ffe2a2
+    }
+
+    .Theme-carbon .crm-badge-hubspot a:hover defs stop:last-child {
+        stop-color: #fb6480
+    }
+}
+
+@media screen {
+    .Theme-carbon .crm-badge-hubspot a defs stop:first-child {
+        stop-color: #e1b85e
+    }
+
+    .Theme-carbon .crm-badge-hubspot a defs stop:last-child {
+        stop-color: #e58294
+    }
+}
+
+.crm-badge-salesforce a:hover defs stop:first-child {
+    stop-color: #056091
+}
+
+.crm-badge-salesforce a:hover defs stop:last-child {
+    stop-color: #8bb4ca
+}
+
+@media screen {
+    .Theme-carbon .crm-badge-salesforce a:hover defs stop:first-child {
+        stop-color: #75cfff
+    }
+
+    .Theme-carbon .crm-badge-salesforce a:hover defs stop:last-child {
+        stop-color: #c2eaff
+    }
+}
+
+@media screen {
+    .Theme-carbon .crm-badge-salesforce a defs stop:first-child {
+        stop-color: #067bb9
+    }
+
+    .Theme-carbon .crm-badge-salesforce a defs stop:last-child {
+        stop-color: #b2d3e5
+    }
+}
+
+.Avatar-status-badge {
+    border-radius: 50%;
+    box-sizing: content-box;
+    position: absolute;
+    height: 21px;
+    width: 21px;
+    bottom: -1px;
+    right: -1px;
+    display: flex;
+    align-items: center;
+    justify-content: center
+}
+
+.Avatar-status-badge [stroke*=red] {
+    stroke: hsl(216, 100%, 99%)
+}
+
+@media screen {
+    .Theme-carbon .Avatar-status-badge [stroke*=red] {
+        stroke: #18191a
+    }
+}
+
+.Theme-light .Avatar-status-badge [stroke*=red],
+.Theme-dark .Avatar-status-badge [stroke*=red] {
+    stroke: var(--origin-color-background-base-default)
+}
+
+.Avatar-small .Avatar-status-badge {
+    transform: scale(0.75);
+    bottom: -6px;
+    right: -8px
+}
+
+.StatusBadgeCircle {
+    border-radius: 6px;
+    width: 21px;
+    height: 21px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--origin-color-icon-base-inverse);
+    background: var(--origin-color-button-primary-fill-default);
+    color: var(--origin-color-background-base-default)
+}
+
+.Avatar-status-badge-background[fill*=red] {
+    fill: #a9a6ca
+}
+
+@media screen {
+    .Theme-carbon .Avatar-status-badge-background[fill*=red] {
+        fill: #a9a6ca
+    }
+}
+
+.Theme-light .Avatar-status-badge-background[fill*=red],
+.Theme-dark .Avatar-status-badge-background[fill*=red] {
+    fill: var(--origin-color-background-brand-default)
+}
+
+.Avatar-status-badge-logo[fill*=red] {
+    fill: #fff
+}
+
+@media screen {
+    .Theme-carbon .Avatar-status-badge-logo[fill*=red] {
+        fill: #18191a
+    }
+}
+
+.Theme-light .Avatar-status-badge-logo[fill*=red],
+.Theme-dark .Avatar-status-badge-logo[fill*=red] {
+    fill: var(--origin-color-text-base-inverse)
+}
+
+.Avatar-rsvp-status {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 12px;
+    height: 12px;
+    position: relative;
+    top: 9px;
+    left: 12px
+}
+
+.Avatar-rsvp-status [stroke*=red],
+.Avatar-rsvp-status [stroke*=blue] {
+    stroke: #f8f8f8
+}
+
+@media screen {
+
+    .Theme-carbon .Avatar-rsvp-status [stroke*=red],
+    .Theme-carbon .Avatar-rsvp-status [stroke*=blue] {
+        stroke: #383b40
+    }
+}
+
+.Theme-light .Avatar-rsvp-status [stroke*=red],
+.Theme-dark .Avatar-rsvp-status [stroke*=red],
+.Theme-light .Avatar-rsvp-status [stroke*=blue],
+.Theme-dark .Avatar-rsvp-status [stroke*=blue] {
+    stroke: var(--origin-color-icon-base-inverse)
+}
+
+.Avatar-rsvp-status [fill*=red] {
+    fill: #f8f8f8
+}
+
+@media screen {
+    .Theme-carbon .Avatar-rsvp-status [fill*=red] {
+        fill: #383b40
+    }
+}
+
+.Theme-light .Avatar-rsvp-status [fill*=red],
+.Theme-dark .Avatar-rsvp-status [fill*=red] {
+    fill: var(--origin-color-icon-base-inverse)
+}
+
+.Avatar-rsvp-status rect {
+    stroke: var(--origin-color-background-elevated-default)
+}
+
+.Avatar-rsvp-status rect~path {
+    fill: var(--origin-color-background-base-default)
+}
+
+.Avatar-rsvp-status.Avatar-accepted [fill*=blue] {
+    fill: #6ac074
+}
+
+.Avatar-rsvp-status.Avatar-accepted rect {
+    fill: var(--origin-color-actions-draft)
+}
+
+.Avatar-rsvp-status.Avatar-declined [fill*=blue] {
+    fill: #fa7a7a
+}
+
+.Avatar-rsvp-status.Avatar-declined rect {
+    fill: var(--origin-color-actions-reject)
+}
+
+.Avatar-rsvp-status.Avatar-tentative [fill*=blue] {
+    fill: #ffd84f
+}
+
+.Avatar-rsvp-status.Avatar-tentative rect {
+    fill: var(--origin-color-actions-star)
+}
