@@ -829,3 +829,17 @@
 .SemanticSearch-result {padding-top:28px}
 .SemanticSearch-result-footer {box-sizing:border-box}
 .SemanticSearch-result-input {outline:none;min-width:0}
+
+.SearchResults-header {
+    padding: 0 2rem 12px 3.5rem;
+    color: var(--origin-color-text-base-subdued)
+}
+.SearchResults-header h2 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: normal;
+    color: var(--origin-color-text-base-default)
+}
+@media(max-width: 1152px) {
+    .SearchResults-header { padding-left: 44px }
+}

@@ -178,3 +178,26 @@ it('waits for provider completion before displaying the empty state', () => {
   r.rerender(<SearchResultHeader {...props} />)
   screen.getByText('No conversations found.')
 })
+
+it('preserves an accepted chip when continuing to type and highlights label suggestions', async () => {
+  const box = mount()
+  fireEvent.change(box, { target: { value: 'label:wo' } })
+  await screen.findByRole('option', { name: /Work/i })
+  fireEvent.keyDown(box, { key: 'Tab' })
+  expect(box.value).toBe('label:Work ')
+  fireEvent.change(box, { target: { value: box.value + 'before:2026/11/23' } })
+  fireEvent.keyDown(box, { key: 'Enter' })
+  expect(c.committed).toBe('label:Work before:2026/11/23')
+})
+it('keeps contact history separate and does not enter history for an uncommitted query', async () => {
+  const box = mount()
+  fireEvent.change(box, { target: { value: 'mina' } })
+  await screen.findByRole('option', { name: /Mina Patel/ })
+  fireEvent.keyDown(box, { key: 'Tab' })
+  expect(c.entries).toEqual([])
+  fireEvent.keyDown(box, { key: 'Enter' })
+  expect(c.entries[0]).toMatchObject({
+    type: 'contact',
+    value: 'mina.patel@example.org',
+  })
+})

@@ -3,6 +3,7 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
+  useId,
   useRef,
   useState,
   type ReactNode,
@@ -11,9 +12,16 @@ import {
   AccountContext,
   useContactsAutocomplete,
   useLabels,
+  useCatalog,
 } from '../../data/hooks'
 import { href, navigate, useRoute } from '../../data/router'
-import { activeToken, scopeQuery, suggestions, type Suggestion } from './model'
+import {
+  activeToken,
+  scopeQuery,
+  splitScope,
+  suggestions,
+  type Suggestion,
+} from './model'
 import { recordSearch, useHistory } from './history'
 
 interface Options {
@@ -21,6 +29,7 @@ interface Options {
   splitQuery?: string
   filter?: 'starred' | 'unread' | 'important'
   aiEnabled?: boolean
+  onContactHighlight?: (email: string | null) => void
   onFocusResults?: () => void
 }
 function useController({
@@ -28,7 +37,9 @@ function useController({
   filter,
   aiEnabled = false,
   onFocusResults,
+  onContactHighlight,
 }: Options) {
+  const inputId = useId()
   const account = useContext(AccountContext),
     route = useRoute()
   const active = route.kind === 'search',
@@ -45,6 +56,7 @@ function useController({
     pendingScope = useRef<string>()
   const labels = useLabels(account),
     contacts = useContactsAutocomplete(activeToken(draft).value)
+  const { splits } = useCatalog(account)
   const historyItems = useHistory(account)
   const historyMode = active && !draft.trim() && !committed
   const entries = [...historyItems].sort(
@@ -57,12 +69,33 @@ function useController({
   const items: Suggestion[] = historyMode
     ? [
         ...(offerAI ? [ai] : []),
-        ...entries.map((e) => ({ label: e.value, replacement: e.value })),
+        ...entries.map((e) => {
+          const contact =
+            e.type === 'contact'
+              ? contacts.find((c) => c.email === e.value)
+              : undefined
+          return {
+            label: contact?.name ?? e.value,
+            replacement: e.value,
+            contact,
+          }
+        }),
       ]
     : [...(offerAI && editing && end && draft.trim() ? [ai] : []), ...syntax]
+  const hovered = useRef(false)
   const selected =
     position ?? (historyMode ? -1 : syntax.length ? (offerAI ? 1 : 0) : -1)
   const current = items[selected]
+  const highlightedEmail =
+    current?.contact?.email ??
+    (historyMode && entries[selected - (offerAI ? 1 : 0)]?.type === 'contact'
+      ? current?.replacement
+      : null) ??
+    null
+  useEffect(() => {
+    onContactHighlight?.(highlightedEmail)
+    return () => onContactHighlight?.(null)
+  }, [onContactHighlight, highlightedEmail])
   const display = historyMode && current ? current.replacement : draft
   function writeRoute(q: string) {
     const next = { kind: 'search' as const, accountIndex: index, q }
@@ -89,10 +122,17 @@ function useController({
   function focus() {
     if (!active) {
       const id = route.kind === 'list' ? route.listId : 'inbox'
+      const split = splits.find((s) => 'split:' + s.id === id)
       pendingScope.current = scopeQuery(
         id,
         labels.find((l) => 'label:' + l.id === id)?.name,
-        splitQuery,
+        splitQuery ??
+          (split &&
+            splitScope(
+              split.rule,
+              labels,
+              splits.map((s) => s.rule),
+            )),
         filter,
       )
       writeRoute('')
@@ -111,6 +151,7 @@ function useController({
       .replace(/[‘’‚]/g, "'")
       .replace(/[“”„]/g, '"')
     if (!q.trim() && committed) writeRoute('')
+    hovered.current = false
     setDraft(q)
     setEditing(true)
     setPosition(null)
@@ -177,6 +218,7 @@ function useController({
     commit(q + ' ', focusList)
   }
   function step(delta: number) {
+    hovered.current = false
     const n = items.length
     if (!n) {
       if (delta > 0) onFocusResults?.()
@@ -200,6 +242,7 @@ function useController({
     else setQuery('')
   }
   return {
+    inputId,
     toggleFilter,
     active,
     draft,
@@ -212,7 +255,13 @@ function useController({
       input.current?.focus()
     },
     submit: (value?: string) =>
-      value === undefined ? choose(current) : commit(value, true),
+      value === undefined
+        ? choose(
+            current?.ai && hovered.current && draft.trim()
+              ? undefined
+              : current,
+          )
+        : commit(value, true),
     close,
     historyPrev: () => step(-1),
     historyNext: () => step(1),
@@ -221,7 +270,10 @@ function useController({
     items,
     current,
     selected,
-    setPosition,
+    hover: (i: number) => {
+      hovered.current = true
+      setPosition(i)
+    },
     choose,
     setEnd,
     semantic,

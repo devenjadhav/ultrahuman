@@ -1,4 +1,4 @@
-import type { Contact, Label, ListId } from '@ultrahuman/core'
+import type { Contact, Label, ListId, SplitRule } from '@ultrahuman/core'
 import { parse, explain, serialize, type Ast } from '@ultrahuman/core/search'
 
 export function queryChips(q: string) {
@@ -33,6 +33,54 @@ const operators = [
 ]
 export const quoteLabel = (s: string) =>
   /[!(){}\s"-]/.test(s) ? JSON.stringify(s) : s
+/** Resolve a split's catalog rule to the editable prefix used by the search bar. */
+export function splitScope(
+  rule: SplitRule,
+  labels: Label[],
+  siblings: SplitRule[] = [],
+): string {
+  switch (rule.kind) {
+    case 'query':
+      return rule.query
+    case 'all':
+      return 'in:inbox'
+    case 'important':
+      return 'is:important'
+    case 'other':
+      return [
+        'in:inbox',
+        ...siblings
+          .filter((r) => r.kind !== 'other')
+          .map((r) => '-(' + splitScope(r, labels) + ')'),
+      ].join(' ')
+    case 'label':
+      return group(
+        rule.labelIds.map(
+          (id) =>
+            'label:' + quoteLabel(labels.find((l) => l.id === id)?.name ?? id),
+        ),
+        'OR',
+      )
+    case 'from':
+      return group(
+        [...rule.addresses, ...rule.domains].map((s) => 'from:' + s),
+        'OR',
+      )
+    case 'and':
+    case 'or':
+      return group(
+        rule.rules.map((r) => splitScope(r, labels, siblings)),
+        rule.kind.toUpperCase(),
+      )
+    case 'not':
+      return '-(' + splitScope(rule.rule, labels, siblings) + ')'
+  }
+}
+function group(values: string[], op: string) {
+  return values.length > 1
+    ? '(' + values.join(op === 'OR' ? ' OR ' : ' ') + ')'
+    : (values[0] ?? '')
+}
 export function scopeQuery(
   list: ListId,
   label?: string,

@@ -1,4 +1,4 @@
-import { Fragment, useId, useRef, type KeyboardEvent } from 'react'
+import { Fragment, useRef, type KeyboardEvent } from 'react'
 import { useSearchController } from './controller'
 import { SearchGlyph } from './icons'
 import { activeToken, queryChips } from './model'
@@ -50,14 +50,29 @@ function Underlay({
     </div>
   )
 }
+function Match({ text, term }: { text: string; term: string }) {
+  const i = term ? text.toLowerCase().indexOf(term.toLowerCase()) : -1
+  if (i < 0) return <>{text}</>
+  return (
+    <>
+      {text.slice(0, i)}
+      <span className="AutoCompleteItem-highlighted">
+        {text.slice(i, i + term.length)}
+      </span>
+      {text.slice(i + term.length)}
+    </>
+  )
+}
 export function SearchHistory() {
   return <Choices history />
 }
 function Choices({ history = false }: { history?: boolean }) {
   const c = useSearchController()
+  const term = activeToken(c.draft).value
   const offset = c.items[0]?.ai ? 1 : 0
   return (
     <div
+      id={c.inputId + '-choices'}
       role="listbox"
       aria-label={history ? 'Recent searches' : 'Suggestions'}
       className={history ? 'SearchHistory' : 'AutoCompleteList'}
@@ -72,16 +87,25 @@ function Choices({ history = false }: { history?: boolean }) {
                 <div className="SearchHistory-divider" />
               )}
             <div
+              aria-label={
+                s.contact
+                  ? s.label + ' ' + s.contact.email
+                  : s.ai
+                    ? s.label +
+                      ' ' +
+                      (history ? 'Skip the search. Just ask AI.' : c.draft)
+                    : s.label
+              }
               role="option"
               aria-selected={i === c.selected}
-              id={c.input.current?.id + '-option-' + i}
+              id={c.inputId + '-option-' + i}
               className={
                 name +
                 (s.ai && history ? ' SearchHistory-item-ai' : '') +
                 (type === 'contact' ? ' SearchHistory-contact' : '') +
                 (i === c.selected ? ' isSelected' : '')
               }
-              onMouseMove={() => c.setPosition(i)}
+              onMouseMove={() => c.hover(i)}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => c.choose(s)}
             >
@@ -90,17 +114,24 @@ function Choices({ history = false }: { history?: boolean }) {
                   <span className="AutoCompleteItem-AI">Ask AI</span>
                   {history ? 'Skip the search. Just ask AI.' : c.draft}
                 </>
+              ) : type === 'contact' ? (
+                <>
+                  <span className="SearchHistory-contact-name">{s.label}</span>
+                  <span className="SearchHistory-contact-email">
+                    {s.replacement}
+                  </span>
+                </>
               ) : s.contact ? (
                 <>
                   <span className="AutoCompleteItem-contact-name AutoCompleteItem-contact-inner">
-                    {s.label}
+                    <Match text={s.label} term={term} />
                   </span>
                   <span className="AutoCompleteItem-contact-inner">
-                    {s.contact.email}
+                    <Match text={s.contact.email} term={term} />
                   </span>
                 </>
               ) : (
-                s.label
+                <Match text={s.label} term={term} />
               )}
             </div>
           </Fragment>
@@ -131,7 +162,7 @@ export function SemanticSearch() {
 }
 export function SearchBar() {
   const c = useSearchController(),
-    id = useId(),
+    id = c.inputId,
     underlay = useRef<HTMLDivElement>(null)
   function key(e: KeyboardEvent<HTMLTextAreaElement>) {
     if (e.nativeEvent.isComposing) return
@@ -185,7 +216,9 @@ export function SearchBar() {
       ? completion.slice(c.draft.length)
       : ''
   return (
-    <div className="ThreadListHeader isSearch">
+    <div
+      className={c.active ? 'ThreadListHeader isSearch' : 'ThreadListHeader'}
+    >
       <button
         className="SearchIcon"
         aria-label={c.active ? 'Close' : 'Search'}
@@ -221,6 +254,11 @@ export function SearchBar() {
                     id={id}
                     ref={c.input}
                     aria-label="Search"
+                    aria-controls={
+                      c.historyMode || c.items.length
+                        ? id + '-choices'
+                        : undefined
+                    }
                     aria-autocomplete="list"
                     aria-activedescendant={
                       c.current ? id + '-option-' + c.selected : undefined
