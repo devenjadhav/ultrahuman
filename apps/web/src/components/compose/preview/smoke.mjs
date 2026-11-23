@@ -4,6 +4,7 @@ import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
 
 const server = await createServer({
+  define: { 'import.meta.env.VITE_ULTRAHUMAN_FAKE': JSON.stringify('1') },
   server: { host: '127.0.0.1', port: 0, strictPort: false },
   logLevel: 'error',
 })
@@ -53,6 +54,15 @@ try {
   await body.press('Enter')
   assert.match(await body.innerText(), /😀/u)
   await button('Expand recipients').click()
+  const bcc = page.getByRole('combobox', { name: 'Bcc' })
+  await bcc.press('Tab')
+  const aliases = page.getByRole('listbox', { name: 'From' })
+  await aliases.press('Tab')
+  const focused = (element) => element.evaluate((el) => el.matches(':focus'))
+  assert(await focused(page.getByPlaceholder('Subject')))
+  await page.keyboard.press('Shift+Tab')
+  await aliases.press('Shift+Tab')
+  assert(await focused(bcc))
   await page.getByRole('combobox', { name: 'From' }).click()
   await page.getByRole('option', { name: /alex@studio.example/ }).click()
   assert.match(await body.innerText(), /Alex Morgan · Studio/)
@@ -125,8 +135,56 @@ try {
   )
   await button('Pop in draft').click()
   await button('Pop out draft').waitFor()
+
+  await page.goto(server.resolvedUrls.local[0] + '0/inbox')
+  await page.locator('.ThreadListItem').first().waitFor()
+  await page.keyboard.press('c')
+  await button('Expand recipients').click()
+  await to.focus()
+  const tabOrder = [
+    to,
+    page.getByRole('combobox', { name: 'Cc', exact: true }),
+    page.getByRole('combobox', { name: 'Bcc', exact: true }),
+    page.getByPlaceholder('Subject'),
+    body,
+    ...[
+      'Send',
+      'Send later',
+      'Remind me',
+      'Write with AI',
+      'Insert snippet',
+      'Attach',
+      'Discard draft',
+      'Pop out draft',
+      'Expand recipients',
+    ].map(button),
+  ]
+  for (const [key, stops] of [
+    ['Tab', tabOrder.slice(1)],
+    ['Shift+Tab', tabOrder.slice(0, -1).reverse()],
+  ]) {
+    for (const stop of stops) {
+      await page.keyboard.press(key)
+      assert(await focused(stop), `${key} to ${stop}`)
+    }
+  }
+  await button('Send later').click()
+  const dialog = page.getByRole('dialog', { name: 'Send later' })
+  const customDate = dialog.getByRole('textbox')
+  await customDate.waitFor()
+  assert(await focused(customDate))
+  const lastPreset = dialog.getByRole('button').last()
+  await page.keyboard.press('Shift+Tab')
+  assert(await focused(lastPreset))
+  await page.keyboard.press('Tab')
+  assert(await focused(customDate))
+  await customDate.fill('3 days')
+  await customDate.press('Enter')
+  await button('Schedule').waitFor()
+  assert.match(await button('Send later').innerText(), /^Send: /)
+  assert(await focused(body))
   assert.deepEqual(errors, [])
-  console.log('Compose preview passed in Chromium.')
+  console.log('Compose preview, keyboard traversal and integrated scheduling passed in Chromium.')
 } finally {
   await browser?.close()
   await server.close()

@@ -12,7 +12,20 @@ export function From({
 }) {
   const trigger = useRef<HTMLButtonElement>(null)
   return (
-    <div className="From">
+    <div
+      className="From"
+      onKeyDown={(e) => {
+        if (
+          e.key === 'Tab' &&
+          (e.target as HTMLElement).closest('[role=listbox]')
+        ) {
+          // The kit renders the listbox in a portal. Resume native traversal
+          // from its button so the next stop stays in this draft.
+          trigger.current?.focus()
+          e.stopPropagation()
+        }
+      }}
+    >
       <span className="From-label" onClick={() => trigger.current?.focus()}>
         From
       </span>
@@ -20,7 +33,7 @@ export function From({
         label="From"
         openOnFocus
         triggerRef={trigger}
-        triggerProps={{ role: 'combobox', 'data-field': 'from', tabIndex: 4 }}
+        triggerProps={{ role: 'combobox', 'data-field': 'from' }}
         value={value.email}
         options={aliases.map((a) => ({
           value: a.email,

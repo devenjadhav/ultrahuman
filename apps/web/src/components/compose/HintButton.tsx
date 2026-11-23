@@ -7,7 +7,6 @@ export function HintButton({
   description,
   children,
   className = '',
-  tabIndex,
   onClick,
 }: {
   label: string
@@ -15,7 +14,6 @@ export function HintButton({
   description?: string
   children: ReactNode
   className?: string
-  tabIndex: number
   onClick: () => void
 }) {
   const title =
@@ -51,7 +49,6 @@ export function HintButton({
         type="button"
         aria-label={label}
         className={'ComposeHint ' + className}
-        tabIndex={tabIndex}
         onClick={onClick}
       >
         {header ? (

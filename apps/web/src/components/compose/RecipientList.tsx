@@ -4,7 +4,7 @@ import type { EmailAddress } from '@ultrahuman/core'
 import { useContactsAutocomplete } from '../../data/hooks'
 import { Avatar, layerTarget } from '@ultrahuman/ui'
 import { Highlight } from './Highlight'
-import { parseRecipients, validAddress, type Field } from './model'
+import { fields, parseRecipients, validAddress, type Field } from './model'
 
 function label(a: EmailAddress) {
   return a.name ? a.name + ' <' + a.email + '>' : a.email
@@ -12,7 +12,6 @@ function label(a: EmailAddress) {
 type Props = {
   field: Field
   values: EmailAddress[]
-  tabIndex: number
   onChange: (items: EmailAddress[]) => void
   onMove: (from: Field, to: Field, indices: number[]) => void
   draftId: string
@@ -20,7 +19,6 @@ type Props = {
 export function RecipientList({
   field,
   values,
-  tabIndex,
   onChange,
   onMove,
   draftId,
@@ -173,7 +171,6 @@ export function RecipientList({
           role="combobox"
           aria-expanded={!!showing}
           aria-autocomplete="list"
-          tabIndex={tabIndex}
           data-field={field}
           style={{ width: Math.max(26, Math.min(400, text.length * 8 + 26)) }}
           value={text}
@@ -271,8 +268,8 @@ export function RecipientList({
               selected.length &&
               ['ArrowUp', 'ArrowDown'].includes(e.key)
             ) {
-              const target = (['to', 'cc', 'bcc'] as const)[
-                tabIndex - 1 + (e.key === 'ArrowDown' ? 1 : -1)
+              const target = fields[
+                fields.indexOf(field) + (e.key === 'ArrowDown' ? 1 : -1)
               ]
               if (target) {
                 e.preventDefault()

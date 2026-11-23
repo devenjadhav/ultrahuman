@@ -120,7 +120,7 @@ it('orders send alerts and lets the user choose a parsed send time', async () =>
     target: { value: '3 days' },
   })
   fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' })
-  expect(onPick).toHaveBeenCalledWith(expect.any(Number), true)
+  expect(onPick).toHaveBeenCalledWith(new Date(2026, 10, 26, 12).getTime(), true)
 })
 async function mount() {
   const { account, box, runtime } = await fixture(),

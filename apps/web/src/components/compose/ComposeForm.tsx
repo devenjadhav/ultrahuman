@@ -796,7 +796,19 @@ function DraftController(
         ref={root}
         id={'compose-form-' + draftId}
         className={classNames}
-        onKeyDown={(e) => key(e.nativeEvent)}
+        onKeyDown={(e) => {
+          key(e.nativeEvent)
+          // Reserve plain Tab for native traversal. The shell also binds it
+          // to list indentation. Portaled dialogs handle Tab in their own trap.
+          if (
+            e.key === 'Tab' &&
+            !e.ctrlKey &&
+            !e.metaKey &&
+            !e.altKey &&
+            e.currentTarget.contains(e.target as Node)
+          )
+            e.stopPropagation()
+        }}
         onDragOver={(e) => {
           if (e.dataTransfer.types.includes('Files')) {
             e.preventDefault()
@@ -840,53 +852,11 @@ function DraftController(
           }
         >
           <div className="ComposeForm-Sticky-Header">
-            <div
-              className={
-                'ComposeFormButtons' + (showHeader ? ' headerExpanded' : '')
-              }
-            >
-              {showHeader && (
-                <HintButton
-                  label="Expand recipients"
-                  tabIndex={16}
-                  className="ComposeFormButtons-icon expandRecipients"
-                  onClick={() => setHeader(expandHeader(header))}
-                >
-                  <IconLegacyDownChevronRounded size={12} />
-                </HintButton>
-              )}
-              <HintButton
-                label={popped ? 'Pop in draft' : 'Pop out draft'}
-                tabIndex={15}
-                shortcut={keyLabel('shift+p')}
-                className="ComposeFormButtons-icon popAction"
-                onClick={() => {
-                  nextTime(
-                    keyLabel('shift+p'),
-                    popped ? 'to pop in your draft!' : 'to pop out your draft!',
-                  )
-                  void togglePop()
-                }}
-              >
-                {popped ? <IconPopIn size={16} /> : <IconPopOut size={16} />}
-              </HintButton>
-              {popped && (
-                <HintButton
-                  label="Close"
-                  shortcut="esc"
-                  tabIndex={14}
-                  className="ComposeFormButtons-icon close"
-                  onClick={() => void escape()}
-                >
-                  <IconClose size={16} />
-                </HintButton>
-              )}
-            </div>
             {showHeader ? (
               <>
                 {fields
                   .filter((k) => header.details || k === 'to')
-                  .map((k, i) => (
+                  .map((k) => (
                     <RecipientList
                       field={k}
                       key={k}
@@ -906,7 +876,6 @@ function DraftController(
                         focusField(to)
                       }}
                       values={draft[k]}
-                      tabIndex={i + 1}
                       onChange={(v) => patch({ [k]: v })}
                     />
                   ))}
@@ -932,7 +901,6 @@ function DraftController(
               </>
             ) : (
               <button
-                tabIndex={1}
                 className={
                   'ComposeForm-collapsed-header ' +
                   (popped ? 'popped-out' : 'non-popped-out') +
@@ -957,7 +925,6 @@ function DraftController(
             ref={subjectInput}
             className="ComposeForm-subject"
             data-field="subject"
-            tabIndex={5}
             aria-label="Subject"
             placeholder="Subject"
             value={draft.subject}
@@ -1019,7 +986,6 @@ function DraftController(
           header.details && (
             <button
               className="ComposeForm-subject ComposeForm-subject-in-reply"
-              tabIndex={5}
               onClick={() => focusField('subject')}
             >
               {draft.subject}
@@ -1148,7 +1114,6 @@ function DraftController(
             <HintButton
               label={draft.scheduledSendAt ? 'Schedule' : 'Send'}
               shortcut={keyLabel('enter')}
-              tabIndex={7}
               className="ComposeForm-submit-text ComposeForm-submit-clickable"
               onClick={() => submit()}
             >
@@ -1167,7 +1132,6 @@ function DraftController(
                       ? 'Follow up on time, every time'
                       : 'Send at the perfect moment'
                   }
-                  tabIndex={8 + i}
                   className={
                     'ComposeForm-submit-clickable ComposeForm-submit-text ' +
                     mode +
@@ -1190,7 +1154,6 @@ function DraftController(
               <HintButton
                 label="Write with AI"
                 shortcut={keyLabel('j')}
-                tabIndex={10}
                 className="ComposeForm-icon InvokeAI"
                 onClick={() => setAI(true)}
               >
@@ -1199,7 +1162,6 @@ function DraftController(
               <HintButton
                 label="Insert snippet"
                 shortcut=";"
-                tabIndex={11}
                 className="ComposeForm-icon Snippet"
                 onClick={() => {
                   nextTime(';', 'to use a Snippet inline!')
@@ -1212,7 +1174,6 @@ function DraftController(
                 label="Attach"
                 shortcut={keyLabel('shift+u')}
                 description="(or drag 'n' drop files)"
-                tabIndex={12}
                 className="ComposeForm-icon Attach"
                 onClick={() => picker.current?.click()}
               >
@@ -1241,7 +1202,6 @@ function DraftController(
               <HintButton
                 label="Discard draft"
                 shortcut={keyLabel('shift+,')}
-                tabIndex={13}
                 className="ComposeForm-icon Discard"
                 onClick={confirmDiscard}
               >
@@ -1249,6 +1209,45 @@ function DraftController(
               </HintButton>
             </div>
           </div>
+        </div>
+        <div
+          className={
+            'ComposeFormButtons' + (showHeader ? ' headerExpanded' : '')
+          }
+        >
+          {popped && (
+            <HintButton
+              label="Close"
+              shortcut="esc"
+              className="ComposeFormButtons-icon close"
+              onClick={() => void escape()}
+            >
+              <IconClose size={16} />
+            </HintButton>
+          )}
+          <HintButton
+            label={popped ? 'Pop in draft' : 'Pop out draft'}
+            shortcut={keyLabel('shift+p')}
+            className="ComposeFormButtons-icon popAction"
+            onClick={() => {
+              nextTime(
+                keyLabel('shift+p'),
+                popped ? 'to pop in your draft!' : 'to pop out your draft!',
+              )
+              void togglePop()
+            }}
+          >
+            {popped ? <IconPopIn size={16} /> : <IconPopOut size={16} />}
+          </HintButton>
+          {showHeader && (
+            <HintButton
+              label="Expand recipients"
+              className="ComposeFormButtons-icon expandRecipients"
+              onClick={() => setHeader(expandHeader(header))}
+            >
+              <IconLegacyDownChevronRounded size={12} />
+            </HintButton>
+          )}
         </div>
         {query !== null && emoji && (
           <div

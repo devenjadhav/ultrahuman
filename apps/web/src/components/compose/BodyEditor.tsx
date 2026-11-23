@@ -395,7 +395,6 @@ export const BodyEditor = forwardRef<BodyApi, Props>(
           className="Sandbox"
           title="Message body"
           sandbox="allow-same-origin allow-scripts"
-          tabIndex={6}
           ref={frame}
           srcDoc={source}
           onLoad={mount}
