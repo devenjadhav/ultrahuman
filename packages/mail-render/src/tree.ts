@@ -1,4 +1,4 @@
-import { parseFragment, type DefaultTreeAdapterMap } from 'parse5';
+import { parse, parseFragment, type DefaultTreeAdapterMap } from 'parse5';
 export { parseFragment, serializeOuter } from 'parse5';
 export type Node = DefaultTreeAdapterMap['childNode'];
 export type Element = DefaultTreeAdapterMap['element'];
@@ -11,4 +11,14 @@ export function contents(n: Node): string {
     return n.tagName === 'br' ? '\n' : n.childNodes.map(contents).join('');
   return '';
 }
-export const fragment = (html: string) => parseFragment(html).childNodes;
+export function fragment(html: string): Node[] {
+  if (!/<(?:html|body|head)\b/i.test(html)) return parseFragment(html).childNodes;
+  const root = parse(html).childNodes.find((n): n is Element => 'tagName' in n && n.tagName === 'html');
+  if (!root) return [];
+  return root.childNodes.flatMap((node): Node[] => {
+    if (!('tagName' in node)) return [];
+    if (node.tagName === 'head') return node.childNodes.filter(n => 'tagName' in n && n.tagName === 'style');
+    if (node.tagName !== 'body') return [];
+    return [{...node, tagName:'div', nodeName:'div', attrs:[...root.attrs.filter(a=>['dir','lang'].includes(a.name) && !node.attrs.some(b=>b.name===a.name)), ...node.attrs]}];
+  });
+}

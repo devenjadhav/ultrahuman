@@ -32,7 +32,7 @@ export function sanitizeEmailHtml(html: string, opts: RenderOptions = {}) {
     if (raster(value) || /^blob:https?:\/\//i.test(value)) return value;
     if (/^\/(?!\/)/.test(value) && !/[\\\x00-\x20]/.test(value)) { origins.add("'self'"); return value; }
     const u = urlFor(value);
-    if (!remote(u)) return transparentPixel;
+    if (!remote(u) || !/^[a-z0-9.\[\]:-]+$/i.test(u.host)) return transparentPixel;
     origins.add(u.origin);
     return u.href;
   }
@@ -48,7 +48,7 @@ export function sanitizeEmailHtml(html: string, opts: RenderOptions = {}) {
     }
     if (raster(s)) return s;
     const u = urlFor(s);
-    if (!remote(u)) return transparentPixel;
+    if (!remote(u) || !/^[a-z0-9.\[\]:-]+$/i.test(u.host)) return transparentPixel;
     if (pixel || trackerDomains.some(h => u.hostname === h || u.hostname.endsWith('.'+h))) tracking.add(u.href);
     if (opts.blockRemoteImages !== false && !opts.allowedImageHosts?.includes(u.hostname)) {
       blocked.add(u.href);

@@ -29,6 +29,7 @@ export function splitQuotedHtml(html: string): QuoteSplit {
       if ('tagName' in n) {
         const classes = attr(n,'class').split(/\s+/);
         if (classes.some(c=>['gmail_attr','gmail_quote'].includes(c))) kind='gmail';
+        else if (classes.includes("sh-signature") || classes.includes("gmail_signature")) kind="signature";
         else if (classes.some(c=>c === 'yahoo_quoted' || c.endsWith('_yahoo_quoted'))) kind='yahoo';
         else if (classes.some(c=>/^sh-(?:quoted-content|quote|gmail-quote)$/.test(c))) kind='superhuman';
         else if (/^divRplyFwdMsg$/i.test(attr(n,'id')) || /border-top:\s*solid\s+#e1e1e1/i.test(attr(n,'style'))) kind='outlook';
@@ -44,11 +45,11 @@ export function splitQuotedHtml(html: string): QuoteSplit {
           if (inner.kind) {
             const shell = serializeOuter({...n,childNodes:[]});
             const wrap = (s:string)=>s?shell.replace(/(<\/[^>]+>)$/,(_,end:string)=>s+end):'';
-            return {visible:visible+wrap(inner.visible),quoted:wrap(inner.quoted)+nodes.slice(i+1).map(serializeOuter).join(''),kind:inner.kind};
+            return {visible:visible+wrap(inner.visible),quoted:wrap(inner.quoted)+nodes.slice(i+1).map(child=>serializeOuter(child)).join(''),kind:inner.kind};
           }
         }
       } else if ('value' in n) kind=lineKind(n.value);
-      if (kind) return {visible,quoted:nodes.slice(i).map(serializeOuter).join(''),kind};
+      if (kind) return {visible,quoted:nodes.slice(i).map(child=>serializeOuter(child)).join(''),kind};
       visible += serializeOuter(n);
     }
     return {visible,quoted:'',kind:null};

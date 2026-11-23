@@ -16,7 +16,8 @@ export function textToHtml(text:string, opts:{flowed?:boolean;delSp?:boolean}={}
   let soft=false;
   for (const line of text.split(/\r\n?|\n/)) {
     const level=line.match(/^>*/ )![0].length;
-    const value=line.slice(level).replace(level || opts.flowed ? /^ / : /(?!) /,'');
+    const tail=line.slice(level);
+    const value=level || opts.flowed ? tail.replace(/^ /,'') : tail;
     const previous=lines.at(-1);
     if (soft && previous?.level===level && value!=='-- ') previous.text=(opts.delSp?previous.text.slice(0,-1):previous.text)+value;
     else lines.push({level,text:value});
