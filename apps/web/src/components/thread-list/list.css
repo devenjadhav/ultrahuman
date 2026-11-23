@@ -49,3 +49,12 @@
 @media (prefers-reduced-motion:reduce) {
  .ThreadListView *, .ThreadListView *::before { transition-duration:0s !important; animation-duration:0s !important }
 }
+.ThreadStatus-star::before { content:""; display:block; height:15px; width:1530px; background-image:url(./assets/star.svg); transform:translateX(0); transition:transform 704ms steps(101) }
+.ThreadListItem .ThreadStatus-starred::before { display:block; transform:translateX(-1515px) }
+.ThreadStatus-star:not(.ThreadStatus-starred):hover::before { transform:translateX(-1515px); opacity:.5 }
+.ThreadListItem-transition-in { animation:tl-arrival 400ms cubic-bezier(.525,.0825,.215,1.18) }
+@keyframes tl-arrival { from { transform:translateX(-100%) } to { transform:translateX(0) } }
+.GetMeToZero {max-width:380px}
+.GetMeToZero-row {display:flex;align-items:center;gap:8px;padding-bottom:12px}
+.GetMeToZero footer {display:flex;justify-content:space-between;gap:12px}
+.GetMeToZero footer button {border-radius:6px;padding:8px;background:var(--origin-color-background-brand-subdued)}

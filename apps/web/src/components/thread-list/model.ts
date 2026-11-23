@@ -16,7 +16,7 @@ export function senderNames(contacts: EmailAddress[], account?: Account) {
   if (!others.length) return unique.length ? ['Me'] : []
   return others.map(c => {
     const name = c.name?.trim()
-    return name ? (others.length === 1 ? name : name.split(/\s+/)[0]!) : c.email.split('@')[0]!
+    return name ? (others.length === 1 ? name : name.split(/\s+/)[0]!) : (others.length === 1 ? c.email : c.email.split('@')[0]!)
   })
 }
 
@@ -73,9 +73,10 @@ export function emptyMessage(id: ListId, offline: boolean, template?: string) {
 
 export type ListEntry = {id: string; rank: number; height: number; heading?: string; date?: number}
 const civilDay = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000
+const months = 'January February March April May June July August September October November December'.split(' ')
 function dateGroup(at: number, now: Date) {
   const d = new Date(at), age = civilDay(now) - civilDay(d)
-  const month = d.toLocaleString('en-US', {month:'long'})
+  const month = months[d.getMonth()]!
   if (age <= 0) return 'Today'
   if (age === 1) return 'Yesterday'
   if (age < 7) {
@@ -104,12 +105,13 @@ export function listEntries(ids: string[], at: (i: number) => Thread | undefined
     group.entries.push({id, rank, height: search && t?.hasAttachments ? 68 : 36})
   })
   const entries: ListEntry[] = []
+  const mergeFrom = groups.findIndex((group,index) => group.recent && group.entries.length <= 2 && groups[index+1]?.recent)
   groups.forEach((g,i) => {
-    if (i && g.recent && g.entries.length <= 2 && groups[i-1]?.recent && groups[i-1]!.entries.length <= 2) {
-      const header = [...entries].reverse().find(e => e.heading)
-      if (header?.heading) header.heading = 'Last 7 days'
-    } else if (i) entries.push({id:'group:'+g.date,rank:g.entries[0]!.rank,height:48,heading:g.heading,date:g.date})
-    entries.push(...g.entries)
+    const merged = mergeFrom >= 0 && i >= mergeFrom && g.recent
+    if (i && (!merged || i === mergeFrom)) entries.push({
+      id:'group:'+g.date,rank:g.entries[0]!.rank,height:48,heading:merged ? 'Last 7 days' : g.heading,date:g.date
+    })
+    for (const entry of g.entries) entries.push(entry)
   })
   return entries
 }

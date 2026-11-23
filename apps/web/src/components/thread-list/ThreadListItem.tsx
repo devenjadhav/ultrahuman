@@ -63,15 +63,15 @@ function Status({t,c,now}:{t:Thread;c:ThreadListController;now:number}) {
   const title = 'Conversation is ' + (t.isStarred ? 'Starred' + (unread ? ' and Unread' : '') : 'Unread')
   return <span className="ThreadStatus" title={unread || t.isStarred ? title : undefined}>
     <span aria-hidden="true" className={'ThreadStatus-unread'+(reminder?' ThreadStatus-snooze-unread':'')+(unread?'':' ThreadStatus-exit')}/>
-    <button type="button" className={'ThreadStatus-star'+(t.isStarred?' ThreadStatus-starred':'')+(unread?' isUnreadAndStarred':'')} aria-label={t.isStarred?'Unstar':'Star'} aria-pressed={t.isStarred} onClick={e=>{e.stopPropagation();c.toggleStar(t.id)}}><span aria-hidden="true">★</span></button>
+    <button type="button" className={'ThreadStatus-star'+(t.isStarred?' ThreadStatus-starred':'')+(unread?' isUnreadAndStarred':'')} aria-label={t.isStarred?'Unstar':'Star'} aria-pressed={t.isStarred} onClick={e=>{e.stopPropagation();c.toggleStar(t.id)}}></button>
   </span>
 }
 
 export interface RowProps {
   id:string;rank:number;listId:ListId;account?:Account;labels:Label[];c:ThreadListController
-  selected:boolean;highlighted:boolean;departing:boolean;multi:boolean;unreadMode:boolean;senderWidth:number;now:number
+  selected:boolean;highlighted:boolean;departing:boolean;arriving?:boolean;multi:boolean;unreadMode:boolean;senderWidth:number;now:number
 }
-export const ThreadListItem = memo(function ThreadListItem({id,rank,listId,account,labels,c,selected,highlighted,departing,multi,unreadMode,senderWidth,now}:RowProps) {
+export const ThreadListItem = memo(function ThreadListItem({id,rank,listId,account,labels,c,selected,highlighted,departing,arriving,multi,unreadMode,senderWidth,now}:RowProps) {
   const t = useThreadRow(id)
   if (!t) return <div className="ThreadListItem ThreadListItem-empty"/>
   const search = listId.startsWith('search:'), query = search ? listId.slice(7).trim() : ''
@@ -86,13 +86,13 @@ export const ThreadListItem = memo(function ThreadListItem({id,rank,listId,accou
     else c.open(id)
     c.focus(rank,false)
   }
-  const classes = ['ThreadListItem',!t.unreadCount && 'isRead',selected && 'isSelected',highlighted && 'isHighlighted',departing && 'ThreadListItem-transition-out',withAttachments && 'ThreadListItem-with-attachments'].filter(Boolean).join(' ')
+  const classes = ['ThreadListItem',!t.unreadCount && 'isRead',selected && 'isSelected',highlighted && 'isHighlighted',departing && 'ThreadListItem-transition-out',arriving && !departing && 'ThreadListItem-transition-in',withAttachments && 'ThreadListItem-with-attachments'].filter(Boolean).join(' ')
   return <div id={'ThreadListItem-'+id} {...{rank}} className={classes} role="option" aria-selected={selected} aria-disabled={departing} onMouseMove={()=>{if (!highlighted && !departing) c.focus(rank,false)}} onClick={click}>
     <div className="ThreadListItem-first-row">
       <button className="ThreadListItem-checkmark-clickable" aria-label={selected?'Deselect conversation':'Select conversation'} onClick={e=>{e.stopPropagation();click(e,true)}}><span className={'ThreadListItem-checkmark'+(selected?' selected':'')}><CheckBox checked={selected}/></span></button>
       <Status t={t} c={c} now={now}/>
       <div className="ThreadListItem-from"><div className="ThreadListItem-from-label ThreadListItem-from-label-font" dir="auto">
-        {prefix && <><span className="ThreadListItem-draft">{prefix} </span>to </>}<Highlight text={from} query={query}/>
+        {prefix && <><span className="ThreadListItem-draft">{prefix} </span>{names.length > 0 && 'to '}</>}<Highlight text={from} query={query}/>
       </div>{count && <div className="ThreadListItem-message-count">{count}</div>}</div>
       <div className="ThreadListItem-subject-snippet">
         {visibleLabels(t,listId,labels).map(l=>{

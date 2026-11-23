@@ -1,0 +1,761 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`row structure – departing 1`] = `
+<div
+  aria-disabled="true"
+  aria-selected="false"
+  class="ThreadListItem ThreadListItem-transition-out"
+  id="ThreadListItem-a"
+  rank="2"
+  role="option"
+>
+  <div
+    class="ThreadListItem-first-row"
+  >
+    <button
+      aria-label="Select conversation"
+      class="ThreadListItem-checkmark-clickable"
+    >
+      <span
+        class="ThreadListItem-checkmark"
+      >
+        <svg
+          aria-hidden="true"
+          fill="none"
+          height="14"
+          viewBox="0 0 15 14"
+          width="15"
+        />
+      </span>
+    </button>
+    <span
+      class="ThreadStatus"
+      title="Conversation is Unread"
+    >
+      <span
+        aria-hidden="true"
+        class="ThreadStatus-unread"
+      />
+      <button
+        aria-label="Star"
+        aria-pressed="false"
+        class="ThreadStatus-star isUnreadAndStarred"
+        type="button"
+      />
+    </span>
+    <div
+      class="ThreadListItem-from"
+    >
+      <div
+        class="ThreadListItem-from-label ThreadListItem-from-label-font"
+        dir="auto"
+      >
+        Ana Lee
+      </div>
+      <div
+        class="ThreadListItem-message-count"
+      >
+         (3)
+      </div>
+    </div>
+    <div
+      class="ThreadListItem-subject-snippet"
+    >
+      <div
+        class="ThreadListItem-subject"
+        dir="auto"
+      >
+        Meeting 
+        <b
+          class="Snippet-highlight"
+        >
+          notes
+        </b>
+      </div>
+      <div
+        class="ThreadListItem-snippet"
+        dir="auto"
+      >
+        Here are the 
+        <b
+          class="Snippet-highlight"
+        >
+          notes
+        </b>
+        .
+      </div>
+    </div>
+    <span
+      class="ThreadListItem-metadata"
+    >
+      <span
+        class="ThreadListItem-adjustRight"
+      />
+      <span
+        class="ThreadListItem-datetime"
+      >
+        9:05 AM
+      </span>
+    </span>
+  </div>
+</div>
+`;
+
+exports[`row structure – draft 1`] = `
+<div
+  aria-disabled="false"
+  aria-selected="false"
+  class="ThreadListItem"
+  id="ThreadListItem-a"
+  rank="2"
+  role="option"
+>
+  <div
+    class="ThreadListItem-first-row"
+  >
+    <button
+      aria-label="Select conversation"
+      class="ThreadListItem-checkmark-clickable"
+    >
+      <span
+        class="ThreadListItem-checkmark"
+      >
+        <svg
+          aria-hidden="true"
+          fill="none"
+          height="14"
+          viewBox="0 0 15 14"
+          width="15"
+        />
+      </span>
+    </button>
+    <span
+      class="ThreadStatus"
+      title="Conversation is Unread"
+    >
+      <span
+        aria-hidden="true"
+        class="ThreadStatus-unread"
+      />
+      <button
+        aria-label="Star"
+        aria-pressed="false"
+        class="ThreadStatus-star isUnreadAndStarred"
+        type="button"
+      />
+    </span>
+    <div
+      class="ThreadListItem-from"
+    >
+      <div
+        class="ThreadListItem-from-label ThreadListItem-from-label-font"
+        dir="auto"
+      >
+        <span
+          class="ThreadListItem-draft"
+        >
+          Draft
+           
+        </span>
+        to 
+        Ana Lee
+      </div>
+      <div
+        class="ThreadListItem-message-count"
+      >
+         (3)
+      </div>
+    </div>
+    <div
+      class="ThreadListItem-subject-snippet"
+    >
+      <div
+        class="ThreadListItem-subject"
+        dir="auto"
+      >
+        Meeting 
+        <b
+          class="Snippet-highlight"
+        >
+          notes
+        </b>
+      </div>
+      <div
+        class="ThreadListItem-snippet"
+        dir="auto"
+      >
+        Here are the 
+        <b
+          class="Snippet-highlight"
+        >
+          notes
+        </b>
+        .
+      </div>
+    </div>
+    <span
+      class="ThreadListItem-metadata"
+    >
+      <span
+        class="ThreadListItem-adjustRight"
+      />
+      <span
+        class="ThreadListItem-datetime"
+      >
+        9:05 AM
+      </span>
+    </span>
+  </div>
+</div>
+`;
+
+exports[`row structure – highlighted 1`] = `
+<div
+  aria-disabled="false"
+  aria-selected="false"
+  class="ThreadListItem isHighlighted"
+  id="ThreadListItem-a"
+  rank="2"
+  role="option"
+>
+  <div
+    class="ThreadListItem-first-row"
+  >
+    <button
+      aria-label="Select conversation"
+      class="ThreadListItem-checkmark-clickable"
+    >
+      <span
+        class="ThreadListItem-checkmark"
+      >
+        <svg
+          aria-hidden="true"
+          fill="none"
+          height="14"
+          viewBox="0 0 15 14"
+          width="15"
+        />
+      </span>
+    </button>
+    <span
+      class="ThreadStatus"
+      title="Conversation is Unread"
+    >
+      <span
+        aria-hidden="true"
+        class="ThreadStatus-unread"
+      />
+      <button
+        aria-label="Star"
+        aria-pressed="false"
+        class="ThreadStatus-star isUnreadAndStarred"
+        type="button"
+      />
+    </span>
+    <div
+      class="ThreadListItem-from"
+    >
+      <div
+        class="ThreadListItem-from-label ThreadListItem-from-label-font"
+        dir="auto"
+      >
+        Ana Lee
+      </div>
+      <div
+        class="ThreadListItem-message-count"
+      >
+         (3)
+      </div>
+    </div>
+    <div
+      class="ThreadListItem-subject-snippet"
+    >
+      <div
+        class="ThreadListItem-subject"
+        dir="auto"
+      >
+        Meeting 
+        <b
+          class="Snippet-highlight"
+        >
+          notes
+        </b>
+      </div>
+      <div
+        class="ThreadListItem-snippet"
+        dir="auto"
+      >
+        Here are the 
+        <b
+          class="Snippet-highlight"
+        >
+          notes
+        </b>
+        .
+      </div>
+    </div>
+    <span
+      class="ThreadActions"
+    >
+      <button
+        aria-label="Mark Done"
+        class="ThreadActions-button"
+        title="Mark Done"
+        type="button"
+      >
+        <span
+          class="ThreadActions-icon ThreadActions-icon-done"
+        >
+          <svg
+            aria-hidden="true"
+            fill="none"
+            height="16"
+            stroke="currentColor"
+            viewBox="0 0 16 14"
+            width="16"
+          />
+        </span>
+      </button>
+      <button
+        aria-label="Remind Me"
+        class="ThreadActions-button"
+        title="Remind Me"
+        type="button"
+      >
+        <span
+          class="ThreadActions-icon ThreadActions-icon-snooze"
+        >
+          <svg
+            aria-hidden="true"
+            fill="currentColor"
+            height="16"
+            viewBox="0 0 14 14"
+            width="16"
+          />
+        </span>
+      </button>
+      <button
+        aria-label="Superhuman Command"
+        class="ThreadActions-button"
+        title="Superhuman Command"
+        type="button"
+      >
+        <span
+          class="ThreadActions-icon ThreadActions-icon-command"
+        >
+          <svg
+            aria-hidden="true"
+            fill="currentColor"
+            height="16"
+            viewBox="0 0 14 14"
+            width="16"
+          />
+        </span>
+      </button>
+    </span>
+  </div>
+</div>
+`;
+
+exports[`row structure – read 1`] = `
+<div
+  aria-disabled="false"
+  aria-selected="false"
+  class="ThreadListItem isRead"
+  id="ThreadListItem-a"
+  rank="2"
+  role="option"
+>
+  <div
+    class="ThreadListItem-first-row"
+  >
+    <button
+      aria-label="Select conversation"
+      class="ThreadListItem-checkmark-clickable"
+    >
+      <span
+        class="ThreadListItem-checkmark"
+      >
+        <svg
+          aria-hidden="true"
+          fill="none"
+          height="14"
+          viewBox="0 0 15 14"
+          width="15"
+        />
+      </span>
+    </button>
+    <span
+      class="ThreadStatus"
+    >
+      <span
+        aria-hidden="true"
+        class="ThreadStatus-unread ThreadStatus-exit"
+      />
+      <button
+        aria-label="Star"
+        aria-pressed="false"
+        class="ThreadStatus-star"
+        type="button"
+      />
+    </span>
+    <div
+      class="ThreadListItem-from"
+    >
+      <div
+        class="ThreadListItem-from-label ThreadListItem-from-label-font"
+        dir="auto"
+      >
+        Ana Lee
+      </div>
+      <div
+        class="ThreadListItem-message-count"
+      >
+         (3)
+      </div>
+    </div>
+    <div
+      class="ThreadListItem-subject-snippet"
+    >
+      <div
+        class="ThreadListItem-subject"
+        dir="auto"
+      >
+        Meeting 
+        <b
+          class="Snippet-highlight"
+        >
+          notes
+        </b>
+      </div>
+      <div
+        class="ThreadListItem-snippet"
+        dir="auto"
+      >
+        Here are the 
+        <b
+          class="Snippet-highlight"
+        >
+          notes
+        </b>
+        .
+      </div>
+    </div>
+    <span
+      class="ThreadListItem-metadata"
+    >
+      <span
+        class="ThreadListItem-adjustRight"
+      />
+      <span
+        class="ThreadListItem-datetime"
+      >
+        9:05 AM
+      </span>
+    </span>
+  </div>
+</div>
+`;
+
+exports[`row structure – scheduled 1`] = `
+<div
+  aria-disabled="false"
+  aria-selected="false"
+  class="ThreadListItem"
+  id="ThreadListItem-a"
+  rank="2"
+  role="option"
+>
+  <div
+    class="ThreadListItem-first-row"
+  >
+    <button
+      aria-label="Select conversation"
+      class="ThreadListItem-checkmark-clickable"
+    >
+      <span
+        class="ThreadListItem-checkmark"
+      >
+        <svg
+          aria-hidden="true"
+          fill="none"
+          height="14"
+          viewBox="0 0 15 14"
+          width="15"
+        />
+      </span>
+    </button>
+    <span
+      class="ThreadStatus"
+      title="Conversation is Unread"
+    >
+      <span
+        aria-hidden="true"
+        class="ThreadStatus-unread"
+      />
+      <button
+        aria-label="Star"
+        aria-pressed="false"
+        class="ThreadStatus-star isUnreadAndStarred"
+        type="button"
+      />
+    </span>
+    <div
+      class="ThreadListItem-from"
+    >
+      <div
+        class="ThreadListItem-from-label ThreadListItem-from-label-font"
+        dir="auto"
+      >
+        Ana Lee
+      </div>
+      <div
+        class="ThreadListItem-message-count"
+      >
+         (3)
+      </div>
+    </div>
+    <div
+      class="ThreadListItem-subject-snippet"
+    >
+      <div
+        class="ThreadListItem-subject"
+        dir="auto"
+      >
+        Meeting 
+        <b
+          class="Snippet-highlight"
+        >
+          notes
+        </b>
+      </div>
+      <div
+        class="ThreadListItem-snippet"
+        dir="auto"
+      >
+        Here are the 
+        <b
+          class="Snippet-highlight"
+        >
+          notes
+        </b>
+        .
+      </div>
+    </div>
+    <span
+      class="ThreadListItem-metadata"
+    >
+      <span
+        class="ThreadListItem-adjustRight"
+      />
+      <span
+        class="ThreadListItem-datetime ThreadListItem-datetime-scheduled"
+      >
+        Scheduled: Someday
+      </span>
+    </span>
+  </div>
+</div>
+`;
+
+exports[`row structure – selected 1`] = `
+<div
+  aria-disabled="false"
+  aria-selected="true"
+  class="ThreadListItem isSelected"
+  id="ThreadListItem-a"
+  rank="2"
+  role="option"
+>
+  <div
+    class="ThreadListItem-first-row"
+  >
+    <button
+      aria-label="Deselect conversation"
+      class="ThreadListItem-checkmark-clickable"
+    >
+      <span
+        class="ThreadListItem-checkmark selected"
+      >
+        <svg
+          aria-hidden="true"
+          fill="none"
+          height="14"
+          viewBox="0 0 15 14"
+          width="15"
+        />
+      </span>
+    </button>
+    <span
+      class="ThreadStatus"
+      title="Conversation is Starred and Unread"
+    >
+      <span
+        aria-hidden="true"
+        class="ThreadStatus-unread"
+      />
+      <button
+        aria-label="Unstar"
+        aria-pressed="true"
+        class="ThreadStatus-star ThreadStatus-starred isUnreadAndStarred"
+        type="button"
+      />
+    </span>
+    <div
+      class="ThreadListItem-from"
+    >
+      <div
+        class="ThreadListItem-from-label ThreadListItem-from-label-font"
+        dir="auto"
+      >
+        Ana Lee
+      </div>
+      <div
+        class="ThreadListItem-message-count"
+      >
+         (3)
+      </div>
+    </div>
+    <div
+      class="ThreadListItem-subject-snippet"
+    >
+      <div
+        class="ThreadListItem-subject"
+        dir="auto"
+      >
+        Meeting 
+        <b
+          class="Snippet-highlight"
+        >
+          notes
+        </b>
+      </div>
+      <div
+        class="ThreadListItem-snippet"
+        dir="auto"
+      >
+        Here are the 
+        <b
+          class="Snippet-highlight"
+        >
+          notes
+        </b>
+        .
+      </div>
+    </div>
+    <span
+      class="ThreadListItem-metadata"
+    >
+      <span
+        class="ThreadListItem-adjustRight"
+      />
+      <span
+        class="ThreadListItem-datetime"
+      >
+        9:05 AM
+      </span>
+    </span>
+  </div>
+</div>
+`;
+
+exports[`row structure – unread 1`] = `
+<div
+  aria-disabled="false"
+  aria-selected="false"
+  class="ThreadListItem"
+  id="ThreadListItem-a"
+  rank="2"
+  role="option"
+>
+  <div
+    class="ThreadListItem-first-row"
+  >
+    <button
+      aria-label="Select conversation"
+      class="ThreadListItem-checkmark-clickable"
+    >
+      <span
+        class="ThreadListItem-checkmark"
+      >
+        <svg
+          aria-hidden="true"
+          fill="none"
+          height="14"
+          viewBox="0 0 15 14"
+          width="15"
+        />
+      </span>
+    </button>
+    <span
+      class="ThreadStatus"
+      title="Conversation is Unread"
+    >
+      <span
+        aria-hidden="true"
+        class="ThreadStatus-unread"
+      />
+      <button
+        aria-label="Star"
+        aria-pressed="false"
+        class="ThreadStatus-star isUnreadAndStarred"
+        type="button"
+      />
+    </span>
+    <div
+      class="ThreadListItem-from"
+    >
+      <div
+        class="ThreadListItem-from-label ThreadListItem-from-label-font"
+        dir="auto"
+      >
+        Ana Lee
+      </div>
+      <div
+        class="ThreadListItem-message-count"
+      >
+         (3)
+      </div>
+    </div>
+    <div
+      class="ThreadListItem-subject-snippet"
+    >
+      <div
+        class="ThreadListItem-subject"
+        dir="auto"
+      >
+        Meeting 
+        <b
+          class="Snippet-highlight"
+        >
+          notes
+        </b>
+      </div>
+      <div
+        class="ThreadListItem-snippet"
+        dir="auto"
+      >
+        Here are the 
+        <b
+          class="Snippet-highlight"
+        >
+          notes
+        </b>
+        .
+      </div>
+    </div>
+    <span
+      class="ThreadListItem-metadata"
+    >
+      <span
+        class="ThreadListItem-adjustRight"
+      />
+      <span
+        class="ThreadListItem-datetime"
+      >
+        9:05 AM
+      </span>
+    </span>
+  </div>
+</div>
+`;

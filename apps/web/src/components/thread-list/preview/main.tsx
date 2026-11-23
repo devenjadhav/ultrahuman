@@ -30,7 +30,7 @@ function Preview() {
   if(!account)return <p>Loading conversations</p>
   return <AccountContext.Provider value={account.id}>
     {thread?<Detail id={thread} accountId={account.id} back={()=>setThread('')}/>:
-    <ListView accountId={account.id} listId={list} localKeys={!dialog} onOpenThread={setThread} onListChange={go} onFolders={()=>setDialog('folders')} onCompose={()=>setDialog('compose')} onSearch={()=>setDialog('search')}/>}
+    <ListView accountId={account.id} listId={list} backdropUrl={new URL('./inbox-zero.jpg',import.meta.url).href} localKeys={!dialog} onOpenThread={setThread} onListChange={go} onFolders={()=>setDialog('folders')} onCompose={()=>setDialog('compose')} onSearch={()=>setDialog('search')}/>}
     {dialog && <ListDialog title={dialog==='folders'?'Folders':dialog==='compose'?'Compose':'Search'} close={()=>setDialog(null)}>
       {dialog==='folders' && <><div className="Preview-account"><Avatar name={account.displayName} email={account.email}/>{account.email}</div>
         {(['inbox','starred','snoozed','done','drafts','sent','scheduled','reminders','spam','trash','all','search:planning','split:Empty'] as const).map(id=><button key={id} onClick={()=>go(id)}>{listTitle(id)}</button>)}

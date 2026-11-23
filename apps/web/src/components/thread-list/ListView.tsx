@@ -9,6 +9,7 @@ import {SplitTabs,useFolders} from '../split-inbox/SplitTabs'
 import {useMountedController, type ListCallbacks, type UndoTicket} from './controller'
 import {ThreadListItem,ThreadActions} from './ThreadListItem'
 import {bindListKeys} from './preview/keys'
+import {GetMeToZero} from './GetMeToZero'
 import {CheckBox, Icon} from './icons'
 import {emptyMessage, inboxFamily,listEntries,listTitle} from './model'
 import './source.css'
@@ -27,7 +28,7 @@ export function ListView(props:ListViewProps) {
   return <AccountContext.Provider value={props.accountId}><ThreadList key={JSON.stringify([props.accountId,props.listId])} {...props}/></AccountContext.Provider>
 }
 
-type Menu = {kind:'snooze'|'label'|'command';ids:string[]}|{kind:'settings'|'folders'|'achievements'}
+type Menu = {kind:'snooze'|'label'|'command';ids:string[]}|{kind:'settings'|'folders'|'achievements'|'zero'}
 export function ListDialog({title,close,children}:{title:string;close:()=>void;children:ReactNode}) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(()=>{const el = ref.current; el?.showModal();return ()=>el?.close()},[])
@@ -72,6 +73,23 @@ function ThreadList(props:ListViewProps) {
       setShowBanner(true)
     }
   },[list.ids,indexByRank,v])
+  const previousRows = useRef({ids:list.ids,departing:list.departing})
+  const [arrivals,setArrivals] = useState<Set<string>>(()=>new Set())
+  useLayoutEffect(()=>{
+    const previous = previousRows.current
+    previousRows.current = {ids:list.ids,departing:list.departing}
+    if (!previous.ids.length) return
+    const known = new Set(previous.ids)
+    const oldTail = list.ids.indexOf(previous.ids.at(-1)!)
+    const added = list.ids.filter((id,i)=>(!known.has(id) && i<oldTail) || (previous.departing.has(id) && !list.departing.has(id)))
+    if (added.length) setArrivals(new Set(added))
+    if (list.departing.size > previous.departing.size && indexByRank[list.focus] !== undefined) {
+      v.scrollToIndex(indexByRank[list.focus]!,{align:'auto'})
+    }
+  },[list.ids,list.departing,indexByRank,list.focus,v])
+  useEffect(()=>{
+    if(arrivals.size){const timer=setTimeout(()=>setArrivals(new Set()),400);return ()=>clearTimeout(timer)}
+  },[arrivals])
   const setAnchor = list.setAnchor
   useEffect(()=>{
     const el = scroll.current
@@ -153,7 +171,7 @@ function ThreadList(props:ListViewProps) {
           {items.map(item=>{
             const row=entries[item.index]!
             return row.heading ? <div className="ThreadListSeparator" key={row.id}><time dateTime={new Date(row.date!).toISOString()}>{row.heading}</time></div> :
-              <ThreadListItem key={row.id} {...{...row,listId,labels,account,c,unreadMode,senderWidth,now}} selected={list.selected.has(row.id)} highlighted={row.rank===list.focus} multi={!!selected} departing={list.departing.has(row.id)}/>
+              <ThreadListItem key={row.id} {...{...row,listId,labels,account,c,unreadMode,senderWidth,now}} selected={list.selected.has(row.id)} highlighted={row.rank===list.focus} multi={!!selected} departing={list.departing.has(row.id)} arriving={arrivals.has(row.id)}/>
           })}
         </div>
       </div>
@@ -167,13 +185,15 @@ function ThreadList(props:ListViewProps) {
     {zero && <div className="ShareInboxZero-container"><div className="ShareInboxZero"><button className="ShareInboxZero-clickable" title="Achievements 🎉" onClick={props.onAchievements ?? (()=>setMenu({kind:'achievements'}))}><span className="ShareInboxZero-copy">{empty}</span> ♨</button></div></div>}
     {!!selected && <div className="ThreadListHint"><div className="ThreadListHint-content">Selected {selected} conversation{selected===1?'':'s'} in {listId.startsWith('search:')?'this search':title}.</div></div>}
     {(errors.error || ticket) && <aside className="ThreadList-feedback" role="status">{errors.error ?? ticket?.description}{errors.error ? <button onClick={errors.dismiss}>Dismiss</button> : ticket?.value.canUndo && <button onClick={undo}>Undo</button>}</aside>}
-    {menu && <ListDialog title={{snooze:'Remind Me',label:'Label',command:'Thread actions',settings:'Split Inbox Settings',folders:'Folders',achievements:'Achievements 🎉'}[menu.kind]} close={()=>setMenu(null)}>
+    {menu && <ListDialog title={{snooze:'Remind Me',label:'Label',command:'Thread actions',settings:'Split Inbox Settings',folders:'Folders',achievements:'Achievements 🎉',zero:'Get Me To Zero'}[menu.kind]} close={()=>setMenu(null)}>
       {menu.kind==='snooze' && getSnoozePresets(Date.now()).map(p=><button key={p.id} onClick={()=>{c.snoozeUntil(+p.date,menu.ids);setMenu(null)}}>{p.label}</button>)}
       {menu.kind==='label' && labels.filter(l=>l.type==='user').map(l=>{
         const has=menu.ids.every(id=>box.state.threads[id]?.labelIds.includes(l.id))
         return <button key={l.id} onClick={()=>{c.modifyLabels(has?[]:[l.id],has?[l.id]:[],menu.ids);setMenu(null)}}>{has?'Remove':'Add'} {l.name}</button>
       })}
+      {menu.kind==='zero' && <GetMeToZero c={c} close={()=>setMenu(null)}/>}
       {menu.kind==='command' && <>
+        {inboxFamily(listId) && <button onClick={()=>setMenu({kind:'zero'})}>Get Me To Zero</button>}
         <button onClick={()=>{const ids=menu.ids;setMenu({kind:'label',ids})}}>Label</button>
         <button onClick={()=>{c.toggleStar(menu.ids.length===1?menu.ids[0]:undefined);setMenu(null)}}>Toggle star</button>
         <button onClick={()=>{c.trashFocusedOrSelected(menu.ids.length===1?menu.ids[0]:undefined);setMenu(null)}}>Trash</button>
