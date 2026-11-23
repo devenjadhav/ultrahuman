@@ -49,3 +49,5 @@ Paths in this section are relative to apps/web/src unless a package is named.
 ## Verification
 
 Run `npm run typecheck` and `npm test` from the repository root. Run `npm run build -w @ultrahuman/server` for the compiled service. The server route test expands every renderer URL builder and checks the documented HTTP verbs against Fastify. The in-process Google emulator test goes through OAuth and exercises mail, contacts, aliases, vacation, calendars, availability and invitation responses. The live-Gmail suite is opt-in and requires credentials.
+
+On Node 22.22.0, the root typecheck and compiled server build passed. The workspace suite passed 560 tests and skipped the single live-Gmail test. The compiled service also returned 200 for health, versioned settings and a compound mail search. Browser and Electron E2E under Xvfb passed 33 tests, with five existing harness skips for sender highlighting, a shortcut conflict and accessibility findings. All ten visual baselines matched. [E2E coverage and existing skips](../../e2e/HANDOFF.md)
