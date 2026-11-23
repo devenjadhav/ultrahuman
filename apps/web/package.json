@@ -6,17 +6,20 @@
   "description": "The React renderer (the Superhuman UI clone). Runs in Electron and in a browser against @ultrahuman/server",
   "scripts": {
     "dev": "vite --port 5173 --strictPort",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck": "tsc --noEmit --allowImportingTsExtensions -p tsconfig.json",
     "test": "vitest run",
-    "build": "tsc --noEmit && vite build"
+    "build": "npm run typecheck && vite build",
+    "smoke:compose": "node src/components/compose/preview/smoke.mjs"
   },
   "dependencies": {
     "@tanstack/react-virtual": "^3.14.28",
     "@ultrahuman/core": "*",
     "@ultrahuman/mail-render": "*",
     "@ultrahuman/ui": "*",
+    "emojilib": "^4.0.3",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
+    "squire-rte": "^2.4.11",
     "zustand": "^5.1.0"
   },
   "devDependencies": {
@@ -24,6 +27,7 @@
     "@types/react": "^18.3.31",
     "@types/react-dom": "^18.3.7",
     "jsdom": "^26.1.0",
+    "playwright-core": "^1.65.1",
     "vite": "^6.4.6"
   }
 }

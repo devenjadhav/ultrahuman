@@ -1,0 +1,241 @@
+// @vitest-environment jsdom
+import { afterEach, expect, it, vi } from 'vitest'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
+import type { Draft, Message } from '@ultrahuman/core'
+import type Squire from 'squire-rte'
+import { AccountContext, DataContext } from '../../data/hooks'
+import { fakeServer } from '../../data/dev/fakeServer'
+import { ComposeForm } from './ComposeForm'
+import {
+  createDraft,
+  parseRecipients,
+  validAddress,
+  expandHeader,
+  splitQuote,
+  subjectFor,
+  snippetQuery,
+  expandVariables,
+  replaceSignature,
+} from './model'
+import { applyFormat, formatShortcut } from './formatting'
+import { validate } from './validation'
+import { DatePalette } from './DatePalette'
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
+async function fixture() {
+  const runtime = fakeServer()
+  await runtime.loadAccounts()
+  const account = runtime.accounts.getState().items[0]!,
+    box = runtime.mailbox(account.id)
+  await box.detail('t1')
+  const message: Message = {
+    ...box.state.messages.m1!,
+    to: [{ email: account.email }, { email: 'team@example.org' }],
+    cc: [{ email: 'team@example.org' }, { email: 'copy@example.org' }],
+  }
+  return { runtime, account, box, message }
+}
+it('parses quoted names, pasted lists, mailto addresses and incomplete chips', () => {
+  const parsed = parseRecipients(
+    '"Last, First" <first@example.org>; mailto:b@example.org\nincomplete',
+  )
+  expect(parsed).toEqual([
+    { name: 'Last, First', email: 'first@example.org' },
+    { email: 'b@example.org' },
+    { email: 'incomplete' },
+  ])
+  expect(parsed.map(validAddress)).toEqual([true, true, false])
+})
+it('uses thread recipients, prefixes once, and preserves attribution separately from the editable reply', async () => {
+  const { account, message } = await fixture()
+  const reply = createDraft('a', 'reply', account, message),
+    all = createDraft('b', 'replyAll', account, message)
+  expect(reply.to).toEqual([message.from])
+  expect(reply.cc).toEqual([])
+  expect(all.to).toEqual([message.from, { email: 'team@example.org' }])
+  expect(all.cc).toEqual([{ email: 'copy@example.org' }])
+  expect(splitQuote(reply.bodyHtml).quote).toContain('wrote:')
+  expect(createDraft('c', 'forward', account, message).to).toEqual([])
+  expect(subjectFor('reply', 'RE: Lunch')).toBe('RE: Lunch')
+  expect(subjectFor('forward', 'Lunch')).toBe('Fwd: Lunch')
+  expect(expandHeader({ expanded: false, details: false })).toEqual({
+    expanded: true,
+    details: true,
+  })
+})
+it('maps formatting shortcuts to Squire and toggles active formatting', () => {
+  const ed = {
+    hasFormat: vi.fn().mockReturnValue(false),
+    makeOrderedList: vi.fn(),
+    removeBold: vi.fn(),
+  }
+  const key = new KeyboardEvent('keydown', {
+    ctrlKey: true,
+    shiftKey: true,
+    key: '&',
+    code: 'Digit7',
+  })
+  applyFormat(ed as unknown as Squire, formatShortcut(key)!)
+  expect(ed.makeOrderedList).toHaveBeenCalledOnce()
+  ed.hasFormat.mockReturnValue(true)
+  applyFormat(ed as unknown as Squire, 'Bold')
+  expect(ed.removeBold).toHaveBeenCalledOnce()
+})
+it('expands snippet variables as text and replaces the signature without altering authored paragraphs', async () => {
+  const { account } = await fixture()
+  const d = createDraft('a', 'new', account)
+  d.to = [{ name: 'Jon <Bell>', email: 'jon@example.org' }]
+  expect(snippetQuery('hello ;thanks')).toBe('thanks')
+  expect(snippetQuery('hello;thanks')).toBeNull()
+  expect(expandVariables('<p>{first_name} {last_name}</p>', d)).toContain(
+    'Jon &lt;Bell&gt;',
+  )
+  expect(
+    replaceSignature('<p>Mine</p><div class="sh-signature">Old</div>', 'New'),
+  ).toBe('<p>Mine</p><div class="sh-signature">New</div>')
+})
+it('orders send alerts and lets the user choose a parsed send time', async () => {
+  const { account } = await fixture(),
+    d = createDraft('a', 'new', account)
+  expect(validate(d, account, null, [])?.bypass).toBe('subject')
+  expect(validate(d, account, null, ['subject'])?.text).toBe(
+    'Please add at least one recipient.',
+  )
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date(2026, 10, 23, 12))
+  const onPick = vi.fn()
+  render(<DatePalette mode="schedule" onClose={() => {}} onPick={onPick} />)
+  expect(screen.getByRole('button', { name: /tomorrow morning/i })).toBeTruthy()
+  fireEvent.change(screen.getByPlaceholderText('Try: 8 am, 3 days, aug 7'), {
+    target: { value: '3 days' },
+  })
+  fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' })
+  expect(onPick).toHaveBeenCalledWith(expect.any(Number), true)
+})
+async function mount() {
+  const { account, box, runtime } = await fixture(),
+    stop = runtime.start(false),
+    id = 'compose-test',
+    onClose = vi.fn()
+  render(
+    <DataContext.Provider value={runtime}>
+      <AccountContext.Provider value={account.id}>
+        <ComposeForm draftId={id} kind="new" onClose={onClose} />
+      </AccountContext.Provider>
+    </DataContext.Provider>,
+  )
+  const subject = await screen.findByPlaceholderText('Subject')
+  return { account, box, runtime, stop, id, onClose, subject }
+}
+it('closes pristine drafts with Escape and confirms discard for an edited draft', async () => {
+  const first = await mount()
+  fireEvent.keyDown(first.subject, { key: 'Escape' })
+  await waitFor(() => expect(first.onClose).toHaveBeenCalledWith('discarded'))
+  cleanup()
+  first.stop()
+  const next = await mount()
+  fireEvent.change(next.subject, { target: { value: 'Keep this' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Discard draft' }))
+  expect(screen.getByRole('alertdialog').textContent).toContain(
+    'Your changes will not be saved.',
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(next.subject).toHaveProperty('value', 'Keep this')
+  fireEvent.keyDown(next.subject, { key: 'Escape' })
+  await waitFor(() => expect(next.onClose).toHaveBeenCalledWith('saved'))
+  next.stop()
+})
+it('coalesces edits for 400 ms, flushes the latest edit before send and cancels a postponed send', async () => {
+  const { box, stop, runtime, id, subject, onClose } = await mount(),
+    post = vi.spyOn(runtime.api, 'post')
+  vi.useFakeTimers()
+  fireEvent.change(subject, { target: { value: 'First' } })
+  fireEvent.change(subject, { target: { value: 'Second' } })
+  const to = screen.getByRole('combobox', { name: 'To' })
+  fireEvent.change(to, { target: { value: 'to@example.org' } })
+  fireEvent.keyDown(to, { key: 'Enter' })
+  await act(() => vi.advanceTimersByTimeAsync(399))
+  expect(post).not.toHaveBeenCalled()
+  await act(() => vi.advanceTimersByTimeAsync(11))
+  expect(post).toHaveBeenCalledTimes(1)
+  fireEvent.change(subject, { target: { value: 'Latest' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+  await act(() => vi.advanceTimersByTimeAsync(20))
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+  await act(() => vi.advanceTimersByTimeAsync(11000))
+  expect(box.state.drafts[id]?.subject).toBe('Latest')
+  expect(
+    post.mock.calls.map((c) => (c[1] as { type: string }).type),
+  ).not.toContain('sendDraft')
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+  await act(() => vi.advanceTimersByTimeAsync(10050))
+  const calls = post.mock.calls.map(
+    (c) => c[1] as { type: string; draft?: Draft },
+  )
+  expect(calls.at(-2)?.draft?.subject).toBe('Latest')
+  expect(calls.at(-1)?.type).toBe('sendDraft')
+  expect(onClose).toHaveBeenCalledWith('sent')
+  stop()
+})
+
+it('keeps the draft editable when flushing the save fails and never dispatches send', async () => {
+  const { runtime, subject, stop, box, id } = await mount()
+  const post = vi.spyOn(runtime.api, 'post').mockRejectedValue(Error('offline'))
+  fireEvent.change(subject, { target: { value: 'Keep my changes' } })
+  const to = screen.getByRole('combobox', { name: 'To' })
+  fireEvent.change(to, { target: { value: 'to@example.org' } })
+  fireEvent.keyDown(to, { key: 'Enter' })
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+  expect((await screen.findByRole('alertdialog')).textContent).toContain(
+    'Failed to save draft.',
+  )
+  expect(box.state.drafts[id]?.subject).toBe('Keep my changes')
+  expect(
+    post.mock.calls.map((c) => (c[1] as { type: string }).type),
+  ).not.toContain('sendDraft')
+  stop()
+})
+
+it('blocks remote image loads in an expanded quote and preserves outgoing image URLs and CIDs', async () => {
+  const { displayHtml, outgoingHtml } = await import('./editorHtml')
+  const { account, message } = await fixture()
+  message.bodyHtml =
+    '<p>A photo</p><img src="https://images.example.org/photo.png">'
+  const reply = createDraft('quote', 'reply', account, message)
+  const t = document.createElement('template')
+  t.innerHTML = displayHtml(reply.bodyHtml, [], 'http://localhost:7777')
+  expect(t.content.querySelector('img')?.src).toMatch(/^data:image\//)
+  t.innerHTML = outgoingHtml(t.innerHTML)
+  expect(t.content.querySelector('img')?.src).toBe(
+    'https://images.example.org/photo.png',
+  )
+  const data = 'data:image/png;base64,AQ=='
+  const inline = displayHtml(
+    '<img src="cid:image%40local">',
+    [
+      {
+        id: 'a',
+        messageId: 'upload',
+        contentId: 'image@local',
+        isInline: true,
+        filename: 'a.png',
+        mimeType: 'image/png',
+        size: 1,
+        url: data,
+      },
+    ],
+    'http://localhost:7777',
+  )
+  expect(inline).toContain(data)
+  expect(outgoingHtml(inline)).toContain('src="cid:image@local"')
+})
