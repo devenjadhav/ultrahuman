@@ -1,5 +1,5 @@
-import { escapeHtml as esc, fragment, attr, type Node } from './tree.js';
-import { splitQuotedHtml, splitQuotedText } from './quotes.js';
+import { escapeHtml as esc, fragment, attr, type Node } from './tree.ts';
+import { splitQuotedHtml, splitQuotedText } from './quotes.ts';
 function linkify(s: string) {
   const pattern = /https?:\/\/[^\s<>"]+|[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi;
   let out = '',

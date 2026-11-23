@@ -5,8 +5,8 @@ import {
   escapeHtml as esc,
   fragment,
   type Node,
-} from './tree.js';
-import { styles } from './css.js';
+} from './tree.ts';
+import { styles } from './css.ts';
 
 export const transparentPixel =
   'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';

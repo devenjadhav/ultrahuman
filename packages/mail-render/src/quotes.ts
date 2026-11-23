@@ -1,4 +1,4 @@
-import { attr, contents, fragment, serializeOuter, type Node } from './tree.js';
+import { attr, contents, fragment, serializeOuter, type Node } from './tree.ts';
 export type QuoteKind =
   | 'gmail'
   | 'outlook'

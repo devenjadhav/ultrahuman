@@ -1,7 +1,7 @@
 import type { Message, EmailAddress } from '@ultrahuman/core';
-import { escapeHtml as esc } from './tree.js';
-import { sanitizeEmailHtml, sanitizeInline } from './sanitize.js';
-import { textToHtml } from './text.js';
+import { escapeHtml as esc } from './tree.ts';
+import { sanitizeEmailHtml, sanitizeInline } from './sanitize.ts';
+import { textToHtml } from './text.ts';
 const label = (a: EmailAddress) =>
   a.name ? a.name + ' <' + a.email + '>' : a.email;
 type Format = { locale?: string; tz?: string };

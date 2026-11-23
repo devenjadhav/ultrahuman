@@ -1,4 +1,4 @@
-import { sanitizeEmailHtml, type RenderOptions } from './sanitize.js';
+import { sanitizeEmailHtml, type RenderOptions } from './sanitize.ts';
 
 export const emailCss = `html,body{margin:0;padding:0}body{font:16px/1.5 "Superhuman Adelle Email","SuperMailSans Email",color-emoji-override,sans-serif,"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji";overflow-wrap:break-word}img{max-width:100%;height:auto}blockquote{margin:0 0 0 .8em;padding-left:1em;border-left:2px solid #ccc}`;
 export const darkModeCss = `.uh-dark{background:#202124;color:#e8eaed;color-scheme:dark}.uh-dark .uh-simple,.uh-dark .uh-simple *{color:#e8eaed!important;background-color:transparent!important}.uh-dark .uh-simple a,.uh-dark .uh-simple a *{color:#9bc4ff!important}.uh-dark .uh-complex{color-scheme:light;color:#222;background:white}`;
