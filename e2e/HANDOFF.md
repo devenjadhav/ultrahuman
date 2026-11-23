@@ -15,7 +15,7 @@ npm run test:e2e:ui
 
 The ordinary command runs Chromium headless. The Xvfb command also exercises Electron. A missing display or Electron launch failure skips the desktop test with a reason. Build and post-launch assertion failures fail that test. The reference GitHub Actions workflow runs the Xvfb command and uploads diagnostics from `e2e/results/`. Repository branch protection can select the workflow's `chromium` job as a required check.
 
-The four smoke tests took 20.7 seconds including stack setup on this machine. They cover navigation, archive and undo through Gmail, help, split tabs, and responsive sizing. To inspect a failure, open its `trace.zip` with `npx playwright show-trace <path>`. Unexpected browser-test failures include a screenshot, trace, and the current test's combined sync-service and mock log. Each accessibility scan writes its findings to its test output directory.
+The full Xvfb run finished in 1.7 minutes with 33 passes, five documented fixmes and zero failures. All ten committed visual baselines matched. The four smoke tests took 20.7 seconds including stack setup on this machine. They cover navigation, archive and undo through Gmail, help, split tabs, and responsive sizing. To inspect a failure, open its `trace.zip` with `npx playwright show-trace <path>`. Unexpected browser-test failures include a screenshot, trace, and the current test's combined sync-service and mock log. Each accessibility scan writes its findings to its test output directory.
 
 ## Fixture and isolation
 
