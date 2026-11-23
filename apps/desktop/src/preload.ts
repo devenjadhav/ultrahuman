@@ -17,7 +17,20 @@ function listen<T>(channel: string, queued = false) {
 const api: NativeApi = {
   isNative: true, platform: process.platform, version: process.argv.find(v => v.startsWith('--uh-version='))!.slice(13),
   getServerBaseUrl: call('GET_SERVER_BASE_URL'), getAccount: call('GET_ACCOUNT'), setAccount: call('SH_SET_ACCOUNT'),
-  setBadge: call('SH_SET_BADGE_TEXT'), setTabTitle: call('SH_SET_TAB_TITLE'), setTheme: call('SH_SET_THEME'),
+  setBadge: value => {
+    let image: string | undefined
+    if (process.platform === 'win32' && value) {
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = 32
+      const ctx = canvas.getContext('2d')!
+      ctx.fillStyle = '#b43e45'
+      ctx.beginPath(); ctx.arc(16,16,16,0,2*Math.PI); ctx.fill()
+      ctx.fillStyle = 'white'; ctx.font = 'bold 19px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+      ctx.fillText(value,16,17,28)
+      image = canvas.toDataURL('image/png')
+    }
+    return ipcRenderer.invoke('SH_SET_BADGE_TEXT',value,image)
+  }, setTabTitle: call('SH_SET_TAB_TITLE'), setTheme: call('SH_SET_THEME'),
   setBackdropState: call('SH_UPDATE_BACKDROP_STATE'), createNotification: call('CREATE_NOTIFICATION'),
   updateNotification: call('UPDATE_NOTIFICATION'), clearNotification: call('CLEAR_NOTIFICATION'),
   onNotificationClick: listen('NOTIFICATION_CLICKED', true), onNotificationAction: listen('NOTIFICATION_ACTION', true),
@@ -33,3 +46,4 @@ const api: NativeApi = {
   onKeyboardShortcuts: listen('KEYBOARD_SHORTCUTS')
 }
 contextBridge.exposeInMainWorld('NativeApi', api)
+ipcRenderer.on('SH_TRIGGER_PRINT', () => { void api.print().catch(console.warn) })
