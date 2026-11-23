@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from 'react'
 import type {Account} from '@ultrahuman/core'
 import {AccountContext,useAccounts} from '../../data/hooks'
 import {navigate,useRoute} from '../../data/router'
-import {groups,flags,keyFor,titles} from './menu'
+import {groups,flags,keyFor,titles,settingsLinks} from './menu'
 import {openSettings,closeSettings} from './controller'
 import {settings,useSettings,palette} from './store'
 import {Accounts,SignOut,AliasSettings,Signature} from './Accounts'
@@ -10,9 +10,10 @@ import {ThemePicker,ThemeBinding} from './ThemePicker'
 import {native} from './theme'
 import {Dialog,Toggle} from './primitives'
 import {Splits,Snippets} from './Catalog'
-import {Advanced,Automations,CalendarSettings,Flag,Notifications,Personalization,Reminders,Shortcuts} from './Preferences'
+import {Advanced,OutOfOffice,CalendarSettings,Flag,Notifications,Personalization,Reminders,Shortcuts} from './Preferences'
 import {AddAccountOverlay,LogIn} from '../onboarding/Login'
 import {AccountSetup,GettingStartedChecklist,Install,MobileDownloadDialog,Tutorial} from '../onboarding/Onboarding'
+import {AutoLabels} from './AutoLabels'
 import {Archive} from './Archive'
 import {Icon} from './icons'
 import './settings.css'
@@ -20,7 +21,7 @@ export function FooterSettingsMenu({account}:{account:Account}){
  const p=useSettings(account.id),nav=useRef<HTMLElement>(null)
  useEffect(()=>{nav.current?.focus()},[])
  return <nav ref={nav} tabIndex={-1} className="Footer-settings-menu" aria-label="Settings" onKeyDown={e=>{if(e.key==='Escape')closeSettings()}}>
- <div className="Footer-settings-title"><span>Settings</span></div><div className="Footer-expanded">{groups.map(([header,rows])=><section className="Footer-section" key={header}><h2 className="Footer-sectionHeader-label">{header}{header==='Superhuman AI'&&<Icon name="sparkles"/>}</h2>{rows.map(label=>label in flags?<Toggle key={label} label={label} checked={p.flags[label]??flags[label]!} onChange={v=>settings.setFlag(account.id,label,v)}/>:<button className="Footer-row" key={label} onClick={()=>{if(label==='Getting Started Checklist')settings.update(account.id,{hiddenChecklist:undefined,openedChecklist:Date.now()});openSettings(keyFor(label))}}><span className="Footer-label">{label}{['Connectors','Personalization','Knowledge Base'].includes(label)&&<small>{label==='Connectors'?'New':'Beta'}</small>}</span></button>)}</section>)}<button className="Footer-signOut" onClick={()=>openSettings('sign-out')}>Sign Out</button></div></nav>
+ <div className="Footer-settings-title"><span>Settings</span></div><div className="Footer-expanded">{groups.map(([header,rows])=><section className="Footer-section" key={header}><h2 className="Footer-sectionHeader-label">{header}{header==='Superhuman AI'&&<Icon name="sparkles"/>}</h2>{rows.map(label=>settingsLinks[label]?<a className="Footer-row" key={label} href={settingsLinks[label]} target="_blank" rel="noreferrer" onClick={e=>{const api=native();if(api){e.preventDefault();void api.openExternal(settingsLinks[label]!).catch(console.error)}}}><span className="Footer-label">{label}{label==='Connectors'&&<small>New</small>}</span></a>:label in flags?<Toggle key={label} label={label} checked={p.flags[label]??flags[label]!} onChange={v=>settings.setFlag(account.id,label,v)}/>:<button className="Footer-row" key={label} onClick={()=>{if(label==='Getting Started Checklist')settings.update(account.id,{hiddenChecklist:undefined,openedChecklist:Date.now()});openSettings(keyFor(label))}}><span className="Footer-label">{label}{['Connectors','Personalization','Knowledge Base'].includes(label)&&<small>{label==='Connectors'?'New':'Beta'}</small>}</span></button>)}</section>)}<button className="Footer-signOut" onClick={()=>openSettings('sign-out')}>Sign Out</button></div></nav>
 }
 export function SettingsGear(){const route=useRoute();return <button className="Footer-settings-clickable" aria-label="Settings" title="Settings" onClick={()=>route.kind==='settings'?closeSettings():openSettings(route.kind==='calendar'?'calendar-accounts':undefined)}><Icon name="gear"/></button>}
 function Misc({id,section,account}:{id:string;section:string;account:Account}){
@@ -46,9 +47,9 @@ function Misc({id,section,account}:{id:string;section:string;account:Account}){
 export function SettingsPanel({account,section,close}:{account:Account;section:string;close:()=>void}){
  const id=account.id,accounts=useAccounts(),[connected,select]=useState<Account>()
  const switchTo=(a:Account)=>{void native()?.setAccount({id:a.id,email:a.email,color:palette[settings.account(a.id).color??'thistle']}).catch(console.error);navigate({kind:'list',accountIndex:accounts.findIndex(x=>x.id===a.id),listId:'inbox'})}
- if(connected)return <AccountSetup account={connected} finish={()=>switchTo(connected)}/>
+ if(connected)return <><ThemeBinding id={connected.id}/><AccountSetup account={connected} finish={()=>switchTo(connected)}/></>
  switch(section){
- case 'login':return <LogIn onConnected={select}/>
+ case 'login':return <LogIn onConnected={select} back={close}/>
  case 'install':return <Install start={()=>openSettings('login')}/>
  case 'account-setup':return <AccountSetup account={account} finish={()=>openSettings('tutorial')}/>
  case 'tutorial':return <Tutorial finish={closeSettings}/>
@@ -69,17 +70,19 @@ export function SettingsPanel({account,section,close}:{account:Account;section:s
  case 'advanced':case 'downloads':case 'about':return <Advanced id={id} section={section}/>
  case 'calendar-accounts':case 'timezones':case 'meeting-links':case 'scheduling':return <CalendarSettings id={id} section={section}/>
  case 'auto-archive':return <Archive id={id} close={close}/>
- case 'auto-labels':case 'auto-label-library':case 'out-of-office-reply':return <Automations account={account} section={section} close={close}/>
+ case 'auto-labels':case 'auto-label-library':return <AutoLabels id={id} library={section==='auto-label-library'}/>
+ case 'out-of-office-reply':return <OutOfOffice account={account} close={close}/>
  case 'personalization':return <Personalization id={id} close={close}/>
  case 'getting-started-checklist':return <GettingStartedChecklist id={id}/>
  case 'mobile-download':return <MobileDownloadDialog/>
  default:return <Misc account={account} id={id} section={section}/>
  }}
- return <Dialog title={titles[section]??'Settings'} close={close} className={'Dialog-'+section}>{content()}</Dialog>
+ return <Dialog light={section==='signatures'||section==='out-of-office-reply'} title={titles[section]??'Settings'} close={close} className={'Dialog-'+section}>{content()}</Dialog>
 }
 // Mount in the positioned sidebar; fixed dialogs cover the mail surface.
 export function SettingsSurface({account}:{account:Account}){
- const route=useRoute(),section=route.kind==='settings'?route.parts[0]:undefined
+ const route=useRoute(),preferences=useSettings(account.id),section=route.kind==='settings'?route.parts[0]:undefined
+ useEffect(()=>{const api=native();if(api)void api.setAccount({id:account.id,email:account.email,color:palette[preferences.color??'thistle']}).catch(console.error)},[account.id,account.email,preferences.color])
  return <AccountContext.Provider value={account.id}><div className="uh-settings"><ThemeBinding id={account.id}/>{route.kind==='settings'&&<>{!['calendar-accounts','meeting-links','timezones','scheduling'].includes(section??'')&&<FooterSettingsMenu account={account}/>}
  {section&&<SettingsPanel key={account.id+section} account={account} section={section} close={()=>openSettings()}/>}</>}</div></AccountContext.Provider>
 }

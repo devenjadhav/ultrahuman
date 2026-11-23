@@ -2,7 +2,7 @@ import {useState,useRef} from 'react'
 import type {Snippet,SplitInbox,SplitRule} from '@ultrahuman/core'
 import {parse} from '@ultrahuman/core/search'
 import {useStore} from 'zustand'
-import {useRuntime,useCatalog,useMailbox} from '../../data/hooks'
+import {useRuntime,useCatalog,useMailbox,useLabels} from '../../data/hooks'
 import {plainText,escapedHtml,settings,useSettings} from './store'
 import {Dialog,Toggle,Actions} from './primitives'
 import {openSettings} from './controller'
@@ -37,40 +37,60 @@ function ruleSummary(rule:SplitRule):string {
 export function Splits({id,section,close}:{id:string;section:string;close:()=>void}){
  const rt=useRuntime(),data=useSettingsCatalog(id),p=useSettings(id)
  const [draft,edit]=useState<{split?:SplitInbox;template?:Template}>()
- const [error,fail]=useState(''),[busy,setBusy]=useState(false)
+ const [error,fail]=useState(''),[busy,setBusy]=useState(false),drag=useRef('')
  const splits=data.splits.filter(s=>!p.removedSplits.includes(s.id)).sort((a,b)=>a.position-b.position)
  const rank=(s:SplitInbox)=>p.splitOrder.includes(s.id)?p.splitOrder.indexOf(s.id):Infinity
  splits.sort((a,b)=>rank(a)-rank(b))
  if(data.loading)return <Dialog title="Split Inbox" close={close}><p role={data.error?"alert":"status"}>{data.error??"Loading Split Inboxes…"}</p></Dialog>
  if(draft)return <SplitEditor id={id} splits={splits} {...draft} close={()=>edit(undefined)}/>
+ async function move(from:string,to:string){
+ if(busy||from===to)return
+ const before=splits.map(s=>s.id),order=before.filter(id=>id!==from)
+ order.splice(before.indexOf(to),0,from)
+ // Keep the complete order locally even if a legacy sequence of individual POSTs fails.
+ settings.update(id,{splitOrder:order})
+ setBusy(true);fail('')
+ try{
+ for(const [position,key] of order.entries()){
+ const row=splits.find(s=>s.id===key)!
+ if(row.position!==position)await settings.saveSplit(rt,{...row,position})
+ }
+ settings.update(id,{splitOrder:[]})
+ }catch(e){fail('Order saved locally. '+String(e))}finally{setBusy(false)}
+ }
  const library=section==='split-inbox-library', hide=section==='hide-empty-split-inboxes'
  async function toggle(s:SplitInbox,value:boolean){setBusy(true);try{await settings.saveSplit(rt,{...s,hideWhenEmpty:value});fail('')}catch(e){fail(String(e))}finally{setBusy(false)}}
- return <Dialog title={library?'Split Inbox Library':hide?'Hide Empty Split Inboxes':'Split Inbox'} close={close} className={library?'SplitInboxTemplateLibrary-dialog':''}>
+ return <Dialog title={library?'Split Inbox Library':hide?'Hide Empty Split Inboxes':'Split Inbox Settings'} close={close} className={library?'SplitInboxTemplateLibrary-dialog':''}>
  {library?<><p>Organize your inbox exactly how you want.</p><div className="SplitInboxTemplateLibrary-grid">{templates.map(t=><button className="SplitInboxTemplateLibrary-item" key={t.name} onClick={()=>edit({template:t,split:splits.find(s=>s.name===t.name)})}><TemplatePreview {...t}/><strong>{t.name}</strong><p>{t.description}</p></button>)}</div><Actions><button onClick={()=>edit({})}>Create from scratch</button></Actions></>:<>
- {splits.map((s,i)=><div className="Settings-listrow" key={s.id}>{hide?<label><input type="checkbox" checked={s.hideWhenEmpty} disabled={busy} onChange={e=>void toggle(s,e.target.checked)}/>{s.name}</label>:<>
+ {!hide&&<><div className="SplitInboxSettings-header-row"><p>Customize your splits, create new ones, or explore the library to find your ideal workflow and focus on what matters most.</p><button className="isPrimary" onClick={()=>openSettings('split-inbox-library')}>Add Split Inbox</button></div><button className="link" onClick={()=>openSettings('hide-empty-split-inboxes')}>Hide Empty Split Inboxes</button></>}
+ {splits.map((s,i)=><div className="Settings-listrow" key={s.id} onDragOver={e=>e.preventDefault()} onDrop={()=>{if(drag.current)void move(drag.current,s.id);drag.current=''}}>{hide?<label><input type="checkbox" checked={s.hideWhenEmpty} disabled={busy} onChange={e=>void toggle(s,e.target.checked)}/>{s.name}</label>:<>
  <button className="grow" onClick={()=>edit({split:s})}><strong>{s.name}</strong><small>{ruleSummary(s.rule)}</small></button>
- <button aria-label={'Move '+s.name+' up'} disabled={!i} onClick={()=>{const order=splits.map(item=>item.id);order.splice(i,1);order.splice(i-1,0,s.id);settings.update(id,{splitOrder:order})}}>↑</button>
+ <button aria-label={'Reorder Split Inbox '+s.name} draggable={!busy} onDragStart={()=>{drag.current=s.id}} onDragEnd={()=>{drag.current=''}} disabled={busy||splits.length<2} onClick={()=>move(s.id,splits[i===0?1:i-1]!.id)}>⠿</button>
  </>}</div>)}
- {!hide&&<Actions><button onClick={()=>edit({})}>New Split Inbox</button><button className="isPrimary" onClick={()=>openSettings('split-inbox-library')}>Add Split Inbox</button></Actions>}</>}
+ {!hide&&<Actions><button onClick={()=>edit({})}>New Split Inbox</button></Actions>}</>}
  {error&&<p role="alert">{error}</p>}</Dialog>
 }
 function SplitEditor({id,splits,split,template,close}:{id:string;splits:SplitInbox[];split?:SplitInbox;template?:Template;close:()=>void}){
- const rt=useRuntime(),p=useSettings(id)
+ const rt=useRuntime(),p=useSettings(id),labels=useLabels(id)
  const initialQuery=split?ruleSummary(split.rule):template?.query??''
  const [name,setName]=useState(split?.name??template?.name??''),[query,setQuery]=useState(initialQuery),[hide,setHide]=useState(split?.hideWhenEmpty??false)
+ const [alsoShow,setAlsoShow]=useState(p.flags['alsoShow:'+split?.id]??false)
  const [error,fail]=useState(''),[busy,setBusy]=useState(false),[confirm,setConfirm]=useState<'discard'|'delete'>()
- const dirty=name!==(split?.name??template?.name??'')||query!==initialQuery||hide!==(split?.hideWhenEmpty??false)
+ const dirty=alsoShow!==(p.flags['alsoShow:'+split?.id]??false)||name!==(split?.name??template?.name??'')||query!==initialQuery||hide!==(split?.hideWhenEmpty??false)
  const cancel=()=>{if(busy)return;if(dirty)setConfirm('discard');else close()}
  async function save(){
  const msg=validateSplit(name,query,splits,split,template?.name??split?.template)
  if(msg){fail(msg);return}
  setBusy(true)
- try{await settings.saveSplit(rt,{id:split?.id??crypto.randomUUID(),accountId:id,name:name.trim(),position:split?.position??Math.max(-1,...splits.map(s=>s.position))+1,template:template?.name??split?.template,rule:split&&query===initialQuery?split.rule:{kind:'query',query:query.trim()},hideWhenEmpty:hide});close()}catch(e){fail(String(e));setBusy(false)}
+ try{const splitId=split?.id??crypto.randomUUID();await settings.saveSplit(rt,{id:splitId,accountId:id,name:name.trim(),position:split?.position??Math.max(-1,...splits.map(s=>s.position))+1,template:template?.name??split?.template,rule:split&&query===initialQuery?split.rule:{kind:'query',query:query.trim()},hideWhenEmpty:hide});settings.setFlag(id,'alsoShow:'+splitId,alsoShow);close()}catch(e){fail(String(e));setBusy(false)}
  }
  if(confirm)return <Dialog title={confirm==='delete'?'Delete Split':'Discard changes?'} close={()=>setConfirm(undefined)}><p>{confirm==='delete'?'Would you like to delete the split '+name+'?':'Your changes will not be saved.'}</p><Actions><button onClick={()=>setConfirm(undefined)}>Cancel</button><button className="isPrimary" onClick={()=>{if(confirm==='delete'&&split)settings.update(id,{removedSplits:[...p.removedSplits,split.id]});close()}}>{confirm==='delete'?'Delete':'Discard'}</button></Actions></Dialog>
  return <Dialog title={template?.name??(split?'Edit Split Inbox':'New Split Inbox')} close={cancel}>
  {template&&<><TemplatePreview {...template}/><p>{template.description}</p></>}
- <form onSubmit={e=>{e.preventDefault();void save()}}><label>Name<input value={name} placeholder="Enter a Split Inbox name" onChange={e=>setName(e.target.value)}/></label><label>Definition<input value={query} placeholder="Enter a search query that every conversation in this Split Inbox must match" onChange={e=>setQuery(e.target.value)}/></label>
+ <form onSubmit={e=>{e.preventDefault();void save()}}><label>Name<input value={name} placeholder="Enter a Split Inbox name" onChange={e=>setName(e.target.value)}/></label><label>Definition<input list="split-label-queries" value={query} placeholder="Enter a search query that every conversation in this Split Inbox must match" onChange={e=>setQuery(e.target.value)}/></label>
+ <datalist id="split-label-queries">{labels.map(l=><option key={l.id} value={'label:"'+l.name+'"'} />)}</datalist>
+ <details><summary>Search query examples</summary><p>Write the search query based on the sender, recipients, subject line, or label. For example:</p><ul><li>from:alice@example.com OR to:feedback@example.com</li><li>subject:"survey results"</li><li>label:"Team Updates"</li></ul></details>
+ <Toggle label="Also show conversations that match this Split Inbox in Important or Other" checked={alsoShow} onChange={setAlsoShow}/>
  <Toggle label="Hide this Split Inbox when empty" checked={hide} onChange={setHide}/>{error&&<p role="alert">{error}</p>}
  <Actions>{split&&<button type="button" disabled={busy} onClick={()=>setConfirm('delete')}>Delete Split Inbox</button>}<button type="button" disabled={busy} onClick={cancel}>Cancel</button><button className="isPrimary" disabled={busy||!name.trim()||!query.trim()}>{split?'Save':template?'Turn on Split Inbox':'Create'}</button></Actions></form></Dialog>
 }

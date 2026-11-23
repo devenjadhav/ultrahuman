@@ -6,6 +6,7 @@ import {preferences} from '../../data/preferences'
 import type {Theme} from './theme'
 export const palette = {thistle:'#714cb6',orchid:'#733192',bubblegum:'#8d3d62',sea:'#1141a8',water:'#1173a8',shell:'#146a80',woods:'#148072',grass:'#148018',leaf:'#468014',wine:'#c25000',blush:'#d95972',honey:'#db8000'}
 export type Color=keyof typeof palette
+export interface AutoLabel{name:string;definition:string;conditions?:import('./AutoLabels').Condition[]}
 export interface AccountSettings {
  archive?:import('./Archive').ArchivePolicy
  theme?:Theme
@@ -17,7 +18,7 @@ export interface AccountSettings {
  removedSplits:string[]
  removedSnippets:string[]
  splitOrder:string[]
- autoLabels:{name:string;definition:string}[]
+ autoLabels:AutoLabel[]
  completed:string[]
  hiddenChecklist?:number
  openedChecklist?:number
@@ -45,6 +46,23 @@ export class SettingsStore {
  setFlag(id:string,key:string,value:boolean){this.update(id,{flags:{...this.account(id).flags,[key]:value}})}
  setText(id:string,key:string,value:string){this.update(id,{text:{...this.account(id).text,[key]:value}})}
  setSignature(id:string,email:string,text:string){this.update(id,{signatures:{...this.account(id).signatures,[email]:text}})}
+ signatureHtml(account:Account,alias=account.email){
+  const text=this.account(account.id).signatures[alias]
+  return text===undefined?(alias===account.email?account.signatureHtml??'':''):escapedHtml(text)
+ }
+ notificationPreferences(id:string){
+  const {flags,text}=this.account(id)
+  const lead={'1 min before events':60,'2 mins before events':120,'5 mins before events':300} as const
+  return {email:flags.notifications??true,sounds:flags.sounds??true,badge:flags.badge??true,calendarLeadSeconds:lead[text['Notify me:'] as keyof typeof lead]??120}
+ }
+ reminderDefaults(id:string){
+  const {flags,text}=this.account(id)
+  const [hour,minute]=(text.time??'08:00').split(':').map(Number)
+  const automatic=text['Automatically add your default reminder to these messages:']
+  return {days:Number(text.days??2),hour:hour??8,minute:minute??0,businessDaysOnly:flags.weekdays??true,
+   triggerCondition:text['Reminder condition']==='Regardless'?'REGARDLESS':'IF_NO_REPLY',
+   defaultRemindersTrigger:automatic==='All messages that need a follow-up'?'AI':automatic==='All messages with an external recipient'?'EXTERNAL':'NONE'} as const
+ }
  theme(id:string):Theme{return this.account(id).theme ?? (preferences.getState().theme==='carbon'?'dark':'light')}
  visibleAccounts(accounts:Account[]){const rank=(id:string)=>{const i=this.state.order.indexOf(id);return i<0?Infinity:i};return accounts.filter(a=>!this.state.disconnected.includes(a.id)).sort((a,b)=>rank(a.id)-rank(b.id)||a.position-b.position)}
  reorder(order:string[]){this.write({order})}

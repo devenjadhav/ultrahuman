@@ -3,6 +3,7 @@ import {useEffect,useState,type ReactNode} from 'react'
 import type {Account} from '@ultrahuman/core'
 import {useAccounts,useRuntime,useCatalog} from '../../data/hooks'
 import {settings,useSettings} from '../settings/store'
+import {settingsLinks} from '../settings/menu'
 import {openSettings} from '../settings/controller'
 import {ThemePicker,ThemeBinding} from '../settings/ThemePicker'
 import {Signature} from '../settings/Accounts'
@@ -14,14 +15,14 @@ import phones from './assets/phones.png'
 import qr from './assets/qr.png'
 const setupTitles=['Theme','Your ideal Split Inbox setup','Signatures','Import settings']
 export function AccountSetup({account,finish}:{account:Account;finish:()=>void}){
- const [step,go]=useState(0),rt=useRuntime(),{splits}=useCatalog(account.id),accounts=useAccounts()
+ const [step,go]=useState(()=>Math.min(3,Math.max(0,Number(settings.account(account.id).text.setupStep)||0))),rt=useRuntime(),{splits}=useCatalog(account.id),accounts=useAccounts()
  const [selected,choose]=useState<string[]>([]),[source,setSource]=useState(''),[busy,setBusy]=useState(false),[error,fail]=useState('')
  const options=templates.filter(t=>t.query)
  async function next(){
  setBusy(true);fail('')
  try{
  if(step===1){for(const name of selected){if(rt.mailbox(account.id).state.splits.some(s=>s.name===name))continue;const t=options.find(t=>t.name===name)!;await settings.saveSplit(rt,{id:crypto.randomUUID(),accountId:account.id,name,template:name,rule:{kind:'query',query:t.query},hideWhenEmpty:false,position:rt.mailbox(account.id).state.splits.length})}}
- if(step===3){if(source){const p=settings.account(source);settings.update(account.id,{theme:settings.theme(source),flags:{...p.flags},text:{...p.text}})}settings.update(account.id,{setupComplete:true});finish()}else go(step+1)
+ if(step===3){settings.setText(account.id,'setupStep','0');if(source){const p=settings.account(source);settings.update(account.id,{theme:settings.theme(source),flags:{...p.flags},text:{...p.text}})}settings.update(account.id,{setupComplete:true});finish()}else {settings.setText(account.id,'setupStep',String(step+1));go(step+1)}
  }catch(e){fail(String(e))}finally{setBusy(false)}
  }
  return <main className="AccountSetup"><div className="AccountSetup-pane left"><div className="AccountSetup-content-container"><section className="AccountSetup-content"><h1>{setupTitles[step]}</h1>
@@ -56,7 +57,7 @@ export function GettingStartedChecklist({id}:{id:string}){
  if(p.hiddenChecklist||(p.openedChecklist&&now>=p.openedChecklist+7*86400000))return null
  const count=1+p.completed.length,complete=count===5,hide=()=>settings.update(id,{hiddenChecklist:Date.now()})
  return <section className="GettingStartedChecklist-card"><header><button className="Checklist-more" aria-label={complete?'Close':'More'} aria-expanded={menu} onClick={()=>complete?hide():show(!menu)}>{complete?'×':'···'}</button>{menu&&<div role="menu"><button role="menuitem" onClick={hide}>Hide suggestions</button></div>}
- <h2>{complete?'You finished your account setup!':'Finish your account setup'}</h2><p>Get the most out of Superhuman Mail</p><progress aria-label={count+' of 5 complete'} value={count} max="5"/></header>{items.map(([label,key],i)=><button key={key} disabled={!i} onClick={()=>{settings.update(id,{completed:[...new Set([...p.completed,key])]});openSettings(key)}}>{!i||p.completed.includes(key)?'☑':'○'}　{label}</button>)}</section>
+ <h2>{complete?'You finished your account setup!':'Finish your account setup'}</h2><p>Get the most out of Superhuman Mail</p><progress aria-label={count+' of 5 complete'} value={count} max="5"/></header>{items.map(([label,key],i)=><button key={key} disabled={!i} onClick={()=>{settings.update(id,{completed:[...new Set([...p.completed,key])]});if(i===4)window.open(settingsLinks.Learn,'_blank','noopener,noreferrer');else openSettings(key)}}>{!i||p.completed.includes(key)?'☑':'○'}　{label}</button>)}</section>
 }
 export function MobileDownloadDialog(){
  const [message,status]=useState('')
@@ -65,12 +66,13 @@ export function MobileDownloadDialog(){
 export function Install({start}:{start:()=>void}){return <main className="LogIn-Wrapper"><div className="LogIn"><section className="LogIn-inner"><MailWordmark/><p className="LogIn-prompt">The most productive email app <em>ever made.</em></p><button className="LogIn-button" onClick={start}>Get Started Now</button></section></div></main>}
 export function FirstRunGate({ready,children}:{ready:boolean;children:ReactNode}){
  const accounts=useAccounts();useSettings('')
- const available=settings.visibleAccounts(accounts),[newAccount,setup]=useState<Account>(),[tutorial,practice]=useState(false)
+ const available=settings.visibleAccounts(accounts),[signedIn,setup]=useState<Account>(),[tutorial,practice]=useState(false)
  // Keep OAuth mounted through the account reload that completes it.
+ const newAccount=signedIn??available.find(a=>settings.account(a.id).setupComplete===false)
  const [auth,login]=useState(false)
  useEffect(()=>{if(ready&&!available.length)login(true)},[ready,available.length])
  if(!ready)return <p role="status">Loading accounts…</p>
- if(auth||!available.length)return <LogIn onConnected={a=>{setup(a);login(false)}}/>
+ if(auth||!available.length)return <div className="uh-settings"><LogIn onConnected={a=>{settings.update(a.id,{setupComplete:false});setup(a);login(false)}}/></div>
  if(newAccount)return <div className="uh-settings"><ThemeBinding id={newAccount.id}/>{tutorial?<Tutorial finish={()=>{setup(undefined);practice(false)}}/>:<AccountSetup account={newAccount} finish={()=>practice(true)}/>}</div>
  return <>{children}</>
 }

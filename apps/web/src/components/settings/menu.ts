@@ -13,3 +13,6 @@ export const groups=[
 export const flags:Record<string,boolean>={'Autocomplete':true,'Quick Tips':true,'Read Statuses':true,'Recent Opens':true,'Convert Hyphen to Bulleted List':true,'Backtick as Escape':false,'Send + Mark Done':false,'RSVP + Mark Done':false,'Hide Comment Bar':false,'Show Sender Full Names':false,'Increase Unread Contrast':false}
 export const keyFor=(label:string)=>label==='Add Accounts'?'accounts':label==='Desktop Settings'?'advanced':label.toLowerCase().replaceAll(' ','-')
 export const titles:Record<string,string>={...Object.fromEntries(groups.flatMap(([,rows])=>rows.map(label=>[keyFor(label),label]))),accounts:'Accounts',advanced:'Advanced','add-account':'Add an email account',aliases:'Aliases and send-as','sign-out':'Sign Out','mobile-download':'Mobile download'}
+
+const academy='https://academy.superhuman.com/page/full-catalog#filter-by-product_mail'
+export const settingsLinks:Record<string,string>={Guides:academy+',filter-by-type_course','Attend Live Webinar':academy+',filter-by-type_live-training,filter-by-type_on-demand-session',Connectors:'https://go.superhuman.com/connectors',Learn:academy}
