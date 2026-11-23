@@ -1,0 +1,90 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useStore } from 'zustand'
+import type { Attachment, Message } from '@ultrahuman/core'
+import { buildEmailDocument, observeEmailFrame, sanitizeEmailHtml } from '@ultrahuman/mail-render'
+import { preferences } from '../../data/preferences'
+import { allowImages, bodyParts, imageAllowed, nativeReader, openExternal } from './model'
+
+interface Props {
+  message: Message
+  files: Attachment[]
+  dark: boolean
+  quoted: boolean
+  onQuote(): void
+  onFocus(): void
+  onPreview(file: Attachment): void
+  onLinkHover(url: string): void
+}
+export function EmailFrame({html, files, blocked, dark, title, onFocus, onPreview, onLinkHover}: {
+  html:string; files: Attachment[]; blocked:boolean; dark:boolean; title:string
+} & Pick<Props,'onFocus'|'onPreview'|'onLinkHover'>) {
+  const doc = useMemo(() => buildEmailDocument(html,{attachments:files,blockRemoteImages:blocked,darkMode:dark}),[html,files,blocked,dark])
+  const cleanup = useRef<() => void>()
+  const current = useRef({onFocus,onPreview,onLinkHover})
+  current.current = {onFocus,onPreview,onLinkHover}
+  useEffect(() => () => cleanup.current?.(), [])
+  return <iframe className="SandboxedRender" title={title} sandbox="allow-same-origin" srcDoc={doc} onLoad={e => {
+    cleanup.current?.()
+    const frame = e.currentTarget
+    const content = frame.contentDocument
+    if (!content?.body) return
+    const style = content.createElement('style')
+    style.textContent = 'body{font:14px/24px SuperMailSans,Arial,sans-serif}@media(max-resolution:1dppx){body{font-size:15px}}.uh-dark{background:transparent}'
+    content.head.append(style)
+    const stop = observeEmailFrame(frame, (url) => {
+      if (url.startsWith('#')) content.getElementById(url.slice(1))?.scrollIntoView()
+      else openExternal(url)
+    })
+    const measure = () => {
+      const width = content.body.scrollWidth
+      frame.classList.toggle('hasWideEmailContent', width > 802)
+    }
+    const observer = new ResizeObserver(measure)
+    observer.observe(content.body)
+    measure()
+    const focus = () => current.current.onFocus()
+    const click = (event: MouseEvent) => {
+      const image = (event.target as Element)?.closest?.('img')
+      const file = files.find(f => f.url === image?.src)
+      if (image && file && !image.closest('a')) current.current.onPreview(file)
+    }
+    const hover = (event: MouseEvent) => current.current.onLinkHover((event.target as Element)?.closest?.('a')?.href ?? '')
+    const leave = () => current.current.onLinkHover('')
+    // Key events in a srcdoc have their own window. Relay unhandled shortcuts to the host.
+    const key = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || ['Tab','Enter',' '].includes(event.key) && (event.target as Element)?.closest?.('a')) return
+      const relay = new KeyboardEvent('keydown', {key:event.key,code:event.code,shiftKey:event.shiftKey,ctrlKey:event.ctrlKey,metaKey:event.metaKey,altKey:event.altKey,bubbles:true,cancelable:true})
+      if (!frame.dispatchEvent(relay)) event.preventDefault()
+    }
+    content.addEventListener('keydown',key)
+    content.addEventListener('pointerdown',focus)
+    content.addEventListener('click',click)
+    if (nativeReader()) content.addEventListener('mouseover',hover)
+    content.addEventListener('mouseleave',leave)
+    cleanup.current = () => {
+      stop()
+      observer.disconnect()
+      content.removeEventListener('keydown',key)
+      content.removeEventListener('pointerdown',focus)
+      content.removeEventListener('click',click)
+      content.removeEventListener('mouseover',hover)
+      content.removeEventListener('mouseleave',leave)
+    }
+  }}/>
+}
+export function MessageBody(props: Props) {
+  const {message:m, files, quoted, onQuote, dark} = props
+  const [shown,setShown] = useState(false)
+  const allowed = useStore(preferences, s => imageAllowed(s,m.accountId,m.from.email))
+  const parts = useMemo(() => bodyParts(m),[m.bodyHtml,m.bodyText])
+  const blocked = !allowed && !shown
+  const hasImages = useMemo(() => sanitizeEmailHtml(parts.visible + parts.quoted,{attachments:files}).blockedUrls.length > 0,[parts,files])
+  const frame = {files,blocked,dark,onFocus:props.onFocus,onPreview:props.onPreview,onLinkHover:props.onLinkHover}
+  if (m.bodyHtml === undefined && m.bodyText === undefined) return <div className="PlaceholderRender" role="status">Message body unavailable offline.</div>
+  return <>
+    {blocked && hasImages && <div className="MessagePane-image-bar">Images are blocked · <button onClick={() => setShown(true)}>Show images</button> / <button onClick={() => allowImages(m.accountId,m.from.email)}>Always show from sender</button></div>}
+    <EmailFrame {...frame} title={'Message from ' + (m.from.name || m.from.email)} html={parts.visible}/>
+    {parts.quoted && <button className={'Superhuman-quoting-ellipsis' + (quoted?' isOpen':'')} aria-label="Show trimmed content" aria-expanded={quoted} onClick={onQuote}>⋯</button>}
+    {parts.quoted && quoted && <EmailFrame {...frame} title="Trimmed content" html={parts.quoted}/>}
+  </>
+}
