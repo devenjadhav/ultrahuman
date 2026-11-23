@@ -196,6 +196,18 @@ export function service(
     store.put('kv',a,historyKey,next);
     return next;
   });
+  app.get<Route>('/api/:account/bulk', async req => engine.bulkHistory(req.params.account));
+  app.post<Route>('/api/:account/bulk/:id/undo', async req => engine.undoBulk(req.params.account,req.params.id));
+  const rules = (a:string) => store.get<import('@ultrahuman/core').SenderRule[]>('kv',a,'senderRules') ?? [];
+  app.get<Route>('/api/:account/sender-rules',async req => rules(req.params.account));
+  app.post<Route>('/api/:account/sender-rules',async req => {
+    const rule = schema.senderRule.parse(req.body);
+    const a = req.params.account;
+    const next=rules(a).filter(x=>x.kind!==rule.kind || x.value!==rule.value);
+    if (rule.add.length || rule.remove.length || rule.assignSplit!==undefined) next.push(rule);
+    store.put('kv',a,'senderRules',next);
+    return next;
+  });
   app.post<Route>('/api/:account/bulk', async req => {
     const a = req.params.account;
     const {target, modifier} = schema.bulk.parse(req.body);
@@ -209,11 +221,11 @@ export function service(
     if (q.remote === '1' && req.headers.accept === 'application/x-ndjson') {
       const local = store.page(account, `search:${q.q}`, q.cursor, q.limit);
       async function* pages() {
-        yield JSON.stringify({...local, partial: true, partialReason: 'pending'}) + '\n';
+        yield JSON.stringify({...local, countComplete:false,countEstimated:true,partial: true, partialReason: 'pending'}) + '\n';
         try {
           yield JSON.stringify(await engine.search(account, q.q, q.cursor, q.limit)) + '\n';
         } catch {
-          yield JSON.stringify({...local, partial: true, partialReason: 'failed'}) + '\n';
+          yield JSON.stringify({...local, countComplete:false,countEstimated:true,partial: true, partialReason: 'failed'}) + '\n';
         }
       }
       return res.type('application/x-ndjson').send(Readable.from(pages()));

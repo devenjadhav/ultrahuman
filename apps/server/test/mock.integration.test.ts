@@ -41,6 +41,9 @@ it('connects through OAuth and syncs, modifies and sends against the Gmail HTTP 
       await svc.app.inject('/api/' + a + '/threads/' + tid)
     ).json<Thread>();
     expect(detail.messages?.some((m) => m.bodyText || m.bodyHtml)).toBe(true);
+    const from=detail.messages![0]!.from.email;
+    const profileThreads=await svc.app.inject('/api/'+a+'/contacts/'+encodeURIComponent(from)+'/threads');
+    expect(profileThreads.json().totalEstimate).toBeGreaterThan(0);
     const archive = svc.engine.enqueue({
       type: 'modifyLabels',
       accountId: a,

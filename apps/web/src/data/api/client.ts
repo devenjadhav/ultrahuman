@@ -57,6 +57,26 @@ export class Client {
       }
     }
   }
+  upload(path:string,file:Blob,signal?:AbortSignal,onProgress?:(percent:number)=>void) {
+    return new Promise<import('@ultrahuman/core').Attachment>((resolve,reject)=>{
+      if (signal?.aborted) { reject(signal.reason); return }
+      const request=new XMLHttpRequest()
+      const abort=()=>request.abort()
+      request.open('POST',new URL(path,this.base))
+      request.responseType='json'
+      request.setRequestHeader('Content-Type','application/octet-stream')
+      request.upload.onprogress=e=>{if(e.lengthComputable) onProgress?.(100*e.loaded/e.total)}
+      request.onloadend=()=>signal?.removeEventListener('abort',abort)
+      request.onabort=()=>reject(new DOMException('Upload cancelled','AbortError'))
+      request.onerror=()=>reject(new Error('Attachment upload failed'))
+      request.onload=()=>{
+        if (request.status>=200 && request.status<300 && request.response?.id) resolve(request.response)
+        else reject(new ApiError(request.status,request.response?.error ?? 'Attachment upload failed'))
+      }
+      signal?.addEventListener('abort',abort,{once:true})
+      request.send(file)
+    })
+  }
   delete<T>(path: string) {
     return this.request<T>(path, 'DELETE')
   }

@@ -166,7 +166,10 @@ export type ListId =
   | 'drafts' | 'sent' | 'scheduled' | 'spam' | 'trash' | 'all'
   | `contact:${string}` | `label:${string}` | `split:${string}` | `search:${string}`;
 
+export interface SearchRun { text: string; matched: boolean }
+export interface SearchMatch { subject: SearchRun[]; snippet: SearchRun[] }
 export interface ListPage {
+  matches?: Record<ThreadId,SearchMatch>;
   listId: ListId;
   accountId: AccountId;
   threads: Thread[];
@@ -259,7 +262,28 @@ export interface SearchHistoryEntry {
   timestamp: string;
 }
 
+export interface BulkHistoryEntry {
+  id: string;
+  createdAt: UnixMillis;
+  expiresAt: UnixMillis;
+  status: QueuedModifier['status'];
+  completed: number;
+  total: number;
+  canUndo: boolean;
+  undoJobId?: string;
+}
+
+export interface SenderRule {
+  kind: 'address' | 'domain';
+  value: string;
+  add: LabelId[];
+  remove: LabelId[];
+  assignSplit?: string | null;
+}
+
 export interface BulkSelectionTarget {
+  keepUnread?: boolean;
+  keepStarred?: boolean;
   listId: ListId;
   /** Inclusive lower-ranked portion of the descending timestamp/id order. */
   cutoff?: { lastMessageAt: UnixMillis; id: ThreadId };
@@ -272,6 +296,7 @@ export interface EnqueueResponse { id: string }
 export interface QueueCancellationResult extends QueuedModifier { cancelled: true }
 
 export interface QueuedModifier {
+  progress?: { completed:number; total:number };
   createdLabelId?: LabelId;
   actionUrl?: string;
   id: string;

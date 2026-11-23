@@ -18,6 +18,7 @@ import { Client } from '../api/client'
 import { endpoints as url } from '../api/endpoints'
 export interface ListState {
   ids: string[]
+  matches?:ListPage['matches']
   viewport?: {start:number;end:number}
   countComplete?:boolean
   countEstimated?:boolean
@@ -290,6 +291,7 @@ export class Mailbox {
       let unreadCount: number | undefined
       let total = 0,
         pages = mode === 'more' ? old.pages : 0
+      const matches = mode === 'more' ? {...old.matches} : {}
       const rows: Thread[] = []
       do {
         const path = l.startsWith('search:')
@@ -302,7 +304,7 @@ export class Mailbox {
             this.ingest(preview.threads)
             this.patch(l,{ids:preview.threads.map(t=>t.id),total:preview.totalEstimate ?? preview.threads.length,unreadCount:preview.unreadCount ?? 0})
           }
-          this.patch(l,{partial:true,partialReason:'pending'})
+          this.patch(l,{partial:true,partialReason:'pending',matches:preview.matches})
         },signal) : await this.api.get<ListPage>(path, signal)
         countComplete=page.countComplete
         countEstimated=page.countEstimated
@@ -310,6 +312,7 @@ export class Mailbox {
         partialReason = page.partialReason ?? partialReason
         if (version !== this.generation.get(l)) return
         unreadCount = page.unreadCount
+        Object.assign(matches,page.matches)
         rows.push(...page.threads)
         ids.push(...page.threads.map((t) => t.id))
         cursor = page.nextCursor
@@ -349,7 +352,7 @@ export class Mailbox {
         cursor,
         total,
         pages,
-        partial, partialReason, countComplete,countEstimated,
+        matches,partial, partialReason, countComplete,countEstimated,
         unreadCount:
           unreadCount ??
           ids.filter(

@@ -171,8 +171,11 @@ export const listId = z.union([
   z.templateLiteral(['split:', id]),
   z.templateLiteral(['search:', z.string()]),
 ]);
+export const senderRule=z.object({
+  kind:z.enum(['address','domain']),value:z.string().trim().toLowerCase().min(1).max(254),...labels,assignSplit:id.nullish(),
+}).refine(r=>r.kind==='address'?z.email().safeParse(r.value).success:/^[a-z0-9.-]+$/.test(r.value));
 export const bulk = z.object({
-  target: z.object({listId, cutoff: z.object({lastMessageAt:time,id}).optional(), include:z.array(id).max(500).optional(), exclude:z.array(id).max(500).optional()}),
+  target: z.object({listId, keepUnread:z.boolean().optional(), keepStarred:z.boolean().optional(), cutoff: z.object({lastMessageAt:time,id}).optional(), include:z.array(id).max(500).optional(), exclude:z.array(id).max(500).optional()}),
   modifier: z.looseObject({type: z.string()}),
 });
 export const paging = z.object({

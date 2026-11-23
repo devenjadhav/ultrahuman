@@ -233,3 +233,36 @@ it('retries transient reads and sends a failed mutation once', async () => {
   await expect(c.post('/write', {})).rejects.toMatchObject({ status: 503 })
   expect(f).toHaveBeenCalledTimes(3)
 })
+
+it('keeps detail errors scoped to each reader of the coalesced request', async()=>{
+  const runtime=fakeServer()
+  function wrapper({children}:PropsWithChildren) {return <DataContext.Provider value={runtime}>{children}</DataContext.Provider>}
+  const detail=renderHook(()=>({
+    missing:useThread('demo','not-present',false,true),
+    second:useThread('demo','not-present',false,true),
+    present:useThread('demo','t1',false,true),
+  }),{wrapper})
+  await waitFor(()=>expect(detail.result.current.missing.error?.status).toBe(404))
+  expect(detail.result.current.second.error?.status).toBe(404)
+  expect(detail.result.current.present).toMatchObject({loading:false,thread:{id:'t1'}})
+})
+
+it('publishes partial search state and replaces preview rows with the merged page',async()=>{
+  const runtime=fakeServer(),box=runtime.mailbox('demo')
+  await box.load('inbox')
+  const threads=Object.values(box.state.threads).slice(0,2)
+  let finish!:()=>void
+  const pause=new Promise<void>(resolve=>{finish=resolve})
+  vi.spyOn(box.api,'searchPage').mockImplementation(async(path,preview)=>{
+    expect(path).toContain('remote=1')
+    const page={accountId:'demo',listId:'search:race' as const,threads}
+    preview({...page,threads:threads.slice(0,1),partial:true,partialReason:'pending'})
+    await pause
+    return page
+  })
+  const request=box.load('search:race')
+  expect(box.list('search:race')).toMatchObject({partialReason:'pending',ids:[threads[0]!.id]})
+  finish()
+  await request
+  expect(box.list('search:race')).toMatchObject({partial:false,ids:threads.map(t=>t.id)})
+})

@@ -15,8 +15,10 @@ export const endpoints = {
     '/search?' +
     new URLSearchParams({ q, ...(remote ? {remote:'1'} : {}), ...(c ? { cursor: c } : {}) }),
   history: (a: string) => account(a) + '/search/history',
+  undoBulk: (a:string,id:string) => account(a)+'/bulk/'+e(id)+'/undo',
+  senderRules: (a:string) => account(a)+'/sender-rules',
   bulk: (a: string) => account(a) + '/bulk',
-  uploads: (a: string) => account(a) + '/attachments',
+  uploads: (a:string,params?:{filename:string;mimeType?:string;contentId?:string}) => account(a) + '/attachments' + (params?'?'+new URLSearchParams(Object.entries(params).filter((entry):entry is [string,string]=>entry[1]!==undefined)) : ''),
   importContacts: (a: string) => account(a) + '/contacts/import',
   contact: (a:string,email:string) => account(a) + '/contacts/' + e(email),
   contactThreads: (a:string,email:string,cursor?:string) => account(a) + '/contacts/' + e(email) + '/threads?' + new URLSearchParams({limit:'5',...(cursor ? {cursor} : {})}),

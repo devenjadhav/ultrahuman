@@ -51,6 +51,7 @@ export type Job = QueuedModifier & {
   next: number;
   original?: Modifier;
   wakeAt?: number;
+  scheduledAt?:number;
   bulkTotal?: number;
   knownMessages?: Record<string, string[]>;
 };
@@ -83,6 +84,7 @@ export class Store {
             '(account TEXT,id TEXT,json TEXT NOT NULL, PRIMARY KEY(account,id))',
         );
       this.db.exec(`
+        CREATE TABLE IF NOT EXISTS bulk_history(account TEXT,id TEXT PRIMARY KEY,expires INTEGER,messages TEXT,undo TEXT);
         CREATE TABLE IF NOT EXISTS migrations(version INTEGER PRIMARY KEY,applied_at INTEGER);
         INSERT OR IGNORE INTO migrations VALUES(1,unixepoch());
         CREATE TABLE IF NOT EXISTS threads(account TEXT,id TEXT,json TEXT,sort INTEGER,unread INTEGER,has_attachments INTEGER,PRIMARY KEY(account,id));
@@ -236,10 +238,19 @@ export class Store {
       )
     );
   }
+  private unscheduleOnReply(a:string,d:Draft) {
+    if (!d.threadId || !d.abortOnReply || !d.scheduledSendAt) return;
+    const baseline=this.get<Record<string,string[]>>('kv',a,'sendBaseline:'+d.id)?.[d.threadId] ?? d.updatedAt;
+    if (!this.messages(a,d.threadId).some(m=>this.isReply(a,m,baseline))) return;
+    this.put('kv',a,'abortedSchedule:'+d.id,d.scheduledSendAt);
+    this.put('base_drafts',a,d.id,{...d,scheduledSendAt:null});
+    this.projectDraft(a,d.id);
+  }
   update(a: string, id: string, incoming: Message[], full = false) {
     this.db.transaction(() => {
       const old = new Map(this.messages(a, id).map((m) => [m.id, m]));
       const missing = new Set(old.keys());
+      const senders = new Set<string>();
       let arrival = false;
       let wake = false;
       for (const msg of incoming) {
@@ -278,6 +289,7 @@ export class Store {
           const meta = this.get<ThreadMeta>('thread_meta', a, id);
           if (this.isReply(a, m, [])) {
             arrival = true;
+            senders.add(m.from.email.toLowerCase());
             if (meta?.snoozedUntil != null && meta.snoozeOnlyIfNoReply !== false) {
               meta.snoozedUntil = null;
               this.put('thread_meta',a,id,meta);
@@ -328,6 +340,12 @@ export class Store {
         }
       }
       if (arrival) {
+        const scheduled=this.db.prepare("SELECT json FROM base_drafts WHERE account=? AND json_extract(json,'$.threadId')=? AND json_extract(json,'$.abortOnReply') AND json_extract(json,'$.scheduledSendAt') IS NOT NULL").all(a,id);
+        for (const row of scheduled) this.unscheduleOnReply(a,unpack<Draft>(row)!);
+        for (const rule of this.get<import('@ultrahuman/core').SenderRule[]>('kv',a,'senderRules') ?? []) {
+          const matches = [...senders].some(email=>rule.kind==='address'?email===rule.value:email.endsWith('@'+rule.value));
+          if (matches) this.enqueue({type:'modifyLabels',accountId:a,threadIds:[id],add:rule.add,remove:rule.remove,assignSplit:rule.assignSplit});
+        }
         const labels = new Set(incoming.flatMap(m => m.labelIds));
         const muted = this.labels(a).some(l => ['[Ultrahuman]/Muted','[Superhuman]/Muted'].includes(l.name) && labels.has(l.id));
         const asleep = this.get<ThreadMeta>('thread_meta',a,id)?.snoozedUntil != null;
@@ -600,6 +618,7 @@ export class Store {
         modifier: m,
         createdAt: Date.now(),
         attempts: 0,
+        scheduledAt: m.type==='sendDraft' && !m.sendAt ? old?.scheduledSendAt ?? undefined : undefined,
         status: 'pending',
         next: m.type === 'sendDraft' && m.undoUntil ? Math.min(m.undoUntil,Date.now()+30000) : 0,
         targets: [...new Set(targets)],
@@ -624,6 +643,7 @@ export class Store {
         JSON.stringify(tail.targets) === JSON.stringify(job.targets);
       if (
         tail?.status === 'pending' &&
+        tail.bulkTotal === undefined &&
         !tail.attempts &&
         (sameDraft || sameFlags)
       ) {
@@ -663,8 +683,10 @@ export class Store {
           const did = m.type === 'saveDraft' ? m.draft.id : m.draftId;
           const old = this.get<Draft>('base_drafts',a,did);
           const at = m.type === 'saveDraft' ? m.draft.scheduledSendAt : m.sendAt;
-          if (old?.scheduledSendAt !== at || !this.get('kv',a,'sendBaseline:'+did))
+          if (old?.scheduledSendAt !== at || !this.get('kv',a,'sendBaseline:'+did)) {
+            this.del('kv',a,'abortedSchedule:'+did);
             this.put('kv',a,'sendBaseline:'+did,j.knownMessages ?? {});
+          }
         }
         if (m.type === 'saveDraft') {
           const previous = this.get<Draft>('base_drafts', a, m.draft.id);
@@ -696,6 +718,9 @@ export class Store {
             this.unlinkDraft(a, m.draftId);
           }
         }
+        const did = m.type==='saveDraft' ? m.draft.id : m.type==='sendDraft' && m.sendAt ? m.draftId : undefined;
+        const saved = did && this.get<Draft>('base_drafts',a,did);
+        if (saved) this.unscheduleOnReply(a,saved);
         if (result.label) {
           const label = result.label;
           this.put('labels', a, label.id, label);
@@ -836,10 +861,27 @@ export class Store {
     const more = threads.length > limit;
     if (more) threads.pop();
     const last = threads.at(-1);
+    let matches: ListPage['matches'];
+    if (list.startsWith('search:') && threads.length) {
+      const terms = searchTerms(list.slice(7))
+        .filter(t=>!t.negative && (!t.field || t.field==='subject'))
+        .map(t=>(t.field ? 'subject:' : '')+'"'+t.value.replaceAll('"','""')+'"');
+      if (terms.length) {
+        const mark = randomUUID();
+        const rows = this.db.prepare(`
+          SELECT t.id,highlight(thread_search,0,?,?) subject,snippet(thread_search,1,?,?,'…',24) snippet
+          FROM thread_search JOIN threads t ON t.rowid=thread_search.rowid
+          WHERE thread_search MATCH ? AND t.account=? AND t.id IN (SELECT value FROM json_each(?))
+        `).all(mark,mark,mark,mark,terms.join(' OR '),a,JSON.stringify(threads.map(t=>t.id))) as {id:string;subject:string;snippet:string}[];
+        const runs = (s:string) => s.split(mark).map((text,i)=>({text,matched:i%2===1})).filter(r=>r.text);
+        matches = Object.fromEntries(rows.map(r=>[r.id,{subject:runs(r.subject),snippet:runs(r.snippet)}]));
+      }
+    }
     return {
       accountId: a,
       listId: list,
       threads,
+      matches,
       ...totals,
       countComplete: this.get<{initial:boolean}>('sync',a,'checkpoint')?.initial === false,
       countEstimated: this.get<{initial:boolean}>('sync',a,'checkpoint')?.initial !== false,

@@ -162,6 +162,12 @@ export class Modifiers {
   cancel(accountId:string,id:string) {
     return this.mailbox(accountId).api.delete<import('@ultrahuman/core').QueueCancellationResult>(endpoints.status(id))
   }
+  bulkHistory(accountId:string) {
+    return this.mailbox(accountId).api.get<import('@ultrahuman/core').BulkHistoryEntry[]>(endpoints.bulk(accountId))
+  }
+  undoBulk(accountId:string,id:string) {
+    return this.mailbox(accountId).api.post<import('@ultrahuman/core').EnqueueResponse>(endpoints.undoBulk(accountId,id),{})
+  }
   bulk(accountId:string,request:import('@ultrahuman/core').BulkRequest) {
     return this.mailbox(accountId).api.post<import('@ultrahuman/core').EnqueueResponse>(endpoints.bulk(accountId),request)
   }
