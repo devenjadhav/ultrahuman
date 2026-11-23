@@ -35,6 +35,9 @@ export const draft = z.object({
   bodyHtml: z.string(),
   attachments: z.array(attachment).max(100),
   scheduledSendAt: time.nullish(),
+  reminderAt: time.nullish(),
+  reminderIfNoReply: z.boolean().optional(),
+  abortOnReply: z.boolean().optional(),
   updatedAt: time,
   providerDraftId: id.optional(),
 });
@@ -60,6 +63,7 @@ export const modifier: z.ZodType<Modifier> = z.discriminatedUnion('type', [
     accountId,
     threadIds: ids,
     until: time.nullable(),
+    onlyIfNoReply: z.boolean().optional(),
   }),
   z.object({
     type: z.literal('remind'),
@@ -67,12 +71,14 @@ export const modifier: z.ZodType<Modifier> = z.discriminatedUnion('type', [
     threadIds: ids,
     at: time.nullable(),
     onlyIfNoReply: z.boolean(),
+    archive: z.boolean().optional(),
   }),
   z.object({
     type: z.literal('sendDraft'),
     accountId,
     draftId: id,
     sendAt: time.nullish(),
+    abortOnReply: z.boolean().optional(),
   }),
   z.object({ type: z.literal('saveDraft'), accountId, draft }),
   z.object({ type: z.literal('discardDraft'), accountId, draftId: id }),
@@ -161,6 +167,10 @@ export const listId = z.union([
   z.templateLiteral(['split:', id]),
   z.templateLiteral(['search:', z.string()]),
 ]);
+export const bulk = z.object({
+  target: z.object({listId, cutoff: z.object({lastMessageAt:time,id}).optional(), include:z.array(id).max(500).optional(), exclude:z.array(id).max(500).optional()}),
+  modifier: z.looseObject({type: z.string()}),
+});
 export const paging = z.object({
   limit: z.coerce.number().int().min(1).max(200).default(50),
   cursor: z.string().max(8192).optional(),

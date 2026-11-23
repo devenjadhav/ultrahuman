@@ -42,6 +42,7 @@ export interface ReplayContext {
   attachment: (messageId: string, id: string) => Promise<string>;
 }
 export interface ReplayResult {
+  actionUrl?: string;
   label?: Label;
   providerDraftId?: string;
   message?: { id: string; threadId: string };

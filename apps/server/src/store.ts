@@ -50,6 +50,8 @@ export type Job = QueuedModifier & {
   targets: string[];
   next: number;
   original?: Modifier;
+  wakeAt?: number;
+  bulkTotal?: number;
   knownMessages?: Record<string, string[]>;
 };
 const unpack = <T>(row: unknown): T | undefined =>
@@ -204,7 +206,7 @@ export class Store {
         };
       });
   }
-  private isReply(a: string, msg: Message, baseline: number | string[]) {
+  isReply(a: string, msg: Message, baseline: number | string[]) {
     if (msg.isSent || msg.isDraft) return false;
     if (
       Array.isArray(baseline)
@@ -225,6 +227,8 @@ export class Store {
     this.db.transaction(() => {
       const old = new Map(this.messages(a, id).map((m) => [m.id, m]));
       const missing = new Set(old.keys());
+      let arrival = false;
+      let wake = false;
       for (const msg of incoming) {
         missing.delete(msg.id);
         const prev = old.get(msg.id);
@@ -259,6 +263,14 @@ export class Store {
         if (prev) continue;
         if (!m.isSent && !m.isDraft) {
           const meta = this.get<ThreadMeta>('thread_meta', a, id);
+          if (this.isReply(a, m, [])) {
+            arrival = true;
+            if (meta?.snoozedUntil != null && meta.snoozeOnlyIfNoReply !== false) {
+              meta.snoozedUntil = null;
+              this.put('thread_meta',a,id,meta);
+              wake = true;
+            }
+          }
           const armed = this.get<number | string[]>('kv', a, 'armed:' + id);
           if (
             meta?.reminder?.onlyIfNoReply &&
@@ -301,6 +313,15 @@ export class Store {
           this.del('base_drafts', a, draft);
           this.projectDraft(a, draft);
         }
+      }
+      if (arrival) {
+        const labels = new Set(incoming.flatMap(m => m.labelIds));
+        const muted = this.labels(a).some(l => ['[Ultrahuman]/Muted','[Superhuman]/Muted'].includes(l.name) && labels.has(l.id));
+        const asleep = this.get<ThreadMeta>('thread_meta',a,id)?.snoozedUntil != null;
+        if ((muted || asleep) && labels.has('INBOX'))
+          this.enqueue({type:'modifyLabels',accountId:a,threadIds:[id],add:[],remove:['INBOX']});
+        else if (!muted && wake && !labels.has('INBOX'))
+          this.enqueue({type:'modifyLabels',accountId:a,threadIds:[id],add:['INBOX'],remove:[]});
       }
       this.project(a, id);
     })();
@@ -368,6 +389,10 @@ export class Store {
     for (const row of drafts) {
       const d = unpack<Draft>(row)!;
       if (d.scheduledSendAt) meta.scheduledSendAt = d.scheduledSendAt;
+      const failed = this.get<string|boolean>('kv',a,'sendFailed:'+d.id);
+      if (failed) meta.sendError = typeof failed === 'string' ? failed : 'Delivery failed';
+      const saving = this.jobs(a).find(j => j.modifier.type === 'saveDraft' && j.modifier.draft.id === d.id);
+      if (saving) meta.draftStatus = saving.lastError ? 'offline' : 'pending';
       ms.push(draftMessage(d));
     }
     if (!ms.length) {
@@ -476,7 +501,7 @@ export class Store {
       if ('draftId' in m && m.draftId === id)
         d =
           m.type === 'sendDraft' && m.sendAt && d
-            ? { ...d, scheduledSendAt: m.sendAt }
+            ? { ...d, abortOnReply: m.abortOnReply ?? d.abortOnReply, scheduledSendAt: m.sendAt }
             : undefined;
     }
     if (d) this.put('drafts', a, id, d);
@@ -564,7 +589,7 @@ export class Store {
         next: 0,
         targets: [...new Set(targets)],
       };
-      if (m.type === 'remind' && m.onlyIfNoReply)
+      if ((m.type === 'remind' && m.onlyIfNoReply) || m.type === 'snooze' || (m.type === 'sendDraft' && m.sendAt) || (m.type === 'saveDraft' && m.draft.scheduledSendAt))
         job.knownMessages = Object.fromEntries(
           job.targets.map((id) => [
             id,
@@ -580,7 +605,7 @@ export class Store {
         tail.modifier.draft.id === m.draft.id;
       const sameFlags =
         tail?.modifier.type === m.type &&
-        ['markRead', 'star', 'remind', 'snooze'].includes(m.type) &&
+        ['markRead', 'star', 'remind', 'snooze'].includes(m.type) && !(tail.modifier.type === 'remind' && tail.modifier.archive) &&
         JSON.stringify(tail.targets) === JSON.stringify(job.targets);
       if (
         tail?.status === 'pending' &&
@@ -606,7 +631,26 @@ export class Store {
       j.status = error ? 'failed' : 'done';
       j.lastError = error;
       this.write(j);
+      if (error && j.wakeAt !== undefined) {
+        for (const id of j.targets) {
+          const meta = this.get<ThreadMeta>('thread_meta',a,id);
+          if (meta?.snoozedUntil === j.wakeAt) {
+            if (error === 'Cancelled') this.del('kv',a,'wakeAttempt:'+id);
+            else this.put('thread_meta',a,id,{...meta,snoozedUntil:null,reminderError:error});
+          }
+        }
+      }
+      if (result.label) j.createdLabelId = result.label.id;
+      if (result.actionUrl) j.actionUrl = result.actionUrl;
+      this.write(j);
       if (!error) {
+        if ((m.type === 'saveDraft' && m.draft.scheduledSendAt) || (m.type === 'sendDraft' && m.sendAt)) {
+          const did = m.type === 'saveDraft' ? m.draft.id : m.draftId;
+          const old = this.get<Draft>('base_drafts',a,did);
+          const at = m.type === 'saveDraft' ? m.draft.scheduledSendAt : m.sendAt;
+          if (old?.scheduledSendAt !== at || !this.get('kv',a,'sendBaseline:'+did))
+            this.put('kv',a,'sendBaseline:'+did,j.knownMessages ?? {});
+        }
         if (m.type === 'saveDraft') {
           const previous = this.get<Draft>('base_drafts', a, m.draft.id);
           this.put('base_drafts', a, m.draft.id, {
@@ -630,7 +674,7 @@ export class Store {
           if (m.type === 'sendDraft' && m.sendAt && d)
             this.put('base_drafts', a, d.id, {
               ...d,
-              scheduledSendAt: m.sendAt,
+              abortOnReply: m.abortOnReply ?? d.abortOnReply, scheduledSendAt: m.sendAt,
             });
           else {
             this.del('base_drafts', a, m.draftId);
@@ -670,6 +714,9 @@ export class Store {
           }
           this.put('thread_meta', a, id, meta);
           this.update(a, id, changed);
+          if (m.type === 'snooze' && m.until !== null && m.onlyIfNoReply !== false &&
+              changed.some(msg => this.isReply(a,msg,j.knownMessages?.[id] ?? j.createdAt)))
+            this.enqueue({type:'modifyLabels',accountId:a,threadIds:[id],add:['INBOX'],remove:[]});
         }
       }
       this.refresh(j);

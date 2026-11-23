@@ -95,6 +95,7 @@ export interface Message {
   inReplyTo?: string;
   references?: string[];
   listUnsubscribe?: string;    // List-Unsubscribe header (mailto:/https)
+  listUnsubscribePost?: string;
   listId?: string;
   hasAttachments: boolean;
   attachments: Attachment[];
@@ -117,6 +118,12 @@ export interface ThreadMeta {
   readStatusSeen?: boolean;
   splitId?: string | null;               // which Split Inbox it currently matches
   notes?: string;
+  snoozeOnlyIfNoReply?: boolean;
+  sendError?: string;
+  draftStatus?: 'pending' | 'offline';
+  autoReminder?: boolean;
+  reminderError?: string;
+  sharedDraft?: boolean;
 }
 
 export interface Thread {
@@ -155,6 +162,9 @@ export interface ListPage {
   threads: Thread[];
   nextCursor?: string | null;
   totalEstimate?: number;
+  unreadCount?: number;
+  partial?: boolean;
+  partialReason?: 'pending' | 'failed' | 'offline';
 }
 
 export interface Contact {
@@ -190,6 +200,9 @@ export interface Draft {
   bodyHtml: string;
   attachments: Attachment[];
   scheduledSendAt?: UnixMillis | null;
+  abortOnReply?: boolean;
+  reminderAt?: UnixMillis | null;
+  reminderIfNoReply?: boolean;
   updatedAt: UnixMillis;
   providerDraftId?: string;     // Gmail draft id once synced
 }
@@ -204,9 +217,9 @@ export type Modifier =
   | { type: 'trash'; accountId: AccountId; threadIds: ThreadId[] }
   | { type: 'untrash'; accountId: AccountId; threadIds: ThreadId[] }
   | { type: 'deleteForever'; accountId: AccountId; threadIds: ThreadId[] }
-  | { type: 'snooze'; accountId: AccountId; threadIds: ThreadId[]; until: UnixMillis | null }
-  | { type: 'remind'; accountId: AccountId; threadIds: ThreadId[]; at: UnixMillis | null; onlyIfNoReply: boolean }
-  | { type: 'sendDraft'; accountId: AccountId; draftId: DraftId; sendAt?: UnixMillis | null }
+  | { type: 'snooze'; accountId: AccountId; threadIds: ThreadId[]; until: UnixMillis | null; onlyIfNoReply?: boolean }
+  | { type: 'remind'; accountId: AccountId; threadIds: ThreadId[]; at: UnixMillis | null; onlyIfNoReply: boolean; archive?: boolean }
+  | { type: 'sendDraft'; accountId: AccountId; draftId: DraftId; sendAt?: UnixMillis | null; abortOnReply?: boolean }
   | { type: 'saveDraft'; accountId: AccountId; draft: Draft }
   | { type: 'discardDraft'; accountId: AccountId; draftId: DraftId }
   | { type: 'markRead'; accountId: AccountId; threadIds: ThreadId[]; read: boolean }
@@ -214,7 +227,27 @@ export type Modifier =
   | { type: 'createLabel'; accountId: AccountId; name: string; color?: Label['color'] }
   | { type: 'unsubscribe'; accountId: AccountId; threadId: ThreadId; messageId: MessageId };
 
+export interface SearchHistoryEntry {
+  value: string;
+  type: 'query' | 'contact';
+  timestamp: string;
+}
+
+export interface BulkSelectionTarget {
+  listId: ListId;
+  /** Inclusive lower-ranked portion of the descending timestamp/id order. */
+  cutoff?: { lastMessageAt: UnixMillis; id: ThreadId };
+  exclude?: ThreadId[];
+  include?: ThreadId[];
+}
+type StripTargets<T> = T extends {threadIds: ThreadId[]} ? Omit<T, 'threadIds' | 'accountId'> : never;
+export interface BulkRequest { target: BulkSelectionTarget; modifier: StripTargets<Modifier> }
+export interface EnqueueResponse { id: string }
+export interface QueueCancellationResult extends QueuedModifier { cancelled: true }
+
 export interface QueuedModifier {
+  createdLabelId?: LabelId;
+  actionUrl?: string;
   id: string;
   modifier: Modifier;
   createdAt: UnixMillis;
@@ -266,6 +299,7 @@ export type ServerEvent =
   | { type: 'sync.status'; accountId: AccountId; status: SyncStatus }
   | { type: 'modifier.status'; id: string; status: QueuedModifier['status']; error?: string }
   | { type: 'notification'; accountId: AccountId; threadId: ThreadId; messageId: MessageId; title: string; body: string }
+  | { type: 'bulk.progress'; accountId: AccountId; id: string; completed: number; total: number }
   | { type: 'accounts.changed' };
 
 export interface SyncStatus {

@@ -400,7 +400,7 @@ export class Gmail implements MailProvider {
       }>(
         '/drafts?' +
           query({
-            q: message.rfc822MessageId
+            q: message.rfc822MessageId && /^<?[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+>?$/.test(message.rfc822MessageId)
               ? 'rfc822msgid:' + message.rfc822MessageId
               : undefined,
             pageToken: page,
@@ -413,7 +413,7 @@ export class Gmail implements MailProvider {
     } while (page);
   }
   async replay(m: Modifier, ctx: ReplayContext): Promise<ReplayResult> {
-    if (m.type === 'remind' || (m.type === 'sendDraft' && m.sendAt)) return {};
+    if ((m.type === 'remind' && !m.archive) || (m.type === 'sendDraft' && m.sendAt)) return {};
     if (m.type === 'createLabel') {
       const existing = (await this.labels()).find((l) => l.name === m.name);
       if (existing) return { label: existing };
@@ -479,6 +479,8 @@ export class Gmail implements MailProvider {
       return { providerDraftId: saved.id, message: saved.message };
     }
     if (m.type === 'unsubscribe') {
+      if (ctx.retry && (await this.list(undefined, 'in:sent rfc822msgid:' + messageId(ctx.key))).ids.length)
+        return {};
       const mailto = /<mailto:([^>]+)>/i.exec(
         ctx.parent?.listUnsubscribe ?? '',
       )?.[1];

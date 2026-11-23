@@ -2,7 +2,10 @@ import Database from 'better-sqlite3';
 import Fastify, { LogController } from 'fastify';
 import { WebSocketServer, WebSocket } from 'ws';
 import { createReadStream, mkdirSync } from 'node:fs';
-import { writeFile } from 'node:fs/promises';
+import { createWriteStream } from 'node:fs';
+import { Readable, Transform } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { rm } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { setImmediate as yieldToLoop } from 'node:timers/promises';
@@ -174,9 +177,46 @@ export function service(
       q.limit,
     );
   });
-  app.get<Route>('/api/:account/search', async (req) => {
+  const historyKey = 'searchHistory';
+  const history = (a: string) => store.get<import('@ultrahuman/core').SearchHistoryEntry[]>('kv', a, historyKey) ?? [];
+  app.get<Route>('/api/:account/search/history', async req => history(req.params.account));
+  app.post<Route>('/api/:account/search/history', async req => {
+    const entry = z.object({ value: z.string().trim().min(1).max(2048), type: z.enum(['query','contact']), timestamp: z.iso.datetime({offset: true}) }).parse(req.body);
+    entry.timestamp = new Date(entry.timestamp).toISOString();
+    const a = req.params.account;
+    const entries = [...history(a), entry].sort((l,r) => r.timestamp.localeCompare(l.timestamp));
+    const seen = new Set<string>();
+    const next = entries.filter(e => {
+      const key = JSON.stringify([e.type,e.value]);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    }).slice(0,15);
+    store.put('kv',a,historyKey,next);
+    return next;
+  });
+  app.post<Route>('/api/:account/bulk', async req => {
+    const a = req.params.account;
+    const {target, modifier} = schema.bulk.parse(req.body);
+    const action = schema.modifier.parse({...modifier, accountId:a, threadIds:['placeholder']});
+    if (!('threadIds' in action)) throw new Fault(400, 'Expected a thread modifier');
+    return engine.bulk(a, target, action);
+  });
+  app.get<Route>('/api/:account/search', async (req, res) => {
     const { account } = req.params,
       q = schema.paging.parse(req.query);
+    if (q.remote === '1' && req.headers.accept === 'application/x-ndjson') {
+      const local = store.page(account, `search:${q.q}`, q.cursor, q.limit);
+      async function* pages() {
+        yield JSON.stringify({...local, partial: true, partialReason: 'pending'}) + '\n';
+        try {
+          yield JSON.stringify(await engine.search(account, q.q, q.cursor, q.limit)) + '\n';
+        } catch {
+          yield JSON.stringify({...local, partial: true, partialReason: 'failed'}) + '\n';
+        }
+      }
+      return res.type('application/x-ndjson').send(Readable.from(pages()));
+    }
     if (q.remote === '1') return engine.search(account, q.q, q.cursor, q.limit);
     return store.page(account, `search:${q.q}`, q.cursor, q.limit);
   });
@@ -206,8 +246,7 @@ export function service(
   );
   app.addContentTypeParser(
     'application/octet-stream',
-    { parseAs: 'buffer' },
-    (_req, buf, cb) => cb(null, buf),
+    (_req, stream, cb) => cb(null, stream),
   );
   app.post<Route>('/api/:account/attachments', { bodyLimit: uploadLimit }, async (req) => {
     const { account } = req.params;
@@ -221,19 +260,26 @@ export function service(
         contentId: z.string().optional(),
       })
       .parse(req.query);
-    if (!Buffer.isBuffer(req.body))
+    if (!(req.body instanceof Readable))
       throw new Fault(415, 'Send binary attachment bytes');
     const id = randomUUID(),
       messageId = 'upload';
-    await writeFile(cachePath(cache, account, messageId, id), req.body, {
-      mode: 0o600,
-      flag: 'wx',
-    });
+    const path = cachePath(cache, account, messageId, id);
+    let size = 0;
+    try {
+      await pipeline(req.body, new Transform({transform(chunk, _encoding, cb) {
+        size += chunk.length;
+        cb(size > uploadLimit ? new Fault(413, 'Attachment too large') : null, chunk);
+      }}), createWriteStream(path, {mode: 0o600, flags:'wx'}));
+    } catch (error) {
+      await rm(path, {force:true});
+      throw error;
+    }
     const a: Attachment = {
       ...q,
       id,
       messageId,
-      size: req.body.length,
+      size,
       isInline: !!q.contentId,
       url: '/api/' + account + '/attachments/upload/' + id,
     };

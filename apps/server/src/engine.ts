@@ -25,7 +25,7 @@ interface Checkpoint {
   lastSyncedAt?: number;
 }
 function publicJob(job: Job): QueuedModifier {
-  const { targets, next, original, knownMessages, ...value } = job;
+  const { targets, next, original, knownMessages, bulkTotal, wakeAt, ...value } = job;
   return { ...value, modifier: original ?? value.modifier };
 }
 export class Engine {
@@ -84,6 +84,8 @@ export class Engine {
       this.emit({ type: 'threads.changed', accountId: a, threadIds: ids });
   }
   private event(j: Job) {
+    if (j.bulkTotal !== undefined)
+      this.emit({type:'bulk.progress',accountId:j.modifier.accountId,id:j.id,total:j.bulkTotal,completed:j.status === 'done' ? j.bulkTotal : j.bulkTotal-j.targets.length});
     if (j.modifier.type === 'createLabel')
       this.emit({ type: 'labels.changed', accountId: j.modifier.accountId });
     this.changed(j.modifier.accountId, j.targets);
@@ -102,6 +104,30 @@ export class Engine {
     this.event(j);
     return { id: j.id };
   }
+  async bulk(a: string, target: import('@ultrahuman/core').BulkSelectionTarget, modifier: Extract<Modifier,{threadIds:string[]}>) {
+    const ids = new Set<string>();
+    const excluded = new Set(target.exclude);
+    let cursor: string | undefined;
+    do {
+      const page = target.listId.startsWith('search:')
+        ? await this.search(a,target.listId.slice(7),cursor,200)
+        : this.store.page(a,target.listId,cursor,200);
+      if (page.partial) throw new Fault(503,'Bulk search incomplete');
+      for (const t of page.threads) {
+        const c = target.cutoff;
+        if (c && (t.lastMessageAt > c.lastMessageAt || (t.lastMessageAt === c.lastMessageAt && t.id > c.id))) continue;
+        if (!excluded.has(t.id)) ids.add(t.id);
+      }
+      cursor = page.nextCursor ?? undefined;
+    } while(cursor);
+    for (const id of target.include ?? []) ids.add(id);
+    const j = this.store.enqueue({...modifier, threadIds:[...ids]});
+    j.bulkTotal = ids.size;
+    if (!ids.size) j.status = 'done';
+    this.store.write(j);
+    this.event(j);
+    return {id:j.id};
+  }
   cancel(id: string) {
     const j = this.store.job(id);
     if (!j) throw new Fault(404, 'Modifier not found');
@@ -109,7 +135,7 @@ export class Engine {
       throw new Fault(409, 'Modifier replay already started');
     this.store.finish(j, 'Cancelled');
     this.event(j);
-    return publicJob(j);
+    return { ...publicJob(j), cancelled: true as const };
   }
   getJob(id: string) {
     const j = this.store.job(id);
@@ -156,6 +182,19 @@ export class Engine {
         attachment: (mid: string, id: string) => this.attachment(a, mid, id),
       };
       const p = this.provider(a);
+      if (m.type === 'sendDraft' && !m.sendAt && draft?.scheduledSendAt && draft.abortOnReply && draft.threadId) {
+        const tid = draft.threadId;
+        const remote = await p.threads([tid]);
+        const baseline = this.store.get<Record<string,string[]>>('kv',a,'sendBaseline:'+draft.id)?.[tid] ?? draft.updatedAt;
+        if ((remote.get(tid) ?? []).some(msg => this.store.isReply(a,msg,baseline))) {
+          this.store.db.transaction(() => {
+            this.store.put('base_drafts',a,draft.id,{...draft,scheduledSendAt:null});
+            this.store.finish(j,'Scheduled delivery cancelled after reply');
+          })();
+          this.event(j);
+          return true;
+        }
+      }
       // Checkpoint each acknowledged target. A rejected later target can then roll back independently.
       if ('threadIds' in m || 'messageIds' in m) {
         const ids = 'threadIds' in m ? m.threadIds : m.messageIds;
@@ -189,6 +228,8 @@ export class Engine {
             this.store.write(j);
             if (tid) this.store.project(a, tid);
           })();
+          if (j.bulkTotal !== undefined)
+            this.emit({type:'bulk.progress',accountId:a,id:j.id,total:j.bulkTotal,completed:j.bulkTotal-j.targets.length});
           if (tid) this.changed(a, [tid]);
         }
       }
@@ -213,7 +254,10 @@ export class Engine {
             e instanceof Fault ? e.message : 'Provider rejected modifier',
           );
           if (m.type === 'sendDraft' && !m.sendAt)
-            this.store.put('kv', a, 'sendFailed:' + m.draftId, true);
+            {
+              this.store.put('kv', a, 'sendFailed:' + m.draftId, j.lastError ?? true);
+              this.store.refresh(j);
+            }
         })();
     }
     this.event(j);
@@ -264,7 +308,11 @@ export class Engine {
         ((e.statusCode === 404 && !cp.initial) ||
           (e.statusCode === 400 && cp.page))
       ) {
-        s.del('sync', a, 'checkpoint');
+        if (!cp.initial && e.statusCode === 400) {
+          delete cp.page;
+          cp.done = 0;
+          s.put('sync', a, 'checkpoint', cp);
+        } else s.del('sync', a, 'checkpoint');
         return true;
       }
       throw e;
@@ -376,7 +424,7 @@ export class Engine {
           state.exhausted = !batch.next;
         } catch (e) {
           if (e instanceof Fault && e.statusCode === 400) throw e;
-          return { ...result, partial: true };
+          return { ...result, partial: true, partialReason: e instanceof Fault && e.statusCode !== 503 ? 'failed' as const : 'offline' as const };
         }
         result = page();
       }
@@ -420,13 +468,16 @@ export class Engine {
         const at = JSON.parse(row.json).meta.snoozedUntil as number;
         if (s.get<number>('kv', a, 'wakeAttempt:' + id) === at) return;
         s.put('kv', a, 'wakeAttempt:' + id, at);
-        return s.enqueue({
+        const job = s.enqueue({
           type: 'modifyLabels',
           accountId: a,
           threadIds: [id],
           add: ['INBOX', 'UNREAD'],
           remove: [],
         });
+        job.wakeAt = at;
+        s.write(job);
+        return job;
       })();
       if (wake) this.event(wake);
     }

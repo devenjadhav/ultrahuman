@@ -69,6 +69,8 @@ export function labelChange(m: Modifier): [string[], string[]] {
       return m.read ? [[], ['UNREAD']] : [['UNREAD'], []];
     case 'star':
       return m.starred ? [['STARRED'], []] : [[], ['STARRED']];
+    case 'remind':
+      return m.archive ? [[], ['INBOX']] : [[], []];
     case 'snooze':
       return m.until === null ? [['INBOX'], []] : [[], ['INBOX']];
     default:
@@ -84,7 +86,10 @@ export function apply(
   if (m.type === 'remind')
     meta.reminder =
       m.at === null ? null : { at: m.at, onlyIfNoReply: m.onlyIfNoReply };
-  if (m.type === 'snooze') meta.snoozedUntil = m.until;
+  if (m.type === 'snooze') {
+    meta.snoozedUntil = m.until;
+    meta.snoozeOnlyIfNoReply = m.onlyIfNoReply ?? true;
+  }
   if (
     m.type === 'trash' ||
     (m.type === 'modifyLabels' && m.add.includes('INBOX'))
@@ -247,7 +252,7 @@ export function membership(
   if (t.isInSpam) ids.push('spam');
   if (t.isInTrash || t.isInSpam) return ids;
   ids.push('all');
-  if (t.isInInbox) {
+  if (t.isInInbox && t.meta.snoozedUntil == null) {
     ids.push('inbox', t.isImportant ? 'important' : 'other');
     const claimed = splits.some(
       (s) => s.rule.kind !== 'other' && matches(s.rule, t, ms, false),
