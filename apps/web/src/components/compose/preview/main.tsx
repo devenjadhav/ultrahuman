@@ -1,3 +1,4 @@
+import { MessageBarProvider } from '@ultrahuman/ui'
 import '@ultrahuman/ui/styles.css'
 import { ThemeProvider } from '@ultrahuman/ui/theme'
 import { useState } from 'react'
@@ -113,7 +114,9 @@ function Preview() {
 createRoot(document.getElementById('preview')!).render(
   <DataContext.Provider value={runtime}>
     <AccountContext.Provider value="demo">
-      <Preview />
+      <MessageBarProvider>
+        <Preview />
+      </MessageBarProvider>
     </AccountContext.Provider>
   </DataContext.Provider>,
 )

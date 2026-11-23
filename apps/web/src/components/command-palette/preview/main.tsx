@@ -1,4 +1,4 @@
-import { QueuedMessage } from '@ultrahuman/ui'
+import { MessageBarProvider, QueuedMessage } from '@ultrahuman/ui'
 import '@ultrahuman/ui/styles.css'
 import { ThemeProvider } from '@ultrahuman/ui/theme'
 import { createRoot } from 'react-dom/client'
@@ -177,6 +177,8 @@ function ErrorToast() {
 }
 createRoot(document.getElementById('superhuman')!).render(
   <DataContext.Provider value={runtime}>
-    <Preview />
+    <MessageBarProvider>
+      <Preview />
+    </MessageBarProvider>
   </DataContext.Provider>,
 )

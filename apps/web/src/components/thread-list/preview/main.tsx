@@ -1,3 +1,4 @@
+import { MessageBarProvider } from '@ultrahuman/ui'
 import '@ultrahuman/ui/styles.css'
 import { ThemeProvider } from '@ultrahuman/ui/theme'
 import { useState, useEffect } from 'react'
@@ -196,7 +197,9 @@ void previewMailbox(new URLSearchParams(location.search).has('empty'))
   .then((runtime) =>
     root.render(
       <DataContext.Provider value={runtime}>
-        <Preview runtime={runtime} />
+        <MessageBarProvider>
+          <Preview runtime={runtime} />
+        </MessageBarProvider>
       </DataContext.Provider>,
     ),
   )

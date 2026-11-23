@@ -142,16 +142,16 @@ function Router({
   return (
     <AccountContext.Provider key={account.id} value={account.id}>
       <MessageBarProvider>
-      <SearchProvider
-        onContactHighlight={setContactHighlight}
-        onFocusResults={() =>
-          requestAnimationFrame(() =>
-            document.querySelector<HTMLElement>('.ThreadList')?.focus(),
-          )
-        }
-      >
-        <Mailbox {...{ account, index, windowDraft, contactHighlight }} />
-      </SearchProvider>
+        <SearchProvider
+          onContactHighlight={setContactHighlight}
+          onFocusResults={() =>
+            requestAnimationFrame(() =>
+              document.querySelector<HTMLElement>('.ThreadList')?.focus(),
+            )
+          }
+        >
+          <Mailbox {...{ account, index, windowDraft, contactHighlight }} />
+        </SearchProvider>
       </MessageBarProvider>
     </AccountContext.Provider>
   )

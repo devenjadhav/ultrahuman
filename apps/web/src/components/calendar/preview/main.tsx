@@ -1,3 +1,4 @@
+import { MessageBarProvider } from '@ultrahuman/ui'
 import { createRoot } from 'react-dom/client'
 import { useEffect, useMemo, useState } from 'react'
 import { fakeServer } from '../../../data/dev/fakeServer'
@@ -139,4 +140,8 @@ function Preview() {
     </DataContext.Provider>
   )
 }
-createRoot(document.getElementById('root')!).render(<Preview />)
+createRoot(document.getElementById('root')!).render(
+  <MessageBarProvider>
+    <Preview />
+  </MessageBarProvider>,
+)

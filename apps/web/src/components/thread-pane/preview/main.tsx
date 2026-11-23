@@ -1,3 +1,4 @@
+import { MessageBarProvider } from '@ultrahuman/ui'
 import '@ultrahuman/ui/styles.css'
 import { ThemeProvider } from '@ultrahuman/ui/theme'
 import { useEffect, useState } from 'react'
@@ -179,4 +180,8 @@ function Preview() {
     </ThemeProvider>
   )
 }
-createRoot(document.getElementById('root')!).render(<Preview />)
+createRoot(document.getElementById('root')!).render(
+  <MessageBarProvider>
+    <Preview />
+  </MessageBarProvider>,
+)
