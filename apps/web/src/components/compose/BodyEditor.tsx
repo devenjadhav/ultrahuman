@@ -84,6 +84,13 @@ type Props = {
   placeholder: string
   autoFocus?: boolean
 }
+const emailFonts = Object.values(
+  import.meta.glob<string>('../../../../../packages/ui/src/styles/fonts.css', {
+    query: '?inline',
+    eager: true,
+    import: 'default',
+  }),
+)[0]
 // Squire reads window.getSelection and uses realm-specific DOM constructors. Load
 // its distribution in the editing document. Only the bundled script gets a nonce.
 function frameSource(base: string) {
@@ -280,9 +287,11 @@ export const BodyEditor = forwardRef<BodyApi, Props>(
       }
       theme()
       resize()
-      document.fonts?.forEach((face) => {
-        if (face.family.includes('Email')) doc.fonts.add(face)
-      })
+      if (emailFonts) {
+        const style = doc.createElement('style')
+        style.textContent = emailFonts
+        doc.head.append(style)
+      }
       const themeWatch = new MutationObserver(theme)
       themeWatch.observe(f.closest('[data-origin-theme]') ?? document.body, {
         attributes: true,

@@ -33,7 +33,10 @@ export function parseAddress(value: string): EmailAddress {
   }
 }
 export function parseRecipients(value: string) {
-  return (value.match(/(?:[^,;\n"\\]|"(?:\\.|[^"\\])*"|\\.)+/g) ?? [])
+  return (
+    value.normalize('NFKC').match(/(?:[^,;\n"\\]|"(?:\\.|[^"\\])*"|\\.)+/g) ??
+    []
+  )
     .map(parseAddress)
     .filter((a) => a.email)
 }

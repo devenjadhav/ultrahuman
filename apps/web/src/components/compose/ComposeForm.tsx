@@ -71,6 +71,9 @@ export interface ComposeCommands {
   focusBody(): void
   insertEmoji(): void
   insertImage(): void
+  includeOriginalAttachments(): void
+  undoSend(): void
+  insertSnippet(): void
   attach(): void
   send(): void
   sendLater(): void
@@ -87,6 +90,8 @@ export interface ComposeFormProps {
   message?: Message
   poppedOut?: boolean
   initiallyPoppedOut?: boolean
+  onRequestSearch?: () => void
+  onFocusMain?: () => void
   onPopChange?: (popped: boolean) => void
   onClose?: (reason: 'saved' | 'discarded' | 'sent') => void
   signatures?: Signatures
@@ -270,6 +275,25 @@ function DraftController(
     },
     focusBody: () => body.current?.focus(),
     insertImage: () => images.current?.click(),
+    includeOriginalAttachments: () => {
+      if (!message || busy) return
+      const attachments = current.current.attachments
+      const extra = message.attachments.filter(
+        (a) =>
+          !a.isInline &&
+          !attachments.some(
+            (b) => b.id === a.id && b.messageId === a.messageId,
+          ),
+      )
+      if (extra.length) {
+        patch({ attachments: [...attachments, ...extra] })
+        void flush()
+      }
+    },
+    undoSend: () => {
+      void send.undo()
+    },
+    insertSnippet: openSnippets,
     attach: () => picker.current?.click(),
     send: () => submit(),
     sendLater: () => setDate('schedule'),
@@ -454,13 +478,15 @@ function DraftController(
       setToast(e instanceof Error ? e.message : 'Sorry! Failed to save draft.')
     }
   }
-  async function togglePop() {
+  async function togglePop(search = false) {
     caret.current = body.current?.selection()
     if (!stored) patch({})
     if (!(await flushForClose())) return
     setPop(!popped)
     p.onPopChange?.(!popped)
-    requestAnimationFrame(() => body.current?.focus())
+    requestAnimationFrame(() =>
+      search ? p.onRequestSearch?.() : body.current?.focus(),
+    )
   }
   async function discard() {
     setClosing(true)
@@ -658,6 +684,10 @@ function DraftController(
           >
         )[k]!,
       )
+    else if (k === '/' && p.onRequestSearch) {
+      if (popped) p.onRequestSearch()
+      else void togglePop(true)
+    } else if (k === 'd' && popped && p.onFocusMain) p.onFocusMain()
     else if (k === ';') openSnippets()
     else if (k === 'j') setAI(true)
     else return

@@ -39,9 +39,26 @@ export function DatePalette({
           scheduledFor: current ?? undefined,
         })
       : getSnoozePresets(now, { mode: 'remind' })
-  const rows = options
+  const rows: { label: string; time: number | null }[] = options
     .filter((p) => p.label.toLowerCase().includes(query.toLowerCase()))
     .map((p) => ({ label: p.label, time: +p.date }))
+  const term = query.trim().toLowerCase()
+  if (schedule && term) {
+    const later = parseNaturalDate('a few hours', { now })!.date
+    const hidden = [
+      'a few hours',
+      later.toDateString() === new Date(now).toDateString()
+        ? 'later today'
+        : 'later',
+    ]
+    for (const label of hidden)
+      if (label.includes(term) && !rows.some((r) => r.time === +later))
+        rows.push({ label, time: +later })
+    if (current) {
+      const label = ['now', 'immediately'].find((l) => l.includes(term))
+      if (label) rows.push({ label, time: null })
+    }
+  }
   const parsed = query.trim() ? parseNaturalDate(query, { now }) : null
   if (parsed && !rows.some((r) => r.time === +parsed.date))
     rows.unshift({ label: query, time: +parsed.date })
@@ -130,7 +147,7 @@ export function DatePalette({
             onClick={() => onPick(r.time, conditional)}
           >
             {r.label}
-            <small>{formatSnoozeBadge(r.time, now).toUpperCase()}</small>
+            <small>{formatSnoozeBadge(r.time ?? now, now).toUpperCase()}</small>
           </button>
         ))}
         {!rows.length && <div className="Command-item">¯\_(ツ)_/¯</div>}
