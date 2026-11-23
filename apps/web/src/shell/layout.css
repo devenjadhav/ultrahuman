@@ -383,3 +383,9 @@ body:has(.LayerTarget-modal > .Command, .LayerTarget-modal > .ShortcutsHelp)
 .MessagePane-iframe-wrapper:has(.shell-calendar-invite) > .CalendarInvite {
   display: none;
 }
+.isBrowser .MainContainer > .SeeYourWeekPage {
+  margin-top: 0;
+}
+.shell-availability > .ShareAvailability > h2 {
+  display: none;
+}

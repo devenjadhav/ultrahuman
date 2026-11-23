@@ -108,6 +108,12 @@ try {
     )
     await key('Control+Shift+0')
     await page.waitForURL(week)
+    assert.equal(
+      await page
+        .locator('.SeeYourWeekPage')
+        .evaluate((el) => el.getBoundingClientRect().top),
+      0,
+    )
     await shot('week')
     await key('0')
     await page.locator('.SidebarCalendar').waitFor()
@@ -126,6 +132,12 @@ try {
     await body.press('Control+Shift+a')
     const sharing = page.getByRole('dialog', { name: 'Share Availability' })
     await sharing.locator('.Availability-grid button').first().click()
+    await page.waitForFunction(() => {
+      const overlay = document.querySelector(
+        '.Overlay:has(.shell-availability)',
+      )
+      return overlay && getComputedStyle(overlay).opacity === '1'
+    })
     await shot('share-availability')
     await sharing.getByRole('button', { name: 'Insert', exact: true }).click()
     await sharing.waitFor({ state: 'detached' })
