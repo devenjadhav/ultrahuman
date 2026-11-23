@@ -1,4 +1,4 @@
-import {addDays,atMinute,browserZone,dayOf,instantRange,overlaps,weekDays} from './dates'
+import {addDays,atMinute,browserZone,instantRange,overlaps,weekDays} from './dates'
 import {expandEvent} from './recurrence'
 import {RangeCache} from './provider'
 import {responseOf,type CalendarProvider,type CalendarEvent,type EventDraft,type EventRef,type RSVP,type TimeRange} from './types'
@@ -29,7 +29,7 @@ export class FakeCalendarProvider extends RangeCache implements CalendarProvider
     seed('lunch','Team lunch',3,12,60,'personal')
     seed('retro','Weekly retrospective',4,14,60,'studio',{attendees:[{email,self:true,responseStatus:'tentative'}]})
     seed('declined','Partner roundtable',1,15,60,'primary',{attendees:[{email,self:true,responseStatus:'declined'}]})
-    seed('release','Release week',0,0,0,'studio',{start:monday,end:addDays(monday,5),allDay:true})
+    seed('release','Release week',0,0,0,'studio',{start:monday,end:addDays(monday,5),allDay:true,transparent:true})
   }
   async listCalendars(){return this.calendars}
   protected async readRange(range:TimeRange){
@@ -53,10 +53,18 @@ export class FakeCalendarProvider extends RangeCache implements CalendarProvider
   }
   async createEvent(draft:EventDraft){
     const event={...structuredClone(draft),id:'local-'+ ++this.serial}
+    this.addConference(event)
     this.events.set(event.id,event);this.invalidate();return event
   }
+  private addConference(event:CalendarEvent){
+    if(event.conference && !event.conference.url)event.conference={...event.conference,url:'https://'+event.conference.kind.toLowerCase()+'.example.test/'+encodeURIComponent(event.id)}
+  }
   async updateEvent(ref:EventRef, changes:Partial<EventDraft>){
-    const event={...await this.getEvent(ref),...structuredClone(changes)}
+    const original=await this.getEvent(ref)
+    const current=this.events.get(ref.id)
+    if(!current && this.exceptions.has(ref.id))throw Error('Event no longer available.')
+    const event={...current??original,...structuredClone(changes)}
+    this.addConference(event)
     if(event.recurringEventId)this.exceptions.add(event.id)
     this.events.set(event.id,event);this.invalidate();return event
   }

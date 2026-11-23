@@ -46,7 +46,7 @@ export class GoogleCalendarProvider extends RangeCache implements CalendarProvid
     return (await this.pages<GoogleCalendar>('/users/me/calendarList')).map(c=>({id:c.id,name:c.summaryOverride??c.summary,color:nearestColor(c.backgroundColor),writable:['writer','owner'].includes(c.accessRole),timeZone:c.timeZone??browserZone,primary:c.primary}))
   }
   private convert(e:GoogleEvent,calendarId:string,zone=browserZone):CalendarEvent{
-    const url=e.conferenceData?.entryPoints?.find(p=>p.entryPointType==='video')?.uri
+    const url=e.conferenceData?.entryPoints?.find(p=>p.entryPointType==='video')?.uri??(e.location&&/^https:\/\/([\w.-]+\.)?zoom\.us\//i.test(e.location)?e.location:undefined)
     const kind=url?.includes('meet.google.com')?'Meet':url?.includes('zoom.')?'Zoom':'Video'
     return {id:e.id,calendarId,summary:e.summary??'',description:e.description,location:e.location,allDay:!!e.start.date,
       start:stamp(e.start),end:stamp(e.end),timeZone:e.start.timeZone??zone,attendees:e.attendees??[],recurrence:e.recurrence?.find(x=>x.startsWith('RRULE:')),originalStart:e.originalStartTime&&stamp(e.originalStartTime),recurringEventId:e.recurringEventId,
@@ -80,6 +80,7 @@ export class GoogleCalendarProvider extends RangeCache implements CalendarProvid
       if(!d.conference)body.conferenceData=null
       else if(d.conference.kind==='Meet' && !d.conference.url)body.conferenceData={createRequest:{requestId:crypto.randomUUID(),conferenceSolutionKey:{type:'hangoutsMeet'}}}
       else if(d.conference.kind==='Zoom' && !d.conference.url){
+        body.conferenceData=null
         if(!this.zoomLink)throw Error('Sign in to Zoom')
         body.location=await this.zoomLink()
       }

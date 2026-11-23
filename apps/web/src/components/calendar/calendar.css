@@ -25,8 +25,8 @@
 .SeeYourWeekTopBar-date{font-weight:normal;white-space:nowrap}
 .CreateEventHoverTrigger{margin-left:auto;gap:4px;position:relative}
 .CalendarDropdown-dismiss{position:fixed;inset:0;z-index:599;opacity:0}
-.DropdownSelector {position:absolute;z-index:600;right:0;top:100%;white-space:nowrap;padding:5px;background:var(--origin-color-background-elevated-default);border:1px solid var(--origin-color-border-base-muted);border-radius:var(--origin-radius-large);box-shadow:var(--origin-elevation-base-low,0 4px 16px #0002)}
-.DropdownSelector button{display:block;width:100%;text-align:left;padding:7px 10px}
+.CalendarSurface .DropdownSelector {position:absolute;z-index:600;right:0;top:100%;white-space:nowrap;padding:5px;background:var(--origin-color-background-elevated-default);border:1px solid var(--origin-color-border-base-muted);border-radius:var(--origin-radius-large);box-shadow:var(--origin-elevation-base-low,0 4px 16px #0002)}
+.CalendarSurface .DropdownSelector button{display:block;width:100%;text-align:left;padding:7px 10px}
 .SYWCalendar {--time-gutter-width:64px;min-height:0;flex:1;display:flex;flex-direction:column}
 .SYWCalendar.withAdditionalTimezones{--time-gutter-width:108px}
 .SYWCalendar-headers {display:flex;border-bottom:1px solid var(--origin-color-border-base-muted);padding-right:var(--grid-scroll-width,0px)}
@@ -161,3 +161,7 @@
 .expanded .Calendar-hide-sidebar{display:block;margin-left:auto}
 @media(max-width:600px){.SeeYourWeekPage{inset-inline-start:0}.CalendarPreview .SeeYourWeekPage{inset-inline-start:40px}.SeeYourWeekTopBar-container{margin:12px 4px 0}.SeeYourWeekTopBar-heading .todayHoverTrigger,.SeeYourWeekTopBar-navigation{margin-right:4px}.SeeYourWeekTopBar-navigation{gap:0}.SYWWeekdayHeader-day-title{font-size:10px;padding:0}.SYWCalendar{--time-gutter-width:40px}.SeeYourWeekTopBar-date{font-size:13px}.SidebarCalendar{width:100%}.Calendar-day-background{display:none}.CalendarSurface .SeeYourWeekTopBar-origin-button{font-size:12px;padding:3px 5px}.CalendarInvite-question{min-width:60px}.CalendarInvite-rows{padding:16px}}
 @media print{.SeeYourWeekPage-sidebar,.CalendarPreview-rail,.CreateEventHoverTrigger{display:none}}
+.CalendarSurface .CalendarEventBlock {display:flex;align-items:flex-start;justify-content:flex-start}
+.SYWCalendarDay.findTimeMode::before{content:'';position:absolute;inset:0;background:linear-gradient(to bottom,#0002 396px,transparent 396px 792px,#0002 792px);pointer-events:none}
+.SYWCalendarDay.findTimeMode.weekend::before{background:#0002}
+.CalendarSurface .SYW-find-time{position:absolute;left:1px;right:4px;z-index:5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--origin-calendar-color-moss-text-accepted);background:var(--origin-calendar-color-moss-fill-accepted);border:1px solid var(--origin-calendar-color-moss-border-accepted)}

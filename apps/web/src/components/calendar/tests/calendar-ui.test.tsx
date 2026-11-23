@@ -1,0 +1,58 @@
+// @vitest-environment jsdom
+import {act,cleanup,fireEvent,render,screen,waitFor,within} from '@testing-library/react'
+import {afterEach,expect,it,vi} from 'vitest'
+import {CalendarInvite} from '../Invite'
+import {CalendarController} from '../controller'
+import {FakeCalendarProvider} from '../fake'
+import {SeeYourWeekPage} from '../Page'
+import {ShareAvailability} from '../availability'
+import google from './fixtures/google.ics?raw'
+afterEach(()=>{cleanup();localStorage.clear()})
+it('answers a Google invitation, updates the event and restores the response on remount',async()=>{
+  const provider=new FakeCalendarProvider('2026-11-23','America/New_York')
+  const ui=<CalendarInvite ics={google} provider={provider} timeZone="America/New_York"/>
+  const first=render(ui)
+  fireEvent.click(screen.getByRole('button',{name:'Maybe'}))
+  await waitFor(()=>expect(screen.getByRole('button',{name:'Maybe'}).getAttribute('aria-pressed')).toBe('true'))
+  expect((await provider.getEvent({id:'review',calendarId:'primary'})).attendees.find(a=>a.self)?.responseStatus).toBe('tentative')
+  first.unmount();render(ui)
+  await waitFor(()=>expect(screen.getByRole('button',{name:'Maybe'}).getAttribute('aria-pressed')).toBe('true'))
+})
+it('renders 9am on both sides of the DST weekend and supports create/edit/delete through the grid',async()=>{
+  const zone='America/New_York',now=()=>new Date('2026-03-09T15:30Z')
+  const controller=new CalendarController(zone,now)
+  const provider=new FakeCalendarProvider('2026-03-02',zone)
+  render(<SeeYourWeekPage provider={provider} controller={controller}/>)
+  const blocks=await screen.findAllByRole('button',{name:'Studio standup'})
+  expect(blocks).toHaveLength(5)
+  expect(blocks.every(b=>b.style.top==='396px')).toBe(true)
+  act(()=>controller.prev())
+  await waitFor(()=>expect(document.querySelector('[data-day="2026-03-02"] [data-eventid^=standup]')).toBeTruthy())
+  expect(screen.getAllByRole('button',{name:'Studio standup'}).every(b=>b.style.top==='396px')).toBe(true)
+  fireEvent.click(screen.getByRole('button',{name:'Create'}))
+  const form=await screen.findByRole('dialog',{name:'Create Event'})
+  fireEvent.change(within(form).getByLabelText('Event title'),{target:{value:'Design critique'}})
+  fireEvent.click(within(form).getByRole('button',{name:'Save'}))
+  await waitFor(()=>expect(screen.queryByRole('dialog')).toBeNull())
+  fireEvent.click(await screen.findByRole('button',{name:'Design critique'}))
+  fireEvent.click(screen.getByRole('button',{name:'Event actions'}))
+  fireEvent.click(screen.getByRole('button',{name:'Edit'}))
+  const edit=await screen.findByRole('dialog',{name:'Edit event'})
+  fireEvent.change(within(edit).getByLabelText('Event title'),{target:{value:'Design roundtable'}})
+  fireEvent.click(within(edit).getByRole('button',{name:'Save'}))
+  await waitFor(()=>expect(screen.queryByRole('dialog')).toBeNull())
+  fireEvent.click(await screen.findByRole('button',{name:'Design roundtable'}))
+  fireEvent.click(screen.getByRole('button',{name:'Event actions'}))
+  fireEvent.click(screen.getByRole('button',{name:'Delete'}))
+  fireEvent.click(within(screen.getByRole('dialog',{name:'Delete event'})).getByRole('button',{name:'Delete'}))
+  await waitFor(()=>expect(screen.queryByRole('button',{name:'Design roundtable'})).toBeNull())
+})
+it('checks shared calendars before inserting selected free times',async()=>{
+  const provider=new FakeCalendarProvider('2026-03-02','UTC'),insert=vi.fn()
+  render(<ShareAvailability provider={provider} date="2026-03-02" timeZone="UTC" now={new Date('2026-03-02T08:00Z')} onInsert={insert}/>)
+  const buttons=await screen.findAllByRole('button',{name:'9:30 AM'})
+  fireEvent.click(buttons[0]!)
+  fireEvent.click(screen.getByRole('button',{name:'Insert'}))
+  await waitFor(()=>expect(insert).toHaveBeenCalledTimes(1))
+  expect(insert.mock.calls[0]![0]).toContain('9:30 – 10:00 AM UTC')
+})

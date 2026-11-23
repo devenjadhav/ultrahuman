@@ -1,5 +1,5 @@
 import {useContext,useId,useRef,useState} from 'react'
-import {parseNaturalDate} from '@ultrahuman/core/dates'
+import {parseEventTime} from './natural'
 import {DataContext,useContactsAutocomplete} from '../../data/hooks'
 import {addDays,browserZone,civil,dayOf,wallInstant} from './dates'
 import {ruleParts,weekdays} from './recurrence'
@@ -21,12 +21,12 @@ export function CalendarEditDatetimesField({draft,onChange}:{draft:EventDraft;on
   const [natural,setNatural]=useState('')
   const [err,setErr]=useState('')
   function parseWhen(){
-    if(!natural)return
-    const result=parseNaturalDate(natural,{timeZone,now:new Date()})
+    if(!natural){setErr('');return}
+    const result=parseEventTime(natural,timeZone)
     if(!result){setErr('Please pick a date and time for your calendar event.');return}
-    onChange({allDay:false,start:result.date.toISOString(),end:new Date(+result.date+1800000).toISOString()});setNatural('');setErr('')
+    onChange(result);setNatural('');setErr('')
   }
-  return <div className="CalendarEditDatetimesField"><label>When<input placeholder="tomorrow 2 pm 30 min new york" value={natural} onChange={e=>setNatural(e.target.value)} onBlur={parseWhen} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();parseWhen()}}}/></label>
+  return <div className="CalendarEditDatetimesField"><label>When<input aria-invalid={!!err} ref={el=>el?.setCustomValidity(err)} placeholder="tomorrow 2 pm 30 min new york" value={natural} onChange={e=>{setNatural(e.target.value);setErr('')}} onBlur={parseWhen} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();parseWhen()}}}/></label>
     <div className="CalendarEditDatetimesField-range">{(['start','end'] as const).map(k=><input required aria-label={k==='start'?'Start':'End'} type={allDay?'date':'datetime-local'} key={k} value={allDay&&k==='end'?addDays(draft.end,-1):local(draft[k])} onChange={e=>{
       if(!e.target.value)return
       const value=allDay?(k==='end'?addDays(e.target.value,1):e.target.value):wallInstant(e.target.value,timeZone)
@@ -41,7 +41,7 @@ export function CalendarEditDatetimesField({draft,onChange}:{draft:EventDraft;on
 }
 export function CalendarCreateEventRepeat({rule,date,onDone,onCancel}:{rule?:string;date:string;onDone:(rule?:string)=>void;onCancel:()=>void}){
   const init=ruleParts(rule??''),dow=weekdays[new Date(date).getUTCDay()]!
-  const [freq,setFreq]=useState(init.FREQ??'WEEKLY'),[interval,setInterval]=useState(Number(init.INTERVAL??1)),[days,setDays]=useState(init.BYDAY?.split(',')??[dow]),[ends,setEnds]=useState(init.COUNT?'count':init.UNTIL?'until':'never'),[count,setCount]=useState(Number(init.COUNT??10)),[until,setUntil]=useState(init.UNTIL?.slice(0,8).replace(/(\d{4})(\d\d)(\d\d)/,'$1-$2-$3')??date),[monthly,setMonthly]=useState(init.BYDAY??'')
+  const [freq,setFreq]=useState(init.FREQ??'WEEKLY'),[interval,setInterval]=useState(Number(init.INTERVAL??1)),[days,setDays]=useState(init.BYDAY?.split(',')??[dow]),[ends,setEnds]=useState(init.COUNT?'count':init.UNTIL?'until':'never'),[count,setCount]=useState(Number(init.COUNT??13)),[until,setUntil]=useState(init.UNTIL?.slice(0,8).replace(/(\d{4})(\d\d)(\d\d)/,'$1-$2-$3')??date),[monthly,setMonthly]=useState(init.BYDAY??'')
   const submit=()=>onDone('RRULE:FREQ='+freq+';INTERVAL='+interval+(freq==='WEEKLY'?';BYDAY='+days.join(','):freq==='MONTHLY'&&monthly?';BYDAY='+monthly:'')+(ends==='count'?';COUNT='+count:ends==='until'?';UNTIL='+until.replaceAll('-',''):''))
   return <Popup title="Repeat" onClose={onCancel}><form className="CalendarCreateEventRepeat" onSubmit={e=>{e.preventDefault();submit()}}><h2>Repeat</h2><label>Every<input type="number" value={interval} min={1} max={999} required onChange={e=>setInterval(+e.target.value)}/><select aria-label="Frequency" value={freq} onChange={e=>setFreq(e.target.value)}>{['DAILY','WEEKLY','MONTHLY','YEARLY'].map((f,i)=><option key={f} value={f}>{['day','week','month','year'][i]}</option>)}</select></label>
     {freq==='WEEKLY'&&<div className="Repeat-days" role="group" aria-label="Repeat on">{weekdays.map(d=><button type="button" key={d} aria-pressed={days.includes(d)} onClick={()=>setDays(days.includes(d)?days.filter(v=>v!==d):[...days,d])}>{d}</button>)}</div>}
@@ -52,17 +52,19 @@ export function CalendarCreateEventRepeat({rule,date,onDone,onCancel}:{rule?:str
 export interface EditorProps {initial:EventDraft|CalendarEvent; calendars:Calendar[]; anchor?:HTMLElement|null; onSave:(draft:EventDraft)=>Promise<void>;onCancel:()=>void;onDraft?:(draft:EventDraft)=>void}
 export function CalendarCreateEvent({initial,calendars,anchor,onSave,onCancel,onDraft}:EditorProps){
   const [draft,setDraft]=useState<EventDraft>(initial),[query,setQuery]=useState(''),[error,setError]=useState(''),[pending,setPending]=useState(false),[repeat,setRepeat]=useState(false),[discard,setDiscard]=useState(false)
-  const [room,setRoom]=useState(initial.attendees.find(a=>a.resource)?.email??'')
+  const initialRooms=initial.attendees.filter(a=>a.resource).map(a=>a.email).join(', ')
+  const [room,setRoom]=useState(initialRooms)
   const form=useRef<HTMLFormElement>(null)
   const update=(p:Partial<EventDraft>)=>{const d={...draft,...p};setDraft(d);onDraft?.(d)}
-  const cancel=()=>{if(pending)return;if(draft!==initial||query||room!==(initial.attendees.find(a=>a.resource)?.email??''))setDiscard(true);else onCancel()}
+  const cancel=()=>{if(pending)return;if(draft!==initial||query||room!==initialRooms)setDiscard(true);else onCancel()}
   async function save(){
     if(pending)return
     if(!draft.summary.trim()){setError('Please enter a title for your event.');return}
     if(Date.parse(draft.end)<=Date.parse(draft.start)){setError('Please pick a date and time for your calendar event.');return}
     if(query.trim()&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(query.trim())){setError('Please enter a valid email address for each guest.');return}
-    const attendees=draft.attendees.filter(a=>!a.resource||a.email===room)
-    if(room&&!attendees.some(a=>a.email===room))attendees.push({email:room,resource:true,responseStatus:'needsAction'})
+    const rooms=room.split(',').map(s=>s.trim()).filter(Boolean)
+    const attendees=draft.attendees.filter(a=>!a.resource||rooms.includes(a.email))
+    for(const email of rooms)if(!attendees.some(a=>a.email===email))attendees.push({email,resource:true,responseStatus:'needsAction'})
     if(query.trim()&&!attendees.some(a=>a.email===query.trim()))attendees.push({email:query.trim(),responseStatus:'needsAction'})
     setPending(true);try{await onSave({...draft,attendees})}catch(e){setError(String(e));setPending(false)}
   }
@@ -72,7 +74,7 @@ export function CalendarCreateEvent({initial,calendars,anchor,onSave,onCancel,on
     <CalendarEditDatetimesField draft={draft} onChange={update}/>{!draft.recurringEventId&&<button type="button" className="CalendarCreateEvent-repeat-trigger" onClick={()=>setRepeat(true)}>{draft.recurrence?'Repeats · '+ruleParts(draft.recurrence).FREQ?.toLowerCase():'Does not repeat'}</button>}
     <label>Conference<select value={draft.conference?.kind??''} onChange={e=>update({conference:e.target.value?{kind:e.target.value as 'Meet'|'Zoom'}:undefined})}><option value="">Add a meeting link</option><option>Meet</option><option>Zoom</option>{draft.conference?.kind==='Video'&&<option>Video</option>}</select></label>
     <label>Where<input placeholder="Enter a location" value={draft.location??''} onChange={e=>update({location:e.target.value})}/></label>
-    <label>Rooms<input type="email" placeholder="Room email address" value={room} onChange={e=>setRoom(e.target.value)}/></label>
+    <label>Rooms<input type="email" multiple placeholder="Room email address" value={room} onChange={e=>setRoom(e.target.value)}/></label>
     <label>About<textarea placeholder="Description" value={draft.description??''} onChange={e=>update({description:e.target.value})}/></label>
     <label>Calendar<select disabled={'id' in initial} value={draft.calendarId} onChange={e=>update({calendarId:e.target.value})}>{calendars.filter(c=>c.writable).map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
     <label>Notifications<select value={draft.reminderMinutes??''} onChange={e=>update({reminderMinutes:e.target.value===''?undefined:+e.target.value})}><option value="">Calendar default</option>{[...new Set([0,5,10,15,30,60,...draft.reminderMinutes!==undefined?[draft.reminderMinutes]:[]])].map(m=><option key={m} value={m}>{m} minutes before</option>)}</select></label>

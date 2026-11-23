@@ -1,6 +1,6 @@
 import {useEffect,useMemo,useState} from 'react'
 import {addDays,atMinute,browserZone,clock,dayOf,format,overlaps,rangeFor,weekDays,zoneName} from './dates'
-import type {Availability,CalendarProvider,TimeRange} from './types'
+import type {Availability,Calendar,CalendarProvider,TimeRange} from './types'
 import {safeUrl} from './Invite'
 import {Chevron} from './icons'
 export interface AvailabilityBlock {slots:Availability[];timeZone:string;duration:number;bookingUrl?:string;now?:Date}
@@ -103,23 +103,31 @@ export function ShareAvailability({provider,timeZone=browserZone,date,attendees=
     {error&&<p role="alert">{error}</p>}<footer><button className="CalendarCreateEvent-save" disabled={pending||!selected.length||free.loading||!!free.error} onClick={insert}>Insert</button><button onClick={onCancel}>Cancel</button></footer>
   </div>
 }
-export function MeetWith({provider,date,zone,onPick,now}:{provider:CalendarProvider;date:string;zone:string;now:Date;onPick:(s:TimeRange,guest:string)=>void}){
+export function MeetWith({provider,date,zone,onPick,now,onSuggestions}:{onSuggestions?:(v:{slots:TimeRange[];guest:string}|undefined)=>void;provider:CalendarProvider;date:string;zone:string;now:Date;onPick:(s:TimeRange,guest:string)=>void}){
   const [guest,setGuest]=useState(''),[submitted,setSubmitted]=useState(''),[duration,setDuration]=useState(30)
-  return <section className="MeetWith"><h2>Meet</h2><form onSubmit={e=>{e.preventDefault();setSubmitted(guest)}}><input aria-label="Meet with" type="email" required placeholder="Enter name or email" value={guest} onChange={e=>{setGuest(e.target.value);setSubmitted('')}}/><div className="MeetWith-findTimeContainer"><button disabled={!guest} type="submit">Find Time</button><Duration value={duration} onChange={setDuration}/></div></form>
-    {submitted&&<FindTimes provider={provider} day={date} zone={zone} now={now} guest={submitted} duration={duration} onPick={s=>{onPick(s,guest);setSubmitted('')}}/>}</section>
+  return <section className="MeetWith"><h2>Meet</h2><form onSubmit={e=>{e.preventDefault();setSubmitted(guest)}}><input aria-label="Meet with" type="email" required placeholder="Enter name or email" value={guest} onChange={e=>{setGuest(e.target.value);setSubmitted('')}}/><div className="MeetWith-findTimeContainer">{submitted?<button type="button" onClick={()=>setSubmitted('')}>Cancel</button>:<button disabled={!guest} type="submit">Find Time</button>}<Duration value={duration} onChange={setDuration}/></div></form>
+    {submitted&&<FindTimes onSuggestions={onSuggestions} provider={provider} day={date} zone={zone} now={now} guest={submitted} duration={duration} onPick={s=>{onPick(s,guest);setSubmitted('')}}/>}</section>
 }
-function FindTimes({provider,day,zone,duration,guest,onPick,now}:{provider:CalendarProvider;day:string;zone:string;duration:number;guest:string;onPick:(s:TimeRange)=>void;now:Date}){
+function FindTimes({provider,day,zone,duration,guest,onPick,now,onSuggestions}:{onSuggestions?:(v:{slots:TimeRange[];guest:string}|undefined)=>void;provider:CalendarProvider;day:string;zone:string;duration:number;guest:string;onPick:(s:TimeRange)=>void;now:Date}){
   const [offset,setOffset]=useState(0)
   const free=useFreeTimes(provider,addDays(day,offset),zone,duration,[guest],+now)
+  const suggestions=JSON.stringify(free.slots.slice(0,6))
+  useEffect(()=>{onSuggestions?.({slots:JSON.parse(suggestions),guest});return ()=>onSuggestions?.(undefined)},[suggestions,guest,onSuggestions])
   return <div className="MeetWith-results">{free.error?<p role="alert">{free.error}</p>:free.loading?'Loading availability…':free.slots.length?free.slots.slice(0,6).map(s=><button key={s.start} onClick={()=>onPick(s)}>{format(s.start,zone,{weekday:'short',month:'short',day:'numeric'})} · {clock(s.start,zone)}</button>):'No availability this week'}{offset<14&&<button onClick={()=>setOffset(offset+7)}>Show next availability</button>}</div>
 }
-export interface RecurringSettings {title:string;duration:number;minimumNotice:number;daysAhead:number;timeZone:string;weekdays:number[];from:string;to:string}
-export function RecurringAvailability({initial,onSave,onCancel}:{initial?:RecurringSettings;onSave:(s:RecurringSettings)=>void;onCancel:()=>void}){
-  const [s,set]=useState<RecurringSettings>(initial??{title:'30 Min Meeting',duration:30,minimumNotice:4,daysAhead:30,timeZone:browserZone,weekdays:[1,2,3,4,5],from:'09:00',to:'17:00'})
+export interface RecurringSettings {title:string;duration:number;minimumNotice:number;daysAhead:number;timeZone:string;weekdays:number[];from:string;to:string;calendarId?:string;conflictCalendars?:string[];cohosts?:string[];conferencing?:string;location?:string;description?:string}
+export function RecurringAvailability({initial,onSave,onCancel,calendars=[]}:{calendars?:Calendar[];initial?:RecurringSettings;onSave:(s:RecurringSettings)=>void;onCancel:()=>void}){
+  const [s,set]=useState<RecurringSettings>(initial??{title:'30 Min Meeting',duration:30,minimumNotice:4,daysAhead:30,timeZone:browserZone,calendarId:calendars.find(c=>c.primary&&c.writable)?.id??calendars.find(c=>c.writable)?.id,conflictCalendars:calendars.map(c=>c.id),weekdays:[1,2,3,4,5],from:'09:00',to:'17:00'})
   return <form className="RecurringAvailability CalendarSurface" onSubmit={e=>{e.preventDefault();onSave(s)}}><h2>{initial?'Edit':'New'} Booking Page</h2>
     <label>Event Title<input required value={s.title} onChange={e=>set({...s,title:e.target.value})}/></label><label>Duration<Duration value={s.duration} onChange={duration=>set({...s,duration,title:s.title===s.duration+' Min Meeting'?duration+' Min Meeting':s.title})}/></label>
+    <label>Conferencing<select value={s.conferencing??'None'} onChange={e=>set({...s,conferencing:e.target.value})}>{['None','Meet','Zoom','Phone Call'].map(k=><option key={k}>{k}</option>)}</select></label>
+    <label>Where<input value={s.location??''} onChange={e=>set({...s,location:e.target.value})} placeholder="Enter a location"/></label>
+    <label>Description<textarea value={s.description??''} onChange={e=>set({...s,description:e.target.value})}/></label>
     <fieldset><legend>Scheduling Window</legend><label>Minimum notice (hours)<input type="number" min="0" max="99" value={s.minimumNotice} onChange={e=>set({...s,minimumNotice:+e.target.value})}/></label><label>Book ahead (days)<input type="number" min="1" max="60" value={s.daysAhead} onChange={e=>set({...s,daysAhead:+e.target.value})}/></label></fieldset>
     <div className="Repeat-days">{['Sun','Mon','Tue','Wed','Thur','Fri','Sat'].map((d,i)=><button type="button" key={d} aria-pressed={s.weekdays.includes(i)} onClick={()=>set({...s,weekdays:s.weekdays.includes(i)?s.weekdays.filter(n=>n!==i):[...s.weekdays,i]})}>{d}</button>)}</div>
     <label>From<input type="time" required value={s.from} onChange={e=>set({...s,from:e.target.value})}/></label><label>Until<input type="time" required value={s.to} onChange={e=>set({...s,to:e.target.value})}/></label>
-    <footer><button className="CalendarCreateEvent-save" disabled={!s.weekdays.length||s.from>=s.to}>Save</button><button type="button" onClick={onCancel}>Cancel</button></footer></form>
+    <label>Calendar<select value={s.calendarId??''} onChange={e=>set({...s,calendarId:e.target.value})}>{calendars.filter(c=>c.writable).map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+    <fieldset><legend>Check for Conflicts</legend><label>Cohost Calendars<input type="email" multiple placeholder="Enter name or email" value={s.cohosts?.join(',')??''} onChange={e=>set({...s,cohosts:e.target.value.split(',')})}/></label>
+    {calendars.map(c=><label key={c.id}><input type="checkbox" checked={(s.conflictCalendars??[]).includes(c.id)} onChange={e=>set({...s,conflictCalendars:e.target.checked?[...s.conflictCalendars??[],c.id]:s.conflictCalendars?.filter(id=>id!==c.id)})}/>{c.name}</label>)}</fieldset>
+    <footer><button className="CalendarCreateEvent-save" disabled={!s.weekdays.length||s.from>=s.to||(!s.calendarId&&!!calendars.length)}>Save</button><button type="button" onClick={onCancel}>Cancel</button></footer></form>
 }

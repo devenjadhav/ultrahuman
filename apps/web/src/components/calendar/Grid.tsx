@@ -3,7 +3,7 @@ import {addDays,atMinute,civil,clock,dayOf,format,instantRange,overlaps,rangeFor
 import {dayLayout} from './layout'
 import {responseOf,type CalendarEvent,type Calendar,type TimeRange} from './types'
 export const minuteOf=(value:string|Date,zone:string)=>{const t=civil(value,zone);return +t.slice(11,13)*60 + +t.slice(14,16)}
-interface Props {days:string[];calendars:Calendar[];events:CalendarEvent[];now:Date;zone:string;secondary?:string;dayView:boolean;blocked:boolean;onSettings:()=>void;onCreate:(range:TimeRange,allDay:boolean,anchor:HTMLElement)=>void;onOpen:(event:CalendarEvent,anchor:HTMLElement)=>void;onMove:(event:CalendarEvent,range:TimeRange)=>void}
+interface Props {suggestions?:TimeRange[];onChoose?:(s:TimeRange)=>void;days:string[];calendars:Calendar[];events:CalendarEvent[];now:Date;zone:string;secondary?:string;dayView:boolean;blocked:boolean;onSettings:()=>void;onCreate:(range:TimeRange,allDay:boolean,anchor:HTMLElement)=>void;onOpen:(event:CalendarEvent,anchor:HTMLElement)=>void;onMove:(event:CalendarEvent,range:TimeRange)=>void}
 interface Drag {x:number;y:number;startDay:string;minute:number;allDay:boolean;event?:CalendarEvent;resize:boolean;anchor:HTMLElement;moved:boolean}
 function blockStyle(e:CalendarEvent,cal:Calendar|undefined,past:boolean,preview:boolean):CSSProperties {
   const status=responseOf(e),color=e.color??cal?.color??'blue',state=status==='needsAction'||status==='declined'?'unaccepted':'accepted'
@@ -21,7 +21,7 @@ function allDayPositions(events:CalendarEvent[],days:string[]){
     return [{event,first,last,row}]
   })
 }
-export function SYWCalendar({days,calendars,events,zone,secondary,now,dayView,blocked,onSettings,onCreate,onOpen,onMove}:Props){
+export function SYWCalendar({days,calendars,events,zone,secondary,now,dayView,blocked,suggestions,onChoose,onSettings,onCreate,onOpen,onMove}:Props){
   const scroll=useRef<HTMLDivElement>(null),drag=useRef<Drag>(),root=useRef<HTMLDivElement>(null),suppressClick=useRef(false)
   const [hover,setHover]=useState<number>(),[ghost,setGhost]=useState<CalendarEvent>()
   const today=dayOf(now,zone),current=minuteOf(now,zone),columns=days.length
@@ -32,6 +32,7 @@ export function SYWCalendar({days,calendars,events,zone,secondary,now,dayView,bl
     const el=scroll.current
     if(el)el.scrollTop=dayView&&days[0]===today?Math.max(0,current*44/60-el.clientHeight/2):6.5*44+2+24*Math.min(rows,2.5)
   },[dayView,days[0]])
+  useLayoutEffect(()=>{const el=scroll.current;if(!el)return;const measure=()=>root.current?.style.setProperty('--grid-scroll-width',(el.offsetWidth-el.clientWidth)+'px');measure();const obs=typeof ResizeObserver!=='undefined'?new ResizeObserver(measure):undefined;obs?.observe(el);return ()=>obs?.disconnect()},[])
   function locationAt(e:PointerEvent,allDay:boolean){
     const ref=root.current?.querySelector<HTMLElement>(allDay?'.SYWWeekdayHeader-all-day-events':'.SYWCalendar-weekday-body-container')
     if(!ref)return
@@ -39,7 +40,7 @@ export function SYWCalendar({days,calendars,events,zone,secondary,now,dayView,bl
     return {day:days[Math.min(columns-1,Math.max(0,Math.floor((e.clientX-rect.left)/rect.width*columns)))]!,minute:Math.min(1425,Math.max(0,Math.round((e.clientY-rect.top)/11)*15))}
   }
   function start(e:PointerEvent,allDay:boolean){
-    if(blocked||e.button!==0)return
+    if(blocked||suggestions||e.button!==0)return
     const point=locationAt(e,allDay);if(!point)return
     const target=e.target as HTMLElement,block=target.closest<HTMLElement>('[data-eventid]')
     const event=block?events.find(ev=>ev.id===block.dataset.eventid&&ev.calendarId===block.dataset.calendarid):undefined
@@ -57,7 +58,7 @@ export function SYWCalendar({days,calendars,events,zone,secondary,now,dayView,bl
   function canDrag(e?:CalendarEvent){return !e||e.canEdit!==false&&calendars.some(c=>c.id===e.calendarId&&c.writable)}
   function move(e:PointerEvent,allDay:boolean){
     const point=locationAt(e,allDay),d=drag.current
-    if(!point||blocked)return
+    if(!point||blocked||suggestions)return
     if(!d){if(!allDay)setHover(point.minute);return}
     if(!d.moved && Math.hypot(e.clientX-d.x,e.clientY-d.y)<6)return
     d.moved=true;setHover(undefined)
@@ -80,7 +81,7 @@ export function SYWCalendar({days,calendars,events,zone,secondary,now,dayView,bl
     const duration=(Date.parse(e.end)-Date.parse(e.start))/60000
     const past=Date.parse(instantRange(e,zone).end)<+now,short=!e.allDay&&duration<60,preview=e.id==='__draft'||e.id==='__drag'
     const status=responseOf(e),variant=preview?'focused':status==='tentative'?'dashed':status==='needsAction'||status==='declined'?'bordered':'filled'
-    return <button type="button" key={e.calendarId+'/'+e.id} data-eventid={e.id} data-calendarid={e.calendarId} className={'CalendarEventBlock '+variant+' '+(dayView?'seeYourDay':'seeYourWeek')+(past?' past':'')+(preview?' cce':'')+(short?' sub60Min':'')+(duration<30?' sub30Min':duration===30?' exactly30Min':'')} style={{...blockStyle(e,calendars.find(c=>c.id===e.calendarId),past,blocked&&!preview),...style}} aria-label={e.summary||'(No title)'} onClick={ev=>{if(!suppressClick.current&&!blocked&&!preview)onOpen(e,ev.currentTarget)}}>
+    return <button type="button" key={e.calendarId+'/'+e.id} data-eventid={e.id} data-calendarid={e.calendarId} className={'CalendarEventBlock '+variant+' '+(dayView?'seeYourDay':'seeYourWeek')+(past?' past':'')+(preview?' cce':'')+(short?' sub60Min':'')+(duration<30?' sub30Min':duration===30?' exactly30Min':'')} style={{...blockStyle(e,calendars.find(c=>c.id===e.calendarId),past,blocked&&!preview),...style}} aria-label={e.summary||'(No title)'} onClick={ev=>{if(!suppressClick.current&&!blocked&&!suggestions&&!preview)onOpen(e,ev.currentTarget)}}>
       <span className="textClip" style={{'--lines':Math.max(1,Math.round((h-8)/16))} as CSSProperties}>{e.summary||'(No title)'}{!e.allDay&&<span className={'time '+(duration>=45?'timeNewLine':'')}> {clock(e.start,zone).split(' ')[0]} – {clock(e.end,zone).split(' ')[0]}</span>}</span>{!e.allDay&&canDrag(e)&&<span className="CalendarEventBlockDragArea"/>}</button>
   }
   const abbrev=(d:string)=>format(d,'UTC',{weekday:'short'}).replace('Thu','Thur')
@@ -100,7 +101,8 @@ export function SYWCalendar({days,calendars,events,zone,secondary,now,dayView,bl
         const start=Date.parse(event.start)<Date.parse(range.start)?0:minuteOf(event.start,zone),end=Date.parse(event.end)>=Date.parse(range.end)?1440:minuteOf(event.end,zone)
         return {event,start,end:Math.max(start+15,end)}
       })
-      return <div key={day} className="SYWCalendarDay" data-day={day}><div className="SYWCalendarDay-events">{dayLayout(timed).map(({item,top,left,width,height})=>block(item.event,{position:'absolute',top,height,left:left+'%',width:'calc('+width+'% - 2px)'},height))}</div>
+      return <div key={day} className={'SYWCalendarDay'+(suggestions?' findTimeMode':'')+(suggestions&&[0,6].includes(new Date(day).getUTCDay())?' weekend':'')} data-day={day}><div className="SYWCalendarDay-events">{dayLayout(timed).map(({item,top,left,width,height})=>block(item.event,{position:'absolute',top,height,left:left+'%',width:'calc('+width+'% - 2px)'},height))}</div>
+      {suggestions?.filter(s=>dayOf(s.start,zone)===day).map(s=><button type="button" key={s.start} className="SYW-find-time" style={{top:minuteOf(s.start,zone)*44/60,height:(Date.parse(s.end)-Date.parse(s.start))*44/3600000-1}} onClick={()=>onChoose?.(s)}>{clock(s.start,zone)} – {clock(s.end,zone)}</button>)}
       {day===today&&<div className="SYWCalendarDay-time-marker" style={{top:current*44/60-1}}><i/></div>}</div>
     })}{hover!==undefined&&!blocked&&!drag.current&&<div className="SYWAddEventIndicator" style={{top:hover*44/60-1.5}}/>}</div></div></div>
 }
