@@ -152,7 +152,8 @@
     "title": "Note to self",
     "aliases": [],
     "defaultScore": 0,
-    "scale": 1
+    "scale": 1,
+    "operativeWord": "note"
   },
   {
     "title": "Refer {email} to Superhuman Mail",
@@ -186,7 +187,9 @@
   },
   {
     "title": "Copy Team Join Link",
-    "aliases": [],
+    "aliases": [
+      "Copy Add to Team Link"
+    ],
     "defaultScore": 1.29,
     "scale": 1
   },
@@ -197,7 +200,8 @@
       "Get Me To Zero"
     ],
     "defaultScore": 0.98,
-    "scale": 1
+    "scale": 1,
+    "operativeWord": "bulk"
   },
   {
     "title": "Signature(s)",
@@ -252,13 +256,18 @@
   },
   {
     "title": "open Outlook",
-    "aliases": [],
+    "aliases": [
+      "Outlook",
+      "open Exchange"
+    ],
     "defaultScore": 0,
     "scale": 1
   },
   {
     "title": "Redirect to Superhuman Mail",
-    "aliases": [],
+    "aliases": [
+      "Settings"
+    ],
     "defaultScore": 0.97,
     "scale": 1
   },
@@ -283,7 +292,7 @@
   {
     "title": "Settings",
     "aliases": [],
-    "defaultScore": 1.0,
+    "defaultScore": 1,
     "scale": 1
   },
   {
@@ -302,7 +311,8 @@
       "Event Settings"
     ],
     "defaultScore": 0.975,
-    "scale": 1
+    "scale": 1,
+    "operativeWord": "calendar"
   },
   {
     "title": "Scheduling Settings",
@@ -334,9 +344,12 @@
   },
   {
     "title": "Blocked Senders",
-    "aliases": [],
+    "aliases": [
+      "Settings"
+    ],
     "defaultScore": 0.95,
-    "scale": 1
+    "scale": 1,
+    "operativeWord": "block"
   },
   {
     "title": "Auto Advance Settings",
@@ -352,7 +365,8 @@
       "Download Location"
     ],
     "defaultScore": 0.95,
-    "scale": 1
+    "scale": 1,
+    "operativeWord": "download"
   },
   {
     "title": "Switch Accounts",
@@ -360,7 +374,8 @@
       "Profiles"
     ],
     "defaultScore": 1.1,
-    "scale": 1
+    "scale": 1,
+    "operativeWord": "Account"
   },
   {
     "title": "Account Settings",
@@ -399,22 +414,22 @@
       "Remind Settings",
       "Auto Reminders"
     ],
-    "defaultScore": 1.0,
+    "defaultScore": 1,
     "scale": 0.1
   },
   {
     "title": "Auto Draft Settings",
     "aliases": [],
-    "defaultScore": 0,
-    "scale": 1
+    "defaultScore": 1,
+    "scale": 0.1
   },
   {
     "title": "Personalization",
     "aliases": [
       "Superhuman AI Settings"
     ],
-    "defaultScore": 0,
-    "scale": 1
+    "defaultScore": 1,
+    "scale": 1.1
   },
   {
     "title": "Custom Agent Builder",
@@ -422,7 +437,7 @@
       "Workflows",
       "Automations"
     ],
-    "defaultScore": 0,
+    "defaultScore": 1,
     "scale": 1
   },
   {
@@ -447,11 +462,14 @@
       "Upgrade Version"
     ],
     "defaultScore": 0.9,
-    "scale": 1
+    "scale": 1,
+    "operativeWord": "update"
   },
   {
     "title": "Upgrade to Business",
-    "aliases": [],
+    "aliases": [
+      "Update Plan"
+    ],
     "defaultScore": 0.85,
     "scale": 1
   },
@@ -566,7 +584,8 @@
       "Log In"
     ],
     "defaultScore": 0,
-    "scale": 1
+    "scale": 1,
+    "operativeWord": "add"
   },
   {
     "title": "Sign Out",
@@ -579,14 +598,22 @@
   },
   {
     "title": "Set Theme: Dark",
-    "aliases": [],
+    "aliases": [
+      "Enable Dark Theme",
+      "Enable Dark Mode",
+      "Disable Light Theme"
+    ],
     "defaultScore": 1.5,
     "scale": 1
   },
   {
     "title": "Set Theme: Light",
-    "aliases": [],
-    "defaultScore": 0,
+    "aliases": [
+      "Enable Light Theme",
+      "Enable Light Mode",
+      "Disable Dark Theme"
+    ],
+    "defaultScore": 1.5,
     "scale": 1
   },
   {
@@ -622,19 +649,17 @@
   {
     "title": "Set Theme: Snow",
     "aliases": [],
-    "defaultScore": 0,
+    "defaultScore": 1.5,
     "scale": 1
   },
   {
     "title": "Set Theme: Carbon",
-    "aliases": [],
-    "defaultScore": 0,
-    "scale": 1
-  },
-  {
-    "title": "Set Theme: Match …",
-    "aliases": [],
-    "defaultScore": 0,
+    "aliases": [
+      "Enable Carbon Theme",
+      "Enable Dark Theme",
+      "Enable Dark Mode"
+    ],
+    "defaultScore": 1.5,
     "scale": 1
   },
   {
@@ -819,7 +844,9 @@
   },
   {
     "title": "Autocorrect Settings",
-    "aliases": [],
+    "aliases": [
+      "Autocorrect Languages"
+    ],
     "defaultScore": 0,
     "scale": 1
   },
@@ -834,25 +861,44 @@
   },
   {
     "title": "Copy to Private Snippets",
-    "aliases": [],
+    "aliases": [
+      "Create Private Snippet from Team Snippet",
+      "Copy to my snippets",
+      "Save Snippet as Private"
+    ],
     "defaultScore": 0,
     "scale": 1
   },
   {
     "title": "Create Snippet",
-    "aliases": [],
+    "aliases": [
+      "Create Template",
+      "Create Canned Response",
+      "New Snippet",
+      "New Template",
+      "New Canned Response"
+    ],
     "defaultScore": 0,
     "scale": 1
   },
   {
     "title": "Create Snippet from Draft",
-    "aliases": [],
+    "aliases": [
+      "Create Template from Draft",
+      "Create Canned Response from Draft",
+      "Save Snippet from Draft",
+      "Save Template from Draft",
+      "Save Canned Response from Draft"
+    ],
     "defaultScore": 0,
     "scale": 1
   },
   {
     "title": "Create Snippet from Message",
-    "aliases": [],
+    "aliases": [
+      "Create Template from Message",
+      "Create Canned Response from Message"
+    ],
     "defaultScore": 0,
     "scale": 1
   },
@@ -864,7 +910,8 @@
       "View Images"
     ],
     "defaultScore": 0,
-    "scale": 1
+    "scale": 1,
+    "operativeWord": "show images"
   },
   {
     "title": "Filter Conversations",
@@ -880,7 +927,7 @@
       "Inbox Zero",
       "Clean up my inbox"
     ],
-    "defaultScore": 1.0,
+    "defaultScore": 1,
     "scale": 1
   },
   {
@@ -891,7 +938,7 @@
       "iPad App",
       "iOS App"
     ],
-    "defaultScore": 1.0,
+    "defaultScore": 1,
     "scale": 1
   },
   {
@@ -921,8 +968,7 @@
   {
     "title": "Auto Label Settings",
     "aliases": [
-      "AI Label Settings",
-      ""
+      "AI Label Settings"
     ],
     "defaultScore": 0,
     "scale": 1
@@ -930,23 +976,23 @@
   {
     "title": "Auto Label Library",
     "aliases": [
-      "Auto Label Templates",
-      ""
+      "Auto Label Templates"
     ],
     "defaultScore": 0,
     "scale": 1
   },
   {
     "title": "Hide Empty Split Inboxes",
-    "aliases": [],
+    "aliases": [
+      "Hide Empty Splits Settings"
+    ],
     "defaultScore": 0,
     "scale": 0.4
   },
   {
     "title": "Split Inbox Library",
     "aliases": [
-      "Split Inbox Templates",
-      ""
+      "Split Inbox Templates"
     ],
     "defaultScore": 0,
     "scale": 0.4
@@ -965,12 +1011,6 @@
   },
   {
     "title": "Never Auto Archive Sender: {email}",
-    "aliases": [],
-    "defaultScore": 0,
-    "scale": 1
-  },
-  {
-    "title": "Domain: {domain}",
     "aliases": [],
     "defaultScore": 0,
     "scale": 1
@@ -995,7 +1035,13 @@
   },
   {
     "title": "Achievements",
-    "aliases": [],
+    "aliases": [
+      "Inbox Zero Statistics",
+      "Productivity Statistics",
+      "Inbox Zero Stats",
+      "Productivity Stats",
+      "Inbox Zero Streak"
+    ],
     "defaultScore": 0,
     "scale": 1
   },

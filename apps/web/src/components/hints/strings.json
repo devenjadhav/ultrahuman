@@ -658,5 +658,158 @@
       "2"
     ],
     " to go to Calendar instantly!"
+  ],
+  "NEW_SNIPPET_SHORTCUT": [
+    "Next time, just type ",
+    [
+      ";"
+    ],
+    " to use a Snippet inline!"
+  ],
+  "POP_FOCUS_OUT": [
+    "Next time, hit ",
+    [
+      "⌘",
+      "D"
+    ],
+    " to instantly move from your draft!"
+  ],
+  "POP_FOCUS_IN": [
+    "Next time, hit ",
+    [
+      "⌘",
+      "D"
+    ],
+    " to instantly move to your draft!"
+  ],
+  "POP_OUT": [
+    "Next time, hit ",
+    [
+      "⌘",
+      "shift",
+      "P"
+    ],
+    " to pop out your draft!"
+  ],
+  "POP_IN": [
+    "Next time, hit ",
+    [
+      "⌘",
+      "shift",
+      "P"
+    ],
+    " to pop in your draft!"
+  ],
+  "POP_CLOSE": [
+    "Next time, hit ",
+    [
+      "esc"
+    ],
+    " to instantly close your draft!"
+  ],
+  "POP_SCROLL_OUT": [
+    "Tip: hit ",
+    [
+      "⌘",
+      "shift",
+      "P"
+    ],
+    " to pop out your draft!"
+  ],
+  "COMPOSE": [
+    "Next time, hit ",
+    [
+      "C"
+    ],
+    " to compose instantly!"
+  ],
+  "SEARCH": [
+    "Next time, hit ",
+    [
+      "/"
+    ],
+    " to search instantly!"
+  ],
+  "UNDO": [
+    "Next time, hit ",
+    [
+      "Z"
+    ],
+    " to undo instantly!"
+  ],
+  "MARK_DONE": [
+    "Next time, hit ",
+    [
+      "E"
+    ],
+    " to Mark Done instantly!"
+  ],
+  "UNDO_MARK_DONE": [
+    "Next time, hit ",
+    [
+      "shift",
+      "E"
+    ],
+    " to Mark not Done!"
+  ],
+  "SNOOZE": [
+    "Next time, hit ",
+    [
+      "H"
+    ],
+    " to set a Reminder instantly!"
+  ],
+  "COMMAND_PALETTE": [
+    "Next time, hit ",
+    [
+      "⌘",
+      "K"
+    ],
+    " to instantly open Superhuman Command!"
+  ],
+  "SELECT": [
+    "Tip: you can hit ",
+    [
+      "X"
+    ],
+    " to select conversations!"
+  ],
+  "DESELECT": [
+    "Tip: you can hit ",
+    [
+      "X"
+    ],
+    " to deselect conversations!"
+  ],
+  "SELECT_ALL": [
+    "Want to select everything before this conversation? Hit ",
+    [
+      "⌘",
+      "A"
+    ],
+    "!"
+  ],
+  "MUTE_INTENT": [
+    "Want to mute this conversation? Hit ",
+    [
+      "shift",
+      "M"
+    ]
+  ],
+  "UNMUTE_INTENT": [
+    "Want to unmute this conversation? Hit ",
+    [
+      "shift",
+      "M"
+    ]
+  ],
+  "REMIND_REGARDLESS": [
+    "Hit ",
+    [
+      "⌘",
+      "shift",
+      "H"
+    ],
+    " to toggle this reminder setting!"
   ]
 }
