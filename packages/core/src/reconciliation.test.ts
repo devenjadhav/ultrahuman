@@ -12,6 +12,22 @@ it('uses the picker rounding, sentinel aliases, named times and configured morni
   expect(parsePickerDate('later today', settings)?.date.toISOString()).toBe(
     '2026-11-23T14:00:00.000Z',
   )
+  expect(parsePickerDate('in 2 days', settings)?.date.toISOString()).toBe(
+    '2026-11-25T09:20:00.000Z',
+  )
+  expect(
+    parsePickerDate('in 2 weekdays', {
+      ...settings,
+      now: new Date('2026-11-27T18:00:00Z'),
+    })?.date.toISOString(),
+  ).toBe('2026-12-01T09:20:00.000Z')
+  expect(parsePickerDate('4 December', settings)?.date.toISOString()).toBe(
+    '2026-12-04T09:20:00.000Z',
+  )
+  expect(parsePickerDate('9 pm', settings)?.date.getUTCHours()).toBe(21)
+  expect(
+    parsePickerDate('friday afternoon', settings)?.date.getUTCHours(),
+  ).toBe(13)
   expect(+parsePickerDate('shrug', settings)!.date).toBe(4e12)
   expect(parsePickerDate('dinner', settings)?.date.toISOString()).toBe(
     '2026-11-23T19:00:00.000Z',

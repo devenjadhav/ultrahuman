@@ -5,6 +5,7 @@ const fields = [
   'bcc',
   'subject',
   'label',
+  'category',
   'in',
   'is',
   'has',
@@ -32,7 +33,7 @@ export interface Token {
 export function tokenize(input: string): Token[] {
   input = input.replace(/[“”]/g, '"')
   const tokens: Token[] = []
-  for (let i = 0; i < input.length; ) {
+  for (let i = 0; i < input.length;) {
     const ch = input[i++]!
     if (/[\s,;]/.test(ch)) continue
     if (
@@ -269,6 +270,7 @@ function fieldPlan(field: Field, value: string, now: Date): SearchPlan {
       "EXISTS (SELECT 1 FROM json_each(t.json,'$.labelIds') WHERE value = ? COLLATE NOCASE)",
       id,
     )
+  if (field === 'category') return label('CATEGORY_' + value.toUpperCase())
   if (field === 'label')
     return predicate(
       `EXISTS (
@@ -285,6 +287,17 @@ function fieldPlan(field: Field, value: string, now: Date): SearchPlan {
     if (v === 'snoozed')
       return predicate("json_extract(t.json,'$.meta.snoozedUntil') IS NOT NULL")
     if (v === 'anywhere' || v === 'all') return predicate('1')
+    if (v === 'done') return predicate("json_extract(t.json,'$.meta.isDone')")
+    if (v === 'scheduled')
+      return predicate(
+        "json_extract(t.json,'$.meta.scheduledSendAt') IS NOT NULL",
+      )
+    if (v === 'reminders')
+      return predicate("json_extract(t.json,'$.meta.reminder.at') IS NOT NULL")
+    if (v === 'other')
+      return predicate(
+        "json_extract(t.json,'$.isInInbox') AND NOT EXISTS(SELECT 1 FROM json_each(t.json,'$.labelIds') WHERE value='IMPORTANT')",
+      )
     return label(v === 'drafts' ? 'DRAFT' : v.toUpperCase())
   }
   if (field === 'has') {

@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto'
+import { instances } from './recurrence.ts'
 import { fail } from './query.ts'
 import type { Box } from './model.ts'
 type Json = Record<string, unknown>
-export type MockStamp = { date?: string; dateTime?: string }
-type Event = Json & {
+export type MockStamp = { date?: string; dateTime?: string; timeZone?: string }
+export type MockEvent = Json & {
   id: string
   start: MockStamp
   end: MockStamp
@@ -11,7 +12,7 @@ type Event = Json & {
 }
 export interface MockCalendar {
   entry: Json
-  events: Event[]
+  events: MockEvent[]
 }
 const millis = (s: MockStamp) => Date.parse(s?.dateTime ?? s?.date ?? '')
 export function calendar(
@@ -78,8 +79,18 @@ export function calendar(
         if (k in body) entry[k] = body[k]
     if (method === 'GET' || method === 'PATCH') return entry
   }
-  const overlaps = (e: Event, min: number, max: number) =>
+  const overlaps = (e: MockEvent, min: number, max: number) =>
     millis(e.start) < max && millis(e.end) > min
+  const expanded = (min: number, max: number) => {
+    const saved = new Map(events.map((e) => [e.id, e]))
+    return events
+      .flatMap((e) =>
+        e.recurrence
+          ? instances(e, min, max).filter((instance) => !saved.has(instance.id))
+          : [e],
+      )
+      .filter((e) => e.status !== 'cancelled' && overlaps(e, min, max))
+  }
   if (root === 'freeBusy' && method === 'POST') {
     if (!Array.isArray(body.items)) return fail(400, 'Expected calendars')
     const min = Date.parse(String(body.timeMin)),
@@ -91,7 +102,7 @@ export function calendar(
           id,
           known(id)
             ? {
-                busy: events
+                busy: expanded(min, max)
                   .filter(
                     (e) =>
                       e.transparency !== 'transparent' && overlaps(e, min, max),
@@ -110,16 +121,39 @@ export function calendar(
   }
   if (root !== 'calendars' || !known(id) || resource !== 'events')
     return fail(404, 'Calendar not found')
-  const existing = events.find((e) => e.id === eventId)
-  if (eventId && !existing) return fail(404, 'Event not found')
+  let existing = events.find((e) => e.id === eventId)
+  if (!existing && eventId) {
+    const key = /^(.+)_([0-9]+)$/.exec(eventId)
+    const series = key && events.find((e) => e.id === key[1])
+    if (key && series)
+      existing = instances(series, Number(key[2]), Number(key[2]) + 1).find(
+        (e) => e.id === eventId,
+      )
+  }
+  if (eventId && (!existing || existing.status === 'cancelled'))
+    return fail(404, 'Event not found')
   if (action === 'instances' && method === 'GET') {
+    const start = q.has('originalStart')
+      ? Date.parse(q.get('originalStart')!)
+      : undefined
+    const min =
+        start ?? (q.has('timeMin') ? Date.parse(q.get('timeMin')!) : -Infinity),
+      max =
+        start !== undefined
+          ? start + 1
+          : q.has('timeMax')
+            ? Date.parse(q.get('timeMax')!)
+            : Infinity
+    const generated = instances(existing!, min, max)
+    const exceptions = events.filter((e) => e.recurringEventId === eventId)
+    const overridden = new Set(exceptions.map((e) => e.id))
     return page(
-      events.filter(
+      [...generated.filter((e) => !overridden.has(e.id)), ...exceptions].filter(
         (e) =>
-          e.recurringEventId === eventId &&
-          (!q.has('originalStart') ||
-            millis(e.originalStartTime as MockStamp) ===
-              Date.parse(q.get('originalStart')!)),
+          e.status !== 'cancelled' &&
+          (start === undefined
+            ? overlaps(e, min, max)
+            : millis(e.originalStartTime as MockStamp) === start),
       ),
     )
   }
@@ -128,7 +162,10 @@ export function calendar(
     const min = q.has('timeMin') ? Date.parse(q.get('timeMin')!) : -Infinity
     const max = q.has('timeMax') ? Date.parse(q.get('timeMax')!) : Infinity
     return page(
-      events
+      (q.get('singleEvents') === 'true'
+        ? expanded(min, max)
+        : events.filter((e) => e.status !== 'cancelled')
+      )
         .filter(
           (e) =>
             overlaps(e, min, max) &&
@@ -141,7 +178,18 @@ export function calendar(
     )
   }
   if (method === 'DELETE' && existing) {
-    events.splice(events.indexOf(existing), 1)
+    if (existing.recurringEventId) {
+      const index = events.indexOf(existing),
+        cancelled = { ...existing, status: 'cancelled' }
+      if (index < 0) events.push(cancelled)
+      else events.splice(index, 1, cancelled)
+    } else
+      for (let i = events.length - 1; i >= 0; i--)
+        if (
+          events[i] === existing ||
+          events[i]?.recurringEventId === existing.id
+        )
+          events.splice(i, 1)
     return
   }
   if ((method === 'POST' && !eventId) || (method === 'PATCH' && existing)) {
@@ -155,7 +203,7 @@ export function calendar(
       ...existing,
       ...body,
       id,
-    } as Event
+    } as MockEvent
     if (!(millis(next.start) < millis(next.end)))
       return fail(400, 'Invalid event range')
     if (body.attendeesOmitted && existing && Array.isArray(body.attendees)) {
@@ -170,7 +218,8 @@ export function calendar(
           { entryPointType: 'video', uri: 'https://meet.example.org/' + id },
         ],
       }
-    if (existing) events.splice(events.indexOf(existing), 1, next)
+    if (existing && events.includes(existing))
+      events.splice(events.indexOf(existing), 1, next)
     else events.push(next)
     return next
   }

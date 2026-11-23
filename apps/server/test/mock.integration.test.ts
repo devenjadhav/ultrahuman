@@ -170,6 +170,74 @@ it('connects through OAuth and syncs, modifies and sends against the Gmail HTTP 
     expect((await svc.app.inject(prefix + '/calendars')).json()[0].show).toBe(
       false,
     );
+    const master = (
+      await svc.app.inject({
+        method: 'POST',
+        url: collection,
+        payload: {
+          summary: 'Weekly review',
+          start: {
+            dateTime: '2026-03-06T14:00:00Z',
+            timeZone: 'America/New_York',
+          },
+          end: {
+            dateTime: '2026-03-06T14:30:00Z',
+            timeZone: 'America/New_York',
+          },
+          recurrence: ['RRULE:FREQ=WEEKLY;BYDAY=FR;COUNT=3'],
+        },
+      })
+    ).json();
+    const occurrences = (
+      await svc.app.inject(
+        collection +
+          '?' +
+          new URLSearchParams({
+            timeMin: '2026-03-06T00:00:00Z',
+            timeMax: '2026-03-21T00:00:00Z',
+            singleEvents: 'true',
+            iCalUID: master.iCalUID,
+          }),
+      )
+    ).json().items;
+    expect(
+      occurrences.map((e: { start: { dateTime: string } }) => e.start.dateTime),
+    ).toEqual([
+      '2026-03-06T14:00:00.000Z',
+      '2026-03-13T13:00:00.000Z',
+      '2026-03-20T13:00:00.000Z',
+    ]);
+    const occurrence = occurrences[1];
+    const byOriginal =
+      collection +
+      '/' +
+      master.id +
+      '/instances?' +
+      new URLSearchParams({ originalStart: occurrence.start.dateTime });
+    expect((await svc.app.inject(byOriginal)).json().items[0].id).toBe(
+      occurrence.id,
+    );
+    expect(
+      (
+        await svc.app.inject({
+          method: 'PATCH',
+          url: collection + '/' + occurrence.id,
+          payload: { summary: 'Agenda changed' },
+        })
+      ).json().summary,
+    ).toBe('Agenda changed');
+    expect((await svc.app.inject(byOriginal)).json().items[0].summary).toBe(
+      'Agenda changed',
+    );
+    expect(
+      (
+        await svc.app.inject({
+          method: 'DELETE',
+          url: collection + '/' + occurrence.id,
+        })
+      ).statusCode,
+    ).toBe(204);
+    expect((await svc.app.inject(byOriginal)).json().items).toEqual([]);
     while (await svc.engine.syncPage(a)) {}
     const inbox = (
       await svc.app.inject('/api/' + a + '/lists/inbox')

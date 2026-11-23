@@ -69,34 +69,62 @@ function inverses(m: Modifier, box: Mailbox): Modifier[] {
             ]
           : []),
       ]
-    if (m.type === 'remind')
+    const previousReminder: Modifier = {
+      ...base,
+      type: 'remind',
+      at: t.meta.reminder?.at ?? null,
+      onlyIfNoReply: t.meta.reminder?.onlyIfNoReply ?? false,
+      automatic: t.meta.autoReminder,
+    }
+    const previousSleep: Modifier = {
+      ...base,
+      type: 'snooze',
+      until: t.meta.snoozedUntil ?? null,
+      onlyIfNoReply: t.meta.snoozeOnlyIfNoReply,
+    }
+    if (m.type === 'remind') {
+      if (!m.archive) return [previousReminder]
+      // Restoring sleep can move a thread into Inbox. Preserve the original folder.
       return [
-        {
-          ...base,
-          type: 'remind',
-          at: t.meta.reminder?.at ?? null,
-          onlyIfNoReply: t.meta.reminder?.onlyIfNoReply ?? false,
-        },
-        ...(m.archive && t.isInInbox
+        previousSleep,
+        ...(!t.meta.snoozedUntil && !t.isInInbox
           ? [
               {
                 ...base,
                 type: 'modifyLabels' as const,
-                add: ['INBOX'],
-                remove: [],
+                add: [],
+                remove: ['INBOX'],
               },
             ]
           : []),
+        previousReminder,
       ]
+    }
     const next = apply(t, m)
     if (!next) return []
+    const metadata: Modifier[] = []
+    if (m.type === 'modifyLabels') {
+      if (m.cancelReminder && t.meta.snoozedUntil) metadata.push(previousSleep)
+      if (m.cancelReminder && t.meta.reminder) metadata.push(previousReminder)
+      if (m.assignSplit !== undefined)
+        metadata.push({
+          ...base,
+          type: 'modifyLabels',
+          add: [],
+          remove: [],
+          assignSplit: t.meta.assignedSplit ?? null,
+        })
+    }
     if (t.messages && next.messages)
-      return t.messages.flatMap((msg, i) =>
-        messageInverse(msg.labelIds, next.messages![i]!.labelIds, {
-          accountId: box.id,
-          messageIds: [msg.id],
-        }),
-      )
+      return [
+        ...t.messages.flatMap((msg, i) =>
+          messageInverse(msg.labelIds, next.messages![i]!.labelIds, {
+            accountId: box.id,
+            messageIds: [msg.id],
+          }),
+        ),
+        ...metadata,
+      ]
     return [
       {
         ...base,
@@ -104,6 +132,7 @@ function inverses(m: Modifier, box: Mailbox): Modifier[] {
         add: t.labelIds.filter((x) => !next.labelIds.includes(x)),
         remove: next.labelIds.filter((x) => !t.labelIds.includes(x)),
       },
+      ...metadata,
     ]
   })
 }

@@ -233,13 +233,106 @@ export function parseNaturalDate(
 // Picker aliases have different rounding from the original free-text API.
 export function parsePickerDate(
   input: string,
-  settings: DateSettings & { now?: Instant } = {},
-) {
-  if (input.trim().toLowerCase() === 'later today') {
-    const found = parseNaturalDate('a few hours', settings)
-    return found && { ...found, matchedText: input.trim() }
+  settings: DateSettings & { now?: Instant; businessDaysOnly?: boolean } = {},
+): NaturalDate | null {
+  const now = new Date(settings.now ?? Date.now())
+  if (!Number.isFinite(+now)) return null
+  const wall = civil(now, settings.timeZone)
+  const matchedText = input.trim()
+  const morning = settings.defaults?.morningHour ?? 8,
+    minute = settings.defaults?.morningMinute ?? 0
+  let phrase = matchedText
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .replace(/^on /, '')
+    .replace(/(\d)(st|nd|rd|th)\b/g, '$1')
+  const result = (kind: NaturalDate['kind']) => {
+    const date = resolveWall(wall, settings.timeZone, +now)
+    return +date > +now ? { date, kind, matchedText, confidence: 1 } : null
   }
-  return parseNaturalDate(input, settings)
+  if (phrase === 'next year') {
+    wall.setUTCFullYear(wall.getUTCFullYear() + 1, 0, 1)
+    wall.setUTCHours(morning, minute, 0, 0)
+    return result('preset')
+  }
+  const relative =
+    /^(?:in )?(\d+|a|an)\s*(weekdays?|days?|d|weeks?|w|fortnights?|months?|years?)$/.exec(
+      phrase,
+    )
+  if (relative) {
+    const count =
+      relative[1] === 'a' || relative[1] === 'an' ? 1 : Number(relative[1])
+    if (!count || count > 3650) return null
+    const unit = relative[2]!
+    if (unit.startsWith('month') || unit.startsWith('year')) {
+      const date = wall.getUTCDate()
+      wall.setUTCMonth(
+        wall.getUTCMonth() + count * (unit.startsWith('year') ? 12 : 1),
+        1,
+      )
+      const last = new Date(
+        Date.UTC(wall.getUTCFullYear(), wall.getUTCMonth() + 1, 0),
+      ).getUTCDate()
+      wall.setUTCDate(Math.min(date, last))
+    } else if (
+      unit.startsWith('weekday') ||
+      (settings.businessDaysOnly && unit.startsWith('d'))
+    ) {
+      for (let left = count; left;) {
+        wall.setUTCDate(wall.getUTCDate() + 1)
+        if (wall.getUTCDay() % 6) left--
+      }
+    } else {
+      wall.setUTCDate(
+        wall.getUTCDate() +
+          count *
+            (unit.startsWith('w') ? 7 : unit.startsWith('fortnight') ? 14 : 1),
+      )
+    }
+    wall.setUTCHours(morning, minute, 0, 0)
+    return result('relative')
+  }
+  if (phrase === 'later today') phrase = 'a few hours'
+  phrase = phrase
+    .replace(
+      /^(\d{1,2}) (?:of )?([a-z]+)\b/,
+      (original, day: string, month: string) =>
+        months.some((m) => m === month || m.slice(0, 3) === month)
+          ? month + ' ' + day
+          : original,
+    )
+    .replace(/^at (?=\d)/, '')
+    .replace(/^(\d{1,2})(\d{2})$/, '$1:$2')
+    .replace(/^(\d{1,2})$/, '$1:00')
+  const daylight =
+    /^(?:(today|tomorrow|(?:next )?[a-z]+) )?(morning|afternoon|evening|night)$/.exec(
+      phrase,
+    )
+  if (daylight) {
+    const h =
+      daylight[2] === 'morning'
+        ? morning
+        : daylight[2] === 'afternoon'
+          ? 13
+          : (settings.defaults?.eveningHour ?? 18)
+    phrase =
+      (daylight[1] ?? 'today') +
+      ' ' +
+      h +
+      ':' +
+      String(daylight[2] === 'morning' ? minute : 0).padStart(2, '0')
+  }
+  if (/^today(?: |$)/.test(phrase)) {
+    const when =
+      phrase === 'today'
+        ? [morning, minute]
+        : clock(phrase.slice(6).replace(/^at /, ''))
+    if (!when) return null
+    wall.setUTCHours(when[0]!, when[1]!, 0, 0)
+    return result('absolute')
+  }
+  const parsed = parseNaturalDate(phrase, settings)
+  return parsed && { ...parsed, matchedText }
 }
 export interface Preset {
   id: string

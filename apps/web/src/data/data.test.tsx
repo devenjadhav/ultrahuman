@@ -322,3 +322,20 @@ it('reconciles offline history on reconnect without losing a newer local commit'
     sync.stop()
   }
 })
+
+it('hydrates versioned mailbox settings and rejects a stale update', async () => {
+  const runtime = fakeServer(),
+    box = runtime.mailbox('demo')
+  await box.settings()
+  const revision = box.state.settingsRevision!
+  await box.updateSettings({ theme: 'origin-auto', toggles: { hints: true } })
+  expect(box.state.settings).toMatchObject({
+    theme: 'origin-auto',
+    toggles: { hints: true },
+  })
+  expect(box.state.settingsRevision).toBe(revision + 1)
+  await expect(
+    box.updateSettings({ theme: 'dark' }, revision),
+  ).rejects.toMatchObject({ status: 409 })
+  expect(box.state.settings?.theme).toBe('origin-auto')
+})

@@ -73,13 +73,15 @@ export class Engine {
       const scheduled = this.store
         .all<Draft>('drafts', a)
         .filter((d) => d.scheduledSendAt);
-      if (!force && (pending.length || scheduled.length))
+      if (!force && (pending.length || scheduled.length)) {
+        const sends = new Set(scheduled.map((d) => d.id));
+        for (const { modifier } of pending)
+          if (modifier.type === 'sendDraft') sends.add(modifier.draftId);
         throw new Fault(409, 'Account has pending work', {
           pendingModifiers: pending.length,
-          pendingSends:
-            scheduled.length +
-            pending.filter((j) => j.modifier.type === 'sendDraft').length,
+          pendingSends: sends.size,
         });
+      }
       await removeCredentials();
       this.store.db.transaction(() => {
         for (const job of pending)
@@ -104,6 +106,7 @@ export class Engine {
     }
   }
   providerTask<T>(a: string, action: (provider: MailProvider) => Promise<T>) {
+    if (this.disconnecting.has(a)) throw new Fault(409, 'Account removal in progress');
     return this.lane(a, () => action(this.provider(a)));
   }
   private providers = new Map<string, MailProvider>();

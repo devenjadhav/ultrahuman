@@ -414,11 +414,17 @@ export function service(
     if (m.type === 'saveDraft') checked(m.accountId, m.draft);
     return engine.enqueue(m);
   });
+  const accessibleJob = (id: string) => {
+    const job = engine.getJob(id);
+    if (!store.get('accounts', '', job.modifier.accountId))
+      throw new Fault(404, 'Modifier not found');
+    return job;
+  };
   app.get<Route>('/api/modifiers/:id', async (req) =>
-    engine.getJob(req.params.id),
+    accessibleJob(req.params.id),
   );
   app.delete<Route>('/api/modifiers/:id', async (req) =>
-    engine.cancel(req.params.id),
+    engine.cancel(accessibleJob(req.params.id).id),
   );
   app.get<Route>('/api/:account/drafts', async (req) =>
     store.all<Draft>('drafts', req.params.account),

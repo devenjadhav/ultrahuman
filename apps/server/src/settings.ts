@@ -128,8 +128,24 @@ export function registerSettings(
     s.put('kv', a, 'revision:' + key, next);
     return next;
   };
-  const prefs = (a: string) =>
-    mergePreferences(s.get<AccountPreferences>('kv', a, 'settings') ?? {}, {});
+  const prefs = (a: string) => {
+    const saved = mergePreferences(
+      s.get<AccountPreferences>('kv', a, 'settings') ?? {},
+      {},
+    );
+    const archive = s.get<ArchivePolicy>('kv', a, 'autoArchive');
+    const rules = s.get<AutoLabelDefinition[]>('kv', a, 'autoLabels');
+    if (archive) saved.archive = archive;
+    if (rules)
+      saved.autoLabels = rules.map(({ name, definition, conditions }) => ({
+        name,
+        definition,
+        conditions,
+      }));
+    const color = account(a).color;
+    if (color) saved.color = color;
+    return saved;
+  };
   const changed = (a: string, collection: string) =>
     emit({
       type: 'settings.changed',
@@ -160,7 +176,17 @@ export function registerSettings(
       throw new Fault(409, 'Settings revision changed', {
         revision: revision(a),
       });
-    const next = mergePreferences(prefs(a), patch);
+    const previous = prefs(a);
+    const next = mergePreferences(previous, patch);
+    if (
+      patch.autoLabels &&
+      JSON.stringify(patch.autoLabels) !== JSON.stringify(previous.autoLabels)
+    )
+      throw new Fault(
+        400,
+        'Update provider-backed definitions through auto-labels',
+      );
+
     if (
       patch.defaultAlias &&
       ![account(a).email, ...account(a).aliases.map((v) => v.email)].some(
@@ -169,9 +195,16 @@ export function registerSettings(
     )
       throw new Fault(400, 'Unknown default alias');
     s.db.transaction(() => {
+      if (patch.archive) {
+        s.put('kv', a, 'autoArchive', patch.archive);
+        bump(a, 'archive');
+      }
+      if (patch.color)
+        s.put('accounts', '', a, { ...account(a), color: patch.color });
       s.put('kv', a, 'settings', next);
       changed(a, 'settings');
     })();
+    if (patch.color) emit({ type: 'accounts.changed', accountId: a });
     return getSettings(a);
   };
   app.get<Route>('/api/:account/settings', async (req) =>
@@ -218,6 +251,7 @@ export function registerSettings(
         .parse(req.body);
     const value = { ...account(a), ...patch };
     s.put('accounts', '', a, value);
+    if (patch.color) changed(a, 'settings');
     emit({ type: 'accounts.changed', accountId: a });
     return value;
   });
@@ -501,6 +535,7 @@ export function registerSettings(
       if (label) s.put('labels', a, label.id, label);
       s.put('kv', a, 'autoLabels', [...all.filter((d) => d.id !== id), value]);
       catalog(a, 'auto-labels');
+      changed(a, 'auto-labels');
       emit({ type: 'labels.changed', accountId: a });
       return value;
     });
@@ -531,6 +566,8 @@ export function registerSettings(
         definitions(a).filter((x) => x.id !== id),
       );
       catalog(a, 'auto-labels');
+      changed(a, 'auto-labels');
+      emit({ type: 'labels.changed', accountId: a });
     });
     return res.code(204).send();
   });

@@ -1,3 +1,4 @@
+import { localSearch } from './search.js';
 import { arrivalActions } from './automation.js';
 import Database from 'better-sqlite3';
 import { randomUUID } from 'node:crypto';
@@ -21,7 +22,6 @@ import {
   maxStoredBodyBytes,
   limitBody,
   apply,
-  column,
   draftMessage,
   fields,
   membership,
@@ -1020,42 +1020,15 @@ export class Store {
       predicate = 't.account=?';
     const args: (string | number)[] = [a];
     if (list.startsWith('search:')) {
-      const terms = searchTerms(list.slice(7));
-      if (
-        !terms.some(
-          (t) =>
-            ['in', 'label'].includes(t.field) &&
-            ['trash', 'spam', 'all', 'anywhere'].includes(t.value),
-        )
-      ) {
-        predicate +=
-          " AND NOT(json_extract(t.json,'$.isInTrash') OR json_extract(t.json,'$.isInSpam'))";
+      const plan = localSearch(list.slice(7));
+      for (const { sql, params } of plan.where) {
+        predicate += ' AND (' + sql + ')';
+        args.push(...params);
       }
-      for (const { field, value, negative } of terms) {
-        if (field === 'in' && ['all', 'anywhere'].includes(value)) continue;
-        let clause: string;
-        if (field === 'has' && value === 'attachment')
-          clause = 't.has_attachments=1';
-        else if (field === 'is' && value === 'read') clause = 't.unread=0';
-        else if (field === 'before' || field === 'after') {
-          clause = field === 'after' ? 't.sort>=?' : 't.sort<?';
-          const date = Date.parse(value.replaceAll('/', '-'));
-          if (!Number.isFinite(date))
-            throw new Fault(400, 'Invalid search date');
-          args.push(date);
-        } else {
-          const col = field === 'category' ? 'labels' : column(field);
-          const text = field === 'category' ? 'category_' + value : value;
-          const expression =
-            (field ? '"' + col + '":' : '') +
-            '"' +
-            text.replaceAll('"', '""') +
-            '"';
-          clause =
-            't.rowid IN (SELECT rowid FROM thread_search WHERE thread_search MATCH ?)';
-          args.push(expression);
-        }
-        predicate += ' AND ' + (negative ? 'NOT ' : '') + '(' + clause + ')';
+      if (plan.match) {
+        predicate +=
+          ' AND t.rowid IN (SELECT rowid FROM thread_search WHERE thread_search MATCH ?)';
+        args.push(plan.match);
       }
       if (remote.length) {
         predicate =

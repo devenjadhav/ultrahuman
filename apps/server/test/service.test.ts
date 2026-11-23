@@ -170,6 +170,10 @@ it('indexes metadata and cached bodies with porter stemming, edits and removal',
   expect(ids('search:subject:race from:ada forest')).toEqual(['one']);
   svc.store.update(a, 'one', [msg('one', ['SENT'])]);
   expect(ids('search:forests')).toEqual(['one']);
+  expect(ids('search:from:ada@example.org OR to:anyone@example.org')).toEqual([
+    'one',
+  ]);
+  expect(ids('search:from:ghost@example.org OR is:unread')).toEqual([]);
   svc.store.update(a, 'one', []);
   expect(ids('search:forest')).toEqual([]);
 });
@@ -1030,4 +1034,119 @@ it('applies split changes to cached mail and respects archive policy revisions',
     payload: { enabled: false },
   });
   expect(change.json()).toMatchObject({ ...definition, enabled: false });
+});
+
+it('uses the local account token on the fixed Calendar path and forwards the upstream result after refresh', async () => {
+  const suffix =
+    'calendars/me%2Bwork%40example.org/events/a%2Fb?x=%2F&x=one+two';
+  const token = vi
+    .spyOn(svc.auth, 'token')
+    .mockResolvedValueOnce('old')
+    .mockResolvedValueOnce('fresh');
+  const forwarded = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(new Response(null, { status: 401 }))
+    .mockResolvedValueOnce(
+      new Response('{"error":{"reason":"conflict"}}', {
+        status: 409,
+        headers: { etag: '"changed"' },
+      }),
+    );
+  vi.stubGlobal('fetch', forwarded);
+  const result = await svc.app.inject({
+    method: 'PATCH',
+    url: '/api/test/gcal/' + suffix,
+    headers: { 'if-match': '"original"' },
+    payload: { summary: 'Updated' },
+  });
+  expect(token.mock.calls).toEqual([
+    ['test', false],
+    ['test', true],
+  ]);
+  expect(forwarded.mock.calls.map(([url]) => String(url))).toEqual(
+    Array(2).fill('https://www.googleapis.com/calendar/v3/' + suffix),
+  );
+  expect(forwarded.mock.calls[1]?.[1]).toMatchObject({
+    method: 'PATCH',
+    headers: { Authorization: 'Bearer fresh', 'if-match': '"original"' },
+    body: '{"summary":"Updated"}',
+  });
+  expect(result.statusCode).toBe(409);
+  expect(result.headers.etag).toBe('"changed"');
+  expect(result.json()).toEqual({ error: { reason: 'conflict' } });
+  const options = await svc.app.inject({
+    method: 'OPTIONS',
+    url: '/api/test/gcal/freeBusy',
+    headers: { origin: 'http://localhost:5173' },
+  });
+  expect(options.headers['access-control-allow-methods']).toContain('PATCH');
+});
+it('enforces shared snippet ownership and evaluates archive exceptions on actual arrivals', async () => {
+  const other = 'neighbour';
+  svc.store.put('accounts', '', other, { ...account, id: other });
+  const snippet = {
+    id: 'shared',
+    name: 'Hello',
+    bodyHtml: '<p>Hello</p>',
+    usageCount: 0,
+    updatedAt: 1,
+  };
+  expect(
+    (
+      await svc.app.inject({
+        method: 'POST',
+        url: '/api/test/snippets',
+        payload: snippet,
+      })
+    ).statusCode,
+  ).toBe(200);
+  expect(
+    (await svc.app.inject('/api/neighbour/snippets')).json(),
+  ).toContainEqual(snippet);
+  expect(
+    (
+      await svc.app.inject({
+        method: 'DELETE',
+        url: '/api/neighbour/snippets/shared',
+      })
+    ).statusCode,
+  ).toBe(403);
+  expect(
+    (
+      await svc.app.inject({
+        method: 'DELETE',
+        url: '/api/test/snippets/shared',
+      })
+    ).statusCode,
+  ).toBe(204);
+  const policy = {
+    digest: true,
+    enabled: {},
+    actions: {},
+    labels: [],
+    always: ['example.org'],
+    never: ['ada@example.org'],
+  };
+  await svc.app.inject({
+    method: 'PUT',
+    url: '/api/test/auto-archive',
+    payload: { expectedRevision: 0, policy },
+  });
+  svc.store.update(a, 'keep', [msg('keep')]);
+  expect(svc.store.jobs(a)).toHaveLength(0);
+  svc.store.update(a, 'archive', [
+    { ...msg('archive'), from: { email: 'news@example.org' } },
+  ]);
+  expect(svc.store.jobs(a)[0]?.modifier).toMatchObject({
+    type: 'modifyLabels',
+    remove: ['INBOX'],
+  });
+  expect(svc.store.get('kv', a, 'archiveDigest')).toBeUndefined();
+  await svc.engine.replayOne(a);
+  expect(svc.store.get('kv', a, 'archiveDigest')).toMatchObject({
+    threads: { archive: 'Race schedule' },
+  });
+  expect(
+    (await svc.app.inject('/api/test/settings')).json().settings.archive,
+  ).toEqual(policy);
 });
