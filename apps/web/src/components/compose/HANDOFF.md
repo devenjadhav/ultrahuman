@@ -1,6 +1,6 @@
 # Compose editor
 
-Branch `codex/compose-editor` contains the compose feature and standalone preview. It includes `main` through `9966a51`, including the reviewed mail-render implementation.
+The compose editor and its standalone preview live on `codex/compose-editor`. The F8 fixes use the integrated shell and UI kit from `main` at `97ecdb4`.
 
 ## Run and verify
 
@@ -20,7 +20,15 @@ npm run build -w @ultrahuman/web
 npm run smoke:compose -w @ultrahuman/web
 ```
 
-All four checks passed after merging the mail-render review. The web suite has 19 passing tests, including nine compose tests. All 122 mail-render tests also passed. The smoke script starts its own Vite server and drives Chrome through real iframe selections, formatting, snippet and emoji insertion, signature switching, attachment selection, image paste, scheduling, undo, instant submission, quoting and presentation changes. Set `CHROME_BIN` if Chrome or Chromium is installed outside the detected paths. The normal web production build retains its existing entry. The preview is a separate development entry.
+Set `CHROME_BIN` if Chrome or Chromium is installed outside the detected paths. The smoke test starts Vite, exercises the editor in the preview, then opens the integrated inbox to check keyboard traversal and custom scheduling.
+
+## F8 verification
+
+- **Send Later (spec 09).** The shared `.Command` class identifies a full-screen flex container. Applying it to the dialog panel laid out the heading, input and presets side by side, leaving the input 0 px wide. Compose now assigns that class to the kit Overlay and renders the dialog as its child. In a 1280 px Chromium viewport, the date field measured 608 × 32 px. Typing `3 days` and pressing Enter applies the core parser’s date. Presets and the modal Tab trap work in the same dialog.
+- **Keyboard (spec 05 §4.16).** Native DOM traversal runs from the recipient fields through subject, Squire, footer actions and header buttons. CSS positions the header buttons in their original corner. The From selector resumes Tab from its trigger when focus is in its portaled list. Plain Tab stays local to compose controls so the shell’s list-indent shortcut cannot consume it.
+- **Contrast.** Send later and Remind me use the kit’s base text and surface tokens. Axe measured 6.48:1 in Snow, 6.79:1 in Light, 5.26:1 in Carbon and 6.46:1 in Dark, against a 4.5:1 requirement.
+- **Tests.** The web typecheck and all 190 web tests passed before and after the change. Chromium passed the compose smoke and the service-backed Scheduled-list test. The integrated smoke covers forward and reverse tabbing across the iframe, typing a custom date, wrapping focus in the dialog and returning focus to the editor.
+- **Axe recheck.** Run `E2E_RECHECK=1 npm run test:e2e -- --grep 'axe compose'` from the root. The report at `e2e/results/presentation-axe-compose/axe.json` has zero serious or critical compose findings. The full-page assertion still fails on the shell’s critical `aria-required-attr` finding on `.shell-resize`. The report also lists a moderate `landmark-unique` finding on `.LeftPane`. The compose baseline retains only the resize handle.
 
 ## Mounting
 
@@ -61,10 +69,8 @@ Import `ComposeForm`, `ComposeFormProps` and `ComposeCommands` from `src/compone
 
 ## Integration decisions and limits
 
-- Autosave uses the data layer's 400 ms debounce. Sending flushes the latest edit and checks the specific save job before dispatching. A failed save leaves the editor available. The current send ticket has no inverse. A ten-second local postponement provides Undo and Instant Send before dispatch. A ticket that supports undo is honored through its expiry. Quitting the renderer during local postponement leaves a saved draft. Durable postponed sends require a service-owned send/cancel window.
-- A scheduled send persists `scheduledSendAt` and passes `sendAt` to the modifier. The service accepts a time but has no conditional-delivery field. The reply schedule condition therefore shows **regardless**. Add `abortOnReply` to the shared draft, modifier, service schema and scheduler before enabling **if no reply** for scheduled delivery. Both reminder conditions work with the existing `remind` modifier.
-- Reminder selections are attached to the renderer's draft object during editing. The service draft schema currently strips those extra fields. Persist reminder time and condition in shared Draft to survive a service round trip. For new mail with a reminder, compose waits for the provider-assigned thread ID from the saved draft before sending. The fake server supplies such an ID only for an existing conversation.
-- The file upload adapter uses the service's binary `POST /api/:account/attachments` route. XHR supplies upload progress. Consolidate this in the renderer API client when it gains a binary upload method. The returned attachment metadata is saved in the draft. Live OAuth delivery and real-provider uploads were outside the fake-server verification.
+- Autosave uses the data layer's 400 ms debounce. Sending flushes the latest edit first. A failed save leaves the editor available. The renderer currently postpones dispatch for ten seconds to support Undo and Instant Send.
+- Scheduled sends persist `scheduledSendAt`. The renderer shows **regardless** for scheduled replies and stores reminder choices on the local draft. Its attachment adapter currently uploads with XHR. A later compose round will adopt the reconciled reminder fields, `abortOnReply`, service-owned `undoUntil` and `Client.upload`. [Server consumer follow-ups](../../../../server/HANDOFF-RECONCILE.md#consumer-follow-ups)
 - Direct Discard asks for confirmation as requested. The recovered app reserves that alert mainly for snippet edits. Escape saves an edited draft and discards a pristine draft. The AI entry accepts a prompt locally. Team sharing, Smart Send suggestions, calendar availability and provider-specific alias authorization need their corresponding host features.
 - The recipient picker omits persistent suggestion exclusion and right-sidebar contact previews. Dragging between lists moves chips to the end of the target list. Complete the shell's contact focus integration and pixel comparison against the original app when integrating the panes.
 - The preview imports `@ultrahuman/ui/styles.css`. Production inherits the host’s theme and registered fonts. Compose uses catalog glyphs, the kit sender selector, shortcut hints and the account feedback queue.

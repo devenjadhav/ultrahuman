@@ -1,21 +1,6 @@
 {
   "compose": {
-    "aria-required-attr": [[".shell-resize"]],
-    "color-contrast": [[".schedule"], [".reminder"]],
-    "tabindex": [
-      [".expandRecipients"],
-      [".popAction"],
-      ["input[aria-label=\"To\"]"],
-      [".ComposeForm-subject"],
-      ["iframe"],
-      ["button[aria-label=\"Send\"]"],
-      [".schedule"],
-      [".reminder"],
-      [".InvokeAI"],
-      [".Snippet"],
-      [".Attach"],
-      [".Discard"]
-    ]
+    "aria-required-attr": [[".shell-resize"]]
   },
   "thread": {
     "aria-required-attr": [[".shell-resize"]],
