@@ -239,7 +239,7 @@ export function listEntries(
   return entries
 }
 
-export function labelColors(label: Label) {
+export function labelColor(label: Label) {
   const palette = [
     'default',
     'seoul',
@@ -259,11 +259,6 @@ export function labelColors(label: Label) {
       : label.id === 'TRASH'
         ? 'default'
         : palette[Math.abs(hash) % palette.length]!
-  const background = (label.color?.background || fallback)
-    .replace(/^#/, '')
-    .toLowerCase()
-  return {
-    background,
-    text: (label.color?.text || background).replace(/^#/, '').toLowerCase(),
-  }
+  // Matching classes select the theme-specific foreground paired with this swatch.
+  return (label.color?.background || fallback).replace(/^#/, '').toLowerCase()
 }

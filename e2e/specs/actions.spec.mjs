@@ -9,8 +9,13 @@ test('shortcut help and split tabs @smoke', async ({ inbox: p }) => {
   await p.keyboard.press('Tab')
   await expect(important).toHaveAttribute('aria-selected', 'true')
   await expect(
-    p.getByRole('listbox', { name: 'Important conversations' }),
+    p.getByRole('grid', { name: 'Important conversations' }),
   ).toBeVisible()
+  const other = p.getByRole('tab', { name: /Other/ })
+  await other.press('Enter')
+  await expect(other).toHaveAttribute('aria-selected', 'true')
+  await important.press('Space')
+  await expect(important).toHaveAttribute('aria-selected', 'true')
 })
 
 async function command(p, name) {

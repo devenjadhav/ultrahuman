@@ -20,7 +20,7 @@ import {
   senderInfo,
   senderLabels,
   visibleLabels,
-  labelColors,
+  labelColor,
 } from './model'
 
 import {
@@ -81,6 +81,7 @@ function AttachmentCards({
   }, [files.length])
   return (
     <div
+      role="gridcell"
       className={
         'ThreadListAttachments' +
         (edges.left ? ' previous' : '') +
@@ -366,13 +367,13 @@ export const ThreadListItem = memo(function ThreadListItem({
       id={'ThreadListItem-' + id}
       {...{ rank }}
       className={classes}
-      role="option"
+      role="row"
       aria-selected={selected}
       aria-description={t.isImportant ? 'Important' : undefined}
       aria-disabled={departing}
       onClick={click}
     >
-      <div className="ThreadListItem-first-row">
+      <div className="ThreadListItem-first-row" role="gridcell">
         <button
           className="ThreadListItem-checkmark-clickable"
           aria-label={
@@ -392,8 +393,13 @@ export const ThreadListItem = memo(function ThreadListItem({
           </span>
         </button>
         <Status t={t} c={c} now={now} />
-        <div className="ThreadListItem-from">
-          <div
+        <button
+          type="button"
+          className="ThreadListItem-from"
+          tabIndex={-1}
+          aria-label={`${multi ? (selected ? 'Deselect' : 'Select') : 'Open'} conversation: ${[names.join(', '), subject].filter(Boolean).join(' — ')}`}
+        >
+          <span
             className="ThreadListItem-from-label ThreadListItem-from-label-font"
             dir="auto"
           >
@@ -413,12 +419,14 @@ export const ThreadListItem = memo(function ThreadListItem({
                 )}
               </Fragment>
             ))}
-          </div>
-          {count && <div className="ThreadListItem-message-count">{count}</div>}
-        </div>
+          </span>
+          {count && (
+            <span className="ThreadListItem-message-count">{count}</span>
+          )}
+        </button>
         <div className="ThreadListItem-subject-snippet">
           {chips.map((l) => {
-            const { background: bg, text: fg } = labelColors(l)
+            const color = labelColor(l)
             return (
               <button
                 className="ThreadLabel-clickable"
@@ -432,7 +440,9 @@ export const ThreadListItem = memo(function ThreadListItem({
                 }}
               >
                 <span
-                  className={'ThreadLabel background-' + bg + ' text-' + fg}
+                  className={
+                    'ThreadLabel background-' + color + ' text-' + color
+                  }
                   title={l.name}
                 >
                   {l.id === 'SPAM' && account?.provider === 'outlook'

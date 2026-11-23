@@ -221,6 +221,59 @@ it.each([
   container.querySelector('.ThreadListItem-datetime')?.removeAttribute('title')
   expect(container.firstElementChild).toMatchSnapshot()
 })
+it('exposes independent row controls and routes each click to its own action', () => {
+  const runtime = fakeServer()
+  runtime.mailbox('demo').ingest([thread])
+  const actions = {
+    open: vi.fn(),
+    focus: vi.fn(),
+    toggleSelect: vi.fn(),
+    goToList: vi.fn(),
+    archiveFocusedOrSelected: vi.fn(),
+  }
+  render(
+    <DataContext.Provider value={runtime}>
+      <AccountContext.Provider value="demo">
+        <ThreadListItem
+          id={thread.id}
+          rank={0}
+          listId="inbox"
+          labels={[
+            {
+              id: 'Work',
+              name: 'Work',
+              accountId: 'demo',
+              type: 'user',
+              color: { background: '#4986E7', text: '#ffffff' },
+            },
+          ]}
+          c={actions as unknown as ThreadListController}
+          highlighted
+          selected={false}
+          departing={false}
+          multi={false}
+          unreadMode={false}
+          senderWidth={180}
+          now={now}
+        />
+      </AccountContext.Provider>
+    </DataContext.Provider>,
+  )
+  const row = screen.getByRole('row')
+  expect(row.tabIndex).toBe(-1)
+  expect(row.querySelector('button button')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: /Open conversation/ }))
+  expect(actions.open).toHaveBeenCalledWith(thread.id)
+  fireEvent.click(screen.getByRole('button', { name: 'Select conversation' }))
+  expect(actions.toggleSelect).toHaveBeenCalledWith(thread.id)
+  const chip = screen.getByRole('button', { name: 'Work' })
+  expect(chip.firstElementChild?.classList.contains('text-4986e7')).toBe(true)
+  fireEvent.click(chip)
+  expect(actions.goToList).toHaveBeenCalledWith('label:Work')
+  fireEvent.click(screen.getByRole('button', { name: 'Mark Done' }))
+  expect(actions.archiveFocusedOrSelected).toHaveBeenCalledWith(thread.id, true)
+  expect(actions.open).toHaveBeenCalledTimes(1)
+})
 it('keeps a selected zero-count folder visible and omits large counts', () => {
   const change = vi.fn()
   render(
@@ -258,6 +311,34 @@ it('keeps a selected zero-count folder visible and omits large counts', () => {
   fireEvent.click(screen.getByRole('tab', { name: /Inbox/ }))
   expect(change).toHaveBeenCalledWith('inbox')
 })
+it.each(['Enter', ' '])(
+  'preserves native split-tab activation with %j in the shell',
+  async (key) => {
+    const change = vi.fn()
+    const windowShortcut = vi.fn((event: KeyboardEvent) =>
+      event.preventDefault(),
+    )
+    render(
+      <DataContext.Provider value={fakeServer()}>
+        <ListView accountId="demo" listId="inbox" onListChange={change} />
+      </DataContext.Provider>,
+    )
+    const tab = await screen.findByRole('tab', { name: /Important/ })
+    act(() => tab.focus())
+    window.addEventListener('keydown', windowShortcut)
+    try {
+      expect(fireEvent.keyDown(tab, { key })).toBe(true)
+      expect(windowShortcut).not.toHaveBeenCalled()
+      // jsdom does not synthesize the browser's click from a key press.
+      fireEvent.click(tab)
+      expect(change).toHaveBeenCalledWith('important')
+      fireEvent.keyDown(await screen.findByRole('grid'), { key })
+      expect(windowShortcut).toHaveBeenCalledTimes(1)
+    } finally {
+      window.removeEventListener('keydown', windowShortcut)
+    }
+  },
+)
 it('routes keyboard ranges, archive, fallback focus, opening and split wraparound', async () => {
   const runtime = fakeServer(),
     box = runtime.mailbox('demo'),
@@ -281,7 +362,7 @@ it('routes keyboard ranges, archive, fallback focus, opening and split wraparoun
     </DataContext.Provider>,
   )
   await waitFor(() =>
-    expect(screen.getAllByRole('option').length).toBeGreaterThan(3),
+    expect(screen.getAllByRole('row').length).toBeGreaterThan(3),
   )
   function key(key: string, shiftKey = false) {
     fireEvent.keyDown(window, { key, shiftKey })
@@ -342,9 +423,9 @@ it('mounts only the visible window plus overscan in a 5,000-row folder', async (
     </DataContext.Provider>,
   )
   await waitFor(() =>
-    expect(screen.getAllByRole('option').length).toBeGreaterThan(5),
+    expect(screen.getAllByRole('row').length).toBeGreaterThan(5),
   )
-  expect(screen.getAllByRole('option').length).toBeLessThan(25)
+  expect(screen.getAllByRole('row').length).toBeLessThan(25)
 })
 it('publishes one account-scoped controller and resolves select-all across every page', async () => {
   const runtime = fakeServer(),
@@ -366,7 +447,7 @@ it('publishes one account-scoped controller and resolves select-all across every
   }
   const root = render(<Shell show />)
   await waitFor(() =>
-    expect(screen.getAllByRole('option').length).toBeGreaterThan(1),
+    expect(screen.getAllByRole('row').length).toBeGreaterThan(1),
   )
   const count = box.list('inbox').total
   expect(box.list('inbox').ids.length).toBeLessThan(count)
@@ -391,9 +472,9 @@ it('offers new messages when mail arrives above a scrolled viewport', async () =
     </DataContext.Provider>,
   )
   await waitFor(() =>
-    expect(screen.getAllByRole('option').length).toBeGreaterThan(1),
+    expect(screen.getAllByRole('row').length).toBeGreaterThan(1),
   )
-  const scroller = screen.getByRole('listbox')
+  const scroller = screen.getByRole('grid')
   fireEvent.scroll(scroller, { target: { scrollTop: 180 } })
   const old = box.list('all')
   act(() => {

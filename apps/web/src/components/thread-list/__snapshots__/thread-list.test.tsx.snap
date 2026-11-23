@@ -7,10 +7,11 @@ exports[`row structure – departing 1`] = `
   class="ThreadListItem ThreadListItem-transition-out"
   id="ThreadListItem-a"
   rank="2"
-  role="option"
+  role="row"
 >
   <div
     class="ThreadListItem-first-row"
+    role="gridcell"
   >
     <button
       aria-label="Select conversation"
@@ -44,21 +45,24 @@ exports[`row structure – departing 1`] = `
         type="button"
       />
     </span>
-    <div
+    <button
+      aria-label="Open conversation: Ana Lee — Meeting notes"
       class="ThreadListItem-from"
+      tabindex="-1"
+      type="button"
     >
-      <div
+      <span
         class="ThreadListItem-from-label ThreadListItem-from-label-font"
         dir="auto"
       >
         Ana Lee
-      </div>
-      <div
+      </span>
+      <span
         class="ThreadListItem-message-count"
       >
          (3)
-      </div>
-    </div>
+      </span>
+    </button>
     <div
       class="ThreadListItem-subject-snippet"
     >
@@ -109,10 +113,11 @@ exports[`row structure – draft 1`] = `
   class="ThreadListItem"
   id="ThreadListItem-a"
   rank="2"
-  role="option"
+  role="row"
 >
   <div
     class="ThreadListItem-first-row"
+    role="gridcell"
   >
     <button
       aria-label="Select conversation"
@@ -146,10 +151,13 @@ exports[`row structure – draft 1`] = `
         type="button"
       />
     </span>
-    <div
+    <button
+      aria-label="Open conversation: Ana Lee — Meeting notes"
       class="ThreadListItem-from"
+      tabindex="-1"
+      type="button"
     >
-      <div
+      <span
         class="ThreadListItem-from-label ThreadListItem-from-label-font"
         dir="auto"
       >
@@ -161,13 +169,13 @@ exports[`row structure – draft 1`] = `
         </span>
         to 
         Ana Lee
-      </div>
-      <div
+      </span>
+      <span
         class="ThreadListItem-message-count"
       >
          (3)
-      </div>
-    </div>
+      </span>
+    </button>
     <div
       class="ThreadListItem-subject-snippet"
     >
@@ -218,10 +226,11 @@ exports[`row structure – highlighted 1`] = `
   class="ThreadListItem isHighlighted"
   id="ThreadListItem-a"
   rank="2"
-  role="option"
+  role="row"
 >
   <div
     class="ThreadListItem-first-row"
+    role="gridcell"
   >
     <button
       aria-label="Select conversation"
@@ -255,21 +264,24 @@ exports[`row structure – highlighted 1`] = `
         type="button"
       />
     </span>
-    <div
+    <button
+      aria-label="Open conversation: Ana Lee — Meeting notes"
       class="ThreadListItem-from"
+      tabindex="-1"
+      type="button"
     >
-      <div
+      <span
         class="ThreadListItem-from-label ThreadListItem-from-label-font"
         dir="auto"
       >
         Ana Lee
-      </div>
-      <div
+      </span>
+      <span
         class="ThreadListItem-message-count"
       >
          (3)
-      </div>
-    </div>
+      </span>
+    </button>
     <div
       class="ThreadListItem-subject-snippet"
     >
@@ -372,10 +384,11 @@ exports[`row structure – read 1`] = `
   class="ThreadListItem isRead"
   id="ThreadListItem-a"
   rank="2"
-  role="option"
+  role="row"
 >
   <div
     class="ThreadListItem-first-row"
+    role="gridcell"
   >
     <button
       aria-label="Select conversation"
@@ -408,21 +421,24 @@ exports[`row structure – read 1`] = `
         type="button"
       />
     </span>
-    <div
+    <button
+      aria-label="Open conversation: Ana Lee — Meeting notes"
       class="ThreadListItem-from"
+      tabindex="-1"
+      type="button"
     >
-      <div
+      <span
         class="ThreadListItem-from-label ThreadListItem-from-label-font"
         dir="auto"
       >
         Ana Lee
-      </div>
-      <div
+      </span>
+      <span
         class="ThreadListItem-message-count"
       >
          (3)
-      </div>
-    </div>
+      </span>
+    </button>
     <div
       class="ThreadListItem-subject-snippet"
     >
@@ -473,10 +489,11 @@ exports[`row structure – scheduled 1`] = `
   class="ThreadListItem"
   id="ThreadListItem-a"
   rank="2"
-  role="option"
+  role="row"
 >
   <div
     class="ThreadListItem-first-row"
+    role="gridcell"
   >
     <button
       aria-label="Select conversation"
@@ -510,21 +527,24 @@ exports[`row structure – scheduled 1`] = `
         type="button"
       />
     </span>
-    <div
+    <button
+      aria-label="Open conversation: Ana Lee — Meeting notes"
       class="ThreadListItem-from"
+      tabindex="-1"
+      type="button"
     >
-      <div
+      <span
         class="ThreadListItem-from-label ThreadListItem-from-label-font"
         dir="auto"
       >
         Ana Lee
-      </div>
-      <div
+      </span>
+      <span
         class="ThreadListItem-message-count"
       >
          (3)
-      </div>
-    </div>
+      </span>
+    </button>
     <div
       class="ThreadListItem-subject-snippet"
     >
@@ -575,10 +595,11 @@ exports[`row structure – selected 1`] = `
   class="ThreadListItem isSelected"
   id="ThreadListItem-a"
   rank="2"
-  role="option"
+  role="row"
 >
   <div
     class="ThreadListItem-first-row"
+    role="gridcell"
   >
     <button
       aria-label="Deselect conversation"
@@ -612,21 +633,24 @@ exports[`row structure – selected 1`] = `
         type="button"
       />
     </span>
-    <div
+    <button
+      aria-label="Open conversation: Ana Lee — Meeting notes"
       class="ThreadListItem-from"
+      tabindex="-1"
+      type="button"
     >
-      <div
+      <span
         class="ThreadListItem-from-label ThreadListItem-from-label-font"
         dir="auto"
       >
         Ana Lee
-      </div>
-      <div
+      </span>
+      <span
         class="ThreadListItem-message-count"
       >
          (3)
-      </div>
-    </div>
+      </span>
+    </button>
     <div
       class="ThreadListItem-subject-snippet"
     >
@@ -677,10 +701,11 @@ exports[`row structure – unread 1`] = `
   class="ThreadListItem"
   id="ThreadListItem-a"
   rank="2"
-  role="option"
+  role="row"
 >
   <div
     class="ThreadListItem-first-row"
+    role="gridcell"
   >
     <button
       aria-label="Select conversation"
@@ -714,21 +739,24 @@ exports[`row structure – unread 1`] = `
         type="button"
       />
     </span>
-    <div
+    <button
+      aria-label="Open conversation: Ana Lee — Meeting notes"
       class="ThreadListItem-from"
+      tabindex="-1"
+      type="button"
     >
-      <div
+      <span
         class="ThreadListItem-from-label ThreadListItem-from-label-font"
         dir="auto"
       >
         Ana Lee
-      </div>
-      <div
+      </span>
+      <span
         class="ThreadListItem-message-count"
       >
          (3)
-      </div>
-    </div>
+      </span>
+    </button>
     <div
       class="ThreadListItem-subject-snippet"
     >
