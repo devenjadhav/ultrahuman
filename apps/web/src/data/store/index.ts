@@ -1,0 +1,69 @@
+import {createStore} from 'zustand/vanilla'
+import type {Thread,Message,ListId,ListPage,Modifier,Contact,Label,SplitInbox,Snippet,SyncStatus,QueuedModifier} from '@ultrahuman/core'
+import {apply,belongs} from '../local-rules'
+import {Client} from '../api/client'
+import {endpoints as url} from '../api/endpoints'
+export interface ListState {
+ ids:string[];cursor?:string|null;total:number;pending:boolean;loaded:boolean;error?:string;focus:number;selected:ReadonlySet<string>;departing:ReadonlySet<string>;anchor:number;pages:number
+}
+export const emptyList:ListState={ids:[],total:0,pending:false,loaded:false,focus:0,selected:new Set(),departing:new Set(),anchor:0,pages:0}
+interface Data {threads:Record<string,Thread>;messages:Record<string,Message>;lists:Partial<Record<ListId,ListState>>;labels:Label[];contacts:Record<string,Contact>;splits:SplitInbox[];snippets:Snippet[];sync:SyncStatus;queue:Record<string,QueuedModifier>;error?:string}
+type Entry={modifier:Modifier;result?:boolean}
+export class Mailbox{
+ readonly store=createStore<Data>(()=>({threads:{},messages:{},lists:{},labels:[],contacts:{},splits:[],snippets:[],sync:{phase:'idle'},queue:{}}))
+ private base=new Map<string,Thread>()
+ private journal:Entry[]=[]
+ private generation=new Map<ListId,number>()
+ constructor(readonly id:string,readonly api:Client){}
+ get state(){return this.store.getState()}
+ list(l:ListId){return this.state.lists[l]??emptyList}
+ patch(l:ListId,p:Partial<ListState>){this.store.setState({lists:{...this.state.lists,[l]:{...this.list(l),...p}}})}
+ private render(ids:string[]){
+ const threads={...this.state.threads},messages={...this.state.messages}
+ for(const id of ids){let t=this.base.get(id);for(const j of this.journal)if(t&&j.result!==false)t=apply(t,j.modifier)
+ if(t){threads[id]=t;for(const m of t.messages??[])messages[m.id]={...messages[m.id],...m}}else delete threads[id]}
+ this.store.setState({threads,messages})
+ }
+ ingest(rows:Thread[]){for(const t of rows){const old=this.base.get(t.id);this.base.set(t.id,{...t,messages:t.messages??old?.messages})}this.render(rows.map(t=>t.id))}
+ begin(modifier:Modifier){
+ const entry:Entry={modifier};this.journal.push(entry)
+ const ids='threadIds'in modifier?modifier.threadIds:Object.values(this.state.threads).filter(t=>modifier.type==='modifyMessageLabels'&&t.messages?.some(x=>modifier.messageIds.includes(x.id))).map(t=>t.id)
+ const update=()=>{const before=this.state.threads;this.render(ids)
+ for(const [key,list] of Object.entries(this.state.lists)){const l=key as ListId
+ for(const id of ids){const prev=before[id],next=this.state.threads[id];if(!prev&&!next)continue
+ const was=prev&&belongs(prev,l),now=next&&belongs(next,l)
+ if(was===now&&next)continue
+ if(now)this.insert(l,id);else if(list.ids.includes(id)&&(!next||!l.startsWith('search:')))this.depart(l,id)
+ }}}
+ update();return (success:boolean)=>{if(entry.result!==undefined)return;entry.result=success
+ while(this.journal[0]?.result!==undefined){const j=this.journal.shift()!;if(j.result)for(const [id,t]of this.base){const next=apply(t,j.modifier);if(next)this.base.set(id,next);else this.base.delete(id)}}
+ update()}
+ }
+ private insert(l:ListId,id:string){const s=this.list(l);const d=new Set(s.departing);const restored=d.delete(id);if(s.ids.includes(id)&&!restored)return
+ const ids=s.ids.includes(id)?s.ids:[...s.ids,id].sort((a,b)=>(this.state.threads[b]?.lastMessageAt??0)-(this.state.threads[a]?.lastMessageAt??0))
+ this.patch(l,{ids,departing:d,total:s.total+1,focus:Math.max(0,ids.indexOf(s.ids[s.focus]??''))})}
+ private depart(l:ListId,id:string){const s=this.list(l);if(s.departing.has(id))return
+ const d=new Set(s.departing).add(id),selected=new Set(s.selected);selected.delete(id)
+ let focus=s.focus;if(d.has(s.ids[focus]??'')){focus=s.ids.findIndex((v,i)=>i>=focus&&!d.has(v));if(focus<0)focus=s.ids.reduce((last,v,i)=>d.has(v)?last:i,0)}
+ this.patch(l,{departing:d,total:Math.max(0,s.total-1),focus,selected})
+ setTimeout(()=>{const current=this.list(l);if(current.departing!==d&&!current.departing.has(id))return
+ const ids=current.ids.filter(x=>x!==id),departing=new Set(current.departing);departing.delete(id)
+ this.patch(l,{ids,departing,focus:Math.max(0,ids.indexOf(current.ids[current.focus]??''))})},200)}
+ async load(l:ListId,mode:'first'|'more'|'refresh'='first',signal?:AbortSignal){
+ const old=this.list(l);if(mode==='first'&&old.loaded||mode==='more'&&(old.pending||!old.cursor))return
+ const version=(this.generation.get(l)??0)+1;this.generation.set(l,version);this.patch(l,{pending:true,error:undefined})
+ try{let cursor=mode==='more'?old.cursor:undefined;let ids=mode==='more'?[...old.ids]:[];let total=0,pages=mode==='more'?old.pages:0
+ const rows:Thread[]=[]
+ do{const path=l.startsWith('search:')?url.search(this.id,l.slice(7),cursor??undefined):url.list(this.id,l,cursor??undefined)
+ const page=await this.api.get<ListPage>(path,signal);if(version!==this.generation.get(l))return
+ rows.push(...page.threads);ids.push(...page.threads.map(t=>t.id));cursor=page.nextCursor;total=page.totalEstimate??ids.length;pages++
+ }while(mode==='refresh'&&cursor&&pages<old.pages)
+ this.ingest(rows);const current=this.list(l)
+ ids=[...new Set(ids)].filter(id=>this.state.threads[id]&&(l.startsWith('search:')||belongs(this.state.threads[id]!,l)))
+ for(const id of current.departing)if(!ids.includes(id))ids.splice(current.ids.indexOf(id),0,id)
+ this.patch(l,{ids,cursor,total,pages,loaded:true,pending:false,focus:Math.max(0,ids.indexOf(current.ids[current.focus]??''))})
+ }catch(e){if(version===this.generation.get(l))this.patch(l,{pending:false,error:signal?.aborted?undefined:String(e)})}}
+ async detail(id:string,signal?:AbortSignal){const t=await this.api.get<Thread>(url.thread(this.id,id),signal);this.ingest([t]);return t}
+ async labels(){this.store.setState({labels:await this.api.get<Label[]>(url.labels(this.id))})}
+ error=(e:unknown)=>this.store.setState({error:String(e)})
+}
