@@ -23,7 +23,7 @@ import {
   emptyMessage,
   fitNames,
   listEntries,
-  senderNames,
+  senderLabels,
   senderInfo,
 } from './model'
 import { SplitTabs } from '../split-inbox/SplitTabs'
@@ -95,12 +95,14 @@ describe('sender column', () => {
       ['Ana', 'lee'],
     ],
   ] as const)('formats %j', (contacts, expected) =>
-    expect(senderNames([...contacts], user)).toEqual(expected),
+    expect(senderLabels([...contacts], user).map((s) => s.name)).toEqual(
+      expected,
+    ),
   )
   it('fits middle names starting at the end and preserves a search match', () => {
     const names = ['Ann', 'Bill', 'Chris', 'Di']
-    expect(fitNames(names, 17, (s) => s.length)).toBe('Ann .. Chris, Di')
-    expect(fitNames(names, 9, (s) => s.length, 'bill')).toBe('Ann .. Bill, Di')
+    expect(fitNames(names, 17, (s) => s.length)).toEqual([0, 2, 3])
+    expect(fitNames(names, 9, (s) => s.length, new Set([1]))).toEqual([0, 1, 3])
   })
   it('uses last recipients for drafts and sent recipients in Sent', () => {
     const t = {
@@ -114,10 +116,12 @@ describe('sender column', () => {
         },
       ],
     } as Thread
-    expect(senderInfo(t, 'sent', user).names).toEqual(['Morgan Red'])
-    expect(senderInfo({ ...t, hasDrafts: true }, 'drafts', user)).toEqual({
+    expect(senderInfo(t, 'sent').contacts.map((c) => c.name)).toEqual([
+      'Morgan Red',
+    ])
+    expect(senderInfo({ ...t, hasDrafts: true }, 'drafts')).toEqual({
       prefix: 'Draft',
-      names: ['Morgan Red'],
+      contacts: [{ email: 'm@x', name: 'Morgan Red' }],
     })
   })
 })
@@ -217,6 +221,59 @@ it.each([
   container.querySelector('.ThreadListItem-datetime')?.removeAttribute('title')
   expect(container.firstElementChild).toMatchSnapshot()
 })
+it('exposes independent row controls and routes each click to its own action', () => {
+  const runtime = fakeServer()
+  runtime.mailbox('demo').ingest([thread])
+  const actions = {
+    open: vi.fn(),
+    focus: vi.fn(),
+    toggleSelect: vi.fn(),
+    goToList: vi.fn(),
+    archiveFocusedOrSelected: vi.fn(),
+  }
+  render(
+    <DataContext.Provider value={runtime}>
+      <AccountContext.Provider value="demo">
+        <ThreadListItem
+          id={thread.id}
+          rank={0}
+          listId="inbox"
+          labels={[
+            {
+              id: 'Work',
+              name: 'Work',
+              accountId: 'demo',
+              type: 'user',
+              color: { background: '#4986E7', text: '#ffffff' },
+            },
+          ]}
+          c={actions as unknown as ThreadListController}
+          highlighted
+          selected={false}
+          departing={false}
+          multi={false}
+          unreadMode={false}
+          senderWidth={180}
+          now={now}
+        />
+      </AccountContext.Provider>
+    </DataContext.Provider>,
+  )
+  const row = screen.getByRole('row')
+  expect(row.tabIndex).toBe(-1)
+  expect(row.querySelector('button button')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: /Open conversation/ }))
+  expect(actions.open).toHaveBeenCalledWith(thread.id)
+  fireEvent.click(screen.getByRole('button', { name: 'Select conversation' }))
+  expect(actions.toggleSelect).toHaveBeenCalledWith(thread.id)
+  const chip = screen.getByRole('button', { name: 'Work' })
+  expect(chip.firstElementChild?.classList.contains('text-4986e7')).toBe(true)
+  fireEvent.click(chip)
+  expect(actions.goToList).toHaveBeenCalledWith('label:Work')
+  fireEvent.click(screen.getByRole('button', { name: 'Mark Done' }))
+  expect(actions.archiveFocusedOrSelected).toHaveBeenCalledWith(thread.id, true)
+  expect(actions.open).toHaveBeenCalledTimes(1)
+})
 it('keeps a selected zero-count folder visible and omits large counts', () => {
   const change = vi.fn()
   render(
@@ -254,6 +311,34 @@ it('keeps a selected zero-count folder visible and omits large counts', () => {
   fireEvent.click(screen.getByRole('tab', { name: /Inbox/ }))
   expect(change).toHaveBeenCalledWith('inbox')
 })
+it.each(['Enter', ' '])(
+  'preserves native split-tab activation with %j in the shell',
+  async (key) => {
+    const change = vi.fn()
+    const windowShortcut = vi.fn((event: KeyboardEvent) =>
+      event.preventDefault(),
+    )
+    render(
+      <DataContext.Provider value={fakeServer()}>
+        <ListView accountId="demo" listId="inbox" onListChange={change} />
+      </DataContext.Provider>,
+    )
+    const tab = await screen.findByRole('tab', { name: /Important/ })
+    act(() => tab.focus())
+    window.addEventListener('keydown', windowShortcut)
+    try {
+      expect(fireEvent.keyDown(tab, { key })).toBe(true)
+      expect(windowShortcut).not.toHaveBeenCalled()
+      // jsdom does not synthesize the browser's click from a key press.
+      fireEvent.click(tab)
+      expect(change).toHaveBeenCalledWith('important')
+      fireEvent.keyDown(await screen.findByRole('grid'), { key })
+      expect(windowShortcut).toHaveBeenCalledTimes(1)
+    } finally {
+      window.removeEventListener('keydown', windowShortcut)
+    }
+  },
+)
 it('routes keyboard ranges, archive, fallback focus, opening and split wraparound', async () => {
   const runtime = fakeServer(),
     box = runtime.mailbox('demo'),
@@ -277,7 +362,7 @@ it('routes keyboard ranges, archive, fallback focus, opening and split wraparoun
     </DataContext.Provider>,
   )
   await waitFor(() =>
-    expect(screen.getAllByRole('option').length).toBeGreaterThan(3),
+    expect(screen.getAllByRole('row').length).toBeGreaterThan(3),
   )
   function key(key: string, shiftKey = false) {
     fireEvent.keyDown(window, { key, shiftKey })
@@ -338,9 +423,9 @@ it('mounts only the visible window plus overscan in a 5,000-row folder', async (
     </DataContext.Provider>,
   )
   await waitFor(() =>
-    expect(screen.getAllByRole('option').length).toBeGreaterThan(5),
+    expect(screen.getAllByRole('row').length).toBeGreaterThan(5),
   )
-  expect(screen.getAllByRole('option').length).toBeLessThan(25)
+  expect(screen.getAllByRole('row').length).toBeLessThan(25)
 })
 it('publishes one account-scoped controller and resolves select-all across every page', async () => {
   const runtime = fakeServer(),
@@ -362,7 +447,7 @@ it('publishes one account-scoped controller and resolves select-all across every
   }
   const root = render(<Shell show />)
   await waitFor(() =>
-    expect(screen.getAllByRole('option').length).toBeGreaterThan(1),
+    expect(screen.getAllByRole('row').length).toBeGreaterThan(1),
   )
   const count = box.list('inbox').total
   expect(box.list('inbox').ids.length).toBeLessThan(count)
@@ -387,9 +472,9 @@ it('offers new messages when mail arrives above a scrolled viewport', async () =
     </DataContext.Provider>,
   )
   await waitFor(() =>
-    expect(screen.getAllByRole('option').length).toBeGreaterThan(1),
+    expect(screen.getAllByRole('row').length).toBeGreaterThan(1),
   )
-  const scroller = screen.getByRole('listbox')
+  const scroller = screen.getByRole('grid')
   fireEvent.scroll(scroller, { target: { scrollTop: 180 } })
   const old = box.list('all')
   act(() => {
@@ -446,4 +531,95 @@ it('renders file-type cards for search hits and passes the attachment to the vie
   expect(link.querySelector('.isPdf')).not.toBeNull()
   fireEvent.click(link)
   expect(preview).toHaveBeenCalledWith(t.id, attachment)
+})
+
+describe('search row matches', () => {
+  async function searchRow(
+    query: string,
+    matches?: import('@ultrahuman/core').SearchMatch,
+  ) {
+    const runtime = fakeServer(),
+      box = runtime.mailbox('demo'),
+      listId = `search:${query}` as const
+    const fieldNotes = {
+      name: 'Field Notes',
+      email: 'letters@fieldnotes.example',
+    }
+    box.ingest([
+      {
+        ...thread,
+        participants: [fieldNotes, person],
+        senders: [fieldNotes, person],
+        recipients: [{ email: 'lee@example.com', name: 'Lee Moss' }],
+      },
+    ])
+    box.patch(listId, {
+      loaded: true,
+      ids: [thread.id],
+      total: 1,
+      matches: matches ? { [thread.id]: matches } : undefined,
+    })
+    const { container } = render(
+      <DataContext.Provider value={runtime}>
+        <ListView accountId={box.id} listId={listId} />
+      </DataContext.Provider>,
+    )
+    await waitFor(() =>
+      expect(container.querySelector('#ThreadListItem-a')).toBeTruthy(),
+    )
+    return (column: string) =>
+      Array.from(
+        container.querySelectorAll(
+          '.ThreadListItem-' + column + ' .Snippet-highlight',
+        ),
+        (el) => el.textContent,
+      )
+  }
+  it('maps address terms to the matching displayed names and free terms to the copy', async () => {
+    const hits = await searchRow(
+      'from:letters@fieldnotes.example to:lee@example.com notes -from:ana@example.org label:Meeting',
+    )
+    expect(hits('from')).toEqual(['Field', 'Lee'])
+    expect(hits('subject')).toEqual(['notes'])
+    expect(hits('snippet')).toEqual(['notes'])
+  })
+  it('does not highlight mailbox filters or negative terms', async () => {
+    const hits = await searchRow(
+      'label:notes in:inbox -from:letters@fieldnotes.example',
+    )
+    expect([...hits('subject'), ...hits('snippet'), ...hits('from')]).toEqual(
+      [],
+    )
+  })
+  it('keeps indexed text unmarked for operator-only filters outside from and to', async () => {
+    const hits = await searchRow('subject:Meeting', {
+      subject: [{ text: 'Meeting notes', matched: true }],
+      snippet: [{ text: 'Here are the notes.', matched: true }],
+    })
+    expect([...hits('subject'), ...hits('snippet'), ...hits('from')]).toEqual(
+      [],
+    )
+  })
+  it('prefers field-specific page runs, including an indexed snippet and address hits', async () => {
+    const hits = await searchRow('notes from:fieldnotes.example', {
+      subject: [
+        { text: 'Meeting', matched: true },
+        { text: ' notes', matched: false },
+      ],
+      snippet: [
+        { text: 'Earlier   message: ', matched: false },
+        { text: 'selected passage', matched: true },
+      ],
+      from: [
+        {
+          text: 'Field Notes letters@fieldnotes.example Ana Lee ',
+          matched: false,
+        },
+        { text: person.email, matched: true },
+      ],
+    })
+    expect(hits('from')).toEqual(['Ana'])
+    expect(hits('subject')).toEqual(['Meeting'])
+    expect(hits('snippet')).toEqual(['selected passage'])
+  })
 })

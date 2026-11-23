@@ -9,8 +9,13 @@ test('shortcut help and split tabs @smoke', async ({ inbox: p }) => {
   await p.keyboard.press('Tab')
   await expect(important).toHaveAttribute('aria-selected', 'true')
   await expect(
-    p.getByRole('listbox', { name: 'Important conversations' }),
+    p.getByRole('grid', { name: 'Important conversations' }),
   ).toBeVisible()
+  const other = p.getByRole('tab', { name: /Other/ })
+  await other.press('Enter')
+  await expect(other).toHaveAttribute('aria-selected', 'true')
+  await important.press('Space')
+  await expect(important).toHaveAttribute('aria-selected', 'true')
 })
 
 async function command(p, name) {
@@ -79,12 +84,8 @@ test('from operator returns matching threads and highlights the sender', async (
   ).threads
   await expect(rows(p).first()).toContainText('Field Notes')
   expect(results.map((t) => t.id)).toContain(await rowId(rows(p).first()))
-  test.fixme(
-    !process.env.E2E_RECHECK,
-    'from: filters Gmail correctly but the sender has no highlighted span',
-  )
   await expect(
-    rows(p).first().locator('.Snippet-highlight').first(),
+    rows(p).first().locator('.ThreadListItem-from .Snippet-highlight').first(),
   ).toBeVisible()
 })
 test('newsletter deep link renders body and allows images', async ({

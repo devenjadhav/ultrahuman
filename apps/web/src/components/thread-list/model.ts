@@ -22,7 +22,11 @@ export function listTitle(
   return id[0]!.toUpperCase() + id.slice(1)
 }
 
-export function senderNames(contacts: EmailAddress[], account?: Account) {
+export function senderLabels(
+  contacts: EmailAddress[],
+  account?: Account,
+  keep = new Set<string>(),
+) {
   const me = new Set(
     [account?.email, ...(account?.aliases ?? []).map((a) => a.email)].map((s) =>
       s?.toLowerCase(),
@@ -32,16 +36,31 @@ export function senderNames(contacts: EmailAddress[], account?: Account) {
     ...new Map(contacts.map((c) => [c.email.toLowerCase(), c])).values(),
   ]
   const others = unique.filter((c) => !me.has(c.email.toLowerCase()))
-  if (!others.length) return unique.length ? ['Me'] : []
-  return others.map((c) => {
+  if (!others.length)
+    return unique.length
+      ? [
+          {
+            contact:
+              unique.find((c) => keep.has(c.email.toLowerCase())) ?? unique[0]!,
+            name: 'Me',
+          },
+        ]
+      : []
+  const visible = unique.filter(
+    (c) => !me.has(c.email.toLowerCase()) || keep.has(c.email.toLowerCase()),
+  )
+  return visible.map((c) => {
     const name = c.name?.trim()
-    return name
-      ? others.length === 1
-        ? name
-        : name.split(/\s+/)[0]!
-      : others.length === 1
-        ? c.email
-        : c.email.split('@')[0]!
+    const label = me.has(c.email.toLowerCase())
+      ? 'Me'
+      : name
+        ? visible.length === 1
+          ? name
+          : name.split(/\s+/)[0]!
+        : visible.length === 1
+          ? c.email
+          : c.email.split('@')[0]!
+    return { contact: c, name: label }
   })
 }
 
@@ -49,27 +68,23 @@ export function fitNames(
   names: string[],
   width: number,
   measure: (s: string) => number,
-  query = '',
+  matched: ReadonlySet<number> = new Set(),
 ) {
-  const full = names.join(', ')
-  if (names.length < 3 || measure(full) <= width) return full
-  const tail = [names.at(-1)!]
-  let room = width - measure(names[0]! + ' .. ' + tail[0])
+  const all = names.map((_, i) => i)
+  if (names.length < 3 || measure(names.join(', ')) <= width) return all
+  const tail = [names.length - 1]
+  let room = width - measure(names[0]! + ' .. ' + names.at(-1)!)
   for (let i = names.length - 2; i > 0; i--) {
-    const name = names[i]!,
-      size = measure(name + ', ')
-    if (
-      size <= room ||
-      (query && name.toLowerCase().includes(query.toLowerCase()))
-    ) {
+    const size = measure(names[i]! + ', ')
+    if (size <= room || matched.has(i)) {
       room -= size
-      tail.unshift(name)
+      tail.unshift(i)
     }
   }
-  return names[0] + ' .. ' + tail.join(', ')
+  return [0, ...tail]
 }
 
-export function senderInfo(t: Thread, listId: ListId, account?: Account) {
+export function senderInfo(t: Thread, listId: ListId) {
   const messages = t.messages ?? []
   let contacts = t.participants
   if (t.hasDrafts && messages.length) {
@@ -79,7 +94,7 @@ export function senderInfo(t: Thread, listId: ListId, account?: Account) {
     contacts = messages.filter((m) => m.isSent).flatMap((m) => m.to)
   else if (messages.length) contacts = messages.map((m) => m.from)
   return {
-    names: senderNames(contacts, account),
+    contacts,
     prefix: t.hasDrafts
       ? (messages.length || t.messageCount) > 1
         ? 'Drafts'
@@ -224,7 +239,7 @@ export function listEntries(
   return entries
 }
 
-export function labelColors(label: Label) {
+export function labelColor(label: Label) {
   const palette = [
     'default',
     'seoul',
@@ -244,11 +259,6 @@ export function labelColors(label: Label) {
       : label.id === 'TRASH'
         ? 'default'
         : palette[Math.abs(hash) % palette.length]!
-  const background = (label.color?.background || fallback)
-    .replace(/^#/, '')
-    .toLowerCase()
-  return {
-    background,
-    text: (label.color?.text || background).replace(/^#/, '').toLowerCase(),
-  }
+  // Matching classes select the theme-specific foreground paired with this swatch.
+  return (label.color?.background || fallback).replace(/^#/, '').toLowerCase()
 }

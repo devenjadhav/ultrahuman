@@ -292,6 +292,12 @@ function ThreadList(props: ListViewProps) {
     scrollToRank(rank) {
       const i = indexByRank[rank]
       if (i !== undefined) v.scrollToIndex(i, { align: 'auto' })
+      if (
+        header.current?.contains(document.activeElement) ||
+        scroll.current?.contains(document.activeElement)
+      ) {
+        scroll.current?.focus({ preventScroll: true })
+      }
     },
     showNewMessages() {
       v.scrollToOffset(0)
@@ -379,6 +385,19 @@ function ThreadList(props: ListViewProps) {
         (list.loaded ? 'isVisible' : 'isLoadingSkeleton')
       }
       aria-label={title}
+      onKeyDown={(e) => {
+        // Let the browser activate a focused control before window-level list shortcuts.
+        if (
+          (e.key === 'Enter' || e.key === ' ') &&
+          e.currentTarget.contains(e.target as Node) &&
+          (e.target as Element).closest('button, a[href]') &&
+          !e.ctrlKey &&
+          !e.metaKey &&
+          !e.altKey &&
+          !e.shiftKey
+        )
+          e.stopPropagation()
+      }}
     >
       {zero && (
         <div
@@ -408,10 +427,6 @@ function ThreadList(props: ListViewProps) {
             e.preventDefault()
             e.stopPropagation()
             scroll.current?.focus({ preventScroll: true })
-          }
-          if (e.key === 'Enter') {
-            e.stopPropagation()
-            return
           }
           if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
             e.stopPropagation()
@@ -550,9 +565,9 @@ function ThreadList(props: ListViewProps) {
           setContext({ x: e.clientX, y: e.clientY, id })
         }}
         className={'ThreadList' + (unreadMode ? ' isUnreadMode' : '')}
-        role="listbox"
+        role={list.ids.length ? 'grid' : 'region'}
         aria-label={title + ' conversations'}
-        aria-multiselectable="true"
+        aria-multiselectable={list.ids.length ? true : undefined}
         aria-activedescendant={
           highlighted ? 'ThreadListItem-' + focusedId : undefined
         }
@@ -585,13 +600,17 @@ function ThreadList(props: ListViewProps) {
             {items.map((item) => {
               const row = entries[item.index]!
               return row.heading ? (
-                <div className="ThreadListSeparator" key={row.id}>
-                  <time dateTime={new Date(row.date!).toISOString()}>
+                <div className="ThreadListSeparator" role="row" key={row.id}>
+                  <time
+                    role="gridcell"
+                    dateTime={new Date(row.date!).toISOString()}
+                  >
                     {row.heading}
                   </time>
                 </div>
               ) : (
                 <ThreadListItem
+                  match={list.matches?.[row.id]}
                   onPreviewAttachment={props.onPreviewAttachment}
                   key={row.id}
                   {...{

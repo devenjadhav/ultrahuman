@@ -1,5 +1,5 @@
 import { Tooltip } from '@ultrahuman/ui'
-import { memo, useEffect, useRef, useState } from 'react'
+import { Fragment, memo, useMemo, useEffect, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
 import type {
   Account,
@@ -7,6 +7,7 @@ import type {
   Label,
   ListId,
   Thread,
+  SearchMatch,
 } from '@ultrahuman/core'
 import { useMailbox, useThread, useThreadRow } from '../../data/hooks'
 import { endpoints } from '../../data/api/endpoints'
@@ -17,22 +18,17 @@ import {
   dateInfo,
   fitNames,
   senderInfo,
+  senderLabels,
   visibleLabels,
-  labelColors,
+  labelColor,
 } from './model'
 
-function Highlight({ text, query }: { text: string; query: string }) {
-  const pos = query ? text.toLowerCase().indexOf(query.toLowerCase()) : -1
-  return pos < 0 ? (
-    <>{text}</>
-  ) : (
-    <>
-      {text.slice(0, pos)}
-      <b className="Snippet-highlight">{text.slice(pos, pos + query.length)}</b>
-      <Highlight text={text.slice(pos + query.length)} query={query} />
-    </>
-  )
-}
+import {
+  addressHit,
+  cleanSnippetRuns,
+  rowTerms,
+  RowHighlight,
+} from './searchHighlights'
 
 function fileType(filename: string) {
   const ext = filename.includes('.')
@@ -85,6 +81,7 @@ function AttachmentCards({
   }, [files.length])
   return (
     <div
+      role="gridcell"
       className={
         'ThreadListAttachments' +
         (edges.left ? ' previous' : '') +
@@ -259,6 +256,7 @@ function Status({
 }
 
 export interface RowProps {
+  match?: SearchMatch
   onPreviewAttachment?(threadId: string, attachment: Attachment): void
   id: string
   rank: number
@@ -292,29 +290,56 @@ export const ThreadListItem = memo(function ThreadListItem({
   senderWidth,
   centerWidth = 600,
   onPreviewAttachment,
+  match,
   now,
 }: RowProps) {
   const t = useThreadRow(id)
-  if (!t) return <div className="ThreadListItem ThreadListItem-empty" />
   const search = listId.startsWith('search:'),
     query = search ? listId.slice(7).trim() : ''
+  const terms = useMemo(() => rowTerms(query), [query])
+  if (!t) return <div className="ThreadListItem ThreadListItem-empty" />
   const withAttachments = search && t.hasAttachments
-  const { names, prefix } = senderInfo(t, listId, account),
-    date = dateInfo(t, listId, now)
-  const count = search && t.messageCount > 1 ? ' (' + t.messageCount + ')' : ''
-  const from =
-    names.length > 2 && !prefix && listId !== 'sent'
-      ? fitNames(
-          names,
-          senderWidth - (count ? measure(count) : 0),
-          measure,
-          query,
+  const { contacts, prefix } = senderInfo(t, listId)
+  const hitEmails = new Set<string>()
+  const hits = [
+    ...(terms.from
+      ? (t.messages?.map((m) => m.from) ?? t.senders ?? contacts).filter((c) =>
+          addressHit(c, terms.from, match?.from),
         )
-      : names.join(', ')
+      : []),
+    ...(terms.to
+      ? (t.messages?.flatMap((m) => m.to) ?? t.recipients ?? contacts).filter(
+          (c) => addressHit(c, terms.to, match?.to),
+        )
+      : []),
+  ]
+  for (const contact of hits) hitEmails.add(contact.email.toLowerCase())
+  const senders = senderLabels([...contacts, ...hits], account, hitEmails)
+  const names = senders.map((s) => s.name)
+  const matched = new Set(
+    senders.flatMap(({ contact }, i) =>
+      hitEmails.has(contact.email.toLowerCase()) ? [i] : [],
+    ),
+  )
+  const date = dateInfo(t, listId, now)
+  const count = search && t.messageCount > 1 ? ' (' + t.messageCount + ')' : ''
+  const visible = fitNames(
+    names,
+    prefix || listId === 'sent'
+      ? Infinity
+      : senderWidth - (count ? measure(count) : 0),
+    measure,
+    matched,
+  )
   const chips = visibleLabels(t, listId, labels)
+  const snippetRuns = match && cleanSnippetRuns(match.snippet)
+  const subject = match ? match.subject.map((r) => r.text).join('') : t.subject
+  const snippet = snippetRuns
+    ? snippetRuns.map((r) => r.text).join('')
+    : t.snippet
   const { title, preview, truncated } = fitCopy(
-    t.subject,
-    t.snippet,
+    subject,
+    snippet,
     chips.map((l) => l.name),
     centerWidth,
     !!t.meta.isDone,
@@ -342,13 +367,13 @@ export const ThreadListItem = memo(function ThreadListItem({
       id={'ThreadListItem-' + id}
       {...{ rank }}
       className={classes}
-      role="option"
+      role="row"
       aria-selected={selected}
       aria-description={t.isImportant ? 'Important' : undefined}
       aria-disabled={departing}
       onClick={click}
     >
-      <div className="ThreadListItem-first-row">
+      <div className="ThreadListItem-first-row" role="gridcell">
         <button
           className="ThreadListItem-checkmark-clickable"
           aria-label={
@@ -368,8 +393,13 @@ export const ThreadListItem = memo(function ThreadListItem({
           </span>
         </button>
         <Status t={t} c={c} now={now} />
-        <div className="ThreadListItem-from">
-          <div
+        <button
+          type="button"
+          className="ThreadListItem-from"
+          tabIndex={-1}
+          aria-label={`${multi ? (selected ? 'Deselect' : 'Select') : 'Open'} conversation: ${[names.join(', '), subject].filter(Boolean).join(' — ')}`}
+        >
+          <span
             className="ThreadListItem-from-label ThreadListItem-from-label-font"
             dir="auto"
           >
@@ -379,13 +409,24 @@ export const ThreadListItem = memo(function ThreadListItem({
                 {names.length > 0 && 'to '}
               </>
             )}
-            <Highlight text={from} query={query} />
-          </div>
-          {count && <div className="ThreadListItem-message-count">{count}</div>}
-        </div>
+            {visible.map((index, i) => (
+              <Fragment key={senders[index]!.contact.email}>
+                {i > 0 && (index === visible[i - 1]! + 1 ? ', ' : ' .. ')}
+                {matched.has(index) ? (
+                  <span className="Snippet-highlight">{names[index]}</span>
+                ) : (
+                  names[index]
+                )}
+              </Fragment>
+            ))}
+          </span>
+          {count && (
+            <span className="ThreadListItem-message-count">{count}</span>
+          )}
+        </button>
         <div className="ThreadListItem-subject-snippet">
           {chips.map((l) => {
-            const { background: bg, text: fg } = labelColors(l)
+            const color = labelColor(l)
             return (
               <button
                 className="ThreadLabel-clickable"
@@ -399,7 +440,9 @@ export const ThreadListItem = memo(function ThreadListItem({
                 }}
               >
                 <span
-                  className={'ThreadLabel background-' + bg + ' text-' + fg}
+                  className={
+                    'ThreadLabel background-' + color + ' text-' + color
+                  }
                   title={l.name}
                 >
                   {l.id === 'SPAM' && account?.provider === 'outlook'
@@ -409,18 +452,24 @@ export const ThreadListItem = memo(function ThreadListItem({
               </button>
             )
           })}
-          {t.subject && (
+          {subject && (
             <div className="ThreadListItem-subject" dir="auto">
-              <Highlight text={title} query={query} />
+              <RowHighlight
+                text={title}
+                query={terms.text}
+                runs={match?.subject}
+              />
             </div>
           )}
           <div
             dir="auto"
-            className={
-              'ThreadListItem-snippet' + (t.subject ? '' : ' noSubject')
-            }
+            className={'ThreadListItem-snippet' + (subject ? '' : ' noSubject')}
           >
-            <Highlight text={preview} query={query} />
+            <RowHighlight
+              text={preview}
+              query={terms.text}
+              runs={snippetRuns}
+            />
             {truncated && <span className="Snippet-ellipsis">…</span>}
           </div>
         </div>
