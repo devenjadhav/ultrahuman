@@ -5,6 +5,7 @@ import type { Attachment } from '@ultrahuman/core'
 import { textToHtml } from '@ultrahuman/mail-render'
 import { inlineHtml, snippetQuery } from './model'
 import { applyFormat, colors, formats, formatShortcut, type Format } from './formatting'
+import { attachmentPreview } from './attachments'
 import { IconTrash } from './icons'
 
 export interface BodyApi {
@@ -14,16 +15,17 @@ export interface BodyApi {
   html():string
 }
 type Props={
-  value:string; attachments:Attachment[]; onChange:(html:string)=>void
+  attachmentBase:string;value:string; attachments:Attachment[]; onChange:(html:string)=>void
   onFiles:(files:File[],inline:boolean)=>void; onKey:(e:KeyboardEvent)=>void
   onSnippet:(query:string|null)=>void; onAI:()=>void; onError:(message:string)=>void
   placeholder:string; autoFocus?:boolean
 }
 // Squire reads window.getSelection and uses realm-specific DOM constructors. Load
 // its distribution in the editing document. Only the bundled script gets a nonce.
-function frameSource(){
+function frameSource(base:string){
+  const parsed=new URL(base,location.href);const origin=/^https?:$/.test(parsed.protocol)?parsed.origin:''
   const nonce=crypto.randomUUID()
-  return '<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'nonce-'+nonce+'\'; style-src \'unsafe-inline\'; img-src data: blob: \'self\'; base-uri \'none\'; form-action \'none\'"><style>html,body{margin:0;background:transparent}body{overflow:hidden}.Squire{outline:none;min-height:20px;font:12px/20px SuperMailSans,Arial,sans-serif;overflow-wrap:anywhere;position:relative}.Squire[data-empty="true"]:before{content:attr(placeholder);position:absolute;opacity:.55;pointer-events:none}blockquote{border-left:2px solid #aaa;margin:0 0 0 4px;padding-left:12px}img{max-width:100%;height:auto}a{color:#4a8fe1}@media(max-resolution:1dppx){.Squire{font-size:13px}}</style><div class="Squire" role="textbox" aria-multiline="true" aria-label="Message body"></div><script nonce="'+nonce+'">'+squireScript.replace(/<\/script/gi,'<\\/script')+'</script>'
+  return '<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'nonce-'+nonce+'\'; style-src \'unsafe-inline\'; font-src \'self\' data:; img-src data: blob: \'self\' '+origin+'; base-uri \'none\'; form-action \'none\'"><style>html,body{margin:0;background:transparent}body{overflow:hidden}.Squire{outline:none;min-height:20px;font:12px/20px "SuperMailSans Email","Superhuman Adelle Email",SuperMailSans,Arial,sans-serif;overflow-wrap:anywhere;position:relative}.Squire[data-empty="true"]:before{content:attr(placeholder);position:absolute;opacity:.55;pointer-events:none}blockquote{border-left:2px solid #aaa;margin:0 0 0 4px;padding-left:12px}img{max-width:100%;height:auto}a{color:#4a8fe1}@media(max-resolution:1dppx){.Squire{font-size:13px}}</style><div class="Squire" role="textbox" aria-multiline="true" aria-label="Message body"></div><script nonce="'+nonce+'">'+squireScript.replace(/<\/script/gi,'<\\/script')+'</script>'
 }
 function serialize(ed:Squire) {
   const t=document.createElement('template')
@@ -33,7 +35,7 @@ function serialize(ed:Squire) {
   }
   return t.innerHTML
 }
-function displayHtml(html:string, attachments:Attachment[]){
+function displayHtml(html:string, attachments:Attachment[],base:string){
   const t=document.createElement('template')
   t.innerHTML=html
   // Mark only known CID images, then restore their local preview after sanitization.
@@ -45,14 +47,15 @@ function displayHtml(html:string, attachments:Attachment[]){
   t.innerHTML=inlineHtml(t.innerHTML)
   for(const [marker,a] of originals){
     const img=t.content.querySelector<HTMLImageElement>('.'+marker)
-    if(img){img.classList.remove(marker);img.dataset.cid=a.contentId;if(a.url && /^data:image\/(?:png|gif|jpeg|webp|avif);base64,/i.test(a.url))img.src=a.url}
+    if(img){img.classList.remove(marker);img.dataset.cid=a.contentId;const preview=attachmentPreview(a,base);if(preview)img.src=preview}
   }
   return t.innerHTML
 }
 export const BodyEditor=forwardRef<BodyApi,Props>(function BodyEditor(props,ref){
+  const toolbar=useRef<HTMLDivElement>(null)
   const frame=useRef<HTMLIFrameElement>(null), editor=useRef<Squire>(), latest=useRef(props),last=useRef(''), dispose=useRef<()=>void>()
   latest.current=props
-  const [source]=useState(frameSource),[selection,showSelection]=useState<DOMRect|null>(null),[mode,setMode]=useState<Format|null>(null)
+  const [source]=useState(()=>frameSource(props.attachmentBase)),[selection,showSelection]=useState<DOMRect|null>(null),[mode,setMode]=useState<Format|null>(null)
   const [url,setUrl]=useState(''),[held,setHeld]=useState(false),[anchor,setAnchor]=useState(''),[extra,setExtra]=useState(false)
   const state=useRef({mode,selection});state.current={mode,selection}
   function notify(){
@@ -81,7 +84,7 @@ export const BodyEditor=forwardRef<BodyApi,Props>(function BodyEditor(props,ref)
     const box=frame.current.getBoundingClientRect(), rect=r.getBoundingClientRect()
     showSelection(new DOMRect(box.left+rect.left,box.top+rect.top,rect.width,rect.height))
   }
-  function close(){setMode(null);setExtra(false);showSelection(null);editor.current?.focus()}
+  function close(collapse=false){if(collapse && editor.current){const r=editor.current.getSelection();r.collapse(false);editor.current.setSelection(r)}setMode(null);setExtra(false);showSelection(null);editor.current?.focus()}
   function run(name:Format){
     const ed=editor.current;if(!ed)return
     if(name==='Write with AI'){close();latest.current.onAI();return}
@@ -99,18 +102,23 @@ export const BodyEditor=forwardRef<BodyApi,Props>(function BodyEditor(props,ref)
     const root=doc.querySelector<HTMLElement>('.Squire')!
     const ed=new Ctor(root,{sanitizeToDOMFragment:html=>{
       const t=doc.createElement('template')
-      t.innerHTML=displayHtml(html,latest.current.attachments)
+      t.innerHTML=displayHtml(html,latest.current.attachments,latest.current.attachmentBase)
       return doc.importNode(t.content,true)
     }})
     editor.current=ed;ed.setHTML(latest.current.value);last.current=latest.current.value
     root.setAttribute('placeholder',latest.current.placeholder)
     function theme(){root.style.color=getComputedStyle(f).color}
     theme();resize()
+    document.fonts?.forEach(face=>{if(face.family.includes('Email'))doc.fonts.add(face)})
     const themeWatch=new MutationObserver(theme)
     themeWatch.observe(f.closest('[data-origin-theme]') ?? document.body,{attributes:true})
     function key(e:KeyboardEvent){
       if(e.isComposing)return
       setHeld(e.ctrlKey||e.metaKey)
+      if(e.altKey&&e.key==='F10'){
+        e.preventDefault();e.stopImmediatePropagation();showSelection(f.getBoundingClientRect())
+        requestAnimationFrame(()=>toolbar.current?.querySelector('button')?.focus());return
+      }
       const format=formatShortcut(e)
       if(format){e.preventDefault();e.stopImmediatePropagation();run(format);return}
       if(e.key==='Escape'&&state.current.selection){e.preventDefault();const r=ed.getSelection();r.collapse(false);ed.setSelection(r);close();return}
@@ -152,22 +160,29 @@ export const BodyEditor=forwardRef<BodyApi,Props>(function BodyEditor(props,ref)
       if(replace){const r=ed.getSelection(), before=r.startContainer.textContent?.slice(0,r.startOffset) ?? '',q=snippetQuery(before)
         if(q!==null && r.startContainer.nodeType===3){r.setStart(r.startContainer,r.startOffset-q.length-1);ed.setSelection(r)}}
       ed.insertHTML(html);notify()},
-    image:a=>{const ed=editor.current;if(ed&&a.url&&a.contentId){ed.focus().insertImage(a.url,{'data-cid':a.contentId,alt:a.filename,class:'Superhuman-inline-image'});notify()}}
+    image:a=>{const ed=editor.current;if(ed&&a.url&&a.contentId){ed.focus().insertImage(attachmentPreview(a,latest.current.attachmentBase),{'data-cid':a.contentId,alt:a.filename,class:'Superhuman-inline-image'});notify()}}
   }))
   const linkOnly=anchor && editor.current?.getSelection().collapsed && !mode
   return <><iframe className="Sandbox" title="Message body" sandbox="allow-same-origin allow-scripts" tabIndex={6} ref={frame} srcDoc={source} onLoad={mount}/>
-    {selection && <div className="TextFormatter-tooltip" style={{position:'fixed',left:Math.max(5,Math.min(selection.x,window.innerWidth-(extra?500:330))),top:Math.max(4,selection.y-45)}} onKeyDown={e=>{
-      if(e.key==='Escape'){e.stopPropagation();close()}
-      if(['ArrowRight','ArrowLeft'].includes(e.key)){const buttons=Array.from(e.currentTarget.querySelectorAll('button'));const i=buttons.indexOf(document.activeElement as HTMLButtonElement);buttons[(i+(e.key==='ArrowRight'?1:-1)+buttons.length)%buttons.length]?.focus();e.preventDefault()}
+    {selection && <div ref={toolbar} className="TextFormatter-tooltip" style={{position:'fixed',left:Math.max(5,Math.min(selection.x,window.innerWidth-(extra?500:330))),top:Math.max(4,selection.y-45)}} onKeyDown={e=>{
+      if(e.key==='Escape'){e.stopPropagation();close(true)}
+      if(mode==='Text color' && ((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='o'||e.key==='Tab')){
+        e.preventDefault();e.stopPropagation();const buttons=Array.from(e.currentTarget.querySelectorAll('button'))
+        const i=buttons.indexOf(document.activeElement as HTMLButtonElement)
+        buttons[(i+(e.shiftKey?-1:1)+buttons.length)%buttons.length]?.focus()
+      }
+      if(['ArrowRight','ArrowLeft'].includes(e.key)){const buttons=Array.from(e.currentTarget.querySelectorAll('button'));const i=buttons.indexOf(document.activeElement as HTMLButtonElement);buttons[e.metaKey||e.ctrlKey?(e.key==='ArrowRight'?buttons.length-1:0):(i+(e.key==='ArrowRight'?1:-1)+buttons.length)%buttons.length]?.focus();e.preventDefault()}
     }}>
     {mode==='Insert link'? <input autoFocus className="TextFormatter-input-link" aria-label="Insert link" placeholder="Paste or type a link" value={url} onChange={e=>setUrl(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'||e.key==='Tab'){e.preventDefault();const v=url.trim();const target=/^[\w+.-]+:/.test(v)?v:'http://'+v;if(v&&!/^(https?:\/\/|mailto:|tel:)/i.test(target))return
       const ed=editor.current!;ed.focus();if(v)ed.makeLink(target,{target:'_blank'});else ed.removeLink();notify();close()}}}/> :
-    mode==='Text color'? <div className="TextFormatter color-picker">{colors.map(([name,value],i)=><button autoFocus={i===0} className="TextFormatter-button" style={{background:value}} title={name} aria-label={name} key={name} onClick={()=>{editor.current?.focus().setTextColor(i?value:null);notify();close()}}/>)}</div> :
+    mode==='Text color'? <div className="TextFormatter color-picker">{colors.map(([name,value],i)=><button autoFocus={i===0} className="TextFormatter-button" style={{background:value}} title={name} aria-label={name} key={name} onClick={()=>{const ed=editor.current!;ed.focus().setTextColor(i?value:null)
+      if(i)for(const el of ed.getRoot().querySelectorAll<HTMLElement>('span.color'))if(el.style.color)el.style.setProperty('color',el.style.color,'important')
+      notify();close()}}/>)}</div> :
     mode==='Font size'? <div className="TextFormatter">{[10,12,14,18,24].map((size,i)=><button autoFocus={i===0} key={size} onClick={()=>{editor.current?.focus().setFontSize(size+'px');notify();close()}}>{size}</button>)}</div> :
     linkOnly?<div className="TextFormatter">{anchor.replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,'')}<button aria-label="Remove link" onClick={()=>run('Insert link')}><IconTrash/></button></div> :
     <div className="TextFormatter" role="toolbar" aria-label="Formatting">{formats.slice(0,extra?formats.length:10).map(([name,key,tag,Icon])=><button type="button" aria-label={name} title={name+(key?' · '+keyLabel(key):'')} aria-pressed={tag?editor.current?.hasFormat(tag):undefined}
       className={'TextFormatter-button TextFormatter-button-'+name.toLowerCase().replaceAll(' ','-')+(tag&&editor.current?.hasFormat(tag)?' isSelected':'')+(held?' showKey':'')}
-      key={name} onMouseDown={e=>e.preventDefault()} onClick={()=>run(name)}>{held&&key?key.replace('shift+','⇧').toUpperCase():Icon?<Icon size={16}/>:name==='Text color'?<i className="TextFormatter-color"/>:name==='Font size'?'Aa':'T×'}</button>)}<button aria-label="More formatting" onMouseDown={e=>e.preventDefault()} onClick={()=>setExtra(!extra)}>…</button></div>}
+      key={name} onMouseDown={e=>e.preventDefault()} onClick={()=>run(name)}>{held&&key?key.replace('shift+','⇧').toUpperCase():Icon?<Icon size={16}/>:name==='Text color'?<i className="TextFormatter-color"/>:name==='Font size'?'Aa':'T×'}<span className="FormatterHint" role="tooltip">{name} {key&&keyLabel(key).split(' ').map((k,i)=><kbd className="Key" key={i}>{k}</kbd>)}</span></button>)}<button aria-label="More formatting" onMouseDown={e=>e.preventDefault()} onClick={()=>setExtra(!extra)}>…</button></div>}
     </div>}</>
 })
 export function keyLabel(key:string){return (/Mac|iPhone/.test(navigator.platform)?'⌘ ':'Ctrl ')+key.replace('shift+','shift ').replace(/[a-z]$/,c=>c.toUpperCase())}

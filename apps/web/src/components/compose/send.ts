@@ -1,4 +1,5 @@
 import type { Draft, Modifier } from '@ultrahuman/core'
+import { endpoints } from '../../data/api/endpoints'
 import type { Mailbox } from '../../data/store'
 import type { Modifiers } from '../../data/modifiers'
 
@@ -46,6 +47,16 @@ export class DraftSend {
       if(!job)throw Error('Sorry! Failed to save draft.')
       await completed(box,job.id)
     }catch{this.error='Sorry! Failed to save draft.';this.set('failed');return}
+    const reminder=after.find(m=>m.type==='remind')
+    if(reminder && !reminder.threadIds.length){
+      // Gmail allocates the thread when it acknowledges the first saveDraft.
+      try {
+        const persisted=await box.api.get<Draft[]>(endpoints.drafts(box.id))
+        const threadId=persisted.find(d=>d.id===draft.id)?.threadId
+        if(!threadId)throw Error()
+        reminder.threadIds=[threadId]
+      }catch{this.error='A thread for this reminder is not available yet. Try again or remove the reminder.';this.set('failed');return}
+    }
     const deliver=async ()=>{
       if(this.phase!=='waiting')return
       this.instant=undefined

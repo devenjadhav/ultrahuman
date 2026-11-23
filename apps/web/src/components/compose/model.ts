@@ -78,3 +78,14 @@ export type Header = {expanded:boolean; details:boolean}
 export function expandHeader(previous:Header):Header {
   return {expanded:true,details:!previous.expanded || !previous.details}
 }
+
+const subjectReplacements:Record<string,string>={
+  '-->':'→','->':'→','—>':'→','==>':'⇒','=>':'⇒','--':'—','<=':'⇐','<-':'←','<—':'←','<~':'↜','~>':'↝','~~>':'↝','>=':'≥','=<':'≤','<->':'⭤','←>':'⭤','...':'…',
+}
+export function typographicSubject(value:string,end:number){
+  const before=value.slice(0,end)
+  const match=/(?:^|[\w\s])(-->|->|—>|==>|=>|--|<=|<-|<—|<~|~~?>|>=|=<|<->|←>|\.\.\.)$/.exec(before)
+  if(!match)return null
+  const token=match[1]!,replaceAt=end-token.length
+  return {value:value.slice(0,replaceAt)+subjectReplacements[token]+value.slice(end),caret:replaceAt+1}
+}

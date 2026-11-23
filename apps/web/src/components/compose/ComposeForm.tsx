@@ -1,5 +1,5 @@
-import { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import type { Account, Attachment, Draft, Message, Modifier, Snippet } from '@ultrahuman/core'
+import { useContext, useEffect, useMemo, useRef, useImperativeHandle, type Ref, useState, useSyncExternalStore, type ReactNode } from 'react'
+import type { Account, Draft, Message, Modifier, Snippet } from '@ultrahuman/core'
 import { formatSnoozeBadge } from '@ultrahuman/core/dates'
 import { htmlToText } from '@ultrahuman/mail-render'
 import { AccountContext,useAccounts,useCatalog,useDispatchModifier,useDraft,useMailbox } from '../../data/hooks'
@@ -7,17 +7,30 @@ import { endpoints } from '../../data/api/endpoints'
 import { BodyEditor, type BodyApi, keyLabel } from './BodyEditor'
 import { DatePalette,type DateMode } from './DatePalette'
 import { RecipientList } from './RecipientList'
-import { createDraft,expandHeader,expandVariables,fields,matchingSnippets,replaceSignature,snippetQuery,splitQuote,type Signatures } from './model'
+import { createDraft,typographicSubject,expandHeader,expandVariables,fields,matchingSnippets,replaceSignature,snippetQuery,splitQuote,type Signatures } from './model'
 import { IconAI,IconAttach,IconChevron,IconClose,IconPopIn,IconPopOut,IconSnippets,IconTrash } from './icons'
+import { uploadAttachment,attachmentPreview } from './attachments'
 import { senderFor } from './send'
 import { validate,type AlertInfo } from './validation'
 import './compose.css'
 
+export interface ComposeCommands {
+  focusBody():void
+  insertImage():void
+  attach():void
+  send():void
+  sendLater():void
+  remindMe():void
+  pop():void
+  discard():void
+}
 export interface ComposeFormProps {
+  commands?:Ref<ComposeCommands>
+  onDraftIdChange?:(draftId:string)=>void
   draftId:string; kind:Draft['kind']; message?:Message; poppedOut?:boolean
   initiallyPoppedOut?:boolean; onPopChange?:(popped:boolean)=>void; onClose?:(reason:'saved'|'discarded'|'sent')=>void
   signatures?:Signatures; includeSignatureOnReplies?:boolean; autoFocus?:boolean
-  snippets?:Snippet[]
+  snippets?:Snippet[]; previewAttachments?:boolean
 }
 type LocalDraft=Draft & { reminderAt?:number|null; reminderIfNoReply?:boolean; abortOnReply?:boolean }
 type Dialog=AlertInfo & {action?:string;confirm?:()=>void}
@@ -30,9 +43,14 @@ function HintButton({label,shortcut,description,children,className='',tabIndex,o
 }
 export function ComposeForm(props:ComposeFormProps) {
   const accountId=useContext(AccountContext),account=useAccounts().find(a=>a.id===accountId)
-  return account?<DraftController {...props} key={accountId+'/'+props.draftId} account={account}/>:null
+  return account?<DraftSession {...props} key={accountId+'/'+props.draftId} account={account}/>:null
 }
-function DraftController(p:ComposeFormProps & {account:Account}){
+function DraftSession(p:ComposeFormProps & {account:Account}){
+  const [detached,setDetached]=useState<string|null>(null)
+  return <DraftController {...p} key={detached ?? p.draftId} draftId={detached ?? p.draftId} kind={detached?'new':p.kind}
+    initiallyPoppedOut={detached?true:p.initiallyPoppedOut} focusSubject={!!detached} onDetach={id=>{setDetached(id);p.onDraftIdChange?.(id);p.onPopChange?.(true)}}/>
+}
+function DraftController(p:ComposeFormProps & {account:Account;focusSubject:boolean;onDetach:(id:string)=>void}){
   const {account,draftId,message}=p, box=useMailbox(), dispatch=useDispatchModifier()
   const {draft:stored,save,flush}=useDraft(draftId),catalog=useCatalog(account.id)
   const seed=useMemo(()=>createDraft(draftId,p.kind,account,message,p.includeSignatureOnReplies===false&&p.kind!=='new'?{[account.aliases.find(a=>a.isDefault)?.email ?? account.email]:''}:p.signatures),[draftId,p.kind,account,message,p.signatures,p.includeSignatureOnReplies])
@@ -58,9 +76,14 @@ function DraftController(p:ComposeFormProps & {account:Account}){
   const [toast,setToast]=useState(''),[ai,setAI]=useState(false),[showQuote,setShowQuote]=useState(false)
   const [query,setQuery]=useState<string|null>(null),[snippetField,setSnippetField]=useState<'body'|'subject'>('body'),[snippetIndex,setSnippetIndex]=useState(0)
   const [drag,setDrag]=useState(false),[reading,setReading]=useState<Record<string,{name:string;percent:number}>>({})
-  const readers=useRef(new Set<FileReader>())
+  const readers=useRef(new Set<AbortController>())
   useEffect(()=>()=>{for(const r of readers.current)r.abort()},[])
   const root=useRef<HTMLDivElement>(null),body=useRef<BodyApi>(null),picker=useRef<HTMLInputElement>(null),subjectInput=useRef<HTMLInputElement>(null)
+  const beforeReplacement=useRef<{value:string;end:number;caret:number}|null>(null)
+  const images=useRef<HTMLInputElement>(null)
+  useImperativeHandle(p.commands,()=>({
+    focusBody:()=>body.current?.focus(),insertImage:()=>images.current?.click(),attach:()=>picker.current?.click(),send:()=>submit(),sendLater:()=>setDate('schedule'),remindMe:()=>setDate('reminder'),pop:()=>{void togglePop()},discard:confirmDiscard
+  }))
   const split=useMemo(()=>splitQuote(draft.bodyHtml),[draft.bodyHtml])
   const quoteHidden=!showQuote && !!split.quote
   const aliases=[{email:account.email,name:account.displayName},...account.aliases.filter(a=>a.email!==account.email)]
@@ -69,6 +92,9 @@ function DraftController(p:ComposeFormProps & {account:Account}){
     const next={...current.current,...changes}
     current.current=next;save(next)
   }
+  useEffect(()=>box.store.subscribe((next,prev)=>{
+    if(next.error && next.error!==prev.error && !busy && next.drafts[draftId])setToast(next.error)
+  }),[box,busy,draftId])
   function finish(reason:'saved'|'discarded'|'sent'){setClosed(true);p.onClose?.(reason)}
   useEffect(()=>{if(phase==='sent'&&!closed)finish('sent')
     if(phase==='failed')setDialog({title:'Sorry!',text:send.error})
@@ -85,14 +111,25 @@ function DraftController(p:ComposeFormProps & {account:Account}){
     function tick(){const delay=at!-Date.now();if(delay>0)timer=setTimeout(tick,Math.min(delay,2147483647));else{patch({scheduledSendAt:null});setToast('Selected time has passed. Please pick a new time to send.')}}
     tick();return()=>clearTimeout(timer)
   },[draft.scheduledSendAt,busy,closed])
-  useEffect(()=>{if(ready&&p.autoFocus!==false&&p.kind==='new')root.current?.querySelector<HTMLInputElement>('[data-field="to"]')?.focus()},[ready])
+  useEffect(()=>{if(ready&&p.autoFocus!==false&&p.kind==='new')root.current?.querySelector<HTMLInputElement>(p.focusSubject?'[data-field="subject"]':'[data-field="to"]')?.focus()},[ready])
   function focusField(field:string){
     setHeader({expanded:true,details:true})
     if(field==='subject'&&draft.kind!=='new'){
-      patch({kind:'new',threadId:undefined,inReplyToMessageId:undefined})
-      setPop(true);p.onPopChange?.(true)
+      void detachSubject();return
     }
     requestAnimationFrame(()=>root.current?.querySelector<HTMLElement>('[data-field="'+field+'"]')?.focus())
+  }
+  async function detachSubject(){
+    if(closing||busy||readers.current.size)return
+    setClosing(true)
+    try{
+      await flush()
+      const clone:LocalDraft={...current.current,id:crypto.randomUUID(),kind:'new',threadId:undefined,inReplyToMessageId:undefined,providerDraftId:undefined,updatedAt:Date.now()}
+      const saved=await dispatch({type:'saveDraft',accountId:account.id,draft:clone}).submitted
+      if(!saved)throw Error('Sorry! Failed to save draft.')
+      if(!(await dispatch({type:'discardDraft',accountId:account.id,draftId}).submitted))throw Error('The original draft could not be discarded.')
+      p.onDetach(clone.id)
+    }catch(e){setClosing(false);setToast(e instanceof Error?e.message:'Sorry! Failed to save draft.')}
   }
   async function togglePop(){await flush();setPop(!popped);p.onPopChange?.(!popped);requestAnimationFrame(()=>body.current?.focus())}
   async function discard(){
@@ -115,9 +152,8 @@ function DraftController(p:ComposeFormProps & {account:Account}){
     const d={...current.current}
     const issue=validate(d,account,d.reminderAt ?? null,skip)
     if(issue){setDialog({...issue,action:issue.bypass?(d.scheduledSendAt?'Schedule anyway':'Send anyway'):undefined,confirm:issue.bypass?()=>submit(markDone,[...skip,issue.bypass!]):undefined});return}
-    if(d.reminderAt&&!d.threadId){setDialog({title:'Remind me',text:'A reminder requires a thread. Remove the reminder to send this new message.'});return}
     const after:Modifier[]=[]
-    if(d.threadId && d.reminderAt)after.push({type:'remind',accountId:account.id,threadIds:[d.threadId],at:d.reminderAt,onlyIfNoReply:d.reminderIfNoReply!==false})
+    if(d.reminderAt)after.push({type:'remind',accountId:account.id,threadIds:d.threadId?[d.threadId]:[],at:d.reminderAt,onlyIfNoReply:d.reminderIfNoReply!==false})
     if(d.threadId && markDone)after.push({type:'modifyLabels',accountId:account.id,threadIds:[d.threadId],add:[],remove:['INBOX']})
     void send.start(d,box,dispatch,save,flush,after)
   }
@@ -142,7 +178,7 @@ function DraftController(p:ComposeFormProps & {account:Account}){
       if(['Tab','Enter'].includes(e.key)&&snippets[snippetIndex]){e.preventDefault();insertSnippet(snippets[snippetIndex]!);return}
     }
     if(e.key==='Escape'){e.preventDefault();void escape();return}
-    if(!mod)return
+    if(ai||!mod)return
     if(k==='enter')submit(e.shiftKey)
     else if(e.shiftKey && k==='p')void togglePop()
     else if(e.shiftKey && k==='u')picker.current?.click()
@@ -159,17 +195,17 @@ function DraftController(p:ComposeFormProps & {account:Account}){
     const inline=allowInline && input.length===1 && /^image\/(?:png|jpeg|gif|webp|avif)$/i.test(input[0]!.type)
     for(const file of input){
       if(!file.size){setDialog({title:'File is empty…',text:'"'+file.name+'" has no content.'});continue}
-      if(file.size>25*1024*1024){setDialog({title:'Almost there…',text:'This message is too large for Gmail. Shorten the message or remove attachments.'});continue}
-      const id=crypto.randomUUID(),r=new FileReader()
+      if(file.size>(account.provider==='outlook'?33:25)*1024*1024){setDialog({title:'Almost there…',text:'This message is too large for Gmail. Shorten the message or remove attachments.'});continue}
+      const id=crypto.randomUUID(),r=new AbortController()
       readers.current.add(r);setReading(prev=>({...prev,[id]:{name:file.name,percent:0}}))
-      r.onprogress=e=>{if(e.lengthComputable)setReading(prev=>({...prev,[id]:{name:file.name,percent:100*e.loaded/e.total}}))}
-      r.onload=()=>{const a:Attachment={id,messageId:draftId,filename:file.name,mimeType:file.type||'application/octet-stream',size:file.size,isInline:inline,contentId:inline?id:undefined,url:String(r.result)}
+      void uploadAttachment({base:box.api.base,accountId:account.id,draftId,file,contentId:inline?id:undefined,signal:r.signal,preview:p.previewAttachments ?? import.meta.env.VITE_ULTRAHUMAN_FAKE==='1',
+        progress:percent=>setReading(prev=>({...prev,[id]:{name:file.name,percent}}))
+      }).then(a=>{
         patch({attachments:[...current.current.attachments,a]})
         if(inline)body.current?.image(a)
-        void flush()}
-      r.onerror=()=>setDialog({title:'File could not be opened…',text:'"'+file.name+'" could not be opened.\n\nThis can happen if you attach a file while it is being saved. Please try again.'})
-      r.onloadend=()=>{readers.current.delete(r);setReading(prev=>{const next={...prev};delete next[id];return next})}
-      r.readAsDataURL(file)
+        return flush()
+      }).catch(()=>{if(!r.signal.aborted)setDialog({title:'File could not be opened…',text:'"'+file.name+'" could not be opened.\n\nThis can happen if you attach a file while it is being saved. Please try again.'})})
+      .finally(()=>{readers.current.delete(r);if(!r.signal.aborted)setReading(prev=>{const next={...prev};delete next[id];return next})})
     }
   }
   if(closed||phase==='sent')return null
@@ -191,17 +227,33 @@ function DraftController(p:ComposeFormProps & {account:Account}){
         <HintButton label={popped?'Pop in draft':'Pop out draft'} tabIndex={15} shortcut={keyLabel('shift+p')} className="ComposeFormButtons-icon popAction" onClick={()=>void togglePop()}>{popped?<IconPopIn size={16}/>:<IconPopOut size={16}/>}</HintButton>
         {popped&&<HintButton label="Close" shortcut="esc" tabIndex={14} className="ComposeFormButtons-icon close" onClick={()=>void escape()}><IconClose size={16}/></HintButton>}
       </div>
-      {showHeader?<>{fields.filter(k=>header.details||k==='to').map((k,i)=><RecipientList field={k} key={k} values={draft[k]} tabIndex={i+1} onChange={v=>patch({[k]:v})}/>)}
+      {showHeader?<>{fields.filter(k=>header.details||k==='to').map((k,i)=><RecipientList field={k} key={k} draftId={draftId} onMove={(from,to,indices)=>{
+          if(from===to)return
+          const d=current.current
+          patch({[from]:d[from].filter((_,i)=>!indices.includes(i)),[to]:[...d[to],...d[from].filter((_,i)=>indices.includes(i))]})
+          focusField(to)
+        }} values={draft[k]} tabIndex={i+1} onChange={v=>patch({[k]:v})}/>)}
         {header.details&&aliases.length>1&&<label className="From"><span className="From-label">From</span><select data-field="from" className="DropdownSelector-button" tabIndex={4} value={draft.from.email} onChange={e=>{const from=aliases.find(a=>a.email===e.target.value)!
           patch({from,bodyHtml:replaceSignature(split.body,reply&&p.includeSignatureOnReplies===false?'':p.signatures?.[from.email] ?? account.signatureHtml)+split.quote})}}>{aliases.map(a=><option key={a.email} value={a.email}>{a.name?a.name+' <'+a.email+'>':a.email}</option>)}</select></label>}
       </>:<button tabIndex={1} className={'ComposeForm-collapsed-header '+(popped?'popped-out':'non-popped-out')+'-draft-header'} onClick={()=>focusField('to')}><span className="ComposeForm-collapsed-header-text"><span className="ComposeForm-draft">Draft</span>{names.length?' to '+names.slice(0,15).join(', ')+(names.length>15?'…':''):''}</span></button>}
     </div></div>
-    {!reply?<input ref={subjectInput} className="ComposeForm-subject" data-field="subject" tabIndex={5} aria-label="Subject" placeholder="Subject" value={draft.subject} onChange={e=>{const value=e.target.value;patch({subject:value});setSnippetField('subject');setQuery(snippetQuery(value.slice(0,e.target.selectionStart ?? value.length)));setSnippetIndex(0)}} onKeyDown={e=>{if(e.key==='Enter'&&!e.ctrlKey&&!e.metaKey&&!e.nativeEvent.isComposing&&query===null){e.preventDefault();body.current?.focus()}}}/> :
+    {!reply?<input ref={subjectInput} className="ComposeForm-subject" data-field="subject" tabIndex={5} aria-label="Subject" placeholder="Subject" value={draft.subject} onChange={e=>{const original=e.target.value,end=e.target.selectionStart ?? original.length
+        const replacement=e.nativeEvent instanceof InputEvent&&!e.nativeEvent.isComposing?typographicSubject(original,end):null
+        const value=replacement?.value ?? original
+        beforeReplacement.current=replacement?{value:original,end,caret:replacement.caret}:null
+        patch({subject:value})
+        if(replacement)requestAnimationFrame(()=>subjectInput.current?.setSelectionRange(replacement.caret,replacement.caret))
+        setSnippetField('subject');setQuery(snippetQuery(value.slice(0,e.target.selectionStart ?? value.length)));setSnippetIndex(0)}} onKeyDown={e=>{const old=beforeReplacement.current
+      if(old && e.key==='Backspace' && old.caret===e.currentTarget.selectionStart && old.caret===e.currentTarget.selectionEnd){
+        e.preventDefault();patch({subject:old.value});requestAnimationFrame(()=>subjectInput.current?.setSelectionRange(old.end,old.end))
+      }
+      beforeReplacement.current=null
+      if(e.key==='Enter'&&!e.ctrlKey&&!e.metaKey&&!e.nativeEvent.isComposing&&query===null){e.preventDefault();body.current?.focus()}}}/> :
     header.details&&<button className="ComposeForm-subject ComposeForm-subject-in-reply" tabIndex={5} onClick={()=>focusField('subject')}>{draft.subject}</button>}
     <div className="ComposeForm-Scroll"><div className="ComposeForm-Scrolling-Center"><div className="ComposeForm-footerPushDown" onClick={e=>{if(e.target===e.currentTarget)body.current?.focus()}}>
-      <div className="ComposeForm-contentEditableWrapper"><BodyEditor ref={body} value={quoteHidden?split.body:draft.bodyHtml} attachments={draft.attachments} onChange={html=>patch({bodyHtml:html+(quoteHidden?splitQuote(current.current.bodyHtml).quote:'')})} onKey={key} onFiles={files} onSnippet={q=>{setSnippetField('body');setSnippetIndex(0);setQuery(q)}} onAI={()=>setAI(true)} onError={setToast} placeholder={draft.subject==='Note to self'?'Write a note':'Say hello'} autoFocus={p.autoFocus!==false&&reply}/></div>
+      <div className="ComposeForm-contentEditableWrapper"><BodyEditor attachmentBase={box.api.base} ref={body} value={quoteHidden?split.body:draft.bodyHtml} attachments={draft.attachments} onChange={html=>patch({bodyHtml:html+(quoteHidden?splitQuote(current.current.bodyHtml).quote:'')})} onKey={key} onFiles={files} onSnippet={q=>{setSnippetField('body');setSnippetIndex(0);setQuery(q)}} onAI={()=>setAI(true)} onError={setToast} placeholder={draft.subject==='Note to self'?'Write a note':'Say hello'} autoFocus={p.autoFocus!==false&&reply}/></div>
       {quoteHidden&&<button tabIndex={-1} aria-label="Show quoted content" title="Show quoted content" className="Superhuman-quoting-start short-width" onClick={()=>{setShowQuote(true);body.current?.focus()}} onKeyDown={e=>{if(e.key==='o'){e.preventDefault();setShowQuote(true)}if(e.key==='Backspace'){e.preventDefault();patch({bodyHtml:split.body})}if(e.key==='Escape'){e.stopPropagation();body.current?.focus()}}}><span><i className="Superhuman-quoting-focussable"/></span></button>}
-    </div><div className="AttachmentList">{draft.attachments.filter(a=>!a.isInline).map(a=><div className="Attachment" key={a.id}>{a.mimeType.startsWith('image/')&&<div className="Attachment-image"><img src={a.url} alt=""/></div>}<div className="Attachment-container"><div className="Attachment-name">{a.filename.replace(/\.[^.]+$/,'')}</div><div className="Attachment-bottom-container"><span className="Attachment-fileType">{a.filename.split('.').at(-1)}</span></div><button className="Attachment-remove" aria-label={'Remove '+a.filename} onClick={()=>{patch({attachments:current.current.attachments.filter(item=>item.id!==a.id)});void flush()}}>×</button></div></div>)}
+    </div><div className="AttachmentList">{draft.attachments.filter(a=>!a.isInline).map(a=><div className="Attachment" key={a.id}>{a.mimeType.startsWith('image/')&&<div className="Attachment-image"><img src={attachmentPreview(a,box.api.base)} alt=""/></div>}<div className="Attachment-container"><div className="Attachment-name">{a.filename.replace(/\.[^.]+$/,'')}</div><div className="Attachment-bottom-container"><span className="Attachment-fileType">{a.filename.split('.').at(-1)}</span></div><button className="Attachment-remove" aria-label={'Remove '+a.filename} onClick={()=>{patch({attachments:current.current.attachments.filter(item=>item.id!==a.id)});void flush()}}>×</button></div></div>)}
     {Object.entries(reading).map(([id,v])=><div className="Attachment" key={id}>{v.name}<progress value={v.percent} max={100}/></div>)}</div></div></div>
     <div className="ComposeForm-Sticky-Footer">{(!reply||popped)&&<hr className="ComposeForm-line"/>}
       <div className="ComposeForm-actionPane">
@@ -212,6 +264,7 @@ function DraftController(p:ComposeFormProps & {account:Account}){
           <HintButton label="Write with AI" shortcut={keyLabel('j')} tabIndex={10} className="ComposeForm-icon InvokeAI" onClick={()=>setAI(true)}><IconAI size={16}/></HintButton>
           <HintButton label="Insert snippet" shortcut=";" tabIndex={11} className="ComposeForm-icon Snippet" onClick={openSnippets}><IconSnippets size={16}/></HintButton>
           <HintButton label="Attach" shortcut={keyLabel('shift+u')} description="(or drag 'n' drop files)" tabIndex={12} className="ComposeForm-icon Attach" onClick={()=>picker.current?.click()}><IconAttach size={16}/></HintButton>
+          <input className="Attach-file-input" type="file" ref={images} accept="image/png,image/jpeg,image/gif,image/webp,image/avif" onChange={e=>{files(Array.from(e.target.files ?? []),true);e.target.value=''}}/>
           <input className="Attach-file-input" type="file" multiple ref={picker} onChange={e=>{files(Array.from(e.target.files ?? []),false);e.target.value=''}}/>
           <HintButton label="Discard draft" shortcut={keyLabel('shift+,')} tabIndex={13} className="ComposeForm-icon Discard" onClick={confirmDiscard}><IconTrash size={16}/></HintButton>
         </div>
@@ -223,7 +276,7 @@ function DraftController(p:ComposeFormProps & {account:Account}){
     {dialog&&<div className="ComposeDialogBackdrop"><div className="ComposeAlert" role="alertdialog" aria-modal="true"><strong>{dialog.title}</strong><p>{dialog.text}</p><div>{dialog.action&&<button onClick={()=>{setDialog(null);dialog.confirm?.()}}>{dialog.action}</button>}<button autoFocus onClick={()=>{setDialog(null);body.current?.focus()}}>{dialog.action?'Cancel':'OK'}</button></div></div></div>}
   </div></div>
   const pendingText=phase==='undoing'?'Undoing…':phase==='sending'?'Still sending…':draft.scheduledSendAt?'Scheduling…':'Sending…'
-  return <><div hidden={busy||closing} className={popped?'ComposePaneView':reply?'MessagePane-expanded hasComposeForm':'ComposeDraftView'}>
+  return <><div hidden={busy||closing} className={popped?'ComposePaneView':reply?'MessagePane-expanded hasComposeForm':'ComposeDraftView MessagePane-expanded'}>
     <div className={popped?'ThreadPane-messages ComposePane-messages':undefined}><div className={popped?'ComposePaneView-compose-form-container':undefined}>{form}</div></div></div>
     {(busy||toast)&&<div className="NotificationsStack" role="status"><div className="Notification"><div className="Notification-transition-layer"><span className="Notification-text">{busy?pendingText:toast}</span>
     {busy&&send.canUndo&&<button className="Notification-action" autoFocus onClick={()=>void send.undo()} onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();void send.undo()}}}>Undo</button>}

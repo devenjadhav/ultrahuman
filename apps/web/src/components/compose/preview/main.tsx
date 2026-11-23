@@ -20,7 +20,7 @@ function Preview(){
   function choose(i:number){if(i===index&&!open)setGeneration(generation+1);setIndex(i);setOpen(true)}
   return <><header className="PreviewNav"><strong>Compose</strong><nav>{examples.map((s,i)=><button aria-pressed={index===i} key={s} onClick={()=>choose(i)}>{s}</button>)}</nav><button onClick={()=>setDark(!dark)}>{dark?'Light theme':'Dark theme'}</button></header>
     <main className="PreviewPane">{reply&&message&&<article className="PreviewMessage"><h1>{message.subject}</h1><b>{message.from.name}</b><p>{message.bodyText}</p></article>}
-    <section className="PreviewCompose">{open && account && (!reply||message)?<ComposeForm key={index+'-'+generation} draftId={'preview-'+index+'-'+generation} kind={kinds[index]!} message={reply?message:undefined} snippets={snippets}
+    <section className="PreviewCompose">{open && account && (!reply||message)?<ComposeForm previewAttachments key={index+'-'+generation} draftId={'preview-'+index+'-'+generation} kind={kinds[index]!} message={reply?message:undefined} snippets={snippets}
       initiallyPoppedOut={index===4} onClose={()=>setOpen(false)}/>:!open?<button onClick={()=>choose(index)}>Compose again</button>:null}</section></main></>
 }
 createRoot(document.getElementById('preview')!).render(<DataContext.Provider value={runtime}><AccountContext.Provider value="demo"><Preview/></AccountContext.Provider></DataContext.Provider>)
