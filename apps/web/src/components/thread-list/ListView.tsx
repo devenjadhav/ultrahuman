@@ -1,3 +1,4 @@
+import { Dialog, QueuedMessage } from '@ultrahuman/ui'
 import {
   useCallback,
   useEffect,
@@ -33,7 +34,7 @@ import { useColumns } from './columns'
 import { ContextMenu } from './ContextMenu'
 import { useRowHover } from './pointer'
 import { GetMeToZero } from './GetMeToZero'
-import { CheckBox, Icon } from './icons'
+import { CheckBox, Icon } from './ListGlyph'
 import { emptyMessage, inboxFamily, listEntries, listTitle } from './model'
 import './source.css'
 import './list.css'
@@ -41,6 +42,8 @@ import './list.css'
 export interface ListViewProps extends ListCallbacks {
   accountId: string
   listId: ListId
+  /** The integrated shell presents transport errors across routes. */
+  externalErrorFeedback?: boolean
   localKeys?: boolean
   unreadMode?: boolean
   hideEmptySplits?: boolean
@@ -74,21 +77,9 @@ export function ListDialog({
   close: () => void
   children: ReactNode
 }) {
-  const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const el = ref.current
-    el?.showModal()
-    el?.querySelector<HTMLElement>(
-      'input:not([type=checkbox]),:scope > button',
-    )?.focus()
-    return () => el?.close()
-  }, [title])
   return (
-    <dialog
-      ref={ref}
-      className="ThreadList-dialog"
-      aria-label={title}
-      onCancel={close}
+    <Dialog title={title} onClose={close}>
+    <div className="ThreadList-dialog-content"
       onKeyDown={(e) => {
         if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
         const buttons = Array.from(
@@ -105,18 +96,10 @@ export function ListDialog({
             buttons.length
         ]?.focus()
       }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) close()
-      }}
     >
-      <header>
-        <strong>{title}</strong>
-        <button onClick={close} aria-label="Close">
-          ×
-        </button>
-      </header>
       {children}
-    </dialog>
+    </div>
+    </Dialog>
   )
 }
 
@@ -721,16 +704,10 @@ function ThreadList(props: ListViewProps) {
           </div>
         </div>
       )}
-      {(errors.error || ticket) && (
-        <aside className="ThreadList-feedback" role="status">
-          {errors.error ?? ticket?.description}
-          {errors.error ? (
-            <button onClick={errors.dismiss}>Dismiss</button>
-          ) : (
-            ticket?.value.canUndo && <button onClick={undo}>Undo</button>
-          )}
-        </aside>
+      {!props.externalErrorFeedback && errors.error && (
+        <QueuedMessage type="error" duration={0} onClose={errors.dismiss}>{errors.error}</QueuedMessage>
       )}
+      {ticket && <QueuedMessage duration={0} onClose={() => setTicket(null)} onUndo={ticket.value.canUndo ? undo : undefined}>{ticket.description}</QueuedMessage>}
       {context && box.state.threads[context.id] && (
         <ContextMenu
           {...context}

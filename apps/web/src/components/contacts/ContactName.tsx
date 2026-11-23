@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from 'zustand'
-import { Icon } from './icons'
+import { Icon } from './ContactGlyph'
 import { preferences } from '../../data/preferences'
 
 const roleNames = new Set(

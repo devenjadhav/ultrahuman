@@ -1,5 +1,5 @@
 import '../settings/settings.css'
-import { MailWordmark } from '../settings/icons'
+import { MailWordmark } from '../settings/SettingsGlyph'
 import { useEffect, useRef, useState } from 'react'
 import type { Account } from '@ultrahuman/core'
 import { useRuntime, useAccounts } from '../../data/hooks'

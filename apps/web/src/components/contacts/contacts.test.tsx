@@ -11,7 +11,7 @@ import {
   fireEvent,
   waitFor,
 } from '@testing-library/react'
-import { Avatar, avatarColor, avatarInitials } from './Avatar'
+import { Avatar, avatarColor, avatarInitials } from '@ultrahuman/ui'
 import { ContactName, displayName, type ContactNameProps } from './ContactName'
 import { preferences } from '../../data/preferences'
 import {

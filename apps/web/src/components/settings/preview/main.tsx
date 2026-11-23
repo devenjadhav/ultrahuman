@@ -18,7 +18,8 @@ import { openSettings } from '../controller'
 import { settings, useSettings } from '../store'
 import { FirstRunGate } from '../../onboarding'
 import { approveDemoAccount, previewRuntime } from './mock'
-import '../_tokens.dev.css'
+import '@ultrahuman/ui/styles.css'
+import { applyTheme } from '@ultrahuman/ui/theme'
 import './preview.css'
 function Row({ id }: { id: string }) {
   const thread = useThreadRow(id)
@@ -158,8 +159,7 @@ async function boot() {
   const root = createRoot(document.getElementById('root')!),
     fake = import.meta.env.VITE_ULTRAHUMAN_FAKE === '1',
     params = new URLSearchParams(location.search)
-  document.body.dataset.originMode = 'light'
-  document.body.dataset.originTheme = 'superhuman'
+  applyTheme('light')
   if (fake && params.has('authorize')) {
     root.render(<Consent token={params.get('authorize')!} />)
     return

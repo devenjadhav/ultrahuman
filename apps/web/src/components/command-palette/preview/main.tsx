@@ -1,3 +1,4 @@
+import { QueuedMessage } from '@ultrahuman/ui'
 import '@ultrahuman/ui/styles.css'
 import { applyTheme } from '@ultrahuman/ui/theme'
 import { createRoot } from 'react-dom/client'
@@ -167,7 +168,7 @@ function Preview() {
 }
 function ErrorToast() {
   const { error, dismiss } = useErrorToast()
-  return error ? <button onClick={dismiss}>{error}</button> : null
+  return error ? <QueuedMessage type="error" duration={0} onClose={dismiss}>{error}</QueuedMessage> : null
 }
 createRoot(document.getElementById('superhuman')!).render(
   <DataContext.Provider value={runtime}>

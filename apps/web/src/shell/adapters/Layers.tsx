@@ -1,7 +1,6 @@
 import { createPortal } from 'react-dom'
 import type { ReactNode } from 'react'
-// The kit uses this same target factory internally. Request a public export.
-import { layerTarget } from '../../../../../packages/ui/src/portal'
+import { layerTarget } from '@ultrahuman/ui'
 
 const targets = {
   modal: 'modal',

@@ -15,7 +15,7 @@ import { previewMailbox } from './fixture'
 import type { Runtime } from '../../../data/runtime'
 import { ListView, ListDialog } from '../ListView'
 import { listTitle } from '../model'
-import { Avatar } from '../Avatar'
+import { Avatar } from '@ultrahuman/ui'
 import './preview.css'
 
 function Detail({
@@ -105,7 +105,7 @@ function Preview({ runtime }: { runtime: Runtime }) {
           {dialog === 'folders' && (
             <>
               <div className="Preview-account">
-                <Avatar name={account.displayName} email={account.email} />
+                <Avatar small fallback={{ initial: {} }} name={account.displayName} email={account.email} />
                 {account.email}
               </div>
               {(

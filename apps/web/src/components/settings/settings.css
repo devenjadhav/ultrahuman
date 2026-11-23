@@ -165,41 +165,6 @@
   .checked .slider:before {
     transform: translateX(14px);
   }
-  .Settings-backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 1000;
-    display: grid;
-    place-items: center;
-    background: rgba(0, 0, 0, 0.32);
-  }
-  .Dialog {
-    position: relative;
-    width: min(550px, calc(100vw - 32px));
-    max-height: calc(100% - 72px);
-    overflow: auto;
-    padding: 20px 32px;
-    background: var(--origin-color-background-base-default, #fff);
-    color: var(--origin-color-text-base-default);
-    border-radius: var(--origin-radius-large, 16px);
-    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.1);
-    outline: none;
-  }
-  .Dialog-header {
-    margin: 0 28px 20px 0;
-    font:
-      400 16px/20px SuperMailSans,
-      Arial,
-      sans-serif;
-  }
-  .Dialog-close {
-    position: absolute;
-    right: 20px;
-    top: 12px;
-    padding: 8px 12px;
-    font-size: 20px;
-    color: var(--origin-color-text-base-subdued);
-  }
   .Dialog-footer {
     margin: 18px 0 4px;
   }

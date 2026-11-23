@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Attachment } from '@ultrahuman/core'
-import { Icon } from './icons'
+import { Icon } from './ThreadGlyph'
 import { Modal, Tool } from './primitives'
 import { nativeReader } from './model'
 

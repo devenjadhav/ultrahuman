@@ -11,7 +11,7 @@ import { useMailbox, useThread, useThreadRow } from '../../data/hooks'
 import { endpoints } from '../../data/api/endpoints'
 import type { ThreadListController } from './controller'
 import { measure, fitCopy } from './textMetrics'
-import { CheckBox, Icon } from './icons'
+import { CheckBox, Icon } from './ListGlyph'
 import {
   dateInfo,
   fitNames,

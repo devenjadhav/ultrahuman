@@ -1,4 +1,4 @@
-import { Overlay } from './Overlay'
+import { Overlay, useModalFocus, Dropdown } from '@ultrahuman/ui'
 import { useState } from 'react'
 import {
   getSendLaterPresets,
@@ -12,7 +12,7 @@ export function DatePalette({
   current,
   showCondition = false,
   initialOnlyIfNoReply = true,
-  themeRoot,
+
   previous,
   onPick,
   onClose,
@@ -62,10 +62,13 @@ export function DatePalette({
   const parsed = query.trim() ? parseNaturalDate(query, { now }) : null
   if (parsed && !rows.some((r) => r.time === +parsed.date))
     rows.unshift({ label: query, time: +parsed.date })
+  const panel = useModalFocus(true, onClose)
   const title = schedule ? 'Send later' : 'Remind me'
   return (
-    <Overlay themeRoot={themeRoot} onClose={onClose}>
+    <Overlay onClose={onClose}>
       <div
+        ref={panel}
+        tabIndex={-1}
         role="dialog"
         aria-label={title}
         aria-modal="true"
@@ -111,21 +114,10 @@ export function DatePalette({
         </div>
         <div className="Command-input-container">
           {showCondition && (
-            <select
-              className="Dropdown"
-              disabled={schedule}
-              title={
-                schedule
-                  ? 'Scheduled replies are sent regardless of later replies.'
-                  : undefined
-              }
-              aria-label="Condition"
-              value={conditional ? 'if no reply' : 'regardless'}
-              onChange={(e) => setConditional(e.target.value === 'if no reply')}
-            >
-              <option disabled={schedule}>if no reply</option>
-              <option>regardless</option>
-            </select>
+            <Dropdown label="Condition" disabled={schedule} options={[
+              { value: 'conditional', label: 'if no reply' },
+              { value: 'always', label: 'regardless' },
+            ]} value={conditional ? 'conditional' : 'always'} onSelect={(value) => setConditional(value === 'conditional')} />
           )}
           <input
             className="Command-input"

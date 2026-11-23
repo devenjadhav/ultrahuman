@@ -199,14 +199,14 @@
   justify-content: space-between;
   margin-bottom: 10px;
 }
-.ThreadList-dialog > button {
+.ThreadList-dialog-content > button {
   display: block;
   width: 100%;
   padding: 6px 10px;
   text-align: start;
   border-radius: 6px;
 }
-.ThreadList-dialog > button:hover {
+.ThreadList-dialog-content > button:hover {
   background: var(--origin-color-background-brand-subdued);
 }
 .ThreadList-feedback {

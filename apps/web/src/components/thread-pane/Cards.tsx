@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { Icon } from './icons'
+import { Icon } from './ThreadGlyph'
 import './calendar-images.css'
 import { formatRelative, formatSnoozeBadge } from '@ultrahuman/core/dates'
 import type { Thread } from '@ultrahuman/core'

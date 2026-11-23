@@ -1,3 +1,4 @@
+import { Key, QueuedMessage } from '@ultrahuman/ui'
 import {
   useContext,
   useEffect,
@@ -29,7 +30,7 @@ import {
 } from '../../data/hooks'
 import { endpoints } from '../../data/api/endpoints'
 import { HintButton } from './HintButton'
-import { Overlay } from './Overlay'
+import { Alert } from '@ultrahuman/ui'
 import {
   BodyEditor,
   type BodyApi,
@@ -53,15 +54,15 @@ import {
   type Signatures,
 } from './model'
 import {
-  IconAI,
-  IconAttach,
-  IconChevron,
+  IconSparkleGlyph,
+  IconPaperclip,
+  IconLegacyDownChevronRounded,
   IconClose,
   IconPopIn,
   IconPopOut,
   IconSnippets,
   IconTrash,
-} from './icons'
+} from '@ultrahuman/ui/icons'
 import { uploadAttachment, attachmentPreview, filterFiles } from './attachments'
 import { senderFor } from './send'
 import { validate, type AlertInfo } from './validation'
@@ -851,7 +852,7 @@ function DraftController(
                   className="ComposeFormButtons-icon expandRecipients"
                   onClick={() => setHeader(expandHeader(header))}
                 >
-                  <IconChevron size={12} />
+                  <IconLegacyDownChevronRounded size={12} />
                 </HintButton>
               )}
               <HintButton
@@ -1193,7 +1194,7 @@ function DraftController(
                 className="ComposeForm-icon InvokeAI"
                 onClick={() => setAI(true)}
               >
-                <IconAI size={16} />
+                <IconSparkleGlyph size={16} />
               </HintButton>
               <HintButton
                 label="Insert snippet"
@@ -1215,7 +1216,7 @@ function DraftController(
                 className="ComposeForm-icon Attach"
                 onClick={() => picker.current?.click()}
               >
-                <IconAttach size={16} />
+                <IconPaperclip size={16} />
               </HintButton>
               <input
                 className="Attach-file-input"
@@ -1360,61 +1361,18 @@ function DraftController(
           />
         )}
         {dialog && (
-          <Overlay
-            themeRoot={root.current?.closest('[data-origin-theme]')}
+          <Alert
+            title={dialog.title}
+            text={dialog.text}
             onClose={() => {
               setDialog(null)
               body.current?.focus()
             }}
-          >
-            <div
-              className="ComposeAlert Alert"
-              role="alertdialog"
-              aria-label={dialog.title || dialog.text}
-              aria-modal="true"
-              onKeyDown={(e) => {
-                if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return
-                e.preventDefault()
-                const buttons = Array.from(
-                    e.currentTarget.querySelectorAll('button'),
-                  ),
-                  at = buttons.indexOf(
-                    document.activeElement as HTMLButtonElement,
-                  )
-                buttons[
-                  (at + (e.key === 'ArrowLeft' ? 1 : -1) + buttons.length) %
-                    buttons.length
-                ]?.focus()
-              }}
-            >
-              <strong className="Alert-title">{dialog.title}</strong>
-              <p className="Alert-text">{dialog.text}</p>
-              <div className="Alert-action-container">
-                {dialog.action && (
-                  <button
-                    className="Alert-action"
-                    autoFocus
-                    onClick={() => {
-                      setDialog(null)
-                      dialog.confirm?.()
-                    }}
-                  >
-                    {dialog.action}
-                  </button>
-                )}
-                <button
-                  className="Alert-action isSecondary"
-                  autoFocus={!dialog.action}
-                  onClick={() => {
-                    setDialog(null)
-                    body.current?.focus()
-                  }}
-                >
-                  {dialog.action ? 'Cancel' : 'OK'}
-                </button>
-              </div>
-            </div>
-          </Overlay>
+            actions={dialog.action ? [
+              { label: dialog.action, onClick: () => dialog.confirm?.() },
+              { label: 'Cancel', onClick: () => {} },
+            ] : undefined}
+          />
         )}
       </div>
     </div>
@@ -1465,9 +1423,9 @@ function DraftController(
             <span className="HintTooltip-text">
               Next time, {hint.keys === ';' ? 'just type' : 'hit'}{' '}
               {hint.keys.split(' ').map((k, i) => (
-                <kbd className="Key" key={i}>
+                <Key key={i}>
                   {k}
-                </kbd>
+                </Key>
               ))}{' '}
               {hint.text}
             </span>
@@ -1478,41 +1436,19 @@ function DraftController(
         </div>
       )}
       {(busy || toast) && (
-        <div className="NotificationsStack" role="status">
-          <div className="Notification">
-            <div className="Notification-transition-layer">
-              <div className="Notification-content send">
-                <span className="Notification-text">
-                  {busy ? send.error || pendingText : toast}
-                </span>
-                {busy && send.canUndo && (
-                  <button
-                    className="Notification-action"
-                    autoFocus
-                    onClick={() => void send.undo()}
-                    onKeyDown={(e) => {
-                      if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
-                        e.preventDefault()
-                        void send.undo()
-                      }
-                    }}
-                  >
-                    Undo
-                  </button>
-                )}
-                {phase === 'waiting' && (
-                  <button
-                    className="Notification-action"
-                    title="Send message right now"
-                    onClick={send.sendNow}
-                  >
-                    Instant Send
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
+        <QueuedMessage
+          key={busy ? 'send' : toast}
+          type="send"
+          duration={0}
+          dismissible={!busy}
+          onClose={busy ? undefined : () => setToast('')}
+          actions={[
+            ...(busy && send.canUndo ? [{ label: 'Undo', onClick: () => void send.undo() }] : []),
+            ...(phase === 'waiting' ? [{ label: 'Instant Send', onClick: send.sendNow }] : []),
+          ]}
+        >
+          {busy ? send.error || pendingText : toast}
+        </QueuedMessage>
       )}
     </>
   )

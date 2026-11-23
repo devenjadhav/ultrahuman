@@ -7,16 +7,13 @@ import {
   type Appearance,
   type Style,
 } from './theme'
-import { Icon } from './icons'
+import { Icon } from './SettingsGlyph'
 import { settingsIntents } from './controller'
 export function ThemeBinding({ id }: { id: string }) {
   useSettings(id)
   const theme = settings.theme(id)
   useEffect(() => {
-    const apply = () => applyTheme(theme)
-    apply()
-    const media = window.matchMedia?.('(prefers-color-scheme: dark)')
-    media?.addEventListener('change', apply)
+    const release = applyTheme(theme)
     const off = settingsIntents.subscribe((intent) => {
       if (intent.type === 'toggleTheme') {
         const [style] = choices(theme)
@@ -29,7 +26,7 @@ export function ThemeBinding({ id }: { id: string }) {
       }
     })
     return () => {
-      media?.removeEventListener('change', apply)
+      release()
       off()
     }
   }, [id, theme])

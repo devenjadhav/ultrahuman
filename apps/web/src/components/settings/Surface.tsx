@@ -31,7 +31,7 @@ import {
 } from '../onboarding/Onboarding'
 import { AutoLabels } from './AutoLabels'
 import { Archive } from './Archive'
-import { Icon } from './icons'
+import { Icon } from './SettingsGlyph'
 import './settings.css'
 export function FooterSettingsMenu({ account }: { account: Account }) {
   const p = useSettings(account.id),

@@ -1,3 +1,4 @@
+import { Key } from '@ultrahuman/ui'
 import {
   forwardRef,
   useEffect,
@@ -20,7 +21,7 @@ import {
   type Format,
 } from './formatting'
 import { attachmentPreview } from './attachments'
-import { IconTrash } from './icons'
+import { IconTrash } from '@ultrahuman/ui/icons'
 
 export interface BodySelection {
   start: number[]
@@ -538,7 +539,7 @@ export const BodyEditor = forwardRef<BodyApi, Props>(
                   aria-label="Remove link"
                   onClick={() => run('Insert link')}
                 >
-                  <IconTrash />
+                  <IconTrash size={16} />
                 </button>
               </div>
             ) : (
@@ -600,9 +601,9 @@ export const BodyEditor = forwardRef<BodyApi, Props>(
                           keyLabel(key)
                             .split(' ')
                             .map((k, i) => (
-                              <kbd className="Key" key={i}>
+                              <Key key={i}>
                                 {k}
-                              </kbd>
+                              </Key>
                             ))}
                       </span>
                     </button>

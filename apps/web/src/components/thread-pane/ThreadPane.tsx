@@ -1,3 +1,4 @@
+import { QueuedMessage } from '@ultrahuman/ui'
 import {
   forwardRef,
   useEffect,
@@ -28,7 +29,7 @@ import { bodyParts, nativeReader, resolveFiles } from './model'
 import { LinkPreview } from './LinkPreview'
 import { MessagePane } from './MessagePane'
 import { ThreadBanners, ThreadSummary } from './Cards'
-import { Icon } from './icons'
+import { Icon } from './ThreadGlyph'
 import { Tool } from './primitives'
 import { AttachmentPreview } from './Attachments'
 import { useReaderKeys } from './shortcuts'
@@ -596,6 +597,7 @@ function Reader(p: ConnectedProps & { thread: Thread; messages: Message[] }) {
                 )
               )}
             </header>
+            <div className="ThreadPane-gradient" aria-hidden="true" />
           </div>
           <div
             className="ThreadPane-messages"
@@ -700,19 +702,9 @@ function Reader(p: ConnectedProps & { thread: Thread; messages: Message[] }) {
       )}
       <LinkPreview href={hover} />
       {notice && (
-        <div className="MessageBar" role="status">
-          {notice.text}{' '}
-          {notice.ticket?.canUndo && (
-            <button
-              onClick={() => {
-                void notice.ticket!.undo()
-                setNotice(null)
-              }}
-            >
-              Undo
-            </button>
-          )}
-        </div>
+        <QueuedMessage duration={0} onClose={() => setNotice(null)} onUndo={notice.ticket?.canUndo ? () => void notice.ticket?.undo() : undefined}>
+          {notice.text}
+        </QueuedMessage>
       )}
       {preview && (
         <AttachmentPreview

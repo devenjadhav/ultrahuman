@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
@@ -119,6 +120,9 @@ export function Notification({
   )
 }
 export interface MessageBarProps {
+  type?: Parameters<typeof Notification>[0]['type']
+  actions?: readonly Action[]
+  dismissible?: boolean
   children: ReactNode
   title?: ReactNode
   color?: 'red' | 'purple' | 'slate' | 'green' | 'gradient'
@@ -139,6 +143,9 @@ export function MessageBar({
   onClick,
   onUndo,
   onClose,
+  actions = [],
+  type,
+  dismissible = true,
 }: MessageBarProps) {
   const [closed, setClosed] = useState(false),
     [hover, setHover] = useState(false),
@@ -182,7 +189,8 @@ export function MessageBar({
       >
         <Notification
           countdown={duration > 0 ? seconds : undefined}
-          onClose={close}
+          type={type}
+          onClose={dismissible ? close : undefined}
           actions={
             onUndo
               ? [
@@ -193,8 +201,9 @@ export function MessageBar({
                       close()
                     },
                   },
+                  ...actions,
                 ]
-              : []
+              : actions
           }
         >
           {title}
@@ -251,9 +260,28 @@ export function MessageBar({
   )
 }
 type Toast = MessageBarProps & { id: number }
-const ToastContext = createContext<
-  ((toast: MessageBarProps) => void) | undefined
->(undefined)
+interface ToastHandle {
+  update(props: MessageBarProps): void
+  remove(): void
+}
+const ToastContext = createContext<((toast: MessageBarProps) => ToastHandle) | undefined>(undefined)
+
+// A controlled notification shares the queue while its originating surface
+// owns the lifetime (for example, a postponed send with a live Undo ticket).
+export function QueuedMessage(props: MessageBarProps) {
+  const enqueue = useContext(ToastContext)
+  const handle = useRef<ToastHandle>()
+  const latest = useRef(props)
+  latest.current = props
+  useLayoutEffect(() => {
+    if (!enqueue) return
+    handle.current = enqueue(latest.current)
+    return () => handle.current?.remove()
+  }, [enqueue])
+  useLayoutEffect(() => { handle.current?.update(props) }, [props])
+  return enqueue ? null : <MessageBarProvider><QueuedMessage {...props} /></MessageBarProvider>
+}
+
 export function useMessageBar() {
   const enqueue = useContext(ToastContext)
   if (!enqueue) throw new Error('useMessageBar requires a MessageBarProvider')
@@ -273,6 +301,14 @@ export function MessageBarProvider({
   const enqueue = useCallback((toast: MessageBarProps) => {
     const item = { duration: 8000, ...toast, id: sequence.current++ }
     setQueue((current) => [...current, item])
+    return {
+      update(props: MessageBarProps) {
+        setQueue((rows) => rows.map((row) => row.id === item.id ? { ...props, id: item.id } : row))
+      },
+      remove() {
+        setQueue((rows) => rows.filter((row) => row.id !== item.id))
+      },
+    }
   }, [])
   useEffect(() => {
     if (!undoKeys || !queue.length) return

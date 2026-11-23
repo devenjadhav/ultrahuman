@@ -1,3 +1,4 @@
+import { Key as UiKey } from '@ultrahuman/ui'
 import { formatKeysForDisplay, type Platform } from '@ultrahuman/core/shortcuts'
 export const platform: Platform = /mac|iphone|ipad/i.test(navigator.platform)
   ? 'mac'
@@ -35,18 +36,9 @@ export function Key({
         : label.toUpperCase()
       : label.toLowerCase())
   return (
-    <span
-      className={[
-        'Key',
-        pane && 'Key-shortcutsPane',
-        highlight && 'Key-shortcutsPane-highlighted',
-        value === 'then' && 'Key-sequence-divider',
-      ]
-        .filter(Boolean)
-        .join(' ')}
-    >
-      <span className="Key-inner">{value}</span>
-    </span>
+    <UiKey variant={pane ? 'shortcutsPane' : undefined} className={highlight ? 'Key-shortcutsPane-highlighted' : undefined}>
+      {value}
+    </UiKey>
   )
 }
 export function Keys({ combo }: { combo: string }) {
