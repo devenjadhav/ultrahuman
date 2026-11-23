@@ -1,42 +1,263 @@
-import { useState } from 'react'
-
-const palette = {
-  thistle:'#C4BBD3', orchid:'#E4CDE0', bubblegum:'#EFCBE9', sea:'#B2CAE5',
-  water:'#AED8EA', shell:'#CFDFE1', woods:'#AEC8CB', grass:'#B4E3CC',
-  leaf:'#D1D6B7', wine:'#D8BABA', blush:'#EDBCB5', honey:'#F5D2AA',
+import { useEffect, useState } from 'react'
+import {
+  IconEnvelopeFill,
+  IconHubSpot,
+  IconPipedrive,
+  IconSalesforce,
+  IconRsvpAccepted,
+  IconRsvpDeclined,
+  IconRsvpTentative,
+} from './icons'
+export const accountColors = {
+  thistle: '#C4BBD3',
+  orchid: '#E4CDE0',
+  bubblegum: '#EFCBE9',
+  sea: '#B2CAE5',
+  water: '#AED8EA',
+  shell: '#CFDFE1',
+  woods: '#AEC8CB',
+  grass: '#B4E3CC',
+  leaf: '#D1D6B7',
+  wine: '#D8BABA',
+  blush: '#EDBCB5',
+  honey: '#F5D2AA',
+} as const
+export function avatarInitials(name?: string, email = '') {
+  return (name ?? email).charAt(0).toUpperCase()
 }
-export function avatarColor(key: string) {
+export function avatarColor(key: string): keyof typeof accountColors {
+  let stored: string | null = null
+  try {
+    stored = globalThis.localStorage?.getItem(key + ':accountColor')
+  } catch {
+    /* Storage may be disabled by the host. */
+  }
+  if (stored && Object.hasOwn(accountColors, stored))
+    return stored as keyof typeof accountColors
   let sum = 0
   for (let i = 0; i < key.length; i++) sum += key.charCodeAt(i)
-  const names = Object.keys(palette) as (keyof typeof palette)[]
-  let name = names[sum % names.length]!
-  try {
-    const override = localStorage.getItem(key + ':accountColor') as keyof typeof palette
-    if (names.includes(override)) name = override
-  } catch {}
-  return palette[name]
+  const colors = Object.keys(accountColors) as (keyof typeof accountColors)[]
+  return colors[sum % colors.length]!
 }
-export const avatarInitial = (name: string, email: string) => (name || email).charAt(0).toUpperCase()
+const crmIcons = {
+  salesforce: IconSalesforce,
+  hubspot: IconHubSpot,
+  pipedrive: IconPipedrive,
+}
+const originRsvp = {
+  accepted: IconRsvpAccepted,
+  declined: IconRsvpDeclined,
+  tentative: IconRsvpTentative,
+}
+interface Initial {
+  width?: number
+  fontSize?: number
+  fontOffsetY?: string
+  textColor?: string
+  backgroundColor?: string
+}
 export interface AvatarProps {
-  email: string; name?: string; avatarUrl?: string; small?: boolean; isSquare?: boolean; isComment?: boolean
-  showStatusBadge?: boolean; memberSince?: string; crmBadgeType?: 'salesforce'|'hubspot'|'pipedrive'
-  crmProfileLink?: string; responseStatus?: string
-  fallback?: { alwaysRender?: boolean; customSvgStyling?: React.CSSProperties; initial?: {backgroundColor?:string; width:number; fontSize:number; fontOffsetY:string; textColor?:string} }
+  name?: string
+  email?: string
+  src?: string
+  size?: number
+  small?: boolean
+  isSquare?: boolean
+  isComment?: boolean
+  fallback?: { alwaysRender?: boolean; initial?: Initial }
+  showStatusBadge?: boolean
+  memberSince?: string
+  crmBadgeType?: keyof typeof crmIcons
+  crmProfileLink?: string
+  responseStatus?: keyof typeof originRsvp | 'confirmed' | 'canceled'
 }
-export function Avatar(p: AvatarProps) {
-  const [loaded,setLoaded] = useState('')
-  const initial = p.fallback?.initial
-  const size = initial?.width ?? (p.small ? 20 : 56)
-  const badge = p.crmBadgeType || (p.memberSince || p.showStatusBadge ? '✉' : '')
-  const status: Record<string,string> = {accepted:'✓',confirmed:'✓', tentative:'?', declined:'×',canceled:'×'}
-  return <span className="PeopleAvatar" style={{width:size,height:size}}>
-    <svg aria-hidden="true" viewBox={initial ? `0 0 ${size} ${size}` : '0 0 56 56'} style={{borderRadius:p.isSquare ? (p.isComment ? 2 : 4) : '50%',...p.fallback?.customSvgStyling}}>
-      <rect width="100%" height="100%" fill={initial ? initial.backgroundColor ?? avatarColor(p.name || p.email) : 'var(--origin-color-background-base-default)'}/>
-      {initial ? <text x="50%" y="50%" textAnchor="middle" dy={initial.fontOffsetY} fontSize={initial.fontSize} fill={initial.textColor ?? '#000'}>{avatarInitial(p.name || '',p.email)}</text>
-        : <g fill="var(--origin-color-icon-base-subdued)"><circle cx="28" cy="16.5" r="8.5"/><ellipse cx="28" cy="48.5" rx="21.5" ry="18.5"/></g>}
-    </svg>
-    {p.avatarUrl && !p.fallback?.alwaysRender && <img key={p.avatarUrl} alt="" src={p.avatarUrl} style={{opacity:Number(loaded===p.avatarUrl),borderRadius:p.isSquare ? 4 : '50%'}} onLoad={()=>setLoaded(p.avatarUrl!)} onError={()=>setLoaded('')}/>}
-    {badge && <small title={p.memberSince ? 'Superhuman Mail member since '+new Date(p.memberSince).toLocaleDateString('en',{month:'long',year:'numeric'})+' 🎉' : badge}>{badge}</small>}
-    {status[p.responseStatus?.toLowerCase() ?? ''] && <sup>{status[p.responseStatus!.toLowerCase()]}</sup>}
-  </span>
+export function Avatar({
+  name,
+  email = '',
+  src,
+  size,
+  small,
+  isSquare,
+  isComment,
+  fallback,
+  showStatusBadge,
+  memberSince,
+  crmBadgeType,
+  crmProfileLink,
+  responseStatus,
+}: AvatarProps) {
+  const [loaded, setLoaded] = useState('')
+  useEffect(() => {
+    setLoaded('')
+    if (!src || fallback?.alwaysRender) return
+    const image = new Image()
+    image.onload = () => setLoaded(src)
+    image.src = src
+    return () => {
+      image.onload = null
+    }
+  }, [src, fallback?.alwaysRender])
+  const photo = !!src && src === loaded && !fallback?.alwaysRender
+  const shape = isComment ? ' Avatar-comment' : isSquare ? ' Avatar-square' : ''
+  const initial = fallback?.initial
+  const width = initial?.width ?? size ?? (small ? 20 : 56)
+  const dimension = size ?? initial?.width ?? (small ? 20 : 56)
+  const color =
+    initial?.backgroundColor ?? accountColors[avatarColor(name ?? email)]
+  const status =
+    responseStatus === 'confirmed'
+      ? 'accepted'
+      : responseStatus === 'canceled'
+        ? 'declined'
+        : responseStatus
+  const Rsvp = status && originRsvp[status]
+  const Crm = crmBadgeType && crmIcons[crmBadgeType]
+  const memberIcon = (
+    <span className="StatusBadgeCircle">
+      <IconEnvelopeFill size={11} />
+    </span>
+  )
+  const badge = Crm ? (
+    crmProfileLink ? (
+      <a
+        href={crmProfileLink}
+        target="_blank"
+        rel="noreferrer"
+        aria-label={crmBadgeType}
+      >
+        <Crm />
+      </a>
+    ) : (
+      <Crm />
+    )
+  ) : (
+    memberIcon
+  )
+  return (
+    <div
+      className={'Avatar' + (small ? ' Avatar-small' : '')}
+      style={{ width: dimension, height: dimension }}
+      aria-label={name ?? email}
+    >
+      {!photo &&
+        (initial ? (
+          <div className="Avatar-image Avatar-fallback-initial">
+            <svg
+              className="Profile-icon-with-initial"
+              aria-hidden="true"
+              width={width}
+              height={width}
+              viewBox={`0 0 ${width} ${width}`}
+              style={{
+                shapeRendering: 'geometricPrecision',
+                textRendering: 'geometricPrecision',
+                fillRule: 'evenodd',
+                clipRule: 'evenodd',
+              }}
+            >
+              <g className="Icon-group">
+                {isSquare || isComment ? (
+                  <rect
+                    width={width}
+                    height={width}
+                    rx={isComment ? 2 : 4}
+                    fill={color}
+                  />
+                ) : (
+                  <circle
+                    className="Icon-background"
+                    cx={width / 2}
+                    cy={width / 2}
+                    r={width / 2}
+                    fill={color}
+                  />
+                )}
+                <text
+                  className="Icon-text"
+                  x={width / 2}
+                  y={width / 2}
+                  textAnchor="middle"
+                  dy={initial.fontOffsetY ?? '.355em'}
+                  fontFamily='"Superhuman Adelle", sans-serif'
+                  fontSize={initial.fontSize ?? 12}
+                  fill={initial.textColor ?? '#000'}
+                >
+                  {avatarInitials(name, email)}
+                </text>
+              </g>
+            </svg>
+          </div>
+        ) : (
+          <div className={'Avatar-image Avatar-default-image' + shape}>
+            <svg
+              width="100%"
+              height="100%"
+              viewBox="0 0 56 56"
+              aria-hidden="true"
+            >
+              {isSquare || isComment ? (
+                <rect
+                  className="Avatar-default-image-background"
+                  width="56"
+                  height="56"
+                  rx="12"
+                  fill="red"
+                />
+              ) : (
+                <circle
+                  className="Avatar-default-image-background"
+                  cx="28"
+                  cy="28"
+                  r="28"
+                  fill="red"
+                />
+              )}
+              <g className="Avatar-default-image-body">
+                <ellipse cx="28" cy="48.5" rx="21.5" ry="18.5" fill="white" />
+                <circle cx="28" cy="16.5" r="8.5" fill="white" />
+              </g>
+            </svg>
+          </div>
+        ))}
+      <div
+        className={'Avatar-image' + shape}
+        style={
+          photo
+            ? { backgroundImage: 'url(' + JSON.stringify(src) + ')' }
+            : undefined
+        }
+      />
+      {(Crm || memberSince || showStatusBadge) && (
+        <div
+          className={
+            'Avatar-status-badge' +
+            (photo ? '' : ' Avatar-default') +
+            (Crm ? ' crm-badge-' + crmBadgeType : '')
+          }
+        >
+          {memberSince && !Crm ? (
+            <span
+              title={
+                'Superhuman Mail member since ' +
+                new Date(memberSince).toLocaleDateString('en-US', {
+                  month: 'long',
+                  year: 'numeric',
+                }) +
+                ' 🎉'
+              }
+            >
+              {badge}
+            </span>
+          ) : (
+            badge
+          )}
+        </div>
+      )}
+      {Rsvp && (
+        <div className={'Avatar-rsvp-status Avatar-' + status}>
+          <Rsvp />
+        </div>
+      )}
+    </div>
+  )
 }
