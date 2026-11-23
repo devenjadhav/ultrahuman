@@ -1,0 +1,115 @@
+import type { Account, EmailAddress, Label, ListId, Thread } from '@ultrahuman/core'
+import { formatListDate, formatSnoozeBadge } from '@ultrahuman/core/dates'
+
+export const inboxFamily = (id: ListId) => ['inbox', 'important', 'other'].includes(id) || id.startsWith('split:')
+export function listTitle(id: ListId, labels: Label[] = [], splits: {id:string; name:string}[] = []) {
+  if (id.startsWith('search:')) return 'Results for ' + id.slice(7)
+  if (id.startsWith('split:')) return splits.find(s => s.id === id.slice(6))?.name ?? id.slice(6)
+  if (id.startsWith('label:')) return labels.find(l => l.id === id.slice(6))?.name ?? id.slice(6)
+  return id[0]!.toUpperCase() + id.slice(1)
+}
+
+export function senderNames(contacts: EmailAddress[], account?: Account) {
+  const me = new Set([account?.email, ...(account?.aliases ?? []).map(a => a.email)].map(s => s?.toLowerCase()))
+  const unique = [...new Map(contacts.map(c => [c.email.toLowerCase(), c])).values()]
+  const others = unique.filter(c => !me.has(c.email.toLowerCase()))
+  if (!others.length) return unique.length ? ['Me'] : []
+  return others.map(c => {
+    const name = c.name?.trim()
+    return name ? (others.length === 1 ? name : name.split(/\s+/)[0]!) : c.email.split('@')[0]!
+  })
+}
+
+export function fitNames(names: string[], width: number, measure: (s: string) => number, query = '') {
+  const full = names.join(', ')
+  if (names.length < 3 || measure(full) <= width) return full
+  const tail = [names.at(-1)!]
+  let room = width - measure(names[0]! + ' .. ' + tail[0])
+  for (let i = names.length - 2; i > 0; i--) {
+    const name = names[i]!, size = measure(name + ', ')
+    if (size <= room || (query && name.toLowerCase().includes(query.toLowerCase()))) {
+      room -= size
+      tail.unshift(name)
+    }
+  }
+  return names[0] + ' .. ' + tail.join(', ')
+}
+
+export function senderInfo(t: Thread, listId: ListId, account?: Account) {
+  const messages = t.messages ?? []
+  const drafts = messages.filter(m => m.isDraft)
+  let contacts = t.participants
+  if (t.hasDrafts && messages.length) contacts = messages.at(-1)!.to
+  else if (listId === 'sent' && messages.some(m => m.isSent)) contacts = messages.filter(m => m.isSent).flatMap(m => m.to)
+  else if (messages.length) contacts = messages.map(m => m.from)
+  return { names: senderNames(contacts, account), prefix: t.hasDrafts ? (drafts.length > 1 ? 'Drafts' : 'Draft') : '' }
+}
+
+export function dateInfo(t: Thread, listId: ListId, now = Date.now()) {
+  const {scheduledSendAt, reminder, snoozedUntil} = t.meta
+  const at = scheduledSendAt ?? reminder?.at ?? snoozedUntil
+  if (at != null) return {
+    text: (scheduledSendAt != null ? 'Scheduled: ' : 'Remind me: ') + formatListDate(at, now),
+    modifier: scheduledSendAt != null ? 'scheduled' : 'snoozed', title: formatSnoozeBadge(at, now)
+  }
+  const message = t.messages?.filter(m => listId === 'sent' ? m.isSent : listId === 'drafts' ? m.isDraft : !m.isDraft && !m.isSent).at(-1)
+  const date = (!listId.startsWith('search:') && message?.internalDate) || t.lastMessageAt
+  return { text: date ? formatListDate(date, now) : '', modifier: '', title: date ? new Date(date).toLocaleString() : '' }
+}
+
+export function visibleLabels(t: Thread, list: ListId, labels: Label[]) {
+  return labels.filter(l => t.labelIds.includes(l.id) && list !== 'label:' + l.id &&
+    l.messageListVisibility !== 'hide' && (l.type === 'user' ||
+      (l.id === 'TRASH' && list.startsWith('search:')) || (l.id === 'SPAM' && list !== 'spam' && t.isInSpam)))
+}
+
+export function emptyMessage(id: ListId, offline: boolean, template?: string) {
+  if (offline) return 'This folder is not available offline.'
+  if (template === 'respond') return 'Nothing to respond to yet.'
+  if (template === 'fyi') return 'No new updates yet.'
+  if (inboxFamily(id)) return "You've hit Inbox Zero!"
+  return id.startsWith('search:') ? 'No conversations found.' : 'No conversations found here.'
+}
+
+export type ListEntry = {id: string; rank: number; height: number; heading?: string; date?: number}
+const civilDay = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000
+function dateGroup(at: number, now: Date) {
+  const d = new Date(at), age = civilDay(now) - civilDay(d)
+  const month = d.toLocaleString('en-US', {month:'long'})
+  if (age <= 0) return 'Today'
+  if (age === 1) return 'Yesterday'
+  if (age < 7) {
+    const n = d.getDate(), suffix = n % 100 >= 11 && n % 100 <= 13 ? 'th' : ({1:'st',2:'nd',3:'rd'}[n % 10] ?? 'th')
+    return month + ' ' + n + suffix
+  }
+  if (d.getFullYear() !== now.getFullYear()) return month + ' ' + d.getFullYear()
+  if (d.getMonth() === now.getMonth()) return 'Earlier this month'
+  const week = new Date(now)
+  week.setDate(week.getDate() - 7)
+  return week.getMonth() === d.getMonth() ? 'Earlier in ' + month : month
+}
+export function listEntries(ids: string[], at: (i: number) => Thread | undefined, list: ListId, now = new Date()) {
+  const search = list.startsWith('search:')
+  const segmented = !search && !['snoozed','reminders','scheduled'].includes(list)
+  const groups: {heading:string; recent:boolean; date:number; entries:ListEntry[]}[] = []
+  ids.forEach((id,rank) => {
+    const t = at(rank), date = t?.lastMessageAt ?? 0
+    const heading = segmented ? dateGroup(date, now) : ''
+    const age = segmented ? civilDay(now) - civilDay(new Date(date)) : 0
+    let group = groups.at(-1)
+    if (!group || group.heading !== heading) {
+      group = {heading,recent: age > 0 && age < 7,date,entries:[]}
+      groups.push(group)
+    }
+    group.entries.push({id, rank, height: search && t?.hasAttachments ? 68 : 36})
+  })
+  const entries: ListEntry[] = []
+  groups.forEach((g,i) => {
+    if (i && g.recent && g.entries.length <= 2 && groups[i-1]?.recent && groups[i-1]!.entries.length <= 2) {
+      const header = [...entries].reverse().find(e => e.heading)
+      if (header?.heading) header.heading = 'Last 7 days'
+    } else if (i) entries.push({id:'group:'+g.date,rank:g.entries[0]!.rank,height:48,heading:g.heading,date:g.date})
+    entries.push(...g.entries)
+  })
+  return entries
+}
