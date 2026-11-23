@@ -1,0 +1,77 @@
+// @vitest-environment jsdom
+import {afterEach,describe,expect,it,vi} from 'vitest'
+import {act,cleanup,renderHook,waitFor} from '@testing-library/react'
+import type {PropsWithChildren} from 'react'
+import {AccountContext,DataContext,useList,useThread,useMessageBody,useDraft} from './hooks'
+import {fakeServer} from './dev/fakeServer'
+import {connect,EventBus} from './events'
+import {href,parseRoute,closeThread,navigate} from './router'
+import {Client,ApiError} from './api/client'
+import {endpoints} from './api/endpoints'
+afterEach(()=>{cleanup();vi.useRealTimers();vi.restoreAllMocks()})
+describe('mailbox',()=>{
+ it('pages and preserves cursor identity through departure, rollback and undo',async()=>{
+ const runtime=fakeServer(),b=runtime.mailbox('demo'),stop=runtime.start(false)
+ await b.load('inbox');await b.load('inbox','more')
+ expect(b.list('inbox').ids).toHaveLength(24)
+ const ids=b.list('inbox').ids.slice(9,12),[id,next]=ids as [string,string]
+ b.patch('inbox',{focus:9,anchor:180,selected:new Set([id])})
+ const m={type:'modifyLabels' as const,accountId:b.id,threadIds:[id],add:[],remove:['INBOX']}
+ const settle=b.begin(m);expect(b.list('inbox').departing.has(id)).toBe(true)
+ expect(b.list('inbox').ids[b.list('inbox').focus]).toBe(next)
+ settle(false);expect(b.list('inbox').departing.has(id)).toBe(false)
+ const ticket=runtime.modifiers.dispatchModifier(m);await ticket.submitted
+ await waitFor(()=>expect(b.list('inbox').ids).not.toContain(id))
+ expect(b.list('inbox').ids[b.list('inbox').focus]).toBe(next)
+ expect(await ticket.undo()).toBe(true)
+ await waitFor(()=>expect(b.list('inbox').ids[9]).toBe(id));expect(b.list('inbox').anchor).toBe(180);stop()
+ })
+ it('retains a later optimistic action when an earlier request fails',async()=>{
+ const r=fakeServer(),b=r.mailbox('demo');await b.load('inbox')
+ const id=b.list('inbox').ids[0]!
+ const fail=b.begin({type:'trash',accountId:b.id,threadIds:[id]})
+ const success=b.begin({type:'star',accountId:b.id,threadIds:[id],starred:true})
+ success(true);fail(false);expect(b.state.threads[id]).toMatchObject({isStarred:true,isInTrash:false})
+ })
+ it('reverts on a rejected POST and reports the error',async()=>{
+ const r=fakeServer(),b=r.mailbox('demo');await b.load('inbox')
+ vi.spyOn(b.api,'post').mockRejectedValue(new ApiError(403,'denied'))
+ const ticket=r.modifiers.dispatchModifier({type:'snooze',accountId:b.id,threadIds:['t1'],until:12345})
+ expect(b.state.threads.t1?.meta.snoozedUntil).toBe(12345);await ticket.submitted
+ expect(b.state.threads.t1?.meta.snoozedUntil).toBeUndefined();expect(b.state.error).toContain('denied')
+ })
+ it('refreshes affected lists on server events',async()=>{
+ const r=fakeServer(),b=r.mailbox('demo'),stop=r.start(false);await b.load('inbox')
+ await r.api.post(endpoints.modifiers(b.id),{type:'trash',accountId:b.id,threadIds:['t1']})
+ await waitFor(()=>expect(b.list('inbox').ids).not.toContain('t1'))
+ stop()
+ })
+})
+it('round trips route parameters and returns from a thread through browser history',async()=>{
+ for(const path of ['/1/inbox','/0/inbox/split/a%2Fb','/2/list/label%3AWork','/0/thread/aa','/3/search?q=a%26b','/1/calendar/day','/settings/labels','/compose/a%20b'])expect(href(parseRoute(path))).toBe(path)
+ history.replaceState({},'','/1/list/done');navigate({kind:'thread',accountIndex:1,threadId:'bb'})
+ expect(history.state.background).toBe('/1/list/done');closeThread();await waitFor(()=>expect(location.pathname).toBe('/1/list/done'))
+})
+it('reconnects, notifies consumers and stops retrying after disposal',()=>{
+ vi.useFakeTimers();const sockets:WebSocket[]=[],bus=new EventBus(),recover=vi.fn(),listener=vi.fn();bus.subscribe(listener)
+ const stop=connect('https://mail.test',bus,recover,url=>{expect(url).toBe('wss://mail.test/events');const s={close:vi.fn()} as unknown as WebSocket;sockets.push(s);return s})
+ sockets[0]!.onopen!(new Event('open'));sockets[0]!.onclose!(new CloseEvent('close'));vi.advanceTimersByTime(500)
+ sockets[1]!.onopen!(new Event('open'));expect(recover).toHaveBeenCalledOnce()
+ sockets[1]!.onmessage!(new MessageEvent('message',{data:JSON.stringify({type:'accounts.changed'})}));expect(listener).toHaveBeenCalledWith({type:'accounts.changed'})
+ stop();sockets[1]!.onclose!(new CloseEvent('close'));vi.advanceTimersByTime(60000);expect(sockets.length).toBe(2)
+})
+it('shares GET requests while allowing one consumer to cancel',async()=>{
+ let resolve!:(r:Response)=>void;const f=vi.fn(()=>new Promise<Response>(r=>resolve=r)),c=new Client('http://local',f),abort=new AbortController()
+ const first=c.get('/test',abort.signal),other=c.get('/test');abort.abort();await expect(first).rejects.toBeDefined()
+ resolve(Response.json(['ok']));expect(await other).toEqual(['ok']);expect(f).toHaveBeenCalledOnce()
+})
+it('renders a list, opens a thread, fetches its body and autosaves a draft on unmount',async()=>{
+ const r=fakeServer(),b=r.mailbox('demo')
+ const wrapper=({children}:PropsWithChildren)=><DataContext.Provider value={r}><AccountContext.Provider value={b.id}>{children}</AccountContext.Provider></DataContext.Provider>
+ const list=renderHook(()=>useList(b.id,'inbox'),{wrapper});await waitFor(()=>expect(list.result.current.loaded).toBe(true))
+ const t=renderHook(()=>useThread(b.id,'t1',false),{wrapper});await waitFor(()=>expect(t.result.current?.messages).toHaveLength(1))
+ const body=renderHook(()=>useMessageBody('m1'),{wrapper});await waitFor(()=>expect(body.result.current?.bodyText).toContain('Alex'))
+ const d=renderHook(()=>useDraft('new'),{wrapper})
+ act(()=>d.result.current.save({id:'new',accountId:b.id,kind:'new',from:{email:'alex@example.com'},to:[],cc:[],bcc:[],attachments:[],subject:'Coffee',bodyHtml:'Hello',updatedAt:0}))
+ d.unmount();await waitFor(async()=>expect(await b.api.get(endpoints.drafts(b.id))).toMatchObject([{subject:'Coffee'}]))
+})

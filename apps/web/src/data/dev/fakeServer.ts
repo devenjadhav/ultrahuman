@@ -16,7 +16,7 @@ export function fakeServer(){
  const labelIds=[i%7?'INBOX':'SENT',...(i%3?['UNREAD']:[]),...(i%4?[]:['STARRED','IMPORTANT','Work'])]
  const snippet='Hi Alex, following up on '+subject.toLowerCase()+'. Let me know what you think.'
  const message:Message={id:'m'+i,threadId:id,accountId:a,internalDate:time,labelIds,from:contact,to:[{email:account.email}],cc:[],bcc:[],replyTo:[],subject,snippet,hasAttachments:false,attachments:[],isUnread:labelIds.includes('UNREAD'),isStarred:labelIds.includes('STARRED'),isSent:labelIds.includes('SENT'),isDraft:false}
- threads.set(id,{id,accountId:a,subject,snippet,labelIds,participants:[contact],lastMessageAt:time,firstMessageAt:time,messageCount:1,unreadCount:+message.isUnread,hasAttachments:false,hasDrafts:false,isStarred:message.isStarred,isImportant:labelIds.includes('IMPORTANT'),isInInbox:labelIds.includes('INBOX'),isInSpam:false,isInTrash:false,messages:[message],meta:{splitId:i%4?'other':'team'}})}
+ threads.set(id,{id,accountId:a,subject,snippet,labelIds,participants:[contact],lastMessageAt:time,firstMessageAt:time,messageCount:1,unreadCount:+message.isUnread,hasAttachments:false,hasDrafts:false,isStarred:message.isStarred,isImportant:labelIds.includes('IMPORTANT'),isInInbox:labelIds.includes('INBOX'),isInSpam:false,isInTrash:false,messages:[message],meta:{isDone:!labelIds.includes('INBOX'),splitId:i%4?'other':'team'}})}
  const fetcher:typeof fetch=async(input,init)=>{init?.signal?.throwIfAborted();const u=new URL(String(input)),p=u.pathname,last=decodeURIComponent(p.split('/').at(-1)!),q=u.searchParams.get('q')??''
  const json=(v:unknown)=>Response.json(v),missing=()=>new Response('Missing resource',{status:404})
  if(p===url.accounts)return json([account])
@@ -25,11 +25,9 @@ export function fakeServer(){
  if(p===url.splits(a))return json([{id:'team',accountId:a,name:'Team',position:0,hideWhenEmpty:false,rule:{kind:'important'}}])
  if(p===url.snippets(a))return json([])
  if(p===url.drafts(a)){if(init?.method==='POST'){const d:Draft=JSON.parse(String(init.body));drafts.set(d.id,d);return json(d)}return json([...drafts.values()])}
- if(p===url.thread(a,last))return threads.has(last)?json(threads.get(last)):missing()
- const messageId=decodeURIComponent(p.split('/').at(-2)??'')
- if(p===url.body(a,messageId)){const m=[...threads.values()].flatMap(t=>t.messages??[]).find(x=>x.id===messageId);return m?json({bodyText:m.snippet+'\n\nBest,\n'+m.from.name}):missing()}
+ if(p===url.thread(a,last)){const t=threads.get(last);return t?json({...t,messages:t.messages?.map(m=>({...m,bodyText:m.snippet+'\n\nBest,\n'+m.from.name}))}):missing()}
  const search=p===url.search(a,'').split('?')[0]
- if(search||p===url.list(a,last as ListId)){const l:ListId=search?:last as ListId
+ if(search||p===url.list(a,last as ListId)){const l:ListId=search?`search:${q}`:last as ListId
  const rows=[...threads.values()].filter(t=>search?(t.subject+' '+t.snippet).toLowerCase().includes(q.toLowerCase()):belongs(t,l))
  const start=Number(u.searchParams.get('cursor')),end=start+12
  return json({accountId:a,listId:l,threads:rows.slice(start,end).map(({messages,...t})=>t),nextCursor:end<rows.length?String(end):null,totalEstimate:rows.length})}

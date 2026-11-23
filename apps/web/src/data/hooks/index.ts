@@ -29,14 +29,14 @@ export function useThread(a:string,id:string,markRead=true){const b=useMailbox(a
  return t}
 export function useMessageBody(id:string){const b=useMailbox()
  useRequest(useCallback(async signal=>{const m=b.state.messages[id];if(!m||m.bodyText!==undefined||m.bodyHtml!==undefined)return
- const body=await b.api.get<Pick<Message,'bodyText'|'bodyHtml'>>(url.body(b.id,id),signal);b.store.setState({messages:{...b.state.messages,[id]:{...b.state.messages[id]!,...body}}})},[b,id]),b)
+ await b.detail(m.threadId,signal)},[b,id]),b)
  return useStore(b.store,s=>s.messages[id])}
 export function useSelection(l:ListId){const b=useMailbox();return {selected:useStore(b.store,()=>b.list(l).selected),toggle:useCallback((id:string)=>{const selected=new Set(b.list(l).selected);if(!selected.delete(id))selected.add(id);b.patch(l,{selected})},[b,l]),clear:useCallback(()=>b.patch(l,{selected:new Set()}),[b,l])}}
 export function useKeyboardCursor(l:ListId){const b=useMailbox(),focus=useStore(b.store,()=>b.list(l).focus)
  const next=useStore(b.store,()=>b.list(l).ids[focus+1]);useRequest(useCallback(async signal=>{if(next&&!b.state.threads[next]?.messages)await b.detail(next,signal)},[b,next]),b)
  return {focus,setFocus:useCallback((i:number)=>b.patch(l,{focus:Math.max(0,Math.min(i,b.list(l).ids.length-1))}),[b,l])}}
 function useDebounce(value:string){const [current,set]=useState(value);useEffect(()=>{const t=setTimeout(()=>set(value),180);return ()=>clearTimeout(t)},[value]);return current}
-export function useSearch(q:string){return useList(useMailbox().id,)}
+export function useSearch(q:string){return useList(useMailbox().id,`search:${useDebounce(q)}`)}
 export function useContactsAutocomplete(q:string){const b=useMailbox(),term=useDebounce(q),[result,set]=useState<Contact[]>([])
  useRequest(useCallback(async signal=>{const contacts=await b.api.get<Contact[]>(url.contacts(b.id,term),signal);b.store.setState({contacts:{...b.state.contacts,...Object.fromEntries(contacts.map(c=>[c.id,c]))}});set(contacts)},[b,term]),b);return result}
 export function useSyncStatus(){return useStore(useMailbox().store,s=>s.sync)}

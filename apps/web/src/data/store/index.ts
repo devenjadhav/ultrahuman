@@ -4,9 +4,9 @@ import {apply,belongs} from '../local-rules'
 import {Client} from '../api/client'
 import {endpoints as url} from '../api/endpoints'
 export interface ListState {
- ids:string[];cursor?:string|null;total:number;pending:boolean;loaded:boolean;error?:string;focus:number;selected:ReadonlySet<string>;departing:ReadonlySet<string>;anchor:number;pages:number
+ ids:string[];unreadCount:number;cursor?:string|null;total:number;pending:boolean;loaded:boolean;error?:string;focus:number;selected:ReadonlySet<string>;departing:ReadonlySet<string>;anchor:number;pages:number
 }
-export const emptyList:ListState={ids:[],total:0,pending:false,loaded:false,focus:0,selected:new Set(),departing:new Set(),anchor:0,pages:0}
+export const emptyList:ListState={ids:[],unreadCount:0,total:0,pending:false,loaded:false,focus:0,selected:new Set(),departing:new Set(),anchor:0,pages:0}
 interface Data {drafts:Record<string,Draft>;threads:Record<string,Thread>;messages:Record<string,Message>;lists:Partial<Record<ListId,ListState>>;labels:Label[];contacts:Record<string,Contact>;splits:SplitInbox[];snippets:Snippet[];sync:SyncStatus;queue:Record<string,QueuedModifier>;error?:string}
 type Entry={modifier:Modifier;result?:boolean}
 export class Mailbox{
@@ -32,6 +32,8 @@ export class Mailbox{
  for(const [key,list] of Object.entries(this.state.lists)){const l=key as ListId
  for(const id of ids){const prev=before[id],next=this.state.threads[id];if(!prev&&!next)continue
  const was=prev&&belongs(prev,l),now=next&&belongs(next,l)
+ const unreadDelta=Number(!!now&&!!next?.unreadCount)-Number(!!was&&!!prev?.unreadCount)
+ if(unreadDelta&&list?.ids.includes(id))this.patch(l,{unreadCount:Math.max(0,this.list(l).unreadCount+unreadDelta)})
  if(was===now&&next)continue
  if(now)this.insert(l,id);else if(list?.ids.includes(id)&&(!next||!l.startsWith('search:')))this.depart(l,id)
  }}}
@@ -59,9 +61,12 @@ export class Mailbox{
  rows.push(...page.threads);ids.push(...page.threads.map(t=>t.id));cursor=page.nextCursor;total=page.totalEstimate??ids.length;pages++
  }while(mode==='refresh'&&cursor&&pages<old.pages)
  this.ingest(rows);const current=this.list(l)
- ids=[...new Set(ids)].filter(id=>this.state.threads[id]&&(l.startsWith('search:')||belongs(this.state.threads[id]!,l)))
+ ids=[...new Set(ids)].filter(id=>{const t=this.state.threads[id],base=this.base.get(id);return t&&(!base||!belongs(base,l)||belongs(t,l))})
+ // A page requested before an optimistic insertion can arrive afterwards.
+ for(const id of current.ids){const t=this.state.threads[id],base=this.base.get(id);if(t&&base&&!belongs(base,l)&&belongs(t,l)&&!ids.includes(id)){const index=ids.findIndex(other=>(this.state.threads[other]?.lastMessageAt??0)<t.lastMessageAt);ids.splice(index<0?ids.length:index,0,id)}}
  for(const id of current.departing)if(!ids.includes(id))ids.splice(current.ids.indexOf(id),0,id)
- this.patch(l,{ids,cursor,total,pages,loaded:true,pending:false,focus:Math.max(0,ids.indexOf(current.ids[current.focus]??''))})
+ const sameFocus=ids.indexOf(current.ids[current.focus]??'')
+ this.patch(l,{ids,cursor,total,pages,unreadCount:ids.filter(id=>!current.departing.has(id)&&this.state.threads[id]?.unreadCount).length,loaded:true,pending:false,focus:sameFocus>=0?sameFocus:Math.max(0,Math.min(current.focus,ids.length-1)),selected:new Set([...current.selected].filter(id=>ids.includes(id)))})
  }catch(e){if(version===this.generation.get(l))this.patch(l,{pending:false,error:signal?.aborted?undefined:String(e)})}}
  async detail(id:string,signal?:AbortSignal){const t=await this.api.get<Thread>(url.thread(this.id,id),signal);this.ingest([t]);return t}
  async labels(){this.store.setState({labels:await this.api.get<Label[]>(url.labels(this.id))})}

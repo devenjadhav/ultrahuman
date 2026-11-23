@@ -5,7 +5,6 @@ export const endpoints = {
  accounts:'/api/accounts', events:'/events',
  list:(a:string,l:ListId,c?:string)=>account(a)+'/lists/'+e(l)+(c?'?cursor='+e(c):''),
  thread:(a:string,id:string)=>account(a)+'/threads/'+e(id),
- body:(a:string,id:string)=>account(a)+'/messages/'+e(id)+'/body',
  search:(a:string,q:string,c?:string)=>account(a)+'/search?'+new URLSearchParams({q,...(c?{cursor:c}:{})}),
  modifiers:(a:string)=>account(a)+'/modifiers',status:(id:string)=>'/api/modifiers/'+e(id),
  labels:(a:string)=>account(a)+'/labels',splits:(a:string)=>account(a)+'/splits',snippets:(a:string)=>account(a)+'/snippets',
