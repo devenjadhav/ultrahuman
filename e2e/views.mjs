@@ -11,5 +11,15 @@ export async function openView(page, view) {
   const [key, selector] = surfaces[view]
   await page.keyboard.press(key)
   await expect(page.locator(selector).first()).toBeVisible()
-  if (view === 'thread') await expect(page.locator(selector).last().contentFrame().locator('body')).toHaveText(/\S/)
+  if (view === 'search') {
+    await page.locator(selector).fill('Coffee')
+    await page.locator(selector).press('Enter')
+    await expect(
+      rows(page).first().locator('.Snippet-highlight').first(),
+    ).toHaveText(/Coffee/i)
+  }
+  if (view === 'thread')
+    await expect(
+      page.locator(selector).last().contentFrame().locator('body'),
+    ).toHaveText(/\S/)
 }
