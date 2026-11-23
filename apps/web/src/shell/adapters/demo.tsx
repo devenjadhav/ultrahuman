@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Account } from '@ultrahuman/core'
+import type { Account, ListPage } from '@ultrahuman/core'
 import { Client } from '../../data/api/client'
 import { fakeServer } from '../../data/dev/fakeServer'
 import { Runtime } from '../../data/runtime'
@@ -49,6 +49,40 @@ export function demoRuntime() {
       if (path.endsWith('/modifiers'))
         jobs.set((result as { id: string }).id, client)
       return result
+    }
+    // Every transport the Client exposes has to reach the owning fixture;
+    // anything left on the base class would hit the real network.
+    override async put<T>(path: string, body: unknown) {
+      return ((await owner(path)) ?? catalog.api).put<T>(path, body)
+    }
+    override async patch<T>(path: string, body: unknown) {
+      return ((await owner(path)) ?? catalog.api).patch<T>(path, body)
+    }
+    override async delete<T>(path: string) {
+      return ((await owner(path)) ?? catalog.api).delete<T>(path)
+    }
+    override async searchPage(
+      path: string,
+      preview: (page: ListPage) => void,
+      signal?: AbortSignal,
+    ) {
+      return ((await owner(path)) ?? catalog.api).searchPage(
+        path,
+        preview,
+        signal,
+      )
+    }
+    override upload(
+      ...args: Parameters<Client['upload']>
+    ): ReturnType<Client['upload']> {
+      return owner(args[0]).then((client) =>
+        (client ?? catalog.api).upload(...args),
+      )
+    }
+    override invalidate(path: string) {
+      super.invalidate(path)
+      catalog.api.invalidate(path)
+      for (const client of clients.values()) client.invalidate(path)
     }
   }
   return new Runtime(
