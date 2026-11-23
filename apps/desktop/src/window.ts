@@ -152,7 +152,7 @@ export class DesktopWindow {
         ? '#292827'
         : '#FFFFFF'
   }
-  private mount(tab: Tab) {
+  private mount(tab: Tab, chooseAccount = false) {
     const view = new WebContentsView({
       webPreferences: {
         preload: file('preload.cjs'),
@@ -195,6 +195,7 @@ export class DesktopWindow {
     this.hooks.attach(wc, this)
     const url = new URL(entry)
     if (tab.account) url.searchParams.set('accountId', tab.account.id)
+    if (chooseAccount) url.searchParams.set('addAccount', '1')
     if (this.compose) url.searchParams.set('compose', '1')
     void wc.loadURL(url.href).catch((err) => console.warn('Mail renderer failed to load:', err.message))
   }
@@ -298,7 +299,7 @@ export class DesktopWindow {
   add(tab?: Tab) {
     const overflow = this.tabs.overflowNeighbor
     if (overflow) this.close(overflow.id)
-    this.mount(this.tabs.add(tab))
+    this.mount(this.tabs.add(tab), !tab)
     this.sync(true)
   }
   close(id: string) {

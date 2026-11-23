@@ -19,7 +19,9 @@ import {
 } from '../data/hooks'
 import { navigate, closeThread, href, useRoute } from '../data/router'
 import { preferences } from '../data/preferences'
-import { selectTheme } from './appearance'
+import { routeSettings } from './adapters/settings'
+import { openSettings } from '../components/settings/controller'
+import { settings, useSettings } from '../components/settings/store'
 import zeroImage from '../components/thread-list/preview/inbox-zero.jpg'
 import { emptyMessage } from '../components/thread-list/model'
 import { commandPreferences } from '../commands/preferences'
@@ -105,7 +107,7 @@ export function Workspace({
     preferences.setState((s) => ({ ...s, contactsCollapsed: right }))
   function contactIntent(intent: ContactIntent) {
     if (intent.type === 'edit-profile') {
-      navigate({ kind: 'settings', parts: ['profile'] })
+      openSettings('edit-profile')
       return
     }
     if (intent.type === 'instant-intro' && reader.current) {
@@ -137,7 +139,13 @@ export function Workspace({
   } | null>(null)
   const { error, dismiss } = useErrorToast(),
     sync = useSyncStatus()
-  const threadId = route.kind === 'thread' ? route.threadId : undefined
+  const accountSettings = useSettings(account.id)
+  const visible = settings.visibleAccounts(accounts)
+  const showSettings = route.kind === 'settings'
+  const previousRoute = useRef(route)
+  if (!showSettings) previousRoute.current = route
+  const mailRoute = showSettings ? previousRoute.current : route
+  const threadId = mailRoute.kind === 'thread' ? mailRoute.threadId : undefined
   const sidebarEmail = threadId
     ? sender?.email
     : search.active
@@ -145,7 +153,7 @@ export function Workspace({
       : null
   const [detached, setDetached] = useState<string | null>(null)
   const draft =
-    route.kind === 'compose' ? route.draftId : (windowDraft ?? detached)
+    mailRoute.kind === 'compose' ? mailRoute.draftId : (windowDraft ?? detached)
   const inlineId =
     threadId && inline?.thread === threadId ? inline.id : undefined
   useEffect(() => {
@@ -175,7 +183,7 @@ export function Workspace({
   const mail = () => go(preferences.getState().lastLists[account.id] ?? 'inbox')
   const calendar = () =>
     navigate({ kind: 'calendar', accountIndex: index, parts: ['week'] })
-  const settings = () => navigate({ kind: 'settings', parts: [] })
+
   const open = (id: string) => {
     if (search.active) {
       search.recordResultOpen()
@@ -262,11 +270,15 @@ export function Workspace({
       "You've hit Inbox Zero!"
   useNative(
     account,
-    accounts.length > 1,
+    visible.length > 1,
     listId,
     route.kind,
     (event) => {
       if (event.accountId && event.accountId !== account.id) return
+      if (event.type === 'add-account') {
+        openSettings('add-account')
+        return
+      }
       if (event.type === 'thread') {
         if (event.threadId !== threadId) open(event.threadId)
         return
@@ -289,11 +301,20 @@ export function Workspace({
   useCommands(
     account.id,
     (id, ctx, arg) => {
-      if (
-        (id.startsWith('SET_THEME_') || id === 'TOGGLE_THEME') &&
-        selectTheme(id)
-      )
+      if (routeSettings(id, account.id)) return true
+      if (id === 'SWITCH_ACCOUNT_N') {
+        const choice = arg?.key
+          ? visible[Number(arg.key.slice(-1)) - 1]
+          : visible.find((a) => a.id === arg?.value)
+        if (choice)
+          navigate({
+            kind: 'list',
+            accountIndex: accounts.findIndex((a) => a.id === choice.id),
+            listId: preferences.getState().lastLists[choice.id] ?? 'inbox',
+          })
+        else if (!arg?.key) openSettings('add-account')
         return true
+      }
       if (id === 'COMPOSE') {
         compose()
         return true
@@ -342,6 +363,7 @@ export function Workspace({
     },
     (intent) => {
       const { id, threadIds } = intent
+      if (routeSettings(id, account.id)) return true
       if (id.match(/^(REPLY(_ALL)?|FORWARD)(_POP_OUT)?$/) && threadIds[0])
         reply(
           threadIds[0],
@@ -437,8 +459,9 @@ export function Workspace({
       onClose={closeDraft}
     />
   )
-  const primary =
-    draft || inlineId
+  const primary = showSettings
+    ? 'dialog'
+    : draft || inlineId
       ? 'compose'
       : folders
         ? 'label-switcher'
@@ -448,9 +471,7 @@ export function Workspace({
             ? 'search'
             : route.kind === 'calendar'
               ? 'calendar'
-              : route.kind === 'settings'
-                ? 'dialog'
-                : 'list'
+              : 'list'
   const offline = sync.phase === 'offline'
   return (
     <main
@@ -490,10 +511,8 @@ export function Workspace({
           </>
         )}
         <div className="ContentPane layout-ContentPane">
-          {route.kind === 'calendar' ? (
+          {mailRoute.kind === 'calendar' ? (
             <CalendarView />
-          ) : route.kind === 'settings' ? (
-            <SettingsView parts={route.parts} close={mail} />
           ) : (
             !windowDraft && (
               <MailView
@@ -506,7 +525,9 @@ export function Workspace({
                   listId,
                   onOpenThread: open,
                   backdropUrl: zeroImage,
-                  unreadMode,
+                  unreadMode:
+                    accountSettings.flags['Increase Unread Contrast'] ??
+                    unreadMode,
                   onListChange: go,
                   onSearch: search.focus,
                   onCompose: () => compose(),
@@ -516,7 +537,7 @@ export function Workspace({
                   onReply: reply,
                   onFolders: () => setFolders((v) => !v),
                   onUndoTicket: (ticket, text) => setNotice({ ticket, text }),
-                  onSplitSettings: settings,
+                  onSplitSettings: () => openSettings('split-inbox'),
                 }}
                 thread={
                   threadId
@@ -616,8 +637,9 @@ export function Workspace({
             </div>
           )}
         </div>
-        {right && !windowDraft && (
+        {
           <aside
+            hidden={!showSettings && (!right || !!windowDraft)}
             className="RightPane layout-RightPane"
             style={paneStyle(width)}
           >
@@ -631,9 +653,18 @@ export function Workspace({
                 />
               )}
             </div>
-            {!zero && <Footer calendar={calendar} settings={settings} />}
+            <SettingsView
+              account={account}
+              checklist={
+                !threadId &&
+                !showSettings &&
+                !windowDraft &&
+                visible[0]?.id === account.id
+              }
+            />
+            {(!zero || showSettings) && <Footer calendar={calendar} />}
           </aside>
-        )}
+        }
       </div>
       {threadId && (
         <button
@@ -649,7 +680,7 @@ export function Workspace({
       <div ref={setPopHost} className="shell-popout" />
       {zero && (
         <div className="Footer">
-          <Footer calendar={calendar} settings={settings} />
+          <Footer calendar={calendar} />
         </div>
       )}
       {offline && <MessageBar color="slate">Offline</MessageBar>}

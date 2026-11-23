@@ -58,6 +58,11 @@ describe('protocol links', () => {
       body: '1\r\n2+3',
     })
   })
+  it('routes add-account links to the optional target mailbox', () => {
+    expect(parseLink('ultrahuman://add-account')).toMatchObject({ type: 'add-account' })
+    expect(parseLink('ultrahuman://add-account?accountId=two')).toEqual({ type: 'add-account', accountId: 'two' })
+    expect(parseLink('ultrahuman://add-account/u')).toBeNull()
+  })
   it('routes compose and thread links with optional accounts', () => {
     expect(parseLink('ultrahuman://compose?accountId=a')).toMatchObject({ type: 'compose', accountId: 'a' })
     expect(parseLink('ultrahuman://thread/account/thread%201')).toEqual({

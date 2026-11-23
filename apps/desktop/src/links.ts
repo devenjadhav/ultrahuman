@@ -8,6 +8,8 @@ export function parseLink(raw: string): DeepLink | null {
     // RFC 6068 treats a literal plus as a plus, including inside hfields.
     const q = new URLSearchParams(u.search.replaceAll('+', '%2B'))
     const accountId = q.get('accountId') || undefined
+    if (u.protocol === 'ultrahuman:' && u.host === 'add-account' && (u.pathname === '' || u.pathname === '/'))
+      return { type: 'add-account', accountId }
     if (u.protocol === 'ultrahuman:' && u.host === 'thread') {
       const parts = u.pathname.slice(1).split('/').map(decodeURIComponent)
       if (parts.length > 2 || parts.some((p) => !p)) return null

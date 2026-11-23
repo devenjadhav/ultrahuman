@@ -10,6 +10,7 @@ import {
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { useState } from 'react'
 import { Dialog } from '@ultrahuman/ui'
+import { settings } from '../components/settings/store'
 import { App } from '../App'
 import { Runtime } from '../data/runtime'
 import { Client, ApiError } from '../data/api/client'
@@ -42,6 +43,8 @@ beforeAll(() => {
 })
 beforeEach(() => {
   history.replaceState({}, '', '/0/inbox')
+  settings.update('demo', { theme: undefined })
+  settings.reconnect('demo')
   preferences.setState({ theme: 'snow', lastLists: {}, paneWidths: {} })
 })
 afterEach(() => {
@@ -67,7 +70,8 @@ it('applies the platform, critical rem ladder and reactive Origin theme', async 
     )
   }
   render(<App runtime={fakeServer()} live={false} />)
-  act(() => preferences.setState({ theme: 'carbon' }))
+  await screen.findByRole('button', { name: 'Settings' })
+  act(() => settings.update('demo', { theme: 'dark' }))
   expect(document.body.dataset.originMode).toBe('dark')
   expect(document.body.classList.contains('Theme-carbon')).toBe(true)
   expect(document.body.classList.contains('Theme-dark')).toBe(true)
@@ -77,7 +81,7 @@ it('shows login only after a successful empty account response', async () => {
     new Client('http://local.test', async () => Response.json([])),
   )
   render(<App runtime={runtime} live={false} />)
-  expect(screen.getByText('Connecting…')).toBeTruthy()
+  expect(screen.getByText('Loading accounts…')).toBeTruthy()
   expect(await screen.findByText('Sign in with Google')).toBeTruthy()
 })
 it('restores the same list DOM after opening and escaping a conversation', async () => {
@@ -150,6 +154,7 @@ it('reuses the kit modal stack, traps tab and restores focus on nested Escape', 
   expect(document.activeElement).toBe(opener)
 })
 it('binds a native tab, forwards its title and routes notification clicks and resume', async () => {
+  let link: Parameters<NativeApi['onDeepLink']>[0] | undefined
   let click: Parameters<NativeApi['onNotificationClick']>[0] | undefined
   let power: Parameters<NativeApi['onPowerEvent']>[0] | undefined
   const ok = () => vi.fn().mockResolvedValue(undefined)
@@ -158,6 +163,7 @@ it('binds a native tab, forwards its title and routes notification clicks and re
     platform: 'darwin',
     getAccount: vi.fn().mockResolvedValue({ id: 'demo' }),
     setAccount: ok(),
+    setPendingAuthProvider: ok(),
     setBadge: ok(),
     setTabTitle: ok(),
     setTheme: ok(),
@@ -170,7 +176,10 @@ it('binds a native tab, forwards its title and routes notification clicks and re
       click = fn
       return () => {}
     },
-    onDeepLink: () => () => {},
+    onDeepLink: (fn: typeof link) => {
+      link = fn
+      return () => {}
+    },
     onKeyboardShortcuts: () => () => {},
   }
   window.NativeApi = native as unknown as NativeApi
@@ -193,6 +202,7 @@ it('binds a native tab, forwards its title and routes notification clicks and re
     expect(native.setAccount).toHaveBeenCalledWith({
       id: 'demo',
       email: 'alex@example.com',
+      color: '#714cb6',
     }),
   )
   expect(native.setTabTitle).toHaveBeenCalled()
@@ -200,6 +210,11 @@ it('binds a native tab, forwards its title and routes notification clicks and re
   expect(refresh).toHaveBeenCalled()
   act(() => click?.({ id: 'notice', threadId: 't1', accountId: 'demo' }))
   expect(location.pathname).toBe('/0/thread/t1')
+  act(() => link?.({ type: 'add-account', accountId: 'demo' }))
+  expect(
+    await screen.findByRole('dialog', { name: 'Add an email account' }),
+  ).toBeTruthy()
+  expect(history.state.settingsBackground).toBe('/0/thread/t1')
 })
 it('confirms a discard when the service identifies an absent draft', async () => {
   const runtime = fakeServer()
@@ -242,4 +257,30 @@ it('advances the list cursor after archive in the reader and preserves Undo', as
   expect(box.state.threads[first!]!.isInInbox).toBe(false)
   fireEvent.keyDown(window, { key: 'z' })
   await waitFor(() => expect(box.state.threads[first!]!.isInInbox).toBe(true))
+})
+it('keeps the list mounted under settings and returns to login on confirmed local sign-out', async () => {
+  const runtime = fakeServer()
+  render(<App runtime={runtime} live={false} />)
+  const gear = await screen.findByRole('button', {
+    name: 'Settings',
+  })
+  const list = document.querySelector('.ThreadList')
+  fireEvent.click(gear)
+  fireEvent.click(screen.getByRole('button', { name: 'Theme' }))
+  const dialog = screen.getByRole('dialog', { name: 'Theme' })
+  fireEvent.keyDown(dialog, { key: 'Escape' })
+  expect(location.pathname).toBe('/settings')
+  fireEvent.keyDown(window, { key: 'Escape' })
+  await waitFor(() => expect(location.pathname).toBe('/0/inbox'))
+  expect(document.querySelector('.ThreadList')).toBe(list)
+  fireEvent.click(gear)
+  fireEvent.click(screen.getByRole('button', { name: 'Sign Out' }))
+  fireEvent.click(
+    screen
+      .getByRole('dialog', { name: 'Sign Out' })
+      .querySelector('.isPrimary')!,
+  )
+  expect(await screen.findByText('Sign in with Google')).toBeTruthy()
+  expect(runtime.accounts.getState().items[0]?.id).toBe('demo')
+  expect(location.pathname).toBe('/')
 })

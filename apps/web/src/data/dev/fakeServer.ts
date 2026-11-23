@@ -33,12 +33,11 @@ const subjects = [
   'Research schedule',
   'Coffee next week?',
 ]
-export function fakeServer() {
-  const bus = new EventBus(),
-    a = 'demo',
+export function fakeServer(mailbox?: Account, bus = new EventBus()) {
+  const a = mailbox?.id ?? 'demo',
     now = Date.now(),
     base = 'http://local.test'
-  const account: Account = {
+  const account: Account = mailbox ?? {
     id: a,
     provider: 'gmail',
     email: 'alex@example.com',
@@ -74,7 +73,7 @@ export function fakeServer() {
     type: id === 'Work' ? 'user' : 'system',
     accountId: a,
   }))
-  for (let i = 0; i < 50; i++) {
+  for (let i = 0; i < (mailbox ? 0 : 50); i++) {
     const id = 't' + i,
       contact = contacts[i % 5]!,
       subject =
@@ -145,7 +144,7 @@ export function fakeServer() {
       q = u.searchParams.get('q') ?? ''
     const json = (v: unknown) => Response.json(v),
       missing = () => new Response('Missing resource', { status: 404 })
-    if (p === url.sync(a)) return json({phase:'idle',lastSyncedAt:now})
+    if (p === url.sync(a)) return json({ phase: 'idle', lastSyncedAt: now })
     if (p === url.accounts) return json([account])
     if (p === url.labels(a))
       return json(

@@ -1,6 +1,7 @@
+import { SettingsGear } from '../components/settings'
 import { useState, type CSSProperties } from 'react'
 import { useStore } from 'zustand'
-import { IconCalendar, IconEnvelope, IconGear } from '@ultrahuman/ui/icons'
+import { IconCalendar, IconEnvelope } from '@ultrahuman/ui/icons'
 import type { ListId } from '@ultrahuman/core'
 import { preferences } from '../data/preferences'
 import { useSyncStatus } from '../data/hooks'
@@ -127,13 +128,7 @@ export function Folders({
     </aside>
   )
 }
-export function Footer({
-  calendar,
-  settings,
-}: {
-  calendar(): void
-  settings(): void
-}) {
+export function Footer({ calendar }: { calendar(): void }) {
   const sync = useSyncStatus()
   return (
     <div className="Footer-content">
@@ -148,9 +143,9 @@ export function Footer({
         <button aria-label="Calendar" title="Calendar" onClick={calendar}>
           <IconCalendar />
         </button>
-        <button aria-label="Settings" title="Settings" onClick={settings}>
-          <IconGear />
-        </button>
+        <span className="uh-settings">
+          <SettingsGear />
+        </span>
       </div>
     </div>
   )

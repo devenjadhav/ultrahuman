@@ -345,3 +345,24 @@ body:has(.LayerTarget-modal > .Command, .LayerTarget-modal > .ShortcutsHelp)
 .isInboxZero > .Footer {
   color: white;
 }
+.RightPane[hidden] {
+  display: none;
+}
+.MainContainer.isSettingsVisible .RightPane {
+  display: flex;
+  z-index: 4;
+}
+.MainContainer.isSettingsVisible .shell-contact-toggle {
+  display: none;
+}
+.isElectronNativeWithoutBackdrop
+  .uh-settings
+  :is(
+    .Settings-backdrop,
+    .LogIn-Wrapper,
+    .AccountSetup,
+    .PracticeInbox,
+    .TutorialSplashScreen-main
+  ) {
+  top: var(--native-tabbar-height, 41px);
+}

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { Account, ListId } from '@ultrahuman/core'
-import { useTheme } from '@ultrahuman/ui/theme'
+import { settings } from '../components/settings/store'
 import {
   useRuntime,
   useMailbox,
@@ -24,8 +24,7 @@ export function useNative(
   const native = nativeApi(),
     runtime = useRuntime(),
     box = useMailbox()
-  const counts = useUnreadCounts(),
-    inbox = counts.inbox ?? counts.INBOX ?? 0
+  const counts = useUnreadCounts()
   const labels = useLabels(account.id),
     { splits } = useCatalog(account.id)
   const count = counts[list] ?? 0
@@ -44,24 +43,15 @@ export function useNative(
       : '') +
     ' - ' +
     (multiple || page === 'calendar' ? account.email : 'Ultrahuman')
-  const { theme } = useTheme(),
-    help = useCommand('SHORTCUTS_HELP')
+  const theme = settings.theme(account.id)
+  const help = useCommand('SHORTCUTS_HELP')
   const latest = useRef(link)
   latest.current = link
-  useEffect(() => {
-    void native
-      ?.setAccount({ id: account.id, email: account.email })
-      .catch(box.error)
-  }, [account.id, account.email, native, box])
   useEffect(() => {
     document.title = title
     void native?.setTabTitle(title).catch(box.error)
   }, [native, title, box])
   useEffect(() => {
-    void native?.setBadge(inbox ? String(inbox) : '').catch(box.error)
-  }, [native, inbox, box])
-  useEffect(() => {
-    void native?.setTheme(theme).catch(box.error)
     void native
       ?.setBackdropState({ theme, isImageVisible: zero })
       .catch(box.error)

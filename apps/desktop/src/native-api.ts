@@ -18,7 +18,7 @@ export interface Compose {
   body: string
   accountId?: string
 }
-export type DeepLink = Compose | { type: 'thread'; accountId?: string; threadId: string }
+export type DeepLink = Compose | { type: 'add-account'; accountId?: string } | { type: 'thread'; accountId?: string; threadId: string }
 export interface Notice {
   id: string
   title: string
