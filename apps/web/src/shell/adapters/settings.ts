@@ -68,12 +68,14 @@ export function routeSettings(id: string, accountId: string) {
 }
 
 export function migrateAppearance(accounts: Account[]) {
-  const state = preferences.getState() as ReturnType<
-    typeof preferences.getState
-  > & { appearance?: Theme }
-  const { appearance, ...rest } = state
-  if (!appearance || !accounts.length) return
+  const { appearance, accountThemesMigrated } = preferences.getState() as
+    ReturnType<typeof preferences.getState> & {
+      appearance?: Theme
+      accountThemesMigrated?: boolean
+    }
+  if (accountThemesMigrated || !accounts.length) return
   if (
+    appearance &&
     Object.values(matrix).some((modes) =>
       Object.values<Theme>(modes).includes(appearance),
     )
@@ -83,5 +85,6 @@ export function migrateAppearance(accounts: Account[]) {
         settings.update(account.id, { theme: appearance })
     }
   }
-  preferences.setState(rest, true)
+  // Settings dialogs still read the active account's six-value appearance.
+  preferences.setState((state) => ({ ...state, accountThemesMigrated: true }))
 }

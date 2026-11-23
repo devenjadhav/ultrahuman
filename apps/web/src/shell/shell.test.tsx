@@ -13,6 +13,7 @@ import { Dialog } from '@ultrahuman/ui'
 import { CalendarController } from '../components/calendar/controller'
 import { routeCalendar } from './adapters/calendar'
 import { settings } from '../components/settings/store'
+import { appearance, setAppearance } from '../components/settings/theme'
 import { App } from '../App'
 import { Runtime } from '../data/runtime'
 import { Client, ApiError } from '../data/api/client'
@@ -49,7 +50,14 @@ beforeEach(() => {
   history.replaceState({}, '', '/0/inbox')
   settings.update('demo', { theme: undefined })
   settings.reconnect('demo')
-  preferences.setState({ theme: 'snow', lastLists: {}, paneWidths: {} })
+  preferences.setState((state) => ({
+    ...state,
+    theme: 'snow',
+    appearance: undefined,
+    accountThemesMigrated: undefined,
+    lastLists: {},
+    paneWidths: {},
+  }))
 })
 afterEach(() => {
   cleanup()
@@ -79,6 +87,15 @@ it('applies the platform, critical rem ladder and reactive Origin theme', async 
   expect(document.body.dataset.originMode).toBe('dark')
   expect(document.body.classList.contains('Theme-carbon')).toBe(true)
   expect(document.body.classList.contains('Theme-dark')).toBe(true)
+})
+it('preserves Classic Carbon in settings when the account list refreshes after migration', async () => {
+  setAppearance('carbon')
+  const runtime = fakeServer()
+  render(<App runtime={runtime} live={false} />)
+  await screen.findByRole('button', { name: 'Settings' })
+  expect(settings.account('demo').theme).toBe('carbon')
+  await act(() => runtime.loadAccounts())
+  expect(appearance(preferences.getState())).toBe('carbon')
 })
 it('shows login only after a successful empty account response', async () => {
   const runtime = new Runtime(
