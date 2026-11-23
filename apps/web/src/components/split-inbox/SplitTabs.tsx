@@ -1,3 +1,4 @@
+import { Tooltip } from '@ultrahuman/ui'
 import { useEffect, useMemo } from 'react'
 import { useStore } from 'zustand'
 import type { ListId, SplitInbox } from '@ultrahuman/core'
@@ -97,35 +98,38 @@ export function SplitTabs({
             }
             aria-hidden={f.hidden || undefined}
           >
-            <button
-              role="tab"
-              aria-selected={active === f.id}
-              tabIndex={f.hidden ? -1 : 0}
-              title={f.tip}
-              className={'Folder-name' + (active === f.id ? ' isSelected' : '')}
-              onClick={() =>
-                active === f.id && f.id === 'inbox' && onFolders
-                  ? onFolders()
-                  : onChange(f.id)
-              }
-            >
-              <span className="Folder-name-label">{f.name}</span>
-              {count > 0 && count < 1000 && (
-                <span
-                  className={
-                    'Folder-count' +
-                    (count >= 100
-                      ? ' Folder-count-triple-digit'
-                      : count >= 10
-                        ? ' Folder-count-double-digit'
-                        : '')
-                  }
-                >
-                  {count}
-                </span>
-              )}
-              {bullet && <span className="Folder-bullet">•</span>}
-            </button>
+            <Tooltip placement="bottom" content={f.tip}>
+              <button
+                role="tab"
+                aria-selected={active === f.id}
+                tabIndex={f.hidden ? -1 : 0}
+                className={
+                  'Folder-name' + (active === f.id ? ' isSelected' : '')
+                }
+                onClick={() =>
+                  active === f.id && f.id === 'inbox' && onFolders
+                    ? onFolders()
+                    : onChange(f.id)
+                }
+              >
+                <span className="Folder-name-label">{f.name}</span>
+                {count > 0 && count < 1000 && (
+                  <span
+                    className={
+                      'Folder-count' +
+                      (count >= 100
+                        ? ' Folder-count-triple-digit'
+                        : count >= 10
+                          ? ' Folder-count-double-digit'
+                          : '')
+                    }
+                  >
+                    {count}
+                  </span>
+                )}
+                {bullet && <span className="Folder-bullet">•</span>}
+              </button>
+            </Tooltip>
           </div>
         )
       })}

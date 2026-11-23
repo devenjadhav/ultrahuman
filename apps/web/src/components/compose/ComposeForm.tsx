@@ -1,3 +1,4 @@
+import { HintBubble } from '../hints/HintBubble'
 import { Key, QueuedMessage } from '@ultrahuman/ui'
 import {
   useContext,
@@ -1419,23 +1420,19 @@ function DraftController(
     <>
       {popped && p.popoutMount ? createPortal(surface, p.popoutMount) : surface}
       {hint && !busy && (
-        <div
-          className={'HintTooltip' + (popped ? ' hasPoppedOutDraft' : '')}
-          role="status"
+        <HintBubble
+          className={popped ? 'hasPoppedOutDraft' : ''}
+          closeLabel="Close hint"
+          onClose={() => setHint(null)}
         >
-          <div className="Tooltip-inner">
-            <span className="HintTooltip-text">
-              Next time, {hint.keys === ';' ? 'just type' : 'hit'}{' '}
-              {hint.keys.split(' ').map((k, i) => (
-                <Key key={i}>{k}</Key>
-              ))}{' '}
-              {hint.text}
-            </span>
-            <button aria-label="Close hint" onClick={() => setHint(null)}>
-              ×
-            </button>
-          </div>
-        </div>
+          <span className="HintTooltip-text">
+            Next time, {hint.keys === ';' ? 'just type' : 'hit'}{' '}
+            {hint.keys.split(' ').map((k, i) => (
+              <Key key={i}>{k}</Key>
+            ))}{' '}
+            {hint.text}
+          </span>
+        </HintBubble>
       )}
       {(busy || toast) && (
         <QueuedMessage

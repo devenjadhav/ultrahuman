@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import strings from './strings.json'
 import { Key } from '../command-palette/Key'
 import { commandPreferences, savePreferences } from '../../commands/preferences'
-import './hints.css'
+import { HintBubble } from './HintBubble'
 
 export type HintId = keyof typeof strings
 interface Hint {
@@ -64,11 +64,14 @@ export function ShowHintTooltip({
   }, [hint, leaving])
   if (!hint || demo) return null
   return (
-    <aside
-      role={leaving ? undefined : 'status'}
-      aria-hidden={leaving || undefined}
+    <HintBubble
+      leaving={leaving}
+      closeLabel="Dismiss hint"
+      onClose={() => {
+        dismissHint(hint.id)
+        hide()
+      }}
       className={[
-        'Tooltip HintTooltip placement-bottom',
         statusBar && 'hasStatusBar',
         poppedOut && 'hasPoppedOutDraft',
         selectAll && 'selectAllHintShown',
@@ -78,31 +81,19 @@ export function ShowHintTooltip({
         .filter(Boolean)
         .join(' ')}
     >
-      <div className="Tooltip-inner">
-        {strings[hint.id].map((part, i) =>
-          typeof part === 'string' ? (
-            <span className="HintTooltip-text" key={i}>
-              {part}
-            </span>
-          ) : (
-            <span className="KeyCode-keys" key={i}>
-              {part.map((k, j) => (
-                <Key key={j} label={k} />
-              ))}
-            </span>
-          ),
-        )}
-        <button
-          className="HintTooltip-close"
-          aria-label="Dismiss hint"
-          onClick={() => {
-            dismissHint(hint.id)
-            hide()
-          }}
-        >
-          <span className="HintTooltip-close-icon" />
-        </button>
-      </div>
-    </aside>
+      {strings[hint.id].map((part, i) =>
+        typeof part === 'string' ? (
+          <span className="HintTooltip-text" key={i}>
+            {part}
+          </span>
+        ) : (
+          <span className="KeyCode-keys" key={i}>
+            {part.map((k, j) => (
+              <Key key={j} label={k} />
+            ))}
+          </span>
+        ),
+      )}
+    </HintBubble>
   )
 }

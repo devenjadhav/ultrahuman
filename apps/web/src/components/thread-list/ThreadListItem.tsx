@@ -1,3 +1,4 @@
+import { Tooltip } from '@ultrahuman/ui'
 import { memo, useEffect, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
 import type {
@@ -182,17 +183,18 @@ export function ThreadActions({
     run: () => void,
   ) {
     return (
-      <button
-        type="button"
-        className="ThreadActions-button"
-        title={label}
-        aria-label={label}
-        onClick={run}
-      >
-        <span className={'ThreadActions-icon ThreadActions-icon-' + name}>
-          <Icon name={name} />
-        </span>
-      </button>
+      <Tooltip content={label}>
+        <button
+          type="button"
+          className="ThreadActions-button"
+          aria-label={label}
+          onClick={run}
+        >
+          <span className={'ThreadActions-icon ThreadActions-icon-' + name}>
+            <Icon name={name} />
+          </span>
+        </button>
+      </Tooltip>
     )
   }
   return (
