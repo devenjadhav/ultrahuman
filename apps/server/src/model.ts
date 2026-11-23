@@ -79,7 +79,7 @@ export function membership(t:Thread,ms:Message[],splits:SplitInbox[],now=Date.no
   if(t.isInInbox){
     ids.push('inbox',t.isImportant?'important':'other');
     const claimed=splits.some(s=>s.rule.kind!=='other'&&matches(s.rule,t,ms,false));
-    for(const s of splits)if(matches(s.rule,t,ms,!claimed))ids.push('split:'+s.id);
+    for(const s of splits)if(matches(s.rule,t,ms,!claimed))ids.push(`split:${s.id}`);
   }
   if(t.isStarred)ids.push('starred');
   if(t.hasDrafts)ids.push('drafts');

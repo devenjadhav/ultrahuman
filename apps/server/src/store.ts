@@ -144,6 +144,7 @@ export class Store {
         job.targets=[...new Set([...job.targets,...tail.targets])];
         tail.status='done';this.write(tail);
       }
+      if(m.type==='saveDraft')this.del('kv',a,'sendFailed:'+m.draft.id);
       this.write(job);this.refresh(job);return job;
     })();
   }
@@ -174,7 +175,7 @@ export class Store {
       this.refresh(j);
     })();
   }
-  page(a:string,list:ListId,cursor?:string,limit=50):ListPage & {unreadCount:number}{
+  page(a:string,list:ListId,cursor?:string,limit=50,remote:string[]=[]):ListPage & {unreadCount:number}{
     let join='',predicate='t.account=?';
     const args:(string|number)[]=[a];
     if(list.startsWith('search:')){
@@ -184,7 +185,8 @@ export class Store {
         if(field==='is'&&value==='read'){predicate+=' AND t.unread=0';continue;}
         expressions.push((field?'"'+column(field)+'":':'')+'"'+value.replaceAll('"','""')+'"');
       }
-      if(expressions.length){join='JOIN thread_search ON thread_search.rowid=t.rowid';predicate+=' AND thread_search MATCH ?';args.push(expressions.join(' AND '));}
+      if(expressions.length){predicate+=' AND t.rowid IN (SELECT rowid FROM thread_search WHERE thread_search MATCH ?)';args.push(expressions.join(' AND '));}
+      if(remote.length){predicate='('+predicate+') OR (t.account=? AND t.id IN (SELECT value FROM json_each(?)))';args.push(a,JSON.stringify(remote));predicate='('+predicate+')';}
     }else{join='JOIN list_ids l ON l.account=t.account AND l.thread_id=t.id';predicate+=' AND l.list=?';args.push(list);}
     const base=' FROM threads t '+join+' WHERE '+predicate;
     const totals=this.db.prepare('SELECT count(*) totalEstimate,coalesce(sum(t.unread),0) unreadCount'+base).get(...args) as {totalEstimate:number;unreadCount:number};

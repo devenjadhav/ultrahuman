@@ -1,0 +1,115 @@
+import Fastify from 'fastify';
+import {WebSocketServer,WebSocket} from 'ws';
+import {createReadStream,mkdirSync} from 'node:fs';
+import {writeFile} from 'node:fs/promises';
+import {randomUUID} from 'node:crypto';
+import {join} from 'node:path';
+import {ZodError,z} from 'zod';
+import {Store} from './store.js';
+import {Engine} from './engine.js';
+import {Auth} from './auth.js';
+import {cachePath,Gmail} from './gmail.js';
+import {Fault,type Account,type Attachment,type Draft,type Label,type ProviderFactory,type Snippet,type SplitInbox,type ServerEvent} from './types.js';
+import * as schema from './validation.js';
+
+export function service(dir:string,port:number,factory?:ProviderFactory,poll=30000){
+  const cache=join(dir,'attachments');mkdirSync(cache,{recursive:true,mode:0o700});
+  const store=new Store(join(dir,'mail.sqlite')),auth=new Auth(dir,'http://127.0.0.1:'+port+'/oauth2/callback',store);
+  const app=Fastify({disableRequestLogging:true,bodyLimit:32*1024*1024,logger:{redact:['req.headers.authorization','req.headers.cookie','access_token','refresh_token','code','client_secret']}});
+  const ws=new WebSocketServer({noServer:true,maxPayload:1024});
+  const emit=(e:ServerEvent)=>{for(const c of ws.clients)if(c.readyState===WebSocket.OPEN){if(c.bufferedAmount>1048576)c.terminate();else c.send(JSON.stringify(e));}};
+  const engine=new Engine(store,factory??(a=>new Gmail(a,force=>auth.token(a.id,force),cache)),emit,cache,poll);
+  const allowed=(host?:string,origin?:string)=>/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host??'')&&(!origin||['http://localhost:5173','http://127.0.0.1:5173','http://127.0.0.1:'+port].includes(origin));
+  app.server.on('upgrade',(req,socket,head)=>{
+    if(req.url!=='/events'||!allowed(req.headers.host,req.headers.origin)){socket.destroy();return;}
+    ws.handleUpgrade(req,socket,head,c=>ws.emit('connection',c,req));
+  });
+  app.addHook('onRequest',async(req,res)=>{
+    if(!allowed(req.headers.host,req.headers.origin))throw new Fault(403,'Loopback requests only');
+    if(req.headers.origin)res.header('Access-Control-Allow-Origin',req.headers.origin).header('Vary','Origin');
+    res.header('Cache-Control','no-store').header('X-Content-Type-Options','nosniff');
+    if(req.method==='OPTIONS')return res.header('Access-Control-Allow-Methods','GET,POST,DELETE,OPTIONS').header('Access-Control-Allow-Headers','Content-Type').code(204).send();
+    const {account}=req.params as {account?:string};
+    if(account&&!store.get('accounts','',account))throw new Fault(404,'Account not found');
+  });
+  app.setErrorHandler((e:Error & {statusCode?:number},req,res)=>{
+    const code=e instanceof ZodError?400:e.statusCode??500;
+    if(code>=500)req.log.error({route:req.routeOptions.url,status:code,error:e.name},'Request failed');
+    res.code(code).send({error:e instanceof Fault?e.message:code<500?'Invalid request':'Internal service error'});
+  });
+  type Route={Params:{account:string;id:string;listId:string;messageId:string;attachmentId:string}};
+  const checked=(account:string,value:{accountId?:string})=>{if(value.accountId!==undefined&&account!==value.accountId)throw new Fault(400,'Account mismatch');};
+  app.get('/api/health',async()=>({ok:true}));
+  app.get('/api/accounts',async()=>store.all<Account>('accounts',''));
+  app.post('/api/accounts/google/start',async()=>auth.start());
+  app.get('/oauth2/callback',async req=>{
+    const q=z.object({state:z.string(),code:z.string()}).parse(req.query);
+    const a=await auth.callback(q.state,q.code);emit({type:'accounts.changed'});engine.wake(a.id);return 'Account connected. You can close this window.';
+  });
+  app.get<Route>('/api/:account/lists/:listId',async req=>{
+    const {account,listId}=req.params,q=schema.paging.parse(req.query);
+    return store.page(account,schema.listId.parse(listId),q.cursor,q.limit);
+  });
+  app.get<Route>('/api/:account/search',async req=>{
+    const {account}=req.params,q=schema.paging.parse(req.query);
+    const ids=q.remote==='1'?await engine.mergeSearch(account,q.q):[];
+    return store.page(account,'search:'+q.q,q.cursor,q.limit,ids);
+  });
+  app.get<Route>('/api/:account/threads/:id',req=>engine.open(req.params.account,req.params.id));
+  app.get<Route>('/api/:account/attachments/:messageId/:attachmentId',async(req,res)=>{
+    const {account,messageId,attachmentId}=req.params;
+    const m=store.message(account,messageId);
+    const a=m?.attachments.find(x=>x.id===attachmentId||x.contentId===attachmentId)||store.get<Attachment>('kv',account,'upload:'+attachmentId);
+    if(!a||a.messageId!==messageId)throw new Fault(404,'Attachment not found');
+    const path=await engine.attachment(account,messageId,a.id);
+    res.header('Content-Security-Policy',"default-src 'none'; sandbox").header('Content-Disposition',"attachment; filename*=UTF-8''"+encodeURIComponent(a.filename));
+    return res.type(a.mimeType).send(createReadStream(path));
+  });
+  app.addContentTypeParser('application/octet-stream',{parseAs:'buffer'},(_req,buf,cb)=>cb(null,buf));
+  app.post<Route>('/api/:account/attachments',async req=>{
+    const {account}=req.params;
+    const q=z.object({filename:z.string().min(1),mimeType:z.string().regex(/^[\w.+-]+\/[\w.+-]+$/).default('application/octet-stream'),contentId:z.string().optional()}).parse(req.query);
+    if(!Buffer.isBuffer(req.body))throw new Fault(415,'Send binary attachment bytes');
+    const id=randomUUID(),messageId='upload';
+    await writeFile(cachePath(cache,account,messageId,id),req.body,{mode:0o600,flag:'wx'});
+    const a:Attachment={...q,id,messageId,size:req.body.length,isInline:!!q.contentId,url:'/api/'+account+'/attachments/upload/'+id};
+    store.put('kv',account,'upload:'+id,a);return a;
+  });
+  app.post<Route>('/api/:account/modifiers',async req=>{
+    const m=schema.modifier.parse(req.body);checked(req.params.account,m);
+    if(m.type==='saveDraft')checked(m.accountId,m.draft);
+    return engine.enqueue(m);
+  });
+  app.get<Route>('/api/modifiers/:id',async req=>engine.getJob(req.params.id));
+  app.delete<Route>('/api/modifiers/:id',async req=>engine.cancel(req.params.id));
+  app.get<Route>('/api/:account/drafts',async req=>store.all<Draft>('drafts',req.params.account));
+  app.post<Route>('/api/:account/drafts',async req=>{
+    const d=schema.draft.parse(req.body);checked(req.params.account,d);return engine.enqueue({type:'saveDraft',accountId:d.accountId,draft:d});
+  });
+  app.get<Route>('/api/:account/labels',async req=>store.all<Label>('labels',req.params.account));
+  app.post<Route>('/api/:account/labels',async req=>{
+    const name=z.object({name:z.string().min(1),color:z.object({background:z.string(),text:z.string()}).nullish()}).parse(req.body);
+    return engine.enqueue({type:'createLabel',accountId:req.params.account,...name});
+  });
+  app.get<Route>('/api/:account/contacts',async req=>store.contacts(req.params.account,schema.paging.parse(req.query).q));
+  app.post<Route>('/api/:account/contacts/import',async req=>{await engine.importContacts(req.params.account);return {ok:true};});
+  app.get<Route>('/api/:account/snippets',async req=>[...store.all<Snippet>('snippets',''),...store.all<Snippet>('snippets',req.params.account)]);
+  app.post<Route>('/api/:account/snippets',async req=>{
+    const v=schema.snippet.parse(req.body);checked(req.params.account,v);store.put('snippets',v.accountId??'',v.id,v);return v;
+  });
+  app.get<Route>('/api/:account/splits',async req=>store.all<SplitInbox>('splits',req.params.account).sort((a,b)=>a.position-b.position));
+  app.post<Route>('/api/:account/splits',async req=>{
+    const v=schema.split.parse(req.body);checked(req.params.account,v);
+    const ids=store.db.transaction(()=>{
+      store.put('splits',v.accountId,v.id,v);
+      const ids=store.db.prepare('SELECT id FROM threads WHERE account=?').pluck().all(v.accountId) as string[];
+      for(const id of ids)store.project(v.accountId,id);return ids;
+    })();
+    emit({type:'threads.changed',accountId:v.accountId,threadIds:ids});return v;
+  });
+  app.get<Route>('/api/:account/sync',async req=>engine.status.get(req.params.account)??{phase:'idle'});
+  app.post<Route>('/api/:account/sync',async req=>{engine.wake(req.params.account);return {ok:true};});
+  app.addHook('preClose',async()=>{for(const c of ws.clients)c.terminate();ws.close();});
+  app.addHook('onClose',async()=>{await engine.stop();store.db.close();});
+  return {app,auth,store,engine};
+}
