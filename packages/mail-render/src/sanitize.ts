@@ -6,7 +6,7 @@ import {
   fragment,
   type Node,
 } from './tree.ts';
-import { styles } from './css.ts';
+import { mediaQuery, styles } from './css.ts';
 
 export const transparentPixel =
   'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
@@ -24,7 +24,7 @@ export interface RenderOptions {
   containerClass?: string;
 }
 const allowed = new Set(
-  'a abbr address article aside b bdi bdo big blockquote br caption center cite code col colgroup dd del div dl dt em figcaption figure font footer h1 h2 h3 h4 h5 h6 header hr i img ins kbd li main mark ol p pre q s samp section small span strike strong sub sup table tbody td tfoot th thead tr tt u ul wbr'.split(
+  'a abbr address article aside b bdi bdo big blockquote br caption center cite code col colgroup dd del div dl dt em figcaption figure font footer h1 h2 h3 h4 h5 h6 header hr i img ins kbd li main mark ol p picture pre q s samp section small span strike strong sub sup table tbody td tfoot th thead tr tt u ul wbr'.split(
     ' ',
   ),
 );
@@ -34,6 +34,7 @@ const attributes = new Set(
   ),
 );
 const voids = new Set(['br', 'img', 'hr', 'col', 'wbr']);
+const host = /^[a-z0-9.\[\]:-]+$/i;
 const cid = (id: string) => id.trim().replace(/^<|>$/g, '');
 function urlFor(value: string) {
   try {
@@ -42,12 +43,50 @@ function urlFor(value: string) {
     return null;
   }
 }
+/** http(s) URL without embedded credentials and with a plain hostname. */
 const remote = (url: URL | null): url is URL =>
-  !!url && /^(https?:)$/.test(url.protocol);
+  !!url &&
+  /^(https?:)$/.test(url.protocol) &&
+  !url.username &&
+  !url.password &&
+  host.test(url.host);
+/** `.` or `..` path segments, including percent-encoded forms the browser normalizes. */
+const dotSegment = (path: string) =>
+  /(?:^|\/)(?:\.|%2e){1,2}(?=\/|$)/i.test(path.replace(/[?#][\s\S]*$/, ''));
 function raster(s: string) {
   return /^data:image\/(?:jpeg|png|gif|webp|avif);base64,[a-z0-9+/=\s]+$/i.test(
     s,
   );
+}
+/**
+ * Splits a srcset the way the HTML parser does: a URL is a run of
+ * non-whitespace, so commas inside it (Cloudinary, Imgix, data: URLs) belong to
+ * the URL; only a comma followed by whitespace, or trailing the URL, ends a candidate.
+ */
+function srcsetCandidates(value: string): [string, string][] {
+  const out: [string, string][] = [];
+  const space = /[\t\n\r\f ]/;
+  let i = 0;
+  while (i < value.length) {
+    while (i < value.length && (space.test(value[i]!) || value[i] === ',')) i++;
+    let start = i;
+    while (i < value.length && !space.test(value[i]!)) i++;
+    let url = value.slice(start, i),
+      descriptor = '';
+    if (url.endsWith(',')) url = url.replace(/,+$/, '');
+    else {
+      start = i;
+      while (i < value.length && value[i] !== ',') i++;
+      descriptor =
+        value
+          .slice(start, i)
+          .trim()
+          .split(/[\t\n\r\f ]+/)
+          .find((d) => /^(?:\d+w|\d*\.?\d+x)$/i.test(d)) ?? '';
+    }
+    if (url) out.push([url, descriptor]);
+  }
+  return out;
 }
 export function sanitizeEmailHtml(html: string, opts: RenderOptions = {}) {
   const scope = opts.containerClass ?? 'uh-email';
@@ -61,13 +100,16 @@ export function sanitizeEmailHtml(html: string, opts: RenderOptions = {}) {
   function approved(value?: string | null): string {
     if (!value) return transparentPixel;
     if (raster(value) || /^blob:https?:\/\//i.test(value)) return value;
-    if (/^\/(?!\/)/.test(value) && !/[\\\x00-\x20]/.test(value)) {
+    if (
+      /^\/(?!\/)/.test(value) &&
+      !/[\\\x00-\x20]/.test(value) &&
+      !dotSegment(value)
+    ) {
       origins.add("'self'");
       return value;
     }
     const u = urlFor(value);
-    if (!remote(u) || !/^[a-z0-9.\[\]:-]+$/i.test(u.host))
-      return transparentPixel;
+    if (!remote(u)) return transparentPixel;
     origins.add(u.origin);
     return u.href;
   }
@@ -91,8 +133,7 @@ export function sanitizeEmailHtml(html: string, opts: RenderOptions = {}) {
     }
     if (raster(s)) return s;
     const u = urlFor(s);
-    if (!remote(u) || !/^[a-z0-9.\[\]:-]+$/i.test(u.host))
-      return transparentPixel;
+    if (!remote(u)) return transparentPixel;
     if (
       pixel ||
       trackerDomains.some(
@@ -115,12 +156,21 @@ export function sanitizeEmailHtml(html: string, opts: RenderOptions = {}) {
     if (!('tagName' in n) || n.namespaceURI !== 'http://www.w3.org/1999/xhtml')
       return '';
     const tag = n.tagName;
-    if (tag === 'style')
-      return (
-        '<style>' +
-        styles(n.childNodes.map(contents).join(''), true, scope, image) +
-        '</style>'
+    if (tag === 'style') {
+      const css = styles(
+        n.childNodes.map(contents).join(''),
+        true,
+        scope,
+        image,
       );
+      const media = attr(n, 'media').trim();
+      if (!media || /^(?:all|screen)$/i.test(media))
+        return '<style>' + css + '</style>';
+      // Sender media (e.g. print) must keep its condition, or the rules would hide screen content.
+      return mediaQuery.test(media)
+        ? '<style>@media ' + media + '{' + css + '}</style>'
+        : '';
+    }
     if (!allowed.has(tag)) return '';
     const attrs: [string, string][] = [];
     const pixel = ['width', 'height'].every(
@@ -139,14 +189,12 @@ export function sanitizeEmailHtml(html: string, opts: RenderOptions = {}) {
       else if ((tag === 'img' && name === 'src') || name === 'background')
         attrs.push([name, image(value, pixel)]);
       else if (tag === 'img' && name === 'srcset') {
-        // Only emit candidates whose rewritten URLs can be represented unambiguously.
         const candidates: string[] = [];
-        for (const match of value.matchAll(
-          /(?:^|,)[\t\n\r ]*(data:image\/[a-z]+;base64,[a-z0-9+/=]+|[^,\s]+)(?:\s+(\d+w|\d*\.?\d+x))?\s*(?=,|$)/gi,
-        )) {
-          const url = image(match[1]!, pixel);
-          if (raster(url) || !/[,\s]/.test(url))
-            candidates.push(url + (match[2] ? ' ' + match[2] : ''));
+        for (const [source, descriptor] of srcsetCandidates(value)) {
+          const url = image(source, pixel);
+          // Emit only URLs the browser will re-tokenize as one candidate.
+          if (raster(url) || !/\s|,$/.test(url))
+            candidates.push(url + (descriptor ? ' ' + descriptor : ''));
         }
         if (candidates.length) attrs.push([name, candidates.join(', ')]);
       } else if (tag === 'a' && name === 'href') {
@@ -176,13 +224,21 @@ export function sanitizeEmailHtml(html: string, opts: RenderOptions = {}) {
       tag +
       attrs.map(([k, v]) => ' ' + k + '="' + esc(v) + '"').join('') +
       '>';
-    return voids.has(tag)
-      ? open
-      : open +
-          n.childNodes.map((c) => render(c, depth + 1)).join('') +
-          '</' +
-          tag +
-          '>';
+    if (voids.has(tag)) return open;
+    // The parser drops one newline after <pre>; re-emit it so a leading blank line survives re-parsing.
+    const first = n.childNodes[0];
+    const lead =
+      tag === 'pre' && first && 'value' in first && first.value.startsWith('\n')
+        ? '\n'
+        : '';
+    return (
+      open +
+      lead +
+      n.childNodes.map((c) => render(c, depth + 1)).join('') +
+      '</' +
+      tag +
+      '>'
+    );
   }
   const body = fragment(html)
     .map((n) => render(n, 0))

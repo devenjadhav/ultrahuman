@@ -30,7 +30,11 @@ export function buildReplyQuote(m: Message, options: Format = {}) {
     ' ' +
     esc(label(m.from)) +
     ' wrote:</div><blockquote class="gmail_quote">' +
-    (m.bodyHtml ? sanitizeInline(m.bodyHtml) : textToHtml(m.bodyText ?? '')) +
+    // The quote is outgoing message content: keep the sender's image URLs
+    // rather than the display-time transparent placeholders.
+    (m.bodyHtml
+      ? sanitizeInline(m.bodyHtml, { blockRemoteImages: false })
+      : textToHtml(m.bodyText ?? '')) +
     '</blockquote>'
   );
 }
@@ -66,6 +70,21 @@ export function buildReplyRecipients(
   else if (mode === 'replyAll') to.push(...unique(m.to));
   return { to, cc: mode === 'replyAll' ? unique(m.cc) : [] };
 }
+/**
+ * Reduces a mailto: URL to recipients, subject and body. Other query fields
+ * (cc, bcc, arbitrary headers) and encoded line breaks are the header-injection
+ * surface of RFC 6068, so they are dropped or the URL is rejected.
+ */
+function safeMailto(u: URL): string | undefined {
+  if (/%0[ad]/i.test(u.href)) return undefined;
+  const keep: string[] = [];
+  for (const part of u.search.slice(1).split('&')) {
+    const [key = '', ...rest] = part.split('=');
+    if (/^(?:to|subject|body)$/i.test(key))
+      keep.push(key.toLowerCase() + '=' + rest.join('='));
+  }
+  return 'mailto:' + u.pathname + (keep.length ? '?' + keep.join('&') : '');
+}
 export function findUnsubscribe(
   m: Pick<Message, 'listUnsubscribe' | 'bodyHtml'> & {
     listUnsubscribePost?: string;
@@ -86,7 +105,7 @@ export function findUnsubscribe(
   ).matchAll(/<([^<>]+)>/g)) {
     try {
       const u = new URL(match[1]!);
-      if (u.protocol === 'mailto:') result.mailto ??= u.href;
+      if (u.protocol === 'mailto:') result.mailto ??= safeMailto(u);
       if (/^https?:$/.test(u.protocol)) result.url ??= u.href;
       if (oneClick && u.protocol === 'https:') result.oneClickUrl ??= u.href;
     } catch {
@@ -97,7 +116,7 @@ export function findUnsubscribe(
     for (const a of sanitizeEmailHtml(m.bodyHtml).links) {
       if (!/unsubscribe|manage\s+preferences/i.test(a.text)) continue;
       if (/^https?:/.test(a.href)) result.url ??= a.href;
-      if (/^mailto:/.test(a.href)) result.mailto ??= a.href;
+      if (/^mailto:/.test(a.href)) result.mailto ??= safeMailto(new URL(a.href));
     }
   return result;
 }
