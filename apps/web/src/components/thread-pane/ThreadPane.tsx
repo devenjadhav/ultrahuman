@@ -9,8 +9,8 @@ import {
   type ForwardedRef,
 } from 'react'
 import { useStore } from 'zustand'
-import { getSnoozePresets } from '@ultrahuman/core/dates'
-import { findUnsubscribe, sanitizeEmailHtml } from './mail-render.js'
+import { ThreadActionDialog, type Panel } from './ThreadActionDialog'
+import { findUnsubscribe } from './mail-render.js'
 import type { Label, Message, Modifier, Thread } from '@ultrahuman/core'
 import {
   AccountContext,
@@ -24,12 +24,12 @@ import { closeThread, navigate } from '../../data/router'
 import { preferences } from '../../data/preferences'
 import { endpoints } from '../../data/api/endpoints'
 import { ApiError } from '../../data/api/client'
-import { bodyParts, nativeReader, resolveFiles, openExternal } from './model'
+import { bodyParts, nativeReader, resolveFiles } from './model'
 import { LinkPreview } from './LinkPreview'
 import { MessagePane } from './MessagePane'
 import { ThreadBanners, ThreadSummary } from './Cards'
 import { Icon } from './icons'
-import { Tool, Modal } from './primitives'
+import { Tool } from './primitives'
 import { AttachmentPreview } from './Attachments'
 import { useReaderKeys } from './shortcuts'
 import type {
@@ -109,15 +109,6 @@ function Connected(p: ConnectedProps) {
     </div>
   )
 }
-type Panel =
-  | 'open'
-  | 'menu'
-  | 'unsubscribe'
-  | 'label'
-  | 'move'
-  | 'snooze'
-  | 'remind'
-  | null
 function Reader(p: ConnectedProps & { thread: Thread; messages: Message[] }) {
   const { thread: t, messages } = p
   const runtime = useRuntime()
@@ -152,15 +143,18 @@ function Reader(p: ConnectedProps & { thread: Thread; messages: Message[] }) {
   const [compose, setCompose] = useState<ComposeIntent | null>(null)
   const [panel, setPanel] = useState<Panel>(null)
   const [preview, setPreview] = useState<PreviewState | null>(null)
+  const summary =
+    p.summary?.lastMessageId &&
+    p.summary.lastMessageId !== last.id &&
+    !p.summary.loading
+      ? undefined
+      : p.summary
   const [summaryOpen, setSummaryOpen] = useState(false)
   const [hover, setHover] = useState('')
   const [notice, setNotice] = useState<{
     text: string
     ticket?: Ticket
   } | null>(null)
-  const [noticeTime, setNoticeTime] = useState(0)
-  const [when, setWhen] = useState('')
-  const [ifNoReply, setIfNoReply] = useState(true)
   const scroll = useRef<HTMLDivElement>(null)
   const header = useRef<HTMLElement>(null)
   const mounted = useRef(true)
@@ -178,7 +172,7 @@ function Reader(p: ConnectedProps & { thread: Thread; messages: Message[] }) {
       Math.max(0, (notice.ticket?.expires ?? Date.now() + 5000) - Date.now()),
     )
     return () => clearTimeout(timer)
-  }, [notice, noticeTime])
+  }, [notice])
   const source = useMemo(
     () =>
       [...messages]
@@ -311,7 +305,6 @@ function Reader(p: ConnectedProps & { thread: Thread; messages: Message[] }) {
           text: id ? text : 'Unable to complete action.',
           ticket: id ? ticket : undefined,
         })
-        setNoticeTime(Date.now())
         if (id) p.onThreadActionCompleted?.(action, ticket)
       }
     })
@@ -324,7 +317,11 @@ function Reader(p: ConnectedProps & { thread: Thread; messages: Message[] }) {
   ) {
     submit(action, { ...target, type: 'modifyLabels', add, remove }, text)
   }
-  function setDate(kind: 'remind' | 'snooze', at: number | null) {
+  function setDate(
+    kind: 'remind' | 'snooze',
+    at: number | null,
+    ifNoReply: boolean,
+  ) {
     if (kind === 'remind')
       submit(
         'remind',
@@ -337,10 +334,6 @@ function Reader(p: ConnectedProps & { thread: Thread; messages: Message[] }) {
         { ...target, type: 'snooze', until: at },
         at ? 'Snoozed.' : 'Snooze removed.',
       )
-  }
-  function datePicker(kind: 'remind' | 'snooze') {
-    setWhen('')
-    setPanel(kind)
   }
   const c: ThreadPaneController = {
     messageId: active.id,
@@ -401,6 +394,10 @@ function Reader(p: ConnectedProps & { thread: Thread; messages: Message[] }) {
     },
     toggleQuoted: () => toggleQuote(active),
     back: () => {
+      if (summaryOpen) {
+        setSummaryOpen(false)
+        return
+      }
       if (expanded(active) && active !== last && !active.isDraft && !compose)
         open(active, false)
       else (p.onBack ?? closeThread)()
@@ -447,8 +444,8 @@ function Reader(p: ConnectedProps & { thread: Thread; messages: Message[] }) {
         t.isInSpam ? 'Moved to Inbox.' : 'Marked as Spam.',
       ),
     unsubscribe: () => setPanel('unsubscribe'),
-    snooze: () => datePicker('snooze'),
-    remind: () => datePicker('remind'),
+    snooze: () => setPanel('snooze'),
+    remind: () => setPanel('remind'),
     labels: () => setPanel('label'),
     move: () => setPanel('move'),
     print: () => {
@@ -458,8 +455,11 @@ function Reader(p: ConnectedProps & { thread: Thread; messages: Message[] }) {
       else window.print()
     },
     summarize: () => {
-      if (p.summary?.headline) setSummaryOpen(!summaryOpen)
-      else p.onSummarize?.()
+      if (summary?.headline) setSummaryOpen(!summaryOpen)
+      else if (!summary?.loading && p.onSummarize) {
+        setSummaryOpen(true)
+        p.onSummarize()
+      }
     },
   }
   useImperativeHandle(p.controllerRef, () => c)
@@ -470,23 +470,6 @@ function Reader(p: ConnectedProps & { thread: Thread; messages: Message[] }) {
     (kind) =>
       p.onPopOutCompose?.({ kind, threadId: t.id, messageId: active.id }),
   )
-  const menuActions = [
-    [
-      t.isInInbox ? 'Mark Done' : 'Mark not Done',
-      t.isInInbox ? c.archive : c.unarchive,
-    ],
-    [t.isInTrash ? 'Remove from Trash' : 'Trash', c.trash],
-    ['Snooze', c.snooze],
-    ['Remind Me', c.remind],
-    [t.isStarred ? 'Unstar' : 'Star', c.star],
-    [t.unreadCount ? 'Mark Read' : 'Mark Unread', c.read],
-    ['Labels', c.labels],
-    ['Move', c.move],
-    [t.isInSpam ? 'Mark not Spam' : 'Spam', c.spam],
-    [muted ? 'Unmute' : 'Mute', c.mute],
-    ['Print', c.print],
-    ['Unsubscribe', c.unsubscribe],
-  ] as const
   return (
     <div className="ThreadPaneView isVisible">
       <aside className="ActionPane-floating">
@@ -596,7 +579,7 @@ function Reader(p: ConnectedProps & { thread: Thread; messages: Message[] }) {
                     ))}
                 </span>
               </div>
-              {source ? (
+              {source && !summaryOpen ? (
                 <button
                   className="ThreadPane-header-status"
                   onClick={c.unsubscribe}
@@ -604,9 +587,9 @@ function Reader(p: ConnectedProps & { thread: Thread; messages: Message[] }) {
                   Unsubscribe
                 </button>
               ) : (
-                (p.summary || p.onSummarize) && (
+                (summary || p.onSummarize) && (
                   <ThreadSummary
-                    summary={p.summary}
+                    summary={summary}
                     expanded={summaryOpen}
                     toggle={c.summarize}
                   />
@@ -739,187 +722,36 @@ function Reader(p: ConnectedProps & { thread: Thread; messages: Message[] }) {
         />
       )}
       {panel && (
-        <Modal
-          title={panel === 'menu' ? 'Thread actions' : panel}
+        <ThreadActionDialog
+          key={panel}
+          panel={panel}
+          thread={t}
+          active={active}
+          base={runtime.api.base}
+          controller={c}
+          source={source}
+          labels={labels}
+          canMute={account?.provider !== 'outlook'}
+          muted={muted}
           close={() => setPanel(null)}
-        >
-          <section>
-            {panel === 'menu' && (
-              <div className="ThreadPane-action-menu">
-                {menuActions
-                  .filter(
-                    ([, run]) =>
-                      run !== c.mute || account?.provider !== 'outlook',
-                  )
-                  .map(([label, run]) => (
-                    <button
-                      key={label}
-                      onClick={() => {
-                        setPanel(null)
-                        run()
-                      }}
-                    >
-                      {label}
-                    </button>
-                  ))}
-              </div>
-            )}
-            {panel === 'open' && (
-              <>
-                <h2>Open</h2>
-                <div className="ThreadPane-action-menu">
-                  {sanitizeEmailHtml(bodyParts(active).visible, {}).links.map(
-                    (link, i) => (
-                      <button
-                        key={i}
-                        onClick={() => {
-                          setPanel(null)
-                          openExternal(link.href)
-                        }}
-                      >
-                        {link.text || link.href}
-                      </button>
-                    ),
-                  )}
-                  {resolveFiles(active, runtime.api.base).map((file, i) => (
-                    <button
-                      key={file.id}
-                      onClick={() => {
-                        setPanel(null)
-                        c.openAttachment(i)
-                      }}
-                    >
-                      {file.filename}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-            {panel === 'unsubscribe' && (
-              <>
-                <h2>Unsubscribe</h2>
-                <p>
-                  {source
-                    ? 'Would you like to unsubscribe from ' +
-                      (source.from.name || source.from.email) +
-                      '?'
-                    : "There isn't an unsubscribe link here."}
-                </p>
-                {source && (
-                  <button
-                    className="isPrimary"
-                    onClick={() =>
-                      submit(
-                        'unsubscribe',
-                        {
-                          type: 'unsubscribe',
-                          accountId: t.accountId,
-                          threadId: t.id,
-                          messageId: source.id,
-                        },
-                        'Unsubscribe requested.',
-                      )
-                    }
-                  >
-                    Confirm
-                  </button>
-                )}
-              </>
-            )}
-            {(panel === 'label' || panel === 'move') && (
-              <>
-                <h2>{panel === 'label' ? 'Labels' : 'Move to'}</h2>
-                <div className="ThreadPane-action-menu">
-                  {labels
-                    .filter(
-                      (l) =>
-                        l.type === 'user' ||
-                        (panel === 'move' && l.id === 'INBOX'),
-                    )
-                    .map((l) => {
-                      const has = t.labelIds.includes(l.id)
-                      return (
-                        <button
-                          key={l.id}
-                          onClick={() =>
-                            panel === 'label'
-                              ? modify(
-                                  'label',
-                                  has ? [] : [l.id],
-                                  has ? [l.id] : [],
-                                  'Labels updated.',
-                                )
-                              : moveTo(l)
-                          }
-                        >
-                          {panel === 'label' && has ? '✓ ' : ''}
-                          {l.name}
-                        </button>
-                      )
-                    })}
-                </div>
-              </>
-            )}
-            {(panel === 'snooze' || panel === 'remind') && (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  const at = new Date(when).getTime()
-                  if (!(at > Date.now())) return
-                  setDate(panel, at)
-                }}
-              >
-                <h2>{panel === 'remind' ? 'Remind Me' : 'Snooze'}</h2>
-                <label>
-                  When{' '}
-                  <input
-                    type="datetime-local"
-                    value={when}
-                    required
-                    onChange={(e) => setWhen(e.target.value)}
-                  />
-                </label>
-                {panel === 'remind' && (
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={ifNoReply}
-                      onChange={(e) => setIfNoReply(e.target.checked)}
-                    />{' '}
-                    Only if no reply
-                  </label>
-                )}
-                <button
-                  className="isPrimary"
-                  disabled={!(new Date(when).getTime() > Date.now())}
-                >
-                  Confirm
-                </button>
-                <div className="ThreadPane-action-menu">
-                  {getSnoozePresets(Date.now(), { mode: panel }).map(
-                    (option) => (
-                      <button
-                        type="button"
-                        key={option.id}
-                        onClick={() => setDate(panel, +option.date)}
-                      >
-                        {option.label}
-                      </button>
-                    ),
-                  )}
-                  {(panel === 'remind'
-                    ? t.meta.reminder
-                    : t.meta.snoozedUntil) && (
-                    <button type="button" onClick={() => setDate(panel, null)}>
-                      Remove {panel === 'remind' ? 'reminder' : 'snooze'}
-                    </button>
-                  )}
-                </div>
-              </form>
-            )}
-            <button onClick={() => setPanel(null)}>Cancel</button>
-          </section>
-        </Modal>
+          moveTo={moveTo}
+          setDate={setDate}
+          toggleLabel={(id, has) =>
+            modify('label', has ? [] : [id], has ? [id] : [], 'Labels updated.')
+          }
+          confirmUnsubscribe={(message) =>
+            submit(
+              'unsubscribe',
+              {
+                type: 'unsubscribe',
+                accountId: t.accountId,
+                threadId: t.id,
+                messageId: message.id,
+              },
+              'Unsubscribe requested.',
+            )
+          }
+        />
       )}
     </div>
   )

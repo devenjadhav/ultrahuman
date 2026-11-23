@@ -6,7 +6,7 @@ import type {
   Thread,
   Modifier,
 } from '@ultrahuman/core'
-import printSpec from './specifications.pdf?url&no-inline'
+import printSpec from './specifications.pdf?raw'
 import { Client } from '../../../data/api/client'
 import { Runtime } from '../../../data/runtime'
 import { apply } from '../../../data/local-rules'
@@ -123,7 +123,7 @@ export function fixtureThread(id: string, subject: string): Thread {
   const last = messages[messages.length - 1]!
   if (id === 'newsletter') {
     last.bodyHtml =
-      '<h2>The Sunday edition</h2><p>A selection of books and exhibitions for a quiet afternoon.</p><img src="https://images.unsplash.com/photo-1494438639946-1ebd1d20bf85?w=640" alt="From the bookshelf"><p>Until next week,<br>Sunday Editions</p>'
+      '<table width="900"><tr><td><h2>The Sunday edition</h2><p>A selection of books and exhibitions for a quiet afternoon.</p><img src="https://images.unsplash.com/photo-1494438639946-1ebd1d20bf85?w=640" alt="From the bookshelf"><p>Until next week,<br>Sunday Editions</p></td></tr></table>'
     last.listUnsubscribe = '<mailto:leave@sunday.example>'
   }
   return {
@@ -212,7 +212,9 @@ export function createPreview() {
       mimeType: 'application/pdf',
       size: 741,
       isInline: false,
-      url: printSpec,
+      url: URL.createObjectURL(
+        new Blob([printSpec], { type: 'application/pdf' }),
+      ),
     },
   ]
   last.hasAttachments = proof.hasAttachments = true

@@ -1,0 +1,235 @@
+import { useState } from 'react'
+import type { Thread, Message, Label } from '@ultrahuman/core'
+import { getSnoozePresets } from '@ultrahuman/core/dates'
+import { Modal } from './primitives'
+import { sanitizeEmailHtml } from './mail-render.js'
+import { bodyParts, openExternal, resolveFiles } from './model'
+import type { ThreadPaneController } from './contracts'
+export type Panel =
+  | 'open'
+  | 'menu'
+  | 'unsubscribe'
+  | 'label'
+  | 'move'
+  | 'snooze'
+  | 'remind'
+  | null
+
+interface Props {
+  panel: NonNullable<Panel>
+  thread: Thread
+  active: Message
+  base: string
+  controller: ThreadPaneController
+  source?: Message
+  labels: Label[]
+  canMute: boolean
+  muted: boolean
+  close(): void
+  moveTo(label: Label): void
+  toggleLabel(id: string, has: boolean): void
+  confirmUnsubscribe(source: Message): void
+  setDate(
+    kind: 'snooze' | 'remind',
+    at: number | null,
+    onlyIfNoReply: boolean,
+  ): void
+}
+export function ThreadActionDialog({
+  panel,
+  thread: t,
+  active,
+  base,
+  controller: c,
+  source,
+  labels,
+  canMute,
+  muted,
+  close,
+  moveTo,
+  toggleLabel,
+  confirmUnsubscribe,
+  setDate,
+}: Props) {
+  const [when, setWhen] = useState('')
+  const [ifNoReply, setIfNoReply] = useState(
+    t.meta.reminder?.onlyIfNoReply ?? true,
+  )
+  const menuActions = [
+    [
+      t.isInInbox ? 'Mark Done' : 'Mark not Done',
+      t.isInInbox ? c.archive : c.unarchive,
+    ],
+    [t.isInTrash ? 'Remove from Trash' : 'Trash', c.trash],
+    ['Snooze', c.snooze],
+    ['Remind Me', c.remind],
+    [t.isStarred ? 'Unstar' : 'Star', c.star],
+    [t.unreadCount ? 'Mark Read' : 'Mark Unread', c.read],
+    ['Labels', c.labels],
+    ['Move', c.move],
+    [t.isInSpam ? 'Mark not Spam' : 'Spam', c.spam],
+    [muted ? 'Unmute' : 'Mute', c.mute],
+    ['Print', c.print],
+    ['Unsubscribe', c.unsubscribe],
+  ] as const
+  return (
+    <Modal
+      title={panel === 'menu' ? 'Thread actions' : panel}
+      close={() => close()}
+    >
+      <section>
+        {panel === 'menu' && (
+          <div className="ThreadPane-action-menu">
+            {menuActions
+              .filter(([, run]) => run !== c.mute || canMute)
+              .map(([label, run]) => (
+                <button
+                  key={label}
+                  onClick={() => {
+                    close()
+                    run()
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+          </div>
+        )}
+        {panel === 'open' && (
+          <>
+            <h2>Open</h2>
+            <div className="ThreadPane-action-menu">
+              {sanitizeEmailHtml(bodyParts(active).visible, {}).links.map(
+                (link, i) => (
+                  <button
+                    key={i}
+                    onClick={() => {
+                      close()
+                      openExternal(link.href)
+                    }}
+                  >
+                    {link.text || link.href}
+                  </button>
+                ),
+              )}
+              {resolveFiles(active, base).map((file, i) => (
+                <button
+                  key={file.id}
+                  onClick={() => {
+                    close()
+                    c.openAttachment(i)
+                  }}
+                >
+                  {file.filename}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+        {panel === 'unsubscribe' && (
+          <>
+            <h2>Unsubscribe</h2>
+            <p>
+              {source
+                ? 'Would you like to unsubscribe from ' +
+                  (source.from.name || source.from.email) +
+                  '?'
+                : "There isn't an unsubscribe link here."}
+            </p>
+            {source && (
+              <button
+                className="isPrimary"
+                onClick={() => confirmUnsubscribe(source)}
+              >
+                Confirm
+              </button>
+            )}
+          </>
+        )}
+        {(panel === 'label' || panel === 'move') && (
+          <>
+            <h2>{panel === 'label' ? 'Labels' : 'Move to'}</h2>
+            <div className="ThreadPane-action-menu">
+              {labels
+                .filter(
+                  (l) =>
+                    l.type === 'user' || (panel === 'move' && l.id === 'INBOX'),
+                )
+                .map((l) => {
+                  const has = t.labelIds.includes(l.id)
+                  return (
+                    <button
+                      key={l.id}
+                      onClick={() =>
+                        panel === 'label' ? toggleLabel(l.id, has) : moveTo(l)
+                      }
+                    >
+                      {panel === 'label' && has ? '✓ ' : ''}
+                      {l.name}
+                    </button>
+                  )
+                })}
+            </div>
+          </>
+        )}
+        {(panel === 'snooze' || panel === 'remind') && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              const at = new Date(when).getTime()
+              if (!(at > Date.now())) return
+              setDate(panel, at, ifNoReply)
+            }}
+          >
+            <h2>{panel === 'remind' ? 'Remind Me' : 'Snooze'}</h2>
+            <label>
+              When{' '}
+              <input
+                type="datetime-local"
+                value={when}
+                required
+                onChange={(e) => setWhen(e.target.value)}
+              />
+            </label>
+            {panel === 'remind' && (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={ifNoReply}
+                  onChange={(e) => setIfNoReply(e.target.checked)}
+                />{' '}
+                Only if no reply
+              </label>
+            )}
+            <button
+              className="isPrimary"
+              disabled={!(new Date(when).getTime() > Date.now())}
+            >
+              Confirm
+            </button>
+            <div className="ThreadPane-action-menu">
+              {getSnoozePresets(Date.now(), { mode: panel }).map((option) => (
+                <button
+                  type="button"
+                  key={option.id}
+                  onClick={() => setDate(panel, +option.date, ifNoReply)}
+                >
+                  {option.label}
+                </button>
+              ))}
+              {(panel === 'remind' ? t.meta.reminder : t.meta.snoozedUntil) && (
+                <button
+                  type="button"
+                  onClick={() => setDate(panel, null, ifNoReply)}
+                >
+                  Remove {panel === 'remind' ? 'reminder' : 'snooze'}
+                </button>
+              )}
+            </div>
+          </form>
+        )}
+        <button onClick={() => close()}>Cancel</button>
+      </section>
+    </Modal>
+  )
+}

@@ -1105,3 +1105,29 @@
   font-weight: 600;
   color: var(--origin-color-actions-reminder-default, #ce9ece);
 }
+.ThreadSummary-button {
+  display: inline-flex;
+  align-items: center;
+}
+.ThreadSummary-button span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ThreadSummary-toggle-icon {
+  display: inline-flex;
+  margin-left: 4px;
+  opacity: 0;
+}
+.ThreadSummary:is(:hover, :focus-within, .isSummaryExpanded)
+  .ThreadSummary-toggle-icon,
+.ThreadSummary:is(:hover, :focus-within) .ThreadSummary-clipboard-icon {
+  opacity: 1;
+}
+.ThreadSummary-clipboard-icon {
+  opacity: 0;
+  margin-left: 4px;
+}
+.ThreadSummary-scroll-bar {
+  max-height: 269px;
+  overflow: auto;
+}

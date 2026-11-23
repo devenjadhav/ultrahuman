@@ -75,7 +75,11 @@ export function resolveFiles(message: Message, base: string): Attachment[] {
     let url = new URL(fallback, base)
     if (file.url && URL.canParse(file.url, base)) {
       const supplied = new URL(file.url, base)
-      if (supplied.protocol === 'blob:' || supplied.origin === url.origin)
+      if (
+        (supplied.protocol === 'blob:' &&
+          supplied.origin === location.origin) ||
+        supplied.href === url.href
+      )
         url = supplied
     }
     return { ...file, url: url.href }

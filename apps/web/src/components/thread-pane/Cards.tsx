@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { Icon } from './icons'
 import './calendar-images.css'
 import { formatRelative, formatSnoozeBadge } from '@ultrahuman/core/dates'
 import type { Thread } from '@ultrahuman/core'
@@ -166,6 +167,8 @@ export function CalendarInvite({
   )
 }
 export type Summary = {
+  lastMessageId?: string
+  feedback?: ReactNode
   loading?: boolean
   headline?: string
   detail?: ReactNode
@@ -202,12 +205,22 @@ export function ThreadSummary({
             <button
               aria-expanded={expanded}
               className="ThreadSummary-button"
+              title={
+                (expanded ? 'Collapse Summary' : 'Expand Summary') + ' (I)'
+              }
               onClick={toggle}
             >
-              {expanded ? 'Summary' : summary.headline} {expanded ? '⌃' : '⌄'}
+              <span>{expanded ? 'Summary' : summary.headline}</span>
+              <span className="ThreadSummary-toggle-icon">
+                <Icon
+                  name={expanded ? 'CaretSmallUp' : 'CaretSmallDown'}
+                  size={14}
+                />
+              </span>
             </button>
             {expanded && summary.copyText && (
               <button
+                className="ThreadSummary-clipboard-icon"
                 aria-label="Copy summary"
                 onClick={() =>
                   void navigator.clipboard.writeText(summary.copyText!)
@@ -220,8 +233,13 @@ export function ThreadSummary({
         )}
       </div>
       {expanded && !summary.loading && (
-        <div className="ThreadSummary-summary">
-          {summary.detail ?? summary.headline}
+        <div className="ThreadSummary-multiline-summary">
+          <div className="ThreadSummary-scroll-bar">
+            <div className="ThreadSummary-summary">
+              {summary.detail ?? summary.headline}
+            </div>
+            {summary.feedback}
+          </div>
         </div>
       )}
     </div>
