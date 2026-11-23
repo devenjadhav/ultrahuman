@@ -1,6 +1,5 @@
 {
   "compose": {
-    "aria-required-attr": [[".shell-resize"]],
     "color-contrast": [[".schedule"], [".reminder"]],
     "tabindex": [
       [".expandRecipients"],
@@ -18,11 +17,9 @@
     ]
   },
   "thread": {
-    "aria-required-attr": [[".shell-resize"]],
     "color-contrast": [[".ThreadLabel"]]
   },
   "inbox": {
-    "aria-required-attr": [[".shell-resize"]],
     "color-contrast": [
       [
         "#ThreadListItem-2711 > .ThreadListItem-first-row > .ThreadListItem-subject-snippet > .ThreadLabel-clickable[title=\"Personal\"] > .background-b9e4d0.ThreadLabel[title=\"Personal\"]"

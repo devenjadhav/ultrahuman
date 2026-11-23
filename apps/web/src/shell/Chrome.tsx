@@ -1,5 +1,5 @@
 import { SettingsGear } from '../components/settings'
-import { useState, type CSSProperties } from 'react'
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { useStore } from 'zustand'
 import { IconCalendar, IconEnvelope } from '@ultrahuman/ui/icons'
 import type { ListId } from '@ultrahuman/core'
@@ -45,6 +45,17 @@ export function Resize({ side }: { side: 'left' | 'right' }) {
   const sign = side === 'left' ? 1 : -1
   const min = side === 'left' ? 300 : 260,
     max = side === 'left' ? 416 : 423
+  const handle = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState(min)
+  useLayoutEffect(() => {
+    const pane = handle.current!.parentElement!
+    const measure = () =>
+      setWidth(Math.min(max, Math.max(min, pane.offsetWidth)))
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(pane, { box: 'border-box' })
+    return () => observer.disconnect()
+  }, [min, max])
   function save(width: number) {
     preferences.setState((s) => ({
       paneWidths: {
@@ -56,10 +67,16 @@ export function Resize({ side }: { side: 'left' | 'right' }) {
   const [drag, setDrag] = useState<{ x: number; width: number }>()
   return (
     <div
+      ref={handle}
       className={'shell-resize ' + side}
       role="separator"
       aria-label={'Resize ' + side + ' pane'}
+      aria-controls={'shell-' + side + '-pane'}
       aria-orientation="vertical"
+      aria-valuemin={min}
+      aria-valuemax={max}
+      aria-valuenow={width}
+      aria-valuetext={width + ' pixels'}
       tabIndex={0}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId)
@@ -96,6 +113,7 @@ export function Folders({
   const width = useStore(preferences, (s) => s.paneWidths.left)
   return (
     <aside
+      id="shell-left-pane"
       className={'LeftPane' + (open ? ' LeftPane-open' : '')}
       style={paneStyle(width)}
     >

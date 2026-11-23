@@ -166,7 +166,7 @@ export function Workspace({
     compose(false, id)
   }
   const [folders, setFolders] = useState(false)
-  const width = useStore(preferences, (s) => s.paneWidths.right)
+  const rightWidth = useStore(preferences, (s) => s.paneWidths.right)
   const [request, setRequest] = useState<ReplyRequest | null>(null)
   const [inline, setInline] = useState<{ id: string; thread: string } | null>(
     null,
@@ -665,7 +665,11 @@ export function Workspace({
             <Folders open={folders} select={go} email={account.email} />
           </>
         )}
-        <div className="ContentPane layout-ContentPane">
+        <div
+          className="ContentPane layout-ContentPane"
+          // Let the sidebar use its requested width down to the content pane's minimum.
+          style={rightWidth ? { flexBasis: 0 } : undefined}
+        >
           {!windowDraft && (
             <MailView
               reader={reader}
@@ -791,9 +795,10 @@ export function Workspace({
           )}
         </div>
         <aside
+          id="shell-right-pane"
           hidden={!showSettings && (isCalendar || !right || !!windowDraft)}
           className="RightPane layout-RightPane"
-          style={paneStyle(width)}
+          style={paneStyle(rightWidth)}
         >
           <Resize side="right" />
           <div className="shell-sidebar">

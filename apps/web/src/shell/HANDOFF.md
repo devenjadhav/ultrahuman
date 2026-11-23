@@ -2,6 +2,19 @@
 
 The default web entry mounts the mailbox, reader, compose, search, contacts, settings, onboarding and calendar. All feature slots from the original shell plan have implementations. Browser and Electron renderers use the same React entry.
 
+## F16 pane accessibility and settings reconciliation
+
+- Each focusable vertical separator identifies its pane with `aria-controls` and announces the rendered border-box width in pixels. A `ResizeObserver` tracks viewport and flex layout changes. The folder pane allows 300–416 px and the right sidebar allows 260–423 px. ArrowLeft and ArrowRight move the divider in the direction pressed in 8 px steps. After a user resize, the content pane yields space to the sidebar down to its own minimum width.
+- The shell copies the prior global theme into accounts missing a theme on the first nonempty account load. The persisted `accountThemesMigrated` flag records completion. The settings module owns the live `appearance` value, which Classic Carbon dialogs read after account refreshes. Kit dialogs continue to receive keys at `document`, where the shell also stops propagation to mailbox shortcuts on `window`.
+- The merged baseline passed typecheck and all 190 web tests before edits. The final web build, typecheck and all 191 tests passed, including the Classic Carbon regression. Chromium `smoke:web` verified pointer resizing to both minima, keyboard steps, upper bounds, and agreement between announced and rendered widths, including a 960 px viewport.
+- `E2E_RECHECK=1 npm run test:e2e -- --grep 'axe '` reported zero separator violations. The three strict checks still fail on the serious targets below. All match the remaining entries in `e2e/axe-known.json`. The reports are generated at `e2e/results/presentation-axe-<surface>/axe.json`.
+
+| Surface | Remaining serious axe targets |
+| --- | --- |
+| Inbox | 21 label contrast targets and 27 rows with nested interactive controls |
+| Thread | 1 label contrast target |
+| Compose | 2 button contrast targets and 12 positive tab indices |
+
 ## Run and verify
 
 Use Node 22 at the repository root.
