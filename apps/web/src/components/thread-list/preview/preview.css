@@ -1,0 +1,9 @@
+@font-face {font-family:SuperMailSans;src:url(./SuperMailSans-Regular.woff2);font-weight:400;font-display:swap}
+@font-face {font-family:SuperMailSans;src:url(./SuperMailSans-Bold.woff2);font-weight:600 800;font-display:swap}
+html,body,#preview {height:100%;margin:0}
+body {font-family:SuperMailSans,sans-serif;color:var(--origin-color-text-base-default);background:var(--origin-color-background-base-default)}
+button,input {font:inherit}
+#preview>.ThreadList-dialog {color:inherit;background:var(--origin-color-background-elevated-default);border:1px solid var(--origin-color-border-base-subdued);border-radius:12px}
+.ThreadList-dialog button,.Preview-detail button {border:0;background:transparent;color:inherit;cursor:pointer}
+.Preview-account {display:flex;gap:10px;align-items:center;padding:0 8px 10px}
+.Preview-detail {max-width:760px;margin:auto;padding:48px 20px}
