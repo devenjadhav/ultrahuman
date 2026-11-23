@@ -1,3 +1,5 @@
+@import './motion.css';
+
 @property --scroll-opacity {
     syntax: "<number>";
     initial-value: 0;

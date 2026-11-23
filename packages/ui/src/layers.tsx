@@ -1,95 +1,312 @@
-import {useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode} from 'react'
-import {createPortal} from 'react-dom'
-import {Button, Keys} from './controls'
-import {darkScope} from './theme'
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react'
+import { createPortal } from 'react-dom'
+import { Button, Keys } from './controls'
+import { darkScope } from './theme'
 
-export function Overlay({children,open=true,onClose,darker=false,container}: {children:ReactNode,open?:boolean,onClose?:()=>void,darker?:boolean,container?:HTMLElement}) {
-  return open ? createPortal(<div className="Overlay centerContent"><div className={'Overlay-backdrop'+(darker?' Overlay-darker':'')} aria-hidden="true" onClick={onClose}/>{children}</div>,container ?? document.body) : null
+export function Overlay({
+  children,
+  open = true,
+  onClose,
+  darker = false,
+  container,
+}: {
+  children: ReactNode
+  open?: boolean
+  onClose?: () => void
+  darker?: boolean
+  container?: HTMLElement
+}) {
+  return open
+    ? createPortal(
+        <div className="Overlay centerContent">
+          <div
+            className={'Overlay-backdrop' + (darker ? ' Overlay-darker' : '')}
+            aria-hidden="true"
+            onClick={onClose}
+          />
+          {children}
+        </div>,
+        container ?? document.body,
+      )
+    : null
 }
-const stacks=new WeakMap<Document, HTMLElement[]>()
-const tabbables='button:not([disabled]), input:not([disabled]):not([type=hidden]), textarea:not([disabled]), select:not([disabled]), a[href], [tabindex], [contenteditable=true]'
-function focusable(panel:HTMLElement) {
-  return [...panel.querySelectorAll<HTMLElement>(tabbables)].filter(el=>el.tabIndex>=0 && !el.closest('[hidden],[inert],[aria-hidden=true]') && el.ownerDocument.defaultView?.getComputedStyle(el).display!=='none')
+const stacks = new WeakMap<Document, HTMLElement[]>()
+const tabbables =
+  'button:not([disabled]), input:not([disabled]):not([type=hidden]), textarea:not([disabled]), select:not([disabled]), a[href], [tabindex], [contenteditable=true]'
+function focusable(panel: HTMLElement) {
+  return [...panel.querySelectorAll<HTMLElement>(tabbables)].filter(
+    (el) =>
+      el.tabIndex >= 0 &&
+      !el.closest('[hidden],[inert],[aria-hidden=true]') &&
+      el.ownerDocument.defaultView?.getComputedStyle(el).display !== 'none',
+  )
 }
 export interface DialogProps {
-  open?:boolean; onClose:()=>void; title:ReactNode; children:ReactNode; footer?:ReactNode; className?:string
-  size?:'small'|'medium'|'large'; hideClose?:boolean; container?:HTMLElement
+  open?: boolean
+  onClose: () => void
+  title: ReactNode
+  children: ReactNode
+  footer?: ReactNode
+  className?: string
+  size?: 'small' | 'medium' | 'large'
+  hideClose?: boolean
+  container?: HTMLElement
 }
-export function Dialog({open=true, onClose, title, children, footer, className='',size='medium',hideClose,container}:DialogProps) {
-  const id=useId(), panel=useRef<HTMLDivElement>(null), close=useRef(onClose)
-  close.current=onClose
-  useLayoutEffect(()=>{
-    const node=panel.current
-    if(!open || !node) return
-    const doc=node.ownerDocument, previous=doc.activeElement as HTMLElement|null
-    const stack=stacks.get(doc) ?? []
-    stacks.set(doc,stack)
+export function Dialog({
+  open = true,
+  onClose,
+  title,
+  children,
+  footer,
+  className = '',
+  size = 'medium',
+  hideClose,
+  container,
+}: DialogProps) {
+  const id = useId(),
+    panel = useRef<HTMLDivElement>(null),
+    close = useRef(onClose)
+  close.current = onClose
+  useLayoutEffect(() => {
+    const node = panel.current
+    if (!open || !node) return
+    const doc = node.ownerDocument,
+      previous = doc.activeElement as HTMLElement | null
+    const stack = stacks.get(doc) ?? []
+    stacks.set(doc, stack)
     stack.push(node)
-    const focusFirst=()=> (focusable(node)[0] ?? node).focus()
+    const focusFirst = () => (focusable(node)[0] ?? node).focus()
     focusFirst()
-    const key=(e:globalThis.KeyboardEvent)=>{
-      if(stack.at(-1)!==node || e.defaultPrevented) return
-      if(e.key==='Escape') {e.preventDefault();e.stopPropagation();close.current();return}
-      if((e.metaKey||e.ctrlKey) && e.key==='Enter') {e.preventDefault();if(!e.repeat) node.querySelector<HTMLButtonElement>('.primaryAction:not(:disabled),.origin-button-primary:not(:disabled)')?.click();return}
-      if(e.key!=='Tab') return
-      const targets=focusable(node), first=targets[0], last=targets.at(-1)
-      if(!first || !last) {e.preventDefault();node.focus();return}
-      if(e.shiftKey && (doc.activeElement===first || doc.activeElement===node)) {e.preventDefault();last.focus()}
-      if(!e.shiftKey && doc.activeElement===last) {e.preventDefault();first.focus()}
+    const key = (e: globalThis.KeyboardEvent) => {
+      if (stack.at(-1) !== node || e.defaultPrevented) return
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopPropagation()
+        close.current()
+        return
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+        e.preventDefault()
+        if (!e.repeat)
+          node
+            .querySelector<HTMLButtonElement>(
+              '.primaryAction:not(:disabled),.origin-button-primary:not(:disabled)',
+            )
+            ?.click()
+        return
+      }
+      if (e.key !== 'Tab') return
+      const targets = focusable(node),
+        first = targets[0],
+        last = targets.at(-1)
+      if (!first || !last) {
+        e.preventDefault()
+        node.focus()
+        return
+      }
+      if (
+        e.shiftKey &&
+        (doc.activeElement === first || doc.activeElement === node)
+      ) {
+        e.preventDefault()
+        last.focus()
+      }
+      if (!e.shiftKey && doc.activeElement === last) {
+        e.preventDefault()
+        first.focus()
+      }
     }
-    const focus=(event:FocusEvent)=>{if(stack.at(-1)===node && !node.contains(event.target as Node)) focusFirst()}
-    doc.addEventListener('keydown',key)
-    doc.addEventListener('focusin',focus)
-    return ()=>{
-      const top=stack.at(-1)===node
-      stack.splice(stack.indexOf(node),1)
-      doc.removeEventListener('keydown',key);doc.removeEventListener('focusin',focus)
-      if(top && previous?.isConnected) previous.focus()
+    const focus = (event: FocusEvent) => {
+      if (stack.at(-1) === node && !node.contains(event.target as Node))
+        focusFirst()
     }
-  },[open,container])
-  return <Overlay open={open} container={container} onClose={onClose}><div ref={panel} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1}
-    className={`Dialog ${footer?'Dialog-with-sticky-footer':''} ${className}`} data-size={size}>
-    <div className="Dialog-scrollable"><div className="Dialog-content"><div className="Dialog-header-tag-container"><div className="Dialog-header" id={id}>{title}</div></div>
-      {!hideClose && <button className="Dialog-close" type="button" aria-label="Close" onClick={onClose}><span className="Close Close-clickable"><span className="Close-icon"/></span></button>}
-      {children}</div></div>{footer && <div className="Dialog-footer">{footer}</div>}
-  </div></Overlay>
+    doc.addEventListener('keydown', key)
+    doc.addEventListener('focusin', focus)
+    return () => {
+      const top = stack.at(-1) === node
+      stack.splice(stack.indexOf(node), 1)
+      doc.removeEventListener('keydown', key)
+      doc.removeEventListener('focusin', focus)
+      if (top && previous?.isConnected) previous.focus()
+    }
+  }, [open, container])
+  return (
+    <Overlay open={open} container={container} onClose={onClose}>
+      <div
+        ref={panel}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={id}
+        tabIndex={-1}
+        className={`Dialog ${footer ? 'Dialog-with-sticky-footer' : ''} ${className}`}
+        data-size={size}
+      >
+        <div className="Dialog-scrollable">
+          <div className="Dialog-content">
+            <div className="Dialog-header-tag-container">
+              <div className="Dialog-header" id={id}>
+                {title}
+              </div>
+            </div>
+            {!hideClose && (
+              <button
+                className="Dialog-close"
+                type="button"
+                aria-label="Close"
+                onClick={onClose}
+              >
+                <span className="Close Close-clickable">
+                  <span className="Close-icon" />
+                </span>
+              </button>
+            )}
+            {children}
+          </div>
+        </div>
+        {footer && <div className="Dialog-footer">{footer}</div>}
+      </div>
+    </Overlay>
+  )
 }
-export function ConfirmationDialog({onConfirm,confirmLabel='Confirm',cancelLabel='Cancel',...props}:Omit<DialogProps,'footer'> & {onConfirm:()=>void,confirmLabel?:string,cancelLabel?:string}) {
-  return <Dialog {...props} footer={<div className="Dialog-action-container"><Button variant="secondary" onClick={props.onClose}>{cancelLabel}</Button><Button onClick={onConfirm}>{confirmLabel}</Button></div>}/>
+export function ConfirmationDialog({
+  onConfirm,
+  confirmLabel = 'Confirm',
+  cancelLabel = 'Cancel',
+  ...props
+}: Omit<DialogProps, 'footer'> & {
+  onConfirm: () => void
+  confirmLabel?: string
+  cancelLabel?: string
+}) {
+  return (
+    <Dialog
+      {...props}
+      footer={
+        <div className="Dialog-action-container">
+          <Button variant="secondary" onClick={props.onClose}>
+            {cancelLabel}
+          </Button>
+          <Button onClick={onConfirm}>{confirmLabel}</Button>
+        </div>
+      }
+    />
+  )
 }
 
-type Placement='top'|'right'|'bottom'|'left'
-export function Tooltip({children,content,shortcut,placement='top',delay=250}: {children:ReactNode,content:ReactNode,shortcut?:string,placement?:Placement,delay?:number}) {
-  const anchor=useRef<HTMLSpanElement>(null), tip=useRef<HTMLDivElement>(null), id=useId()
-  const timer=useRef<ReturnType<typeof setTimeout>>(), [open,setOpen]=useState(false), [position,setPosition]=useState<CSSProperties>({})
-  const show=()=>{clearTimeout(timer.current);timer.current=setTimeout(()=>setOpen(true),delay)}
-  const hide=()=>{clearTimeout(timer.current);setOpen(false)}
-  useEffect(()=>()=>clearTimeout(timer.current),[])
-  useLayoutEffect(()=>{
-    const target=anchor.current, popup=tip.current
-    if(!open || !target || !popup) return
-    const trigger=target.querySelector<HTMLElement>(tabbables) ?? target
-    const descriptions=trigger.getAttribute('aria-describedby')?.split(/\s+/).filter(Boolean) ?? []
-    trigger.setAttribute('aria-describedby',[...new Set([...descriptions,id])].join(' '))
-    const win=target.ownerDocument.defaultView!
-    const update=()=>{
-      const a=target.getBoundingClientRect(), b=popup.getBoundingClientRect()
-      let left=a.left+(a.width-b.width)/2, top=a.top+(a.height-b.height)/2
-      if(placement==='top') top=a.top-b.height
-      if(placement==='bottom') top=a.bottom
-      if(placement==='left') left=a.left-b.width
-      if(placement==='right') left=a.right
-      setPosition({position:'fixed',top:Math.max(0,Math.min(win.innerHeight-b.height,top)),left:Math.max(0,Math.min(win.innerWidth-b.width,left))})
+type Placement = 'top' | 'right' | 'bottom' | 'left'
+export function Tooltip({
+  children,
+  content,
+  shortcut,
+  placement = 'top',
+  delay = 150,
+}: {
+  children: ReactNode
+  content: ReactNode
+  shortcut?: string
+  placement?: Placement
+  delay?: number
+}) {
+  const anchor = useRef<HTMLSpanElement>(null),
+    tip = useRef<HTMLDivElement>(null),
+    id = useId()
+  const timer = useRef<ReturnType<typeof setTimeout>>(),
+    [open, setOpen] = useState(false),
+    [position, setPosition] = useState<CSSProperties>({})
+  const show = () => {
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => setOpen(true), delay)
+  }
+  const hide = () => {
+    clearTimeout(timer.current)
+    setOpen(false)
+  }
+  useEffect(() => () => clearTimeout(timer.current), [])
+  useLayoutEffect(() => {
+    const target = anchor.current,
+      popup = tip.current
+    if (!open || !target || !popup) return
+    const trigger = target.querySelector<HTMLElement>(tabbables) ?? target
+    const descriptions =
+      trigger.getAttribute('aria-describedby')?.split(/\s+/).filter(Boolean) ??
+      []
+    trigger.setAttribute(
+      'aria-describedby',
+      [...new Set([...descriptions, id])].join(' '),
+    )
+    const win = target.ownerDocument.defaultView!
+    const update = () => {
+      const a = target.getBoundingClientRect(),
+        b = popup.getBoundingClientRect()
+      let left = a.left + (a.width - b.width) / 2,
+        top = a.top + (a.height - b.height) / 2
+      if (placement === 'top') top = a.top - b.height
+      if (placement === 'bottom') top = a.bottom
+      if (placement === 'left') left = a.left - b.width
+      if (placement === 'right') left = a.right
+      setPosition({
+        position: 'fixed',
+        top: Math.max(0, Math.min(win.innerHeight - b.height, top)),
+        left: Math.max(0, Math.min(win.innerWidth - b.width, left)),
+      })
     }
-    update();win.addEventListener('scroll',update,true);win.addEventListener('resize',update)
-    return ()=>{
-      const remaining=(trigger.getAttribute('aria-describedby') ?? '').split(' ').filter(key=>key && key!==id)
-      if(remaining.length) trigger.setAttribute('aria-describedby',remaining.join(' '))
+    update()
+    win.addEventListener('scroll', update, true)
+    win.addEventListener('resize', update)
+    return () => {
+      const remaining = (trigger.getAttribute('aria-describedby') ?? '')
+        .split(' ')
+        .filter((key) => key && key !== id)
+      if (remaining.length)
+        trigger.setAttribute('aria-describedby', remaining.join(' '))
       else trigger.removeAttribute('aria-describedby')
-      win.removeEventListener('scroll',update,true);win.removeEventListener('resize',update)
+      win.removeEventListener('scroll', update, true)
+      win.removeEventListener('resize', update)
     }
-  },[open,placement,content,shortcut])
-  return <span ref={anchor} onMouseEnter={show} onMouseLeave={hide} onFocus={show} onBlur={hide} onKeyDown={e=>{if(e.key==='Escape') hide()}}>
-    {children}{open && anchor.current && createPortal(<div {...darkScope} ref={tip} id={id} role="tooltip" className={'Tooltip placement-'+placement} style={position}><div className="Tooltip-inner">{content}{shortcut && <> <Keys shortcut={shortcut}/></>}</div></div>,anchor.current.ownerDocument.body)}
-  </span>
+  }, [open, placement, content, shortcut])
+  return (
+    <span
+      ref={anchor}
+      onMouseEnter={show}
+      onMouseLeave={hide}
+      onFocus={show}
+      onBlur={hide}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') hide()
+      }}
+    >
+      {children}
+      {open &&
+        anchor.current &&
+        createPortal(
+          <div
+            {...darkScope}
+            ref={tip}
+            id={id}
+            role="tooltip"
+            className={'Tooltip placement-' + placement}
+            style={position}
+          >
+            <div className="Tooltip-inner">
+              {content}
+              {shortcut && (
+                <>
+                  {' '}
+                  <Keys shortcut={shortcut} />
+                </>
+              )}
+            </div>
+          </div>,
+          anchor.current.ownerDocument.body,
+        )}
+    </span>
+  )
 }

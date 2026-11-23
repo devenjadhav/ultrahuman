@@ -15,3 +15,6 @@
 .GenericDropdown, .DropdownSelector { position: relative }
 .GenericDropdown-item-row[data-active=true] { background: var(--origin-color-fill-hover-default) }
 .NotificationsStack .MessageBar { pointer-events: auto }
+:is(.Theme-light,.Theme-dark) .Avatar-default-image-body [fill] {
+  fill: color-mix(in srgb, var(--origin-color-icon-base-subdued), #fff 50%);
+}

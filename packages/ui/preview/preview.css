@@ -1,14 +1,65 @@
-body { overflow:auto; height:100vh }
-.gallery>header,.samples>header { display:flex; align-items:center; justify-content:space-between; padding:16px; border-bottom:1px solid var(--origin-color-border-base-subdued) }
-h1 { font-weight:600; font-size:18px; line-height:24px }
-.samples h1,.gallery option { text-transform:capitalize }
-.frames { display:flex; height:calc(100vh - 57px); overflow-x:auto }
-iframe { flex:1 0 300px; min-width:0; border:0; border-right:1px solid var(--origin-color-border-base-subdued) }
-.samples { padding-bottom:32px }
-.samples section { padding:16px; display:grid; gap:12px; min-width:0 }
-.samples section>h2 { font-size:12px; line-height:16px; color:var(--origin-color-text-base-subdued) }
-.row { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
-.samples .Alert { max-width:100% }
-.samples .Notification { left:0 }
-.samples section>label { display:block }
-.gallery select { font:inherit; padding:4px }
+body {
+  overflow: auto;
+  height: 100vh;
+}
+.gallery > header,
+.samples > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px;
+  border-bottom: 1px solid var(--origin-color-border-base-subdued);
+}
+h1 {
+  font-weight: 600;
+  font-size: 18px;
+  line-height: 24px;
+}
+.samples h1,
+.gallery option {
+  text-transform: capitalize;
+}
+.frames {
+  display: flex;
+  height: calc(100vh - 57px);
+  overflow-x: auto;
+}
+iframe {
+  flex: 1 0 300px;
+  min-width: 0;
+  border: 0;
+  border-right: 1px solid var(--origin-color-border-base-subdued);
+}
+.samples {
+  padding-bottom: 32px;
+}
+.samples section {
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.samples section > h2 {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--origin-color-text-base-subdued);
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.samples .Alert {
+  max-width: 100%;
+}
+.samples .Notification {
+  left: 0;
+}
+.samples section > label {
+  display: block;
+}
+.gallery select {
+  font: inherit;
+  padding: 4px;
+}
