@@ -29,7 +29,7 @@ export class GoogleCalendarProvider extends RangeCache implements CalendarProvid
     const url=new URL('/api/'+encodeURIComponent(this.account)+'/gcal'+path,this.base)
     const res=await this.fetcher(url,{method,signal:AbortSignal.timeout(15000),...(body===undefined?{}:{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})})
     if(!res.ok)throw Error('Calendar request failed ('+res.status+'). '+await res.text())
-    return res.status===204?undefined:res.json()
+    return res.status===204?(undefined as T):res.json()
   }
   private async pages<T>(path:string,params:Record<string,string>={}){
     const result:T[]=[]

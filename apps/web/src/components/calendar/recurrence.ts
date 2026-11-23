@@ -14,7 +14,8 @@ export function expandEvent(event:CalendarEvent, range:TimeRange): CalendarEvent
   const weekStart=weekdays.indexOf(rule.WKST??'MO')
   const result:CalendarEvent[]=[]
   let count=0
-  for(let day=first;day<=dayOf(range.end,zone);day=addDays(day,1)) {
+  const lastDay=dayOf(range.end,zone)
+  for(let day=first;day<=lastDay;day=addDays(day,1)) {
     const d=new Date(day), diff=(+d-+base)/DAY, weekday=weekdays[d.getUTCDay()]!
     const months=(d.getUTCFullYear()-base.getUTCFullYear())*12+d.getUTCMonth()-base.getUTCMonth()
     const sameWeekday=days?.some(code=>{

@@ -23,7 +23,7 @@ function availabilityLines({slots,timeZone,duration,now=new Date()}:Availability
     const [day,times]=[...groups][0]!
     const length=slots.every(s=>(Date.parse(s.end)-Date.parse(s.start))===duration*60000)?'':(duration===60?'an hour':duration+' min')+' '
     const date=dayLabel(day)
-    return ['Does '+length+(date.startsWith('to')?'':'on ')+date+' work? I can do '+new Intl.ListFormat('en-US',{style:'long',type:'disjunction'}).format(times)+' '+label+'.']
+    return ['Does '+length+(length&&!date.startsWith('to')?'on ':'')+date+' work? I can do '+new Intl.ListFormat('en-US',{style:'long',type:'disjunction'}).format(times)+' '+label+'.']
   }
   return ['Do any of these times ('+label+') work?', ...[...groups].map(([day,times])=>dayLabel(day)+': '+times.join(', '))]
 }
@@ -55,7 +55,7 @@ function useFreeTimes(provider:CalendarProvider,day:string,zone:string,duration:
     void load().catch(e=>{if(active)setResponse({key,busy:[],error:String(e)})})
     return ()=>{active=false}
   },[provider,key,revision])
-  const slots=useMemo(()=>days.flatMap(date=>Array.from({length:Math.floor(480/duration)},(_,i)=>{
+  const slots=useMemo(()=>days.flatMap(date=>Array.from({length:Math.floor(540/duration)},(_,i)=>{
     const start=atMinute(date,540+i*duration,zone)
     return {start,end:new Date(Date.parse(start)+duration*60000).toISOString()}
   })),[days,zone,duration])
