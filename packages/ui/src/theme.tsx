@@ -25,11 +25,37 @@ function resolve(setting: ThemeSetting, dark: boolean): ComputedTheme {
   }
 }
 
+export function readThemeSetting(
+  email: string,
+  storage?: Storage,
+): ThemeSetting {
+  try {
+    const setting = (storage ?? globalThis.localStorage).getItem(
+      email + ':theme',
+    )
+    switch (setting) {
+      case 'snow':
+      case 'carbon':
+      case 'auto':
+      case 'light':
+      case 'dark':
+      case 'origin-auto':
+        return setting
+    }
+  } catch {
+    /* Private contexts can deny storage. */
+  }
+  return 'light'
+}
+export interface ThemeOptions {
+  legacyOrigin?: boolean
+  onChange?: (theme: ComputedTheme) => void
+}
 const subscriptions = new WeakMap<HTMLElement, () => void>()
 export function applyTheme(
-  setting: ThemeSetting,
+  setting: ThemeSetting = 'light',
   root: Root = document,
-  changed?: (theme: ComputedTheme) => void,
+  { legacyOrigin = false, onChange }: ThemeOptions = {},
 ) {
   const element = 'body' in root ? root.body : root
   subscriptions.get(element)?.()
@@ -40,16 +66,25 @@ export function applyTheme(
     const theme = resolve(setting, !!media?.matches)
     for (const name of [...element.classList])
       if (name.startsWith('Theme-')) element.classList.remove(name)
-    element.classList.add('Theme-' + theme)
-    if (theme === 'light') element.classList.add('Theme-snow')
-    if (theme === 'dark') element.classList.add('Theme-carbon')
+    if (legacyOrigin && theme === 'snow')
+      element.classList.add('Theme-legacy-origin', 'Theme-light')
+    else if (legacyOrigin && theme === 'carbon')
+      element.classList.add('Theme-dark', 'Theme-legacy-origin')
+    else {
+      element.classList.add('Theme-' + theme)
+      if (!legacyOrigin && theme === 'light')
+        element.classList.add('Theme-snow')
+      if (!legacyOrigin && theme === 'dark')
+        element.classList.add('Theme-carbon')
+    }
     element.dataset.originTheme = 'superhuman'
     element.dataset.originMode =
       theme === 'dark' || theme === 'carbon' ? 'dark' : 'light'
-    changed?.(theme)
+    onChange?.(theme)
   }
   update()
-  if (setting.endsWith('auto')) media?.addEventListener('change', update)
+  if (setting === 'auto' || setting === 'origin-auto')
+    media?.addEventListener('change', update)
   const dispose = () => {
     media?.removeEventListener('change', update)
     if (subscriptions.get(element) === dispose) subscriptions.delete(element)
@@ -68,18 +103,45 @@ export const darkScope = {
   'data-origin-mode': 'dark',
 } as const
 export function ThemeProvider({
-  setting = 'light',
+  setting: supplied,
+  email,
+  legacyOrigin,
+  reduceMotion,
   root,
   children,
 }: {
   setting?: ThemeSetting
   root?: Root
+  email?: string
+  legacyOrigin?: boolean
+  reduceMotion?: boolean
   children: ReactNode
 }) {
+  const setting = supplied ?? (email ? readThemeSetting(email) : 'light')
+  useLayoutEffect(() => {
+    if (!email || !supplied) return
+    try {
+      globalThis.localStorage.setItem(email + ':theme', supplied)
+    } catch {
+      /* The active theme still applies. */
+    }
+  }, [email, supplied])
+  useLayoutEffect(() => {
+    if (reduceMotion === undefined) return
+    const target = root ?? document
+    const element = 'body' in target ? target.body : target
+    element.toggleAttribute('data-reduce-motion', reduceMotion)
+    return () => {
+      element.removeAttribute('data-reduce-motion')
+    }
+  }, [root, reduceMotion])
   const [theme, setTheme] = useState<ComputedTheme>(() =>
     resolve(setting, false),
   )
-  useLayoutEffect(() => applyTheme(setting, root, setTheme), [setting, root])
+  useLayoutEffect(
+    () => applyTheme(setting, root, { legacyOrigin, onChange: setTheme }),
+    [setting, root, legacyOrigin],
+  )
   return (
     <Context.Provider value={{ setting, theme }}>{children}</Context.Provider>
   )

@@ -63,3 +63,27 @@ it('updates context and body on OS changes and unregisters replaced subscription
   act(() => query.dispatchEvent(new Event('change')))
   expect(document.body.className).toBe('Theme-snow')
 })
+it('seeds the preboot setting for an account and applies the optional legacy bridge', () => {
+  const email = 'editor@example.test'
+  media(false)
+  const { rerender } = render(
+    <ThemeProvider email={email} setting="snow" legacyOrigin>
+      <span />
+    </ThemeProvider>,
+  )
+  expect(localStorage.getItem(email + ':theme')).toBe('snow')
+  expect(document.body.className).toBe('Theme-legacy-origin Theme-light')
+  rerender(
+    <ThemeProvider email={email} legacyOrigin setting="carbon">
+      <span />
+    </ThemeProvider>,
+  )
+  expect(document.body.className).toBe('Theme-dark Theme-legacy-origin')
+  rerender(
+    <ThemeProvider email={email}>
+      <span />
+    </ThemeProvider>,
+  )
+  expect(document.body.className).toBe('Theme-carbon')
+  localStorage.removeItem(email + ':theme')
+})

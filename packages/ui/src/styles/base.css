@@ -121,11 +121,11 @@ body {
     font-family: "Superhuman Adelle", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji";
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    color: rgba(0,0,0,.9);
+    color: initial;
     font-size: 12px;
     line-height: 16px;
 }
-body.Theme-carbon { background: #27292d; color: hsla(0,0%,100%,.9) }
+body.Theme-carbon { background: #27292d }
 body:is(.Theme-dark,.Theme-light):not(.Theme-legacy-origin) {
     font-family: SuperMailSans, "Superhuman Adelle", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji";
     color: var(--origin-color-text-base-default);
@@ -209,3 +209,6 @@ body:is(.Theme-dark,.Theme-light):not(.Theme-legacy-origin) {
     display: block
 }
 
+[data-reduce-motion] *, [data-reduce-motion] *::after, [data-reduce-motion] *::before {
+    animation-duration: .01ms !important; transition-duration: .01ms !important; animation-iteration-count: 1 !important;
+}

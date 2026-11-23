@@ -153,29 +153,64 @@ export const IconButton = forwardRef<
   )
 })
 
+export type KeyVariant =
+  | 'snippetHelp'
+  | 'threadStatus'
+  | 'shortcutsPane'
+  | 'shortcutsPane-highlighted'
+  | 'labelSwitcher'
+  | 'confirmAction'
+  | 'settingsModal'
+  | 'compose-form'
+  | 'status-bar'
+  | 'quick-tips-bar'
+  | 'snippets-hint'
+  | 'footer'
+  | 'tutorial'
+  | 'tutorial-bar'
+  | 'alert-text'
+  | 'ai-triage-summary'
+  | 'smart-link'
+function keyLabel(content: ReactNode) {
+  if (typeof content !== 'string') return content
+  if (content.toLowerCase() === 'i') return 'i'
+  if (content.length === 1) return content.toUpperCase()
+  return /^(?:shift|tab|enter|esc|escape)$/i.test(content)
+    ? content.toLowerCase()
+    : content
+}
 export function Key({
   children,
   pressed,
   className = '',
+  variant,
 }: {
   children: ReactNode
   pressed?: boolean
   className?: string
+  variant?: KeyVariant
 }) {
+  const classes = [
+    'Key',
+    pressed && 'Key-pressed',
+    children === 'then' && 'Key-sequence-divider',
+    variant && 'Key-' + variant,
+    className,
+  ]
   return (
-    <span
-      className={`Key ${pressed ? 'Key-pressed' : ''} ${children === 'then' ? 'Key-sequence-divider' : ''} ${className}`}
-    >
-      <span className="Key-inner">{children}</span>
+    <span className={classes.filter(Boolean).join(' ')}>
+      <span className="Key-inner">{keyLabel(children)}</span>
     </span>
   )
 }
 export function Keys({
   shortcut,
   platform,
+  variant,
 }: {
   shortcut: string
   platform?: Platform
+  variant?: KeyVariant
 }) {
   return (
     <span
@@ -183,7 +218,9 @@ export function Keys({
       aria-label={describeSequence(shortcut, platform)}
     >
       {formatKeysForDisplay(shortcut, platform).map((key, i) => (
-        <Key key={i}>{key}</Key>
+        <Key key={i} variant={variant}>
+          {key}
+        </Key>
       ))}
     </span>
   )
@@ -338,8 +375,8 @@ export function RadioOption({
   const base = variant === 'primary' ? 'PrimaryOption' : 'SecondaryOption'
   return (
     <label className={base}>
-      <span className={base + '-header'}>
-        <input {...props} type="radio" />
+      <span className={'CssRadioButton ' + base + '-header'}>
+        <input {...props} className={'CssRadioButton-input '+(props.className ?? '')} type="radio" />
         <span className={base + '-header-title'}>{label}</span>
       </span>
       {description && <span className={base + '-body'}>{description}</span>}

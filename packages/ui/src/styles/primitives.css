@@ -4169,6 +4169,59 @@ body.griddy .Overlay-backdrop {
     position: fixed
 }
 
+.CssRadioButton {
+    display: grid;
+    grid-template-columns: 12px auto;
+    gap: 8px;
+    cursor: pointer
+}
+
+.CssRadioButton-input {
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+    background-color: rgba(0, 0, 0, 0);
+    border: 1px solid;
+    border-color: rgba(0, 0, 0, .4)
+}
+
+@media screen {
+    .Theme-carbon .CssRadioButton-input {
+        border-color: rgba(0, 0, 0, .4)
+    }
+}
+
+.Theme-light .CssRadioButton-input,
+.Theme-dark .CssRadioButton-input {
+    border-color: var(--origin-color-border-base-default)
+}
+
+.CssRadioButton-input {
+    border-radius: 50%;
+    cursor: pointer;
+    display: grid;
+    place-content: center;
+    top: 2px;
+    position: relative;
+    width: 12px;
+    height: 12px
+}
+
+.CssRadioButton-input:checked::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    box-shadow: inset 4px 4px #6fbeea;
+    background-color: #6fbeea
+}
+
+.CssRadioButton-input:focus {
+    outline: 6px solid hsl(220, 45%, 97%);
+    outline-offset: 0;
+    background-color: hsl(220, 45%, 97%)
+}
+
 .CalendarCreateEventRepeat-frequency .DropdownSelector button,
 .CalendarCreateEventRepeat-monthly-pattern .DropdownSelector button {
     top: 0

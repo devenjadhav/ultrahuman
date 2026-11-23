@@ -24,9 +24,35 @@ export function Overlay({
   darker?: boolean
   container?: HTMLElement
 }) {
-  return open
+  const layer = useRef<HTMLDivElement>(null)
+  const [retained, setRetained] = useState(open)
+  useLayoutEffect(() => {
+    const node = layer.current
+    if (!node) return
+    setRetained(true)
+    const prefix = open ? 'Overlay-transition-enter' : 'Overlay-transition-exit'
+    node.classList.add(prefix)
+    // Commit the starting opacity before applying the transition target.
+    node.getBoundingClientRect()
+    node.classList.add(prefix + '-active')
+    const timer = setTimeout(() => {
+      node.classList.remove(prefix, prefix + '-active')
+      if (!open) setRetained(false)
+    }, 250)
+    return () => {
+      clearTimeout(timer)
+      node.classList.remove(prefix, prefix + '-active')
+    }
+  }, [open])
+  return open || retained
     ? createPortal(
-        <div className="Overlay centerContent">
+        <div
+          ref={layer}
+          className="Overlay centerContent"
+          aria-hidden={open ? undefined : true}
+          style={open ? undefined : { pointerEvents: 'none' }}
+          {...(open ? {} : { inert: '' })}
+        >
           <div
             className={'Overlay-backdrop' + (darker ? ' Overlay-darker' : '')}
             aria-hidden="true"
@@ -74,10 +100,16 @@ export function Dialog({
   const id = useId(),
     panel = useRef<HTMLDivElement>(null),
     close = useRef(onClose)
+  const restore = useRef<HTMLElement | null>(null)
   close.current = onClose
   useLayoutEffect(() => {
     const node = panel.current
-    if (!open || !node) return
+    if (!open) {
+      if (restore.current?.isConnected) restore.current.focus()
+      restore.current = null
+      return
+    }
+    if (!node) return
     const doc = node.ownerDocument,
       previous = doc.activeElement as HTMLElement | null
     const stack = stacks.get(doc) ?? []
@@ -135,7 +167,10 @@ export function Dialog({
       stack.splice(stack.indexOf(node), 1)
       doc.removeEventListener('keydown', key)
       doc.removeEventListener('focusin', focus)
-      if (top && previous?.isConnected) previous.focus()
+      if (top && previous?.isConnected) {
+        restore.current = previous
+        previous.focus()
+      }
     }
   }, [open, container])
   return (

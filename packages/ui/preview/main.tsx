@@ -90,9 +90,9 @@ function Samples({ theme }: { theme: ComputedTheme }) {
       </Group>
       <Group title="Keyboard">
         <div className="row">
-          <Key>G</Key>
+          <Key variant="settingsModal">G</Key>
           <Keys shortcut="mod+k" />
-          <Keys shortcut="g i" />
+          <Keys variant="settingsModal" shortcut="g i" />
           <Tooltip content="Search" shortcut="mod+k">
             <Button variant="secondary">Tooltip</Button>
           </Tooltip>

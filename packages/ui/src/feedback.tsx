@@ -176,7 +176,7 @@ export function MessageBarProvider({
   const [queue, setQueue] = useState<Toast[]>([]),
     sequence = useRef(0)
   const enqueue = useCallback((toast: MessageBarProps) => {
-    const item = { duration: 5000, ...toast, id: sequence.current++ }
+    const item = { duration: 8000, ...toast, id: sequence.current++ }
     setQueue((current) => [...current, item])
   }, [])
   return (
