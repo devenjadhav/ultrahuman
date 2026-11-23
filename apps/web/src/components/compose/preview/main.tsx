@@ -1,3 +1,5 @@
+import '@ultrahuman/ui/styles.css'
+import { applyTheme } from '@ultrahuman/ui/theme'
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Draft, Snippet } from '@ultrahuman/core'
@@ -11,14 +13,6 @@ import { fakeServer } from '../../../data/dev/fakeServer'
 import { ComposeForm } from '../ComposeForm'
 import './preview.css'
 
-import.meta.glob(
-  [
-    '../_tokens.dev.css',
-    '../../../../../../packages/ui/src/styles/tokens.css',
-    '../../../../../../packages/ui/src/styles/fonts.css',
-  ],
-  { eager: true },
-)
 const runtime = fakeServer()
 runtime.start(false)
 void runtime.loadAccounts().then(() => {
@@ -60,13 +54,7 @@ function Preview() {
   const thread = useThread('demo', 't1', false),
     account = useAccounts()[0],
     message = thread?.messages?.[0]
-  useEffect(() => {
-    document.body.className = dark
-      ? 'Theme-carbon Theme-dark'
-      : 'Theme-snow Theme-light'
-    document.body.dataset.originMode = dark ? 'dark' : 'light'
-    document.body.dataset.originTheme = 'superhuman'
-  }, [dark])
+  useEffect(() => applyTheme(dark ? 'dark' : 'light'), [dark])
   const reply = index > 0 && index < 4
   function choose(i: number) {
     if (i === index && !open) setGeneration(generation + 1)

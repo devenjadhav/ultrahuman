@@ -1,3 +1,5 @@
+import '@ultrahuman/ui/styles.css'
+import { applyTheme } from '@ultrahuman/ui/theme'
 import { useState, useEffect, useLayoutEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { useStore } from 'zustand'
@@ -14,7 +16,6 @@ import type { Runtime } from '../../../data/runtime'
 import { ListView, ListDialog } from '../ListView'
 import { listTitle } from '../model'
 import { Avatar } from '../Avatar'
-import '../_tokens.dev.css'
 import './preview.css'
 
 function Detail({
@@ -58,13 +59,7 @@ function Preview({ runtime }: { runtime: Runtime }) {
     [query, setQuery] = useState(''),
     [unreadMode, setUnreadMode] = useState(false)
   useEffect(() => runtime.start(false), [])
-  useLayoutEffect(() => {
-    const mode = theme === 'carbon' ? 'dark' : 'light'
-    document.body.className =
-      'Theme-' + theme + ' Theme-' + mode + ' Provider-google'
-    document.body.dataset.originTheme = 'superhuman'
-    document.body.dataset.originMode = mode
-  }, [theme])
+  useLayoutEffect(() => applyTheme(theme === 'snow' ? 'light' : 'dark'), [theme])
   function go(id: ListId) {
     setList(id)
     setThread('')

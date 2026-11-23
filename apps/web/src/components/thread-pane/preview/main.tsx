@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react'
+import '@ultrahuman/ui/styles.css'
+import { applyTheme } from '@ultrahuman/ui/theme'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { useStore } from 'zustand'
 import { DataContext } from '../../../data/hooks'
@@ -12,7 +14,6 @@ import {
   type Ticket,
 } from '../index'
 import { createPreview, examples, account } from './fixtures'
-import '../_tokens.dev.css'
 import './preview.css'
 
 const runtime = createPreview()
@@ -61,18 +62,10 @@ function Preview() {
       550,
     )
   }
+  useLayoutEffect(() => applyTheme(theme === 'snow' ? 'light' : 'dark'), [theme])
   return (
     <DataContext.Provider value={runtime}>
-      <main
-        className={
-          'ReaderPreview Theme-' +
-          theme +
-          ' Theme-' +
-          (theme === 'snow' ? 'light' : 'dark')
-        }
-        data-origin-theme="superhuman"
-        data-origin-mode={theme === 'snow' ? 'light' : 'dark'}
-      >
+      <main className="ReaderPreview">
         <nav aria-label="Preview controls">
           <label>
             Conversation{' '}

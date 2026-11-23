@@ -1,3 +1,5 @@
+import '@ultrahuman/ui/styles.css'
+import { applyTheme } from '@ultrahuman/ui/theme'
 import { createRoot } from 'react-dom/client'
 import { useEffect, useState } from 'react'
 import { useStore } from 'zustand'
@@ -25,7 +27,6 @@ import {
   onAppIntent,
 } from '../../../commands/shortcuts'
 import { Keys } from '../Key'
-import '../_tokens.dev.css'
 import './preview.css'
 const runtime = fakeServer()
 function Row({
@@ -128,10 +129,7 @@ function Preview() {
   const [intent, setIntent] = useState('')
   useEffect(() => runtime.start(false), [])
   useEffect(() => onAppIntent((i) => setIntent(i.id)), [])
-  useEffect(() => {
-    document.body.className =
-      theme === 'snow' ? 'Theme-light Theme-snow' : 'Theme-dark Theme-carbon'
-  }, [theme])
+  useEffect(() => applyTheme(theme === 'snow' ? 'light' : 'dark'), [theme])
   const account = accounts['accountIndex' in route ? route.accountIndex : 0]
   if (!account) return <p>Loading inbox…</p>
   const background =

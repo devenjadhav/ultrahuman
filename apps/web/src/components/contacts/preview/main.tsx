@@ -1,13 +1,13 @@
+import '@ultrahuman/ui/styles.css'
+import { applyTheme } from '@ultrahuman/ui/theme'
 import { createRoot } from 'react-dom/client'
-import { useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
 import type { Contact } from '@ultrahuman/core'
 import { AccountContext, DataContext } from '../../../data/hooks'
 import { Runtime } from '../../../data/runtime'
 import { Client } from '../../../data/api/client'
 import { ContactPane, ContactPicker } from '../index'
 import portrait from './grace-hopper.jpg'
-import '../_tokens.dev.css'
-import './fonts.css'
 
 const accountId = 'preview'
 const people: Contact[] = [
@@ -108,12 +108,9 @@ function Preview() {
     [dark, setDark] = useState(false),
     [collapsed, setCollapsed] = useState(false),
     [action, setAction] = useState('')
-  const mode = dark ? 'dark' : 'light'
+  useLayoutEffect(() => applyTheme(dark ? 'dark' : 'light'), [dark])
   return (
     <main
-      data-origin-theme="superhuman"
-      data-origin-mode={mode}
-      className={'Theme-legacy-origin Theme-' + mode}
       style={{
         display: 'flex',
         flexWrap: 'wrap',

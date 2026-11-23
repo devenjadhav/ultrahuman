@@ -1,3 +1,5 @@
+import '@ultrahuman/ui/styles.css'
+import { applyTheme } from '@ultrahuman/ui/theme'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { useStore } from 'zustand'
@@ -18,7 +20,6 @@ import {
   SearchResultHeader,
   useSearchController,
 } from '..'
-import '../_tokens.dev.css'
 import './preview.css'
 import { searchShortcut } from './shortcut'
 
@@ -92,13 +93,7 @@ function Surface() {
     window.addEventListener('keydown', shortcut)
     return () => window.removeEventListener('keydown', shortcut)
   }, [c])
-  useLayoutEffect(() => {
-    const b = document.body
-    b.dataset.originTheme = 'superhuman'
-    b.dataset.originMode = theme === 'snow' ? 'light' : 'dark'
-    b.className =
-      theme === 'snow' ? 'Theme-snow Theme-light' : 'Theme-carbon Theme-dark'
-  }, [theme])
+  useLayoutEffect(() => applyTheme(theme === 'snow' ? 'light' : 'dark'), [theme])
   return (
     <>
       <main>
