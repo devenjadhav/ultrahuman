@@ -1,4 +1,5 @@
 import { useRef } from 'react'
+import { flushSync } from 'react-dom'
 import { useStore } from 'zustand'
 import type { ListId, Modifier, Thread } from '@ultrahuman/core'
 import {
@@ -14,6 +15,7 @@ import {
 import { preferences } from '../data/preferences'
 import { navigate, closeThread, useRoute, parseRoute } from '../data/router'
 import { emitIntent, type CommandArgument } from './intents'
+import { toggleSearchFilter } from './filters'
 import { moveLabels } from './labels'
 import { writeToggle } from './toggles'
 import { savePreferences, commandPreferences } from './preferences'
@@ -46,6 +48,7 @@ export function useCommandMailbox(
     route.kind === 'thread' && history.state?.background
       ? parseRoute(history.state.background)
       : route
+  const filterQuery = background.kind === 'search' ? background.q : ''
   const listId =
     listOverride ??
     (background.kind === 'list'
@@ -144,32 +147,14 @@ export function useCommandMailbox(
         command === 'FILTER'
           ? value
           : command.slice(7).toLowerCase().replace('_', '-')
-      const token = filter === 'no-reply' ? 'is:sh_no_reply' : `is:${filter}`
-      const q = route.kind === 'search' ? route.q : ''
-      if (filter === 'clear')
-        return navigate({
-          kind: 'search',
-          accountIndex,
-          q: q
-            .split(/\s+/)
-            .filter(
-              (t) =>
-                ![
-                  'is:unread',
-                  'is:starred',
-                  'is:important',
-                  'is:sh_no_reply',
-                ].includes(t),
-            )
-            .join(' '),
-        })
-      return navigate({
-        kind: 'search',
-        accountIndex,
-        q: q.split(/\s+/).includes(token)
-          ? q.replace(token, '').trim()
-          : [q, token].filter(Boolean).join(' '),
-      })
+      const q = toggleSearchFilter(filterQuery, filter)
+      // The search bar focuses itself on mount. A keyboard filter keeps the
+      // results in command scope, including when opened from a conversation.
+      flushSync(() => navigate({ kind: 'search', accountIndex, q }))
+      document
+        .querySelector<HTMLElement>('.ThreadList')
+        ?.focus({ preventScroll: true })
+      return
     }
     switch (command) {
       case 'MARK_DONE':
@@ -358,8 +343,10 @@ export function useCommandMailbox(
       case 'MOVE_RIGHT':
         open(id)
         break
-      case 'BACK':
       case 'GO_TO_THREAD_LIST':
+        if (route.kind === 'thread') closeThread()
+        break
+      case 'BACK':
         if (route.kind === 'thread') closeThread()
         else if (selection.selected.size) selection.clear()
         else if (route.kind === 'search') intent()
@@ -520,6 +507,7 @@ export function useCommandMailbox(
     accountId,
     accountIndex,
     route,
+    filterQuery,
     listId,
     list,
     threads,

@@ -23,9 +23,9 @@
 - Reconcile date/snooze business rules with spec 09 and key map with spec 06 / `shortcuts.json`.
 
 ## Bugs found by the E2E harness (2026-11-23) — assign after the ui-adoption pass merges
-- Shift+U / Shift+I conflict: commands catalog binds them to read/unread but spec 06 assigns them to Unread/Important filters and `u` to toggle read. Align with spec 06 (owner: commands).
+- Resolved per spec 06. Shift+U toggles the Unread filter, Shift+I toggles the Gmail Important filter, and U toggles read status. The mailbox E2E suite covers all three.
 - Sender highlighting: `from:` searches pass the whole operator expression to the row's substring matcher; use search's `HighlightedText`/`highlightTerms` (owner: thread-list + search).
 - Enter on a focused split tab (e.g. "Important") opens the highlighted conversation instead of activating the tab (owner: split-inbox/thread-list).
 - Send Later custom-date input has no visible area so it cannot be filled (owner: commands picker / compose).
 - Accessibility (axe): resizable pane separator lacks `aria-valuenow` (shell); contrast violations on options/schedule/reminder controls (ui-kit tokens usage); nested interactive controls in options; positive tabindex values on recipient/editor/action controls (compose).
-- `E2E_RECHECK=1 npm run test:e2e -- --grep 'Shift\+U|from operator|axe '` re-runs the underlying assertions; remove the matching `test.fixme` entries when fixed.
+- `E2E_RECHECK=1 npm run test:e2e -- --grep 'from operator|axe '` runs the remaining sender-highlight and accessibility assertions.

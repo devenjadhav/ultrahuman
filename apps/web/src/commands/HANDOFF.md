@@ -72,10 +72,18 @@ The preview uses the fake transport, account store and real modifier queue. Brow
 
 The tests cover the shortcut inventory, platform normalization, conflict-free engine registration, score and follow ordering, saved queries, nested pickers, live focus and typing, focus restoration, undo, snooze presets, label creation, frozen picker targets, contacts, help groups, bulk rows and persistent hints.
 
+### Read status and filter shortcuts (F10)
+
+In both the list and the reader, U toggles read status. On a mixed selection, U marks every selected conversation read. Pressing U again marks them all unread. The reader targets the open conversation even when its background list has a selection.
+
+Shift+U toggles `is:unread`. On Gmail, Shift+I and Shift+S toggle `is:important` and `is:starred`. A filter shortcut opens the search route and focuses the results list so the next keystroke can toggle it off. Clearing the last filter leaves an empty search query. A conversation opened from search retains its background query, including other filters and quoted text. Typing into the search field still edits the query.
+
+The catalog tests compare all 17 U/I/S bindings with `docs/spec/shortcuts.json` and dispatch their scoped variants on macOS and Windows. Run `npm run test:e2e -- --grep 'Shift\+U|U toggles'` for the headless Chromium checks against mock Gmail. The mailbox and preferences contract follow-ups remain tracked in `apps/server/HANDOFF-RECONCILE.md`.
+
 ## Decisions and integration limits
 
 - Spec 06 and shortcuts.json define the inventory. Specs 03, 05 and 07 refine list, editor and search behavior. Specs 09, 10, 13, 16 and 17 refine reminders, splits, account-switch eligibility, settings titles, dialogs, hint timing and label deltas. Spec 13 confirms Settings has a palette entry and the reference leaves Mod+, unbound. Unconfirmed help bindings including Send Instantly are available as intents.
-- In a list, Mod+Shift+A selects all loaded rows. In a thread and compose it shares availability. Shift+U filters unread, U toggles read status, and Shift+H in a thread expands its header. A selected editor range or caret in a link takes Mod+K for hyperlink editing.
+- In a list, Mod+Shift+A selects all loaded rows. In a thread and compose it shares availability. Shift+H in a thread expands its header. A selected editor range or caret in a link takes Mod+K for hyperlink editing.
 - The palette uses the spec's command-score algorithm, default weights, aliases, follow ordering and first-registration deduplication. Core fuzzy ranges drive highlighting. Per-feature recency, hint preferences and local toggles live under ultrahuman.ui.commandPreferences. Saved queries belong to the provider instance.
 - The preview and production shell use shared tokens, fonts and catalog icons. Unmapped actions use the original Command mark. Native scrolling substitutes for SimpleBar. Personalized Smart Send, experiment-specific tutorial content and the full developer feature-flag inventory remain integration work.
 - Selection operates on loaded non-departing thread IDs. Page navigation uses ten-row steps until the virtualizer exposes viewport bounds. Custom splits follow store order. Presence of configured splits approximates Important/Other mode pending an account setting. Label creation and sender or domain moves use the shared alert presenter.
@@ -119,7 +127,7 @@ The table gives baseline titles and regional bindings. Mod is Command on macOS a
 | INSTANT_EVENT | Create Event | b | list, thread, list-header, ai-home, compose |
 | CREATE_EVENT | Create Empty Event | shift+b | global |
 | SHARE_AVAILABILITY | Share Availability | mod+shift+a | thread, compose, calendar |
-| INSTANT_INTRO | Instant Intro | mod+shift+i | list, thread, compose |
+| INSTANT_INTRO | Instant Intro | mod+shift+i | list, thread, compose, recipient-list, action-pane |
 | VIEW_RAW_EMAIL_DATA | View Raw Email Data | \|, ctrl+\| | list, thread |
 | UNDO | Undo | z, mod+z | list, thread, alert, list-header, action-pane, ai-home, read-only-snippet |
 | THREAD_OPEN | Open | enter, o | list |
@@ -143,9 +151,9 @@ The table gives baseline titles and regional bindings. Mod is Command on macOS a
 | EXTEND_SELECTION_DOWN | Extend selection down | shift+down, shift+j | list |
 | NEXT_SPLIT | Next Split Inbox | tab | list, list-header, ai-home |
 | PREVIOUS_SPLIT | Previous Split Inbox | shift+tab | list, list-header, ai-home |
-| FILTER_UNREAD | Filter: Unread | shift+u | list, thread |
-| FILTER_STARRED | Filter: Starred | shift+s | list, thread |
-| FILTER_IMPORTANT | Filter: Important | shift+i | list, thread |
+| FILTER_UNREAD | Filter: Unread | shift+u | list, list-header, ai-home, label-switcher, thread, read-only-snippet, action-pane |
+| FILTER_STARRED | Filter: Starred | shift+s | list, list-header, ai-home, label-switcher, thread, read-only-snippet, action-pane |
+| FILTER_IMPORTANT | Filter: Important | shift+i | list, list-header, ai-home, label-switcher, thread, read-only-snippet, action-pane |
 | FILTER_NO_REPLY | Filter: No reply | shift+r | list |
 | FILTER | Filter Conversations | — | list |
 | COPY_MESSAGE_OR_CONVERSATION | Copy Message / Conversation Contents | mod+c | list, thread |
@@ -161,8 +169,8 @@ The table gives baseline titles and regional bindings. Mod is Command on macOS a
 | MARK_UNREAD | Mark Read or Unread | u | list, thread, action-pane |
 | MUTE | Mute | shift+m | list, thread |
 | MUTE_HINT | Mute hint | m | list |
-| TOGGLE_SUMMARY | Summarize | i | list, thread |
-| UNSUBSCRIBE | Unsubscribe | mod+u | list, thread |
+| TOGGLE_SUMMARY | Summarize | i | list, thread, action-pane |
+| UNSUBSCRIBE | Unsubscribe | mod+u | list, thread, action-pane |
 | SNOOZE | Remind Me | h, mod+shift+h | list, thread, action-pane |
 | LABEL | Label | l | list, thread, action-pane |
 | MOVE | Move | v | list, thread, action-pane |
@@ -183,14 +191,14 @@ The table gives baseline titles and regional bindings. Mod is Command on macOS a
 | CHANGE_TO | Reply All, Change To | mod+shift+o | thread, compose |
 | CHANGE_CC | Reply All, Change CC | mod+shift+c | thread, compose |
 | CHANGE_BCC | Reply All, Change BCC | mod+shift+b | thread, compose |
-| CHANGE_SUBJECT | Reply All, Change Subject | mod+shift+s | thread, compose |
+| CHANGE_SUBJECT | Reply All, Change Subject | mod+shift+s | thread, compose, read-only-snippet, recipient-list |
 | CHANGE_FROM | Reply All, Change From | mod+shift+f | thread, compose |
 | DELETE_COMMENT | Delete Comment | mod+backspace | thread |
 | ADD_REACTION | Comment Emoji Reaction | : (display) | thread |
 | ACTION_PANE_BACK | Action pane: back | enter | action-pane |
 | ACTION_PANE_RIGHT | Action pane: move right | right, tab | action-pane |
 | ACTION_PANE_UP_DOWN | Action pane: navigate | Mac up, down, k, j, ctrl+k, ctrl+j, ctrl+p, ctrl+n · Win up, down, k, j, alt+k, alt+j, alt+p, alt+n | action-pane |
-| GO_TO_INBOX | Go to Inbox / Important | g i | list, thread, list-header, calendar, label-switcher, ai-home |
+| GO_TO_INBOX | Go to Inbox / Important | g i | list, thread, read-only-snippet, action-pane, list-header, calendar, label-switcher, ai-home |
 | GO_TO_OTHER | Go to Other | g o | list, thread, list-header, calendar, label-switcher, ai-home |
 | GO_TO_ALL | Go to All Mail | g a | list, thread, list-header, calendar, label-switcher, ai-home |
 | GO_TO_SENT | Go to Sent | g t | list, thread, list-header, calendar, label-switcher, ai-home |
@@ -201,8 +209,8 @@ The table gives baseline titles and regional bindings. Mod is Command on macOS a
 | GO_TO_SNIPPETS | Go to Snippets | g ; | list, thread, list-header, calendar, label-switcher, ai-home |
 | GO_TO_SPAM | Go to Spam | g ! | list, thread, list-header, calendar, label-switcher, ai-home |
 | GO_TO_TRASH | Go to Trash | g # | list, thread, list-header, calendar, label-switcher, ai-home |
-| GO_TO_STARRED | Go to Starred | g s | list, thread, list-header, calendar, label-switcher, ai-home |
-| GO_TO_THREAD_LIST | Back to list | g u | thread |
+| GO_TO_STARRED | Go to Starred | g s | list, thread, read-only-snippet, action-pane, list-header, calendar, label-switcher, ai-home |
+| GO_TO_THREAD_LIST | Back to list | g u | thread, read-only-snippet, action-pane |
 | GO_TO_LABEL | Go to Label … | g l, g f | list, thread, list-header, calendar, label-switcher, ai-home |
 | GO_MENU | Go to… panel | hold G for 200 ms | list, thread |
 | LABEL_SWITCHER_NAV | Label switcher: navigate | Mac up, k, ctrl+k, p, ctrl+p, down, j, ctrl+j, n, ctrl+n · Win up, k, alt+k, p, alt+p, down, j, alt+j, n, alt+n | label-switcher |
@@ -219,13 +227,13 @@ The table gives baseline titles and regional bindings. Mod is Command on macOS a
 | SEND_INSTANTLY | Send Instantly | mod+shift+z | compose |
 | SEND_LATER | Send later | mod+shift+l | compose |
 | REMIND_ME_DRAFT | Remind Me | mod+shift+h | compose |
-| ATTACH | Attach | mod+shift+u | compose |
+| ATTACH | Attach | mod+shift+u | compose, recipient-list |
 | INSERT_IMAGE | Insert Image | — | compose |
 | USE_EMOJI | Use Emoji | : | compose |
 | DISCARD_DRAFT | Discard Draft | mod+shift+,, mod+shift+. | compose, list |
 | POP_OUT_DRAFT | Pop Out Draft / Pop In Draft | mod+shift+p | compose |
 | POP_OUT_AND_SEARCH | Pop Out Draft & Search | mod+/ | compose |
-| TOGGLE_SHARE_DRAFT | Share Draft | mod+s | compose |
+| TOGGLE_SHARE_DRAFT | Share Draft | mod+s | compose, recipient-list |
 | COMPOSE_ESCAPE | Leave compose | Mac esc, ctrl+[ · Win esc | compose |
 | COMPOSE_SHIFT_DATE | Shift date | Mac mod+shift+-, mod+shift+= · Win alt+-, alt+= | compose |
 | FORMAT_BOLD | Bold | mod+b | compose |

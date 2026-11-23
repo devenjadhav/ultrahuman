@@ -30,7 +30,7 @@ The full Xvfb run finished in 1.7 minutes with 33 passes, five documented fixmes
 | Area | Verified behavior |
 | --- | --- |
 | Inbox and reader | Seeded row IDs in descending service timestamp order, j/k cursor, Enter, expected message text in the sandboxed iframe, Escape restoring the selected row, direct thread URLs |
-| Mailbox edits | Archive advances then Undo restores UI and Gmail INBOX. Two selected threads archive together. Star and read toggles round-trip. Snooze, label and trash reach their destination or Gmail label. The shifted read shortcuts have a documented binding conflict below. |
+| Mailbox edits | Archive advances then Undo restores UI and Gmail INBOX. Two selected threads archive together. Star and read toggles round-trip. Snooze, label and trash reach their destination or Gmail label. Shift+U and Shift+I toggle the Unread and Important search filters. |
 | Commands and search | Palette Mark Done, help open/close, Tab to Important, theme persistence. Gmail-filtered search results are checked before the sender-highlight fixme. Text search highlighting also appears in the visual suite. |
 | Compose | Recipient autocomplete, subject and iframe editor, Control+Enter, Gmail SENT and From/To/Subject. Reply preserves provider thread ID and In-Reply-To. Send Later uses the tomorrow-morning preset and verifies future scheduledSendAt and the Scheduled list. |
 | Delivery and connectivity | Inject one real history.list 429, verify it in the provider log, and check the cached list. Insert unread mail via Gmail HTTP and assert arrival in the first row, updated tab title and incremented setBadge argument without reloading. Only the browser's native bridge is a recording stub for this test. A separate browser-offline test covers cached cursor movement and reader access after reconnection. |
@@ -41,9 +41,9 @@ The full Xvfb run finished in 1.7 minutes with 33 passes, five documented fixmes
 
 ## Bugs found
 
-Use `E2E_RECHECK=1 npm run test:e2e -- --grep 'Shift\+U|from operator|axe '` to exercise the underlying assertions for the known entries.
+Use `E2E_RECHECK=1 npm run test:e2e -- --grep 'from operator|axe '` to exercise the remaining sender-highlight and accessibility assertions.
 
-- **Shift+U / Shift+I binding conflict.** Focus an unread thread, press Shift+I, then inspect the mock thread. UNREAD remains. Spec 06 assigns these keys to Unread and Important filters and assigns U to toggling read state. The suite tests U normally and preserves the requested shifted behavior as a fixme pending a product decision.
+- **Resolved per spec 06.** The Shift+U / Shift+I test checks the search query after each toggle and verifies that every visible Unread result is unread. The U test checks the focused row and the mock Gmail label in both directions. Run both with `npm run test:e2e -- --grep 'Shift\+U|U toggles'`.
 - **Sender highlighting.** Press /, submit `from:letters@fieldnotes.example`. The results include the correct Field Notes threads, but the sender has no highlight. The row receives the complete operator expression for its substring matcher.
 - **Inbox accessibility.** Open Inbox and run the axe test. The resizable separator lacks a required ARIA value. Axe also reports insufficient contrast and nested interactive controls in options.
 - **Reader accessibility.** Open the first seeded conversation. Axe reports the separator's required ARIA value and a contrast violation.

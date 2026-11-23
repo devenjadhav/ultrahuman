@@ -138,7 +138,8 @@ export function CommandSystemProvider({
     }[mail.route.kind as string] ??
     'list'
   const active = palette.type ? 'command' : help ? 'help' : region
-  const microsoft = mail.accounts[mail.accountIndex]?.provider === 'outlook'
+  const provider = mail.accounts[mail.accountIndex]?.provider
+  const microsoft = provider === 'outlook'
   const context: CommandContext = {
     ...flags,
     sendAndDone:
@@ -148,6 +149,7 @@ export function CommandSystemProvider({
     draftId: mail.draftId,
     messageId: mail.messageId,
     microsoft,
+    gmail: provider === 'gmail',
     region,
     theme: mail.theme,
     listId: mail.listId,
@@ -155,6 +157,7 @@ export function CommandSystemProvider({
     selectionCount: region === 'list' ? mail.selection.selected.size : 0,
     perform: (id, arg) => mail.perform(id, arg, region),
   }
+  const sharedDraft = !!mail.draftId && !!mail.threads[0]?.meta.sharedDraft
   const commands = useMemo(() => {
     const makeGo = (id: string, name: string): AppCommand => ({
       id,
@@ -175,8 +178,12 @@ export function CommandSystemProvider({
         .filter((l) => l.type === 'user')
         .map((l) => makeGo('label:' + l.id, l.name)),
       ...mail.splits.map((s) => makeGo('split:' + s.id, s.name + ' Inbox')),
-    ]
-  }, [extensions, mail.labels, mail.splits])
+    ].map((command) =>
+      command.id === 'TOGGLE_SHARE_DRAFT' && sharedDraft
+        ? { ...command, keys: [], title: 'Unshare Draft' }
+        : command,
+    )
+  }, [extensions, mail.labels, mail.splits, sharedDraft])
   const pickerTarget = useRef<ReturnType<typeof useCommandMailbox> | null>(null)
   const find = (id: string) => {
     const c = commands.find(
@@ -381,6 +388,7 @@ export function CommandSystemProvider({
               mail.list.ids.every((id) => mail.selection.selected.has(id))
             }
             microsoft={microsoft}
+            gmail={context.gmail}
             unified={!mail.splits.length}
           />
         </div>

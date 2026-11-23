@@ -84,19 +84,31 @@ test('select two threads and bulk archive', async ({ inbox: p, stack }) => {
   }
 })
 
-test('Shift+U marks unread and Shift+I marks read', async ({
+test('Shift+U and Shift+I toggle the unread and important search filters', async ({
   inbox: p,
-  stack,
 }) => {
-  test.fixme(
-    !process.env.E2E_RECHECK,
-    'Current command map binds both shortcuts to list filters',
-  )
-  const id = await rowId(focus(p))
+  const expectQuery = (query) =>
+    expect(p).toHaveURL(
+      (url) =>
+        url.pathname === '/0/search' && url.searchParams.get('q') === query,
+    )
   await p.keyboard.press('Shift+u')
-  await expect.poll(() => hasLabel(stack, id, 'UNREAD')).toBe(true)
+  await expectQuery('is:unread')
+  await expect
+    .poll(() =>
+      rows(p).evaluateAll(
+        (nodes) =>
+          nodes.length > 0 &&
+          nodes.every((row) => !row.classList.contains('isRead')),
+      ),
+    )
+    .toBe(true)
+  await p.keyboard.press('Shift+u')
+  await expectQuery('')
   await p.keyboard.press('Shift+i')
-  await expect.poll(() => hasLabel(stack, id, 'UNREAD')).toBe(false)
+  await expectQuery('is:important')
+  await p.keyboard.press('Shift+i')
+  await expectQuery('')
 })
 
 test('U toggles read status in the row and on Gmail', async ({

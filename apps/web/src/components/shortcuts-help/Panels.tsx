@@ -129,12 +129,14 @@ type Pair = [string, string]
 export function ShortcutPanel({
   go = false,
   microsoft = false,
+  gmail = !microsoft,
   selectAll = false,
   snippets = false,
   unified = false,
 }: {
   go?: boolean
   microsoft?: boolean
+  gmail?: boolean
   selectAll?: boolean
   snippets?: boolean
   unified?: boolean
@@ -142,7 +144,7 @@ export function ShortcutPanel({
   const nav: Pair[] = go
     ? [
         [unified ? 'Inbox' : 'Important', 'G then I'],
-        ...(!microsoft ? [['Starred', 'G then S'] as Pair] : []),
+        ...(gmail ? [['Starred', 'G then S'] as Pair] : []),
         ['Drafts', 'G then D'],
         ['Sent', 'G then T'],
         ['Done', 'G then E'],
