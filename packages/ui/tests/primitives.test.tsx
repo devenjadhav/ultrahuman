@@ -1,3 +1,4 @@
+import { Alert, Notification } from '../src/feedback'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
 import { expect, it, vi } from 'vitest'
@@ -181,4 +182,66 @@ it('derives Unicode initials and a stable Origin hue, and handles photo failure'
   expect(container.querySelector('.origin-avatar-hue-red')?.textContent).toBe(
     'AL',
   )
+})
+
+it('cycles alert actions in visual order and respects Escape veto', () => {
+  const primary = vi.fn(),
+    secondary = vi.fn(),
+    close = vi.fn()
+  render(
+    <Alert
+      title="Confirm"
+      preventDismiss
+      onClose={close}
+      actions={[
+        { label: 'Discard', onClick: primary },
+        { label: 'Keep', onClick: secondary },
+      ]}
+    />,
+  )
+  const panel = screen.getByRole('alertdialog')
+  fireEvent.keyDown(panel, { key: 'Escape' })
+  expect(close).not.toHaveBeenCalled()
+  fireEvent.keyDown(panel, { key: 'ArrowRight' })
+  expect(screen.getByText('Keep').classList.contains('selected')).toBe(true)
+  fireEvent.keyDown(panel, { key: 'Enter' })
+  expect(secondary).toHaveBeenCalledOnce()
+  expect(primary).not.toHaveBeenCalled()
+})
+it('gives the explicit primary action precedence over other dialog buttons', () => {
+  const first = vi.fn(),
+    primary = vi.fn()
+  render(
+    <Dialog title="Details" onClose={() => {}}>
+      <button className="Dialog-action" onClick={first}>
+        More
+      </button>
+      <button className="primaryAction" onClick={primary}>
+        Save
+      </button>
+    </Dialog>,
+  )
+  fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Enter', metaKey: true })
+  expect(first).not.toHaveBeenCalled()
+  expect(primary).toHaveBeenCalledOnce()
+})
+it('keeps the notification mounted during its two-second exit fade', () => {
+  vi.useFakeTimers()
+  const expired = vi.fn()
+  render(
+    <Notification autoHide onTimeout={expired}>
+      Sent
+    </Notification>,
+  )
+  act(() => vi.advanceTimersByTime(8000))
+  expect(
+    screen.getByRole('status').classList.contains('Notification-animate-out'),
+  ).toBe(true)
+  fireEvent.mouseEnter(screen.getByRole('status'))
+  act(() => vi.advanceTimersByTime(11000))
+  expect(expired).not.toHaveBeenCalled()
+  fireEvent.mouseLeave(screen.getByRole('status'))
+  act(() => vi.advanceTimersByTime(10000))
+  expect(expired).toHaveBeenCalledOnce()
+  expect(screen.queryByRole('status')).toBeNull()
 })

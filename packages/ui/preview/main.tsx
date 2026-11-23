@@ -137,8 +137,7 @@ function Samples({ theme }: { theme: ComputedTheme }) {
         </div>
         <div className="row">
           <RadioOption label="Default" name="options" defaultChecked />
-          <PrimaryOption label="Primary" name="options" />
-          <SecondaryOption label="Secondary" name="options" />
+          <RadioOption label="Custom" name="options" />
         </div>
       </Group>
       <Group title="Menus">
@@ -152,7 +151,16 @@ function Samples({ theme }: { theme: ComputedTheme }) {
       <Divider />
       <Group title="Dialogs">
         <div className="row">
-          {['Dialog', 'Confirm', 'Overlay'].map((name) => (
+          {[
+            'Dialog',
+            'Confirm',
+            'Overlay',
+            'Alert',
+            'Preview',
+            'Offline',
+            'Plans',
+            'Origin modal',
+          ].map((name) => (
             <Button
               key={name}
               variant="secondary"
@@ -192,6 +200,8 @@ function Samples({ theme }: { theme: ComputedTheme }) {
           </Notification>
         )}
         <Alert
+          open={modal === 'Alert'}
+          onClose={close}
           title="Discard draft?"
           actions={[
             {
@@ -210,12 +220,37 @@ function Samples({ theme }: { theme: ComputedTheme }) {
         </div>
       </Group>
       <Dialog
-        open={modal === 'Dialog'}
+        open={['Dialog', 'Preview', 'Offline', 'Origin modal'].includes(modal)}
+        variant={modal === 'Origin modal' ? 'origin' : 'mail'}
+        offline={modal === 'Offline'}
+        preview={modal === 'Preview' ? <p>Thread preview</p> : undefined}
         title="Message details"
         onClose={close}
         footer={<Button onClick={close}>Done</Button>}
       >
         <Input label="Subject" defaultValue="Quarterly report" />
+      </Dialog>
+      <Dialog
+        open={modal === 'Plans'}
+        className="UpgradeTierDialog"
+        title="Plans"
+        onClose={close}
+      >
+        <PrimaryOption
+          label="Business"
+          price="$40/mo"
+          badge="Most popular"
+          action={{ label: 'Choose Business', onClick: close }}
+        >
+          Team features
+        </PrimaryOption>
+        <SecondaryOption
+          label="Starter"
+          price="$30/mo"
+          action={{ label: 'Current plan', disabled: true, onClick: close }}
+        >
+          Personal email
+        </SecondaryOption>
       </Dialog>
       <ConfirmationDialog
         open={modal === 'Confirm'}

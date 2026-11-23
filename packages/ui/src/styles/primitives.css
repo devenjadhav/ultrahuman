@@ -1389,9 +1389,117 @@ a.origin-button:hover {
     color: inherit
 }
 
+.origin-modal-backdrop {
+    display: none;
+    position: fixed;
+    overflow-y: auto;
+    inset: 0;
+    z-index: 1
+}
+
+.origin-modal-backdrop-active {
+    display: block
+}
+
+.origin-modal-container {
+    align-items: center;
+    animation: origin-modal-fade-in var(--origin-animation-duration) ease-in-out forwards;
+    background-color: var(--origin-color-background-overlay-default);
+    display: flex;
+    height: 100%;
+    justify-content: center;
+    position: fixed;
+    top: 0;
+    width: 100%;
+    z-index: var(--origin-z-index-modal)
+}
+
+.origin-modal-container.hide {
+    animation: origin-modal-fade-out var(--origin-animation-duration) ease-in-out forwards
+}
+
+.origin-modal-overlay {
+    animation: origin-modal-fade-in var(--origin-animation-duration) ease-in-out forwards, origin-modal-scale-in var(--origin-animation-duration) ease-in-out forwards;
+    background-color: var(--origin-color-fill-base-default);
+    border-radius: var(--origin-radius-5);
+    border: 1px solid var(--origin-color-border-base-subdued);
+    box-shadow: var(--origin-elevation-base-high);
+    position: relative
+}
+
+.origin-modal-overlay.hide {
+    animation: origin-modal-fade-out var(--origin-animation-duration) ease-in-out forwards, origin-modal-scale-out var(--origin-animation-duration) ease-in-out forwards
+}
+
+.origin-modal-content {
+    display: flex;
+    flex-direction: column;
+    max-height: 75vh;
+    min-width: 320px;
+    position: relative;
+    word-wrap: break-word
+}
+
+.origin-modal-small {
+    width: 480px
+}
+
+.origin-modal-medium {
+    width: 640px
+}
+
+.origin-modal-header {
+    padding: var(--origin-space-y-5xlarge) var(--origin-space-20) var(--origin-space-y-xxlarge) var(--origin-space-x-5xlarge);
+    overflow-wrap: break-word
+}
+
+.origin-modal-header-description {
+    margin-top: var(--origin-space-stack-medium);
+    color: var(--origin-color-text-base-subdued)
+}
+
+.origin-modal-close-button {
+    padding: var(--origin-space-y-xxlarge) var(--origin-space-x-xxlarge);
+    position: absolute;
+    right: var(--origin-space-0);
+    top: var(--origin-space-0);
+    z-index: 10
+}
+
+.origin-modal-body {
+    flex-grow: 1;
+    padding: var(--origin-space-y-medium) var(--origin-space-x-5xlarge) var(--origin-space-y-5xlarge);
+    overflow: auto
+}
+
+.origin-modal-body-border-top {
+    border-top: 1px solid var(--origin-color-border-base-subdued)
+}
+
+.origin-modal-footer {
+    align-items: center;
+    border-bottom-left-radius: var(--origin-radius-5);
+    border-bottom-right-radius: var(--origin-radius-5);
+    box-sizing: content-box;
+    display: flex;
+    min-height: var(--origin-space-8);
+    max-height: var(--origin-space-8);
+    padding: var(--origin-space-y-xlarge) var(--origin-space-x-5xlarge) var(--origin-space-y-5xlarge) var(--origin-space-x-5xlarge)
+}
+
 .origin-modal-overlay .origin-button:focus {
     outline: 2px solid var(--origin-color-border-focus-default);
     outline-offset: 2px
+}
+
+@media(prefers-reduced-motion: reduce) {
+
+    .origin-modal-container,
+    .origin-modal-overlay,
+    .origin-modal-container.hide,
+    .origin-modal-overlay.hide {
+        animation: none
+    }
 }
 
 .origin-radio-group .origin-input-error {
@@ -4359,6 +4467,131 @@ body.griddy .Overlay-backdrop {
     }
 }
 
+.SliderContainer.switch {
+    position: relative;
+    display: inline-block;
+    width: 30px;
+    height: 16px
+}
+
+.SliderContainer .slider {
+    position: absolute;
+    cursor: pointer;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: #57adda
+}
+
+@media screen {
+    .Theme-carbon .SliderContainer .slider {
+        background: #57adda
+    }
+}
+
+.Theme-light .SliderContainer .slider,
+.Theme-dark .SliderContainer .slider {
+    background: var(--origin-color-background-neutral-default)
+}
+
+@media screen {
+
+    .Theme-snow:not(.Theme-light) .SliderContainer .slider,
+    .Theme-carbon:not(.Theme-dark) .SliderContainer .slider {
+        filter: grayscale(93%) brightness(125%)
+    }
+}
+
+.SliderContainer .slider {
+    transition: .4s;
+    border-radius: 16px;
+    outline: 5px solid rgba(0, 0, 0, 0);
+    outline-offset: 0
+}
+
+.SliderContainer .slider.disabled {
+    opacity: .5
+}
+
+.SliderContainer .slider.keyboard-focused {
+    outline: 2px solid var(--origin-color-border-base-active);
+    outline-offset: 2px
+}
+
+@media screen {
+
+    .Theme-snow:not(.Theme-light) .SliderContainer .slider.keyboard-focused,
+    .Theme-carbon:not(.Theme-dark) .SliderContainer .slider.keyboard-focused {
+        outline: none
+    }
+}
+
+@media screen {
+
+    .Theme-snow:not(.Theme-light) .SliderContainer .slider.keyboard-focused,
+    .Theme-carbon:not(.Theme-dark) .SliderContainer .slider.keyboard-focused {
+        box-shadow: 0 0 0 3px rgba(0, 0, 0, .1)
+    }
+}
+
+.Theme-carbon:not(.Theme-dark) .SliderContainer .slider.keyboard-focused:not(.skipCarbonStyle) {
+    box-shadow: 0 0 0 3px hsla(0, 0%, 100%, .2)
+}
+
+.SliderContainer .slider::before {
+    position: absolute;
+    content: "";
+    height: 12px;
+    width: 12px;
+    left: 2px;
+    bottom: 2px;
+    background: #fff
+}
+
+@media screen {
+    .Theme-carbon .SliderContainer .slider::before {
+        background: #fff
+    }
+}
+
+.Theme-light .SliderContainer .slider::before,
+.Theme-dark .SliderContainer .slider::before {
+    background: var(--origin-color-fill-base-default)
+}
+
+.SliderContainer .slider::before {
+    transition: .1s;
+    border-radius: 50%
+}
+
+@media screen {
+
+    .Theme-snow:not(.Theme-light) .SliderContainer.switch.checked>.slider,
+    .Theme-carbon:not(.Theme-dark) .SliderContainer.switch.checked>.slider {
+        filter: grayscale(0) brightness(100%)
+    }
+}
+
+.SliderContainer.switch.checked>.slider {
+    background: #57adda
+}
+
+@media screen {
+    .Theme-carbon .SliderContainer.switch.checked>.slider {
+        background: #57adda
+    }
+}
+
+.Theme-light .SliderContainer.switch.checked>.slider,
+.Theme-dark .SliderContainer.switch.checked>.slider {
+    background: var(--origin-color-fill-activated-accent)
+}
+
+.SliderContainer.switch.checked>.slider::before {
+    transform: translateX(14px)
+}
+
 .Tooltip-hide-top {
     box-shadow: none
 }
@@ -7262,6 +7495,18 @@ body.griddy .Dialog {
 
 :is(body.Theme-carbon:not(.Theme-dark), body.Theme-dark.Theme-legacy-origin) .OutOfOfficeReplyDialog .Dialog-action-container {
     background: #f5f5f5
+}
+
+.Loading-skeleton {
+    background-color: rgba(0, 0, 0, .08);
+    background-image: linear-gradient(90deg, rgba(255, 255, 255, 0) 0, rgba(255, 255, 255, 0.2) 20%, rgba(255, 255, 255, 0.5) 60%, rgba(255, 255, 255, 0));
+    background-size: 100px 100%;
+    background-repeat: no-repeat;
+    background-position: left -100px top 0;
+    animation: shine 2s ease infinite;
+    border-radius: 4px;
+    height: 16px;
+    width: 100%
 }
 
 .CalendarAccountList-header .DropdownSelector {
@@ -13062,8 +13307,36 @@ body.griddy .Dialog-thread-preview {
     }
 }
 
+.CreateUpdateAutoLabelDialog-container {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr;
+    width: calc(100% - 96px);
+    max-width: 668px;
+    background: #f6f6f6
+}
+
+@media screen {
+    .Theme-carbon .CreateUpdateAutoLabelDialog-container {
+        background: #f6f6f6
+    }
+}
+
+.Theme-light .CreateUpdateAutoLabelDialog-container,
+.Theme-dark .CreateUpdateAutoLabelDialog-container {
+    background: var(--origin-color-background-base-subdued)
+}
+
+.CreateUpdateAutoLabelDialog-container {
+    overflow: hidden
+}
+
 .CreateUpdateAutoLabelDialog-container .Dialog-content {
     height: 100%
+}
+
+.CreateUpdateAutoLabelDialog-container .simplebar-content>div {
+    margin-bottom: 20px
 }
 
 .CreateUpdateAutoLabelDialog-container .Dialog-close {
@@ -13079,6 +13352,24 @@ body.griddy .Dialog-thread-preview {
 .Dialog-with-preview {
     max-width: 1080px;
     grid-template-columns: 400px 1fr
+}
+
+.CreateUpdateAutoLabelDialog {
+    padding: 40px 20px 16px;
+    width: 100%;
+    border-top-right-radius: 0 !important;
+    border-bottom-right-radius: 0 !important;
+    box-shadow: none;
+    height: 100%;
+    min-height: 100%;
+    max-height: 100%
+}
+
+body.griddy .CreateUpdateAutoLabelDialog {
+    background-image: -webkit-linear-gradient(rgba(0, 0, 0, 0) 0, rgba(0, 0, 0, 0) 3.4px, rgba(0, 0, 0, 0.2) 4px);
+    background-position: top;
+    background-size: 1px 4px;
+    z-index: 3001
 }
 
 .CreateUpdateAutoLabelDialog .Dialog-header {
@@ -13357,6 +13648,58 @@ body.griddy .Dialog-thread-preview {
 
 .CreateUpdateAutoLabelDialog .Dialog-action-container .Dialog-action.delete {
     margin-right: auto
+}
+
+.CreateUpdateAutoLabelDialog .CreateUpdateAutoLabelDialog-createSplitInbox {
+    display: flex;
+    margin-top: 24px
+}
+
+.CreateUpdateAutoLabelDialog .CreateUpdateAutoLabelDialog-createSplitInbox span {
+    color: #54acdc
+}
+
+@media screen {
+    .Theme-carbon .CreateUpdateAutoLabelDialog .CreateUpdateAutoLabelDialog-createSplitInbox span {
+        color: #54acdc
+    }
+}
+
+.Theme-light .CreateUpdateAutoLabelDialog .CreateUpdateAutoLabelDialog-createSplitInbox span,
+.Theme-dark .CreateUpdateAutoLabelDialog .CreateUpdateAutoLabelDialog-createSplitInbox span {
+    color: var(--origin-color-link-text-primary)
+}
+
+.CreateUpdateAutoLabelDialog .CreateUpdateAutoLabelDialog-createSplitInbox span {
+    font-family: "Superhuman Adelle", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji"
+}
+
+.Theme-dark:not(.Theme-legacy-origin) .CreateUpdateAutoLabelDialog .CreateUpdateAutoLabelDialog-createSplitInbox span,
+.Theme-light:not(.Theme-legacy-origin) .CreateUpdateAutoLabelDialog .CreateUpdateAutoLabelDialog-createSplitInbox span {
+    font-family: SuperMailSans, "Superhuman Adelle", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji"
+}
+
+.CreateUpdateAutoLabelDialog .CreateUpdateAutoLabelDialog-createSplitInbox span {
+    -webkit-font-smoothing: antialiased;
+    font-size: 12px
+}
+
+@media(max-resolution: 1dppx) {
+    .CreateUpdateAutoLabelDialog .CreateUpdateAutoLabelDialog-createSplitInbox span {
+        font-size: calc(12px + 1px);
+        letter-spacing: .005em
+    }
+}
+
+.CreateUpdateAutoLabelDialog .CreateUpdateAutoLabelDialog-createSplitInbox span {
+    font-weight: normal;
+    line-height: 12px;
+    position: relative;
+    top: 3px
+}
+
+.CreateUpdateAutoLabelDialog .CreateUpdateAutoLabelDialog-createSplitInbox svg {
+    margin-left: 4px
 }
 
 .DeleteCalendarEvent-Dialog .Dialog-header,
@@ -15935,6 +16278,33 @@ body:not(.Focus-LABEL_SWITCHER) .atInboxZero .Notification-closeIcon-container:h
     background-color: var(--origin-color-button-subdued-fill-hover)
 }
 
+._modalRoot_t3g7P_modalRoot .origin-modal-overlay {
+    background-color: transparent;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    max-width: 560px;
+    width: 100%
+}
+
+._modalRoot_t3g7P_modalRoot .origin-modal-content {
+    min-width: 0
+}
+
+._modalRoot_t3g7P_modalRoot .origin-modal-header {
+    display: none
+}
+
+._modalRoot_t3g7P_modalRoot .origin-modal-body {
+    overflow: visible;
+    padding: 0
+}
+
+._modalRoot_t3g7P_modalRoot .origin-modal-body,
+._modalRoot_t3g7P_modalRoot .origin-modal-body * {
+    box-sizing: border-box
+}
+
 ._citation_KCv7T_citation .origin-text-xsmall {
     font-size: 11px
 }
@@ -15979,6 +16349,34 @@ body:not(.Focus-LABEL_SWITCHER) .atInboxZero .Notification-closeIcon-container:h
 ._menu_ZyXTL_menu .origin-menu-dropdown {
     min-width: 276px;
     overflow: hidden
+}
+
+._modal_4cmE5_modal .origin-modal-header .origin-modal-header-title {
+    clip: rect(0, 0, 0, 0);
+    border: 0;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    padding: 0;
+    position: absolute;
+    white-space: nowrap;
+    width: 1px
+}
+
+._modal_4cmE5_modal .origin-modal-body {
+    padding-top: var(--origin-space-0)
+}
+
+._modal_4cmE5_modal .origin-modal-body-border-top {
+    border-top: 0
+}
+
+._modal_4cmE5_modal .origin-modal-content,
+._modal_4cmE5_modal .origin-modal-medium,
+._modal_4cmE5_modal .origin-modal-overlay,
+._modal_4cmE5_modal .origin-modal-small {
+    max-width: calc(100vw - var(--origin-space-8));
+    min-width: 0
 }
 
 ._agentNameAndIcon_vgiWQ_agentNameAndIcon.origin-button {
@@ -16042,6 +16440,26 @@ body:not(.Focus-LABEL_SWITCHER) .atInboxZero .Notification-closeIcon-container:h
     font-size: var(--origin-text-size-small);
     font-weight: var(--origin-font-weight-regular);
     line-height: var(--origin-line-height-text-small)
+}
+
+._modal_-AbFn_modal .origin-modal-header .origin-modal-header-title {
+    clip: rect(0, 0, 0, 0);
+    border: 0;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    padding: 0;
+    position: absolute;
+    white-space: nowrap;
+    width: 1px
+}
+
+._modal_-AbFn_modal .origin-modal-body {
+    padding-top: var(--origin-space-0)
+}
+
+._modal_-AbFn_modal .origin-modal-body-border-top {
+    border-top: 0
 }
 
 ._editableTextWrapper_BFCx7_editableTextWrapper .origin-text-field .origin-text-field-input {
@@ -17414,6 +17832,27 @@ body.griddy .RightPane-nudge-container.Autocorrect-ReInitializing {
     top: 3px;
     flex-basis: 12px;
     flex-shrink: 0
+}
+
+.PublicThread .PublicThreadLoadingSkeleton .Loading-skeleton {
+    border-radius: var(--origin-radius-small)
+}
+
+@media screen {
+
+    .Theme-snow:not(.Theme-light) .PublicThread .PublicThreadLoadingSkeleton .Loading-skeleton,
+    .Theme-carbon:not(.Theme-dark) .PublicThread .PublicThreadLoadingSkeleton .Loading-skeleton {
+        border-radius: 4px
+    }
+}
+
+.PublicThread .PublicThreadLoadingSkeleton .Loading-skeleton {
+    background-color: rgba(0, 0, 0, .08);
+    background-image: linear-gradient(90deg, rgba(255, 255, 255, 0) 0, rgba(255, 255, 255, 0.2) 20%, rgba(255, 255, 255, 0.5) 60%, rgba(255, 255, 255, 0));
+    background-size: 100px 100%;
+    background-repeat: no-repeat;
+    background-position: left -100px top 0;
+    animation: shine 2s ease infinite
 }
 
 .Alert-text .Alert-settings-link-paragraph {

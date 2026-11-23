@@ -8,7 +8,10 @@ import {
   type ReactNode,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { Button, Keys } from './controls'
+import { Keys, IconButton } from './controls'
+import { IconX } from './icons/IconX'
+import { layerTarget } from './portal'
+import { IconLegacyLeftChevron } from './icons/IconLegacyLeftChevron'
 import { darkScope } from './theme'
 
 export function Overlay({
@@ -16,12 +19,14 @@ export function Overlay({
   open = true,
   onClose,
   darker = false,
+  className = '',
   container,
 }: {
   children: ReactNode
   open?: boolean
   onClose?: () => void
   darker?: boolean
+  className?: string
   container?: HTMLElement
 }) {
   const layer = useRef<HTMLDivElement>(null)
@@ -47,20 +52,25 @@ export function Overlay({
   return open || retained
     ? createPortal(
         <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) onClose?.()
+          }}
           ref={layer}
-          className="Overlay centerContent"
+          className={'Overlay centerContent ' + className}
           aria-hidden={open ? undefined : true}
           style={open ? undefined : { pointerEvents: 'none' }}
           {...(open ? {} : { inert: '' })}
         >
-          <div
-            className={'Overlay-backdrop' + (darker ? ' Overlay-darker' : '')}
-            aria-hidden="true"
-            onClick={onClose}
-          />
+          {!className.includes('origin-modal-container') && (
+            <div
+              className={'Overlay-backdrop' + (darker ? ' Overlay-darker' : '')}
+              aria-hidden="true"
+              onClick={onClose}
+            />
+          )}
           {children}
         </div>,
-        container ?? document.body,
+        container ?? layerTarget('modal'),
       )
     : null
 }
@@ -75,30 +85,13 @@ function focusable(panel: HTMLElement) {
       el.ownerDocument.defaultView?.getComputedStyle(el).display !== 'none',
   )
 }
-export interface DialogProps {
-  open?: boolean
-  onClose: () => void
-  title: ReactNode
-  children: ReactNode
-  footer?: ReactNode
-  className?: string
-  size?: 'small' | 'medium' | 'large'
-  hideClose?: boolean
-  container?: HTMLElement
-}
-export function Dialog({
-  open = true,
-  onClose,
-  title,
-  children,
-  footer,
-  className = '',
-  size = 'medium',
-  hideClose,
-  container,
-}: DialogProps) {
-  const id = useId(),
-    panel = useRef<HTMLDivElement>(null),
+export function useModalFocus(
+  open: boolean,
+  onClose: () => void,
+  container?: HTMLElement,
+  layoutKey: string | boolean = false,
+) {
+  const panel = useRef<HTMLDivElement>(null),
     close = useRef(onClose)
   const restore = useRef<HTMLElement | null>(null)
   close.current = onClose
@@ -127,12 +120,16 @@ export function Dialog({
       }
       if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
         e.preventDefault()
-        if (!e.repeat)
-          node
-            .querySelector<HTMLButtonElement>(
-              '.primaryAction:not(:disabled),.origin-button-primary:not(:disabled)',
+        if (!e.repeat) {
+          const primary =
+            node.querySelector<HTMLButtonElement>(
+              'button.primaryAction:not(:disabled)',
+            ) ??
+            node.querySelector<HTMLButtonElement>(
+              'button.Dialog-action:not(.isSecondary):not(.isTertiary):not(:disabled),button.origin-button-primary:not(:disabled)',
             )
-            ?.click()
+          primary?.click()
+        }
         return
       }
       if (e.key !== 'Tab') return
@@ -172,42 +169,162 @@ export function Dialog({
         previous.focus()
       }
     }
-  }, [open, container])
-  return (
-    <Overlay open={open} container={container} onClose={onClose}>
-      <div
-        ref={panel}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={id}
-        tabIndex={-1}
-        className={`Dialog ${footer ? 'Dialog-with-sticky-footer' : ''} ${className}`}
-        data-size={size}
+  }, [open, container, layoutKey])
+  return panel
+}
+
+export interface DialogProps {
+  open?: boolean
+  onClose: () => void
+  title: ReactNode
+  children: ReactNode
+  footer?: ReactNode
+  className?: string
+  size?: 'small' | 'medium' | 'large'
+  variant?: 'mail' | 'origin'
+  onEscape?: () => void
+  onBackdropClick?: () => void
+  'data-origin-mode'?: 'light' | 'dark'
+  preview?: ReactNode
+  tag?: ReactNode
+  closeGoesBack?: boolean
+  offline?: boolean
+  hideClose?: boolean
+  container?: HTMLElement
+}
+export function Dialog({
+  open = true,
+  onClose,
+  title,
+  children,
+  footer,
+  className = '',
+  size = 'medium',
+  variant = 'mail',
+  hideClose,
+  preview,
+  tag,
+  closeGoesBack,
+  offline,
+  onEscape,
+  onBackdropClick,
+  'data-origin-mode': mode,
+  container,
+}: DialogProps) {
+  const id = useId()
+  const panel = useModalFocus(
+    open,
+    onEscape ?? onClose,
+    container,
+    preview ? 'preview' : variant,
+  )
+  if (variant === 'origin' && !preview) {
+    return (
+      <Overlay
+        open={open}
+        className="origin-modal-container"
+        container={container}
+        onClose={onBackdropClick ?? onClose}
       >
-        <div className="Dialog-scrollable">
-          <div className="Dialog-content">
-            <div className="Dialog-header-tag-container">
-              <div className="Dialog-header" id={id}>
-                {title}
-              </div>
+        <div
+          ref={panel}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={id}
+          tabIndex={-1}
+          data-dialog-id={id}
+          className="origin-modal-overlay"
+        >
+          <div
+            className={
+              'origin-modal-content origin-modal-' +
+              (size === 'small' ? 'small' : 'medium')
+            }
+          >
+            <div className="origin-modal-header" id={id}>
+              {title}
+              {tag}
             </div>
             {!hideClose && (
-              <button
-                className="Dialog-close"
-                type="button"
-                aria-label="Close"
-                onClick={onClose}
-              >
-                <span className="Close Close-clickable">
-                  <span className="Close-icon" />
-                </span>
-              </button>
+              <div className="origin-modal-close-button">
+                <IconButton label="Close" icon={<IconX />} onClick={onClose} />
+              </div>
             )}
-            {children}
+            <div className="origin-modal-body">{children}</div>
+            {footer && <div className="origin-modal-footer">{footer}</div>}
           </div>
         </div>
-        {footer && <div className="Dialog-footer">{footer}</div>}
+      </Overlay>
+    )
+  }
+  const dialog = (
+    <div
+      ref={preview ? undefined : panel}
+      data-origin-mode={mode}
+      data-origin-theme={mode ? 'superhuman' : undefined}
+      role={preview ? undefined : 'dialog'}
+      aria-modal="true"
+      aria-labelledby={id}
+      data-dialog-id={id}
+      tabIndex={-1}
+      className={`Dialog ${preview ? 'CreateUpdateAutoLabelDialog' : ''} ${offline ? 'Dialog-offline' : ''} ${footer ? 'Dialog-with-sticky-footer' : ''} ${className}`}
+      data-size={size}
+    >
+      <div className="Dialog-scrollable">
+        <div className="Dialog-content">
+          <div className="Dialog-header-tag-container">
+            <div className="Dialog-header" id={id}>
+              {title}
+            </div>
+            {tag}
+          </div>
+          {!hideClose && (
+            <button
+              className="Dialog-close"
+              type="button"
+              aria-label={closeGoesBack ? 'Back' : 'Close'}
+              onClick={onClose}
+            >
+              <span className="Close Close-clickable">
+                {closeGoesBack ? (
+                  <span className="Dialog-back-icon">
+                    <IconLegacyLeftChevron />
+                  </span>
+                ) : (
+                  <span className="Close-icon" />
+                )}
+              </span>
+            </button>
+          )}
+          {children}
+        </div>
       </div>
+      {footer && <div className="Dialog-footer">{footer}</div>}
+    </div>
+  )
+  return (
+    <Overlay
+      open={open}
+      container={container}
+      onClose={onBackdropClick ?? onClose}
+    >
+      {preview ? (
+        <div
+          ref={panel}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={id}
+          tabIndex={-1}
+          className="CreateUpdateAutoLabelDialog-container Dialog-container Dialog-with-preview"
+        >
+          {dialog}
+          <div className="Dialog-thread-preview-container">
+            <div className="Dialog-thread-preview">{preview}</div>
+          </div>
+        </div>
+      ) : (
+        dialog
+      )}
     </Overlay>
   )
 }
@@ -226,10 +343,20 @@ export function ConfirmationDialog({
       {...props}
       footer={
         <div className="Dialog-action-container">
-          <Button variant="secondary" onClick={props.onClose}>
+          <button
+            type="button"
+            className="Dialog-action isSecondary"
+            onClick={props.onClose}
+          >
             {cancelLabel}
-          </Button>
-          <Button onClick={onConfirm}>{confirmLabel}</Button>
+          </button>
+          <button
+            type="button"
+            className="Dialog-action isPrimary primaryAction"
+            onClick={onConfirm}
+          >
+            {confirmLabel}
+          </button>
         </div>
       }
     />
@@ -242,12 +369,14 @@ export function Tooltip({
   content,
   shortcut,
   placement = 'top',
-  delay = 150,
+  delay = 100,
+  leaveDelay = 150,
 }: {
   children: ReactNode
   content: ReactNode
   shortcut?: string
   placement?: Placement
+  leaveDelay?: number
   delay?: number
 }) {
   const anchor = useRef<HTMLSpanElement>(null),
@@ -259,6 +388,24 @@ export function Tooltip({
   const show = () => {
     clearTimeout(timer.current)
     timer.current = setTimeout(() => setOpen(true), delay)
+  }
+  const pointer = useRef({ x: 0, y: 0 })
+  const enter = (event: React.MouseEvent) => {
+    const sample = (prev: typeof pointer.current) => {
+      timer.current = setTimeout(() => {
+        const current = pointer.current
+        if (Math.hypot(current.x - prev.x, current.y - prev.y) < 7)
+          setOpen(true)
+        else sample(current)
+      }, delay)
+    }
+    clearTimeout(timer.current)
+    pointer.current = { x: event.clientX, y: event.clientY }
+    sample(pointer.current)
+  }
+  const leave = () => {
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => setOpen(false), leaveDelay)
   }
   const hide = () => {
     clearTimeout(timer.current)
@@ -310,8 +457,11 @@ export function Tooltip({
   return (
     <span
       ref={anchor}
-      onMouseEnter={show}
-      onMouseLeave={hide}
+      onMouseEnter={enter}
+      onMouseMove={(e) => {
+        pointer.current = { x: e.clientX, y: e.clientY }
+      }}
+      onMouseLeave={leave}
       onFocus={show}
       onBlur={hide}
       onKeyDown={(e) => {
@@ -324,6 +474,8 @@ export function Tooltip({
         createPortal(
           <div
             {...darkScope}
+            onMouseEnter={() => clearTimeout(timer.current)}
+            onMouseLeave={leave}
             ref={tip}
             id={id}
             role="tooltip"
@@ -340,7 +492,7 @@ export function Tooltip({
               )}
             </div>
           </div>,
-          anchor.current.ownerDocument.body,
+          layerTarget('tethered', anchor.current.ownerDocument),
         )}
     </span>
   )

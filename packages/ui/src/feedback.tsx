@@ -7,6 +7,8 @@ import {
   useState,
   type ReactNode,
 } from 'react'
+import { createPortal } from 'react-dom'
+import { layerTarget } from './portal'
 import { IconX } from './icons/IconX'
 import { darkScope } from './theme'
 
@@ -20,19 +22,65 @@ export function Notification({
   actions = [],
   onClose,
   progress,
+  autoHide = false,
+  onTimeout,
+  countdown,
 }: {
   children: ReactNode
-  type?: 'info' | 'error' | 'send' | 'success'
+  type?:
+    | 'info'
+    | 'error'
+    | 'send'
+    | 'success'
+    | 'file'
+    | 'markDone'
+    | 'gmtz'
+    | 'default'
+    | 'recurring'
   actions?: readonly Action[]
   onClose?: () => void
   progress?: number
+  autoHide?: boolean
+  onTimeout?: () => void
+  countdown?: number
 }) {
+  const [hover, setHover] = useState(false),
+    [fade, setFade] = useState(false),
+    [hidden, setHidden] = useState(false)
+  const timeout = useRef(onTimeout)
+  timeout.current = onTimeout
+  useEffect(() => {
+    if (!autoHide || hidden || hover) return
+    const fadeTimer = setTimeout(() => setFade(true), 8000)
+    const removeTimer = setTimeout(() => {
+      setHidden(true)
+      timeout.current?.()
+    }, 10000)
+    return () => {
+      clearTimeout(fadeTimer)
+      clearTimeout(removeTimer)
+    }
+  }, [hover, hidden, autoHide])
+  if (hidden) return null
   return (
-    <div className="Notification" role="status">
+    <div
+      className={'Notification' + (fade ? ' Notification-animate-out' : '')}
+      role="status"
+      onMouseEnter={() => {
+        setHover(true)
+        setFade(false)
+      }}
+      onMouseLeave={() => setHover(false)}
+    >
       <div className="Notification-transition-layer">
         <div className={'Notification-content ' + type}>
           <div className="Notification-status">
             <div className="Notification-text">{children}</div>
+            {countdown !== undefined && (
+              <span className="Notification-text-percentage" aria-hidden="true">
+                {countdown}s
+              </span>
+            )}
             {progress != null && progress < 100 && (
               <span className="Notification-text-percentage">
                 {Math.floor(progress)}%
@@ -74,6 +122,9 @@ export interface MessageBarProps {
   children: ReactNode
   title?: ReactNode
   color?: 'red' | 'purple' | 'slate' | 'green' | 'gradient'
+  presentation?: 'banner' | 'toast'
+  align?: 'left' | 'center'
+  onClick?: () => void
   duration?: number
   onUndo?: () => void
   onClose?: () => void
@@ -83,6 +134,9 @@ export function MessageBar({
   title,
   color,
   duration = 0,
+  presentation = 'banner',
+  align,
+  onClick,
   onUndo,
   onClose,
 }: MessageBarProps) {
@@ -116,10 +170,49 @@ export function MessageBar({
     }
   }, [closed, duration, hover, focus, close])
   if (closed) return null
+  if (presentation === 'toast')
+    return (
+      <div
+        onMouseEnter={() => setHover(true)}
+        onMouseLeave={() => setHover(false)}
+        onFocus={() => setFocus(true)}
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget)) setFocus(false)
+        }}
+      >
+        <Notification
+          countdown={duration > 0 ? seconds : undefined}
+          onClose={close}
+          actions={
+            onUndo
+              ? [
+                  {
+                    label: 'Undo',
+                    onClick: () => {
+                      onUndo()
+                      close()
+                    },
+                  },
+                ]
+              : []
+          }
+        >
+          {title}
+          {title ? ' ' : null}
+          {children}
+        </Notification>
+      </div>
+    )
   return (
     <div
       role="status"
-      className={'MessageBar' + (color ? ' MessageBar-color-' + color : '')}
+      className={
+        'MessageBar' +
+        (color ? ' MessageBar-color-' + color : '') +
+        (align === 'center' ? ' MessageBar-align-center' : '') +
+        (onClick ? ' isClickable' : '')
+      }
+      onClick={onClick}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
       onFocus={() => setFocus(true)}
@@ -169,9 +262,11 @@ export function useMessageBar() {
 export function MessageBarProvider({
   children,
   maxVisible = 3,
+  undoKeys = false,
 }: {
   children: ReactNode
   maxVisible?: number
+  undoKeys?: boolean
 }) {
   const [queue, setQueue] = useState<Toast[]>([]),
     sequence = useRef(0)
@@ -179,21 +274,56 @@ export function MessageBarProvider({
     const item = { duration: 8000, ...toast, id: sequence.current++ }
     setQueue((current) => [...current, item])
   }, [])
+  useEffect(() => {
+    if (!undoKeys || !queue.length) return
+    function key(event: KeyboardEvent) {
+      if (
+        event.defaultPrevented ||
+        event.repeat ||
+        event.altKey ||
+        event.shiftKey ||
+        event.key.toLowerCase() !== 'z'
+      )
+        return
+      const target = event.target as Element | null
+      if (
+        target?.closest?.(
+          'input,textarea,[contenteditable=true],[role=dialog],[role=alertdialog]',
+        )
+      )
+        return
+      const toast = queue
+        .slice(0, Math.max(1, maxVisible))
+        .reverse()
+        .find((item) => item.onUndo)
+      if (!toast) return
+      event.preventDefault()
+      setQueue((items) => items.filter((item) => item.id !== toast.id))
+      toast.onUndo?.()
+      toast.onClose?.()
+    }
+    document.addEventListener('keydown', key)
+    return () => document.removeEventListener('keydown', key)
+  }, [undoKeys, queue, maxVisible])
   return (
     <ToastContext.Provider value={enqueue}>
       {children}
-      <div className="NotificationsStack" {...darkScope}>
-        {queue.slice(0, Math.max(1, maxVisible)).map((t) => (
-          <MessageBar
-            {...t}
-            key={t.id}
-            onClose={() => {
-              setQueue((current) => current.filter((row) => row.id !== t.id))
-              t.onClose?.()
-            }}
-          />
-        ))}
-      </div>
+      {createPortal(
+        <div className="NotificationsStack" {...darkScope}>
+          {queue.slice(0, Math.max(1, maxVisible)).map((t) => (
+            <MessageBar
+              {...t}
+              key={t.id}
+              presentation="toast"
+              onClose={() => {
+                setQueue((current) => current.filter((row) => row.id !== t.id))
+                t.onClose?.()
+              }}
+            />
+          ))}
+        </div>,
+        layerTarget('modal'),
+      )}
     </ToastContext.Provider>
   )
 }
@@ -208,8 +338,18 @@ export function Nudge({
   action?: Action
   onClose?: () => void
 }) {
+  const [leaving, setLeaving] = useState(false)
+  const finish = useRef(onClose)
+  finish.current = onClose
+  useEffect(() => {
+    if (!leaving) return
+    const timer = setTimeout(() => finish.current?.(), 1000)
+    return () => clearTimeout(timer)
+  }, [leaving])
   return (
-    <aside className="RightPane-nudge">
+    <aside
+      className={'RightPane-nudge ' + (leaving ? 'slide-out' : 'slide-in')}
+    >
       <div className="Nudge-container">
         <div className="Nudge-default-reminders">
           {title && <div className="Nudge-header">{title}</div>}
@@ -222,45 +362,15 @@ export function Nudge({
         </div>
       </div>
       {onClose && (
-        <button aria-label="Dismiss" className="Nudge-close" onClick={onClose}>
+        <button
+          aria-label="Dismiss"
+          className="Nudge-close"
+          onClick={() => setLeaving(true)}
+        >
           <IconX size={12} />
         </button>
       )}
     </aside>
   )
 }
-export function Alert({
-  title,
-  children,
-  actions = [],
-  wide = false,
-}: {
-  title: ReactNode
-  children: ReactNode
-  actions?: readonly Action[]
-  wide?: boolean
-}) {
-  return (
-    <div
-      role="alert"
-      className={`Alert ${wide ? 'Alert-wide' : ''} ${actions.length ? '' : 'Alert-noActions'}`}
-    >
-      <div className="Alert-title">{title}</div>
-      <div className="Alert-text">{children}</div>
-      {actions.length > 0 && (
-        <div className="Alert-action-container">
-          {actions.map((a) => (
-            <button
-              type="button"
-              className="Alert-action"
-              key={a.label}
-              onClick={a.onClick}
-            >
-              {a.label}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  )
-}
+export { Alert, type AlertProps, type AlertAction } from './alert'

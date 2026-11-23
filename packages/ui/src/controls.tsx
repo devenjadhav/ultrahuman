@@ -15,8 +15,14 @@ import {
   type Platform,
 } from '@ultrahuman/core/shortcuts'
 import { IconOriginAvatarSilhouette } from './icons/IconOriginAvatarSilhouette'
+import { useTheme } from './theme'
+import { IconLegacySpinner } from './icons/IconLegacySpinner'
 import { IconCheck } from './icons/IconCheck'
 
+function useClassic() {
+  const { theme } = useTheme()
+  return theme === 'snow' || theme === 'carbon'
+}
 export type ControlSize = 'small' | 'medium' | 'large' | 'xlarge'
 const textSize = {
   small: 'xsmall',
@@ -31,6 +37,15 @@ export function Spinner({
   size?: Exclude<ControlSize, 'xlarge'>
   label?: string
 }) {
+  if (useClassic())
+    return (
+      <span role="progressbar" aria-label={label}>
+        <IconLegacySpinner
+          size={{ small: 16, medium: 20, large: 24 }[size]}
+          style={{ animation: 'rotate-clockwise 1000ms infinite linear' }}
+        />
+      </span>
+    )
   return (
     <span
       role="progressbar"
@@ -56,6 +71,14 @@ export function Skeleton({
   height?: CSSProperties['height']
   circle?: boolean
 }) {
+  if (useClassic() && !circle)
+    return (
+      <div
+        aria-hidden="true"
+        className="Loading-skeleton"
+        style={{ width, height }}
+      />
+    )
   return (
     <div
       aria-hidden="true"
@@ -230,10 +253,20 @@ type FieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> & {
   label?: ReactNode
   size?: ControlSize
 }
-export const Input = forwardRef<HTMLInputElement, FieldProps>(function Input(
-  { label, size = 'medium', className = '', ...props },
+export const Input = forwardRef<
+  HTMLInputElement,
+  FieldProps & { appearance?: 'origin' | 'dialog' }
+>(function Input(
+  { label, size = 'medium', className = '', appearance = 'origin', ...props },
   ref,
 ) {
+  if (appearance === 'dialog')
+    return (
+      <label>
+        {label && <span className="Dialog-field-label">{label}</span>}
+        <input {...props} ref={ref} className={'Dialog-input ' + className} />
+      </label>
+    )
   return (
     <label className={`origin-text-field origin-text-field-${size}`}>
       {label && <span className="origin-input-label">{label}</span>}
@@ -267,30 +300,71 @@ export const TextArea = forwardRef<
     </label>
   )
 })
-export const Checkbox = forwardRef<HTMLInputElement, FieldProps>(
-  function Checkbox({ label, size = 'medium', className = '', ...props }, ref) {
-    const controlSize = size === 'small' ? 'medium' : size
+export const Checkbox = forwardRef<
+  HTMLInputElement,
+  FieldProps & { indeterminate?: boolean }
+>(function Checkbox(
+  { label, size = 'medium', className = '', indeterminate = false, ...props },
+  ref,
+) {
+  const classic = useClassic()
+  const [focused, setFocused] = useState(false)
+  if (classic && !indeterminate)
     return (
-      <div className={`origin-checkbox origin-checkbox-${controlSize}`}>
-        <label
-          className="origin-flex"
+      <label>
+        <input
+          {...props}
+          ref={ref}
+          type="checkbox"
+          className={className}
           style={{
-            alignItems: 'center',
-            gap: 'var(--origin-space-gap-medium)',
+            ...props.style,
+            position: 'absolute',
+            opacity: 0,
+            width: 0,
+            height: 0,
           }}
-        >
-          <input
-            {...props}
-            type="checkbox"
-            ref={ref}
-            className={`origin-checkbox-input origin-checkbox-input-${controlSize} ${className}`}
-          />
-          <span className="origin-input-label">{label}</span>
-        </label>
-      </div>
+          onFocus={(e) => {
+            setFocused(true)
+            props.onFocus?.(e)
+          }}
+          onBlur={(e) => {
+            setFocused(false)
+            props.onBlur?.(e)
+          }}
+        />
+        <span
+          aria-hidden="true"
+          className={'Checkbox' + (focused ? ' focused' : '')}
+        />
+        {label}
+      </label>
     )
-  },
-)
+  const controlSize = size === 'small' ? 'medium' : size
+  return (
+    <div className={`origin-checkbox origin-checkbox-${controlSize}`}>
+      <label
+        className="origin-flex"
+        style={{
+          alignItems: 'center',
+          gap: 'var(--origin-space-gap-medium)',
+        }}
+      >
+        <input
+          {...props}
+          type="checkbox"
+          ref={(node) => {
+            if (node) node.indeterminate = indeterminate
+            if (typeof ref === 'function') ref(node)
+            else if (ref) ref.current = node
+          }}
+          className={`origin-checkbox-input origin-checkbox-input-${controlSize} ${className}`}
+        />
+        <span className="origin-input-label">{label}</span>
+      </label>
+    </div>
+  )
+})
 const switchGeometry = {
   small: [34, 18, 7, 2, 10],
   medium: [40, 21, 8, 3, 10.5],
@@ -303,9 +377,52 @@ export const Toggle = forwardRef<HTMLInputElement, FieldProps>(function Toggle(
 ) {
   const [local, setLocal] = useState(!!defaultChecked)
   const selected = checked ?? local
+  const classic = useClassic()
+  const [focused, setFocused] = useState(false)
+  const input = (
+    <input
+      {...props}
+      data-size={size}
+      type="checkbox"
+      role="switch"
+      ref={ref}
+      className="origin-switch-input"
+      checked={selected}
+      onChange={(event) => {
+        setLocal(event.target.checked)
+        onChange?.(event)
+      }}
+      onFocus={(e) => {
+        setFocused(true)
+        props.onFocus?.(e)
+      }}
+      onBlur={(e) => {
+        setFocused(false)
+        props.onBlur?.(e)
+      }}
+    />
+  )
+  if (classic)
+    return (
+      <label>
+        <span
+          className={'SliderContainer switch' + (selected ? ' checked' : '')}
+        >
+          {input}
+          <span
+            className={
+              'slider' +
+              (props.disabled ? ' disabled' : '') +
+              (focused ? ' keyboard-focused' : '')
+            }
+          />
+        </span>{' '}
+        {label}
+      </label>
+    )
   const [width, height, r, gap, rx] = switchGeometry[size]
   return (
-    <label className="origin-switch">
+    <label className="origin-switch" data-disabled={props.disabled}>
       <span
         data-size={size}
         className={
@@ -313,19 +430,7 @@ export const Toggle = forwardRef<HTMLInputElement, FieldProps>(function Toggle(
           (selected ? ' origin-switch-indicator-selected' : '')
         }
       >
-        <input
-          {...props}
-          data-size={size}
-          type="checkbox"
-          role="switch"
-          ref={ref}
-          className="origin-switch-input"
-          checked={selected}
-          onChange={(event) => {
-            setLocal(event.target.checked)
-            onChange?.(event)
-          }}
-        />
+        {input}
         <svg aria-hidden="true" width={width + 2} height={height + 2}>
           <rect
             x="1"
@@ -363,31 +468,76 @@ export const Toggle = forwardRef<HTMLInputElement, FieldProps>(function Toggle(
 
 export type RadioOptionProps = Omit<FieldProps, 'title'> & {
   description?: ReactNode
-  variant?: 'primary' | 'secondary'
 }
 export function RadioOption({
-  variant = 'primary',
   label,
   description,
   size: _size,
+  className = '',
   ...props
 }: RadioOptionProps) {
-  const base = variant === 'primary' ? 'PrimaryOption' : 'SecondaryOption'
   return (
-    <label className={base}>
-      <span className={'CssRadioButton ' + base + '-header'}>
-        <input {...props} className={'CssRadioButton-input '+(props.className ?? '')} type="radio" />
-        <span className={base + '-header-title'}>{label}</span>
+    <label className="CssRadioButton">
+      <input
+        {...props}
+        type="radio"
+        className={'CssRadioButton-input ' + className}
+      />
+      <span>
+        {label}
+        {description && <small>{description}</small>}
       </span>
-      {description && <span className={base + '-body'}>{description}</span>}
     </label>
   )
 }
-export const PrimaryOption = (props: RadioOptionProps) => (
-  <RadioOption {...props} variant="primary" />
+export interface PlanOptionProps {
+  label: ReactNode
+  price?: ReactNode
+  badge?: ReactNode
+  children?: ReactNode
+  action?: { label: string; onClick: () => void; disabled?: boolean }
+}
+function PlanOption({
+  kind,
+  label,
+  price,
+  badge,
+  children,
+  action,
+}: PlanOptionProps & { kind: 'PrimaryOption' | 'SecondaryOption' }) {
+  return (
+    <div className={kind}>
+      <div className={kind + '-header'}>
+        {badge && (
+          <span className={kind + '-header-badge'}>
+            <span className={kind + '-header-badge-text'}>{badge}</span>
+          </span>
+        )}
+        <div className={kind + '-header-text'}>
+          <div className={kind + '-header-title'}>{label}</div>
+          {price && <div className={kind + '-header-price'}>{price}</div>}
+        </div>
+      </div>
+      <hr />
+      <div className={kind + '-body'}>{children}</div>
+      {action && (
+        <button
+          type="button"
+          className={kind + '-button'}
+          disabled={action.disabled}
+          onClick={action.onClick}
+        >
+          {action.label}
+        </button>
+      )}
+    </div>
+  )
+}
+export const PrimaryOption = (props: PlanOptionProps) => (
+  <PlanOption {...props} kind="PrimaryOption" />
 )
-export const SecondaryOption = (props: RadioOptionProps) => (
-  <RadioOption {...props} variant="secondary" />
+export const SecondaryOption = (props: PlanOptionProps) => (
+  <PlanOption {...props} kind="SecondaryOption" />
 )
 export function Divider() {
   return <hr className="GenericList-divider" />

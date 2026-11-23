@@ -9,11 +9,16 @@ import {
   type ReactNode,
 } from 'react'
 import { IconLegacyActionChevronDown } from './icons/IconLegacyActionChevronDown'
+import { createPortal } from 'react-dom'
+import { layerTarget } from './portal'
+import { IconX } from './icons/IconX'
 import { darkScope } from './theme'
 
 export interface ListOption {
   value: string
   label: string
+  hasDivider?: boolean
+  className?: string
   content?: ReactNode
   section?: string
   disabled?: boolean
@@ -130,6 +135,16 @@ function Options({
       {title && (
         <div className="GenericList-title">
           <span>{title}</span>
+          {onClose && isList && (
+            <button
+              type="button"
+              className="GenericList-close"
+              aria-label="Close"
+              onClick={onClose}
+            >
+              <IconX size={12} />
+            </button>
+          )}
         </div>
       )}
       <div className={isList ? 'GenericList-content' : undefined}>
@@ -142,6 +157,7 @@ function Options({
               : 'GenericDropdown-item-row'
           return (
             <Fragment key={row.value}>
+              {row.hasDivider && <hr className="GenericList-divider" />}
               {row.section && row.section !== options[i - 1]?.section && (
                 <div className="GenericList-title" role="presentation">
                   <span>{row.section}</span>
@@ -155,7 +171,7 @@ function Options({
                 }
                 aria-disabled={row.disabled}
                 data-active={current}
-                className={`${rowClass} ${!isList && !classic ? 'GenericDropdown-row-' + i + (current ? ' selected' : '') + (row.disabled ? ' is-disabled' : '') : ''} ${row.disabled ? 'disabled' : ''} ${current && classic ? 'Dropdown-menu-item-highlighted' : ''}`}
+                className={`${rowClass} ${row.className ?? ''} ${!isList && !classic ? 'GenericDropdown-row-' + i + (current ? ' selected' : '') + (row.disabled ? ' is-disabled' : '') : ''} ${row.disabled ? 'disabled' : ''} ${current && classic ? 'Dropdown-menu-item-highlighted' : ''}`}
                 onMouseMove={() => {
                   if (!row.disabled) setHighlight(row.value)
                 }}
@@ -193,6 +209,7 @@ export interface DropdownProps extends ListProps {
 export interface GenericDropdownProps extends DropdownProps {
   selectedValues?: readonly string[]
   onClear?: (value: string) => void
+  popoverMode?: 'adaptive' | 'dark'
   multiSelectSeparator?: string
 }
 function Menu({
@@ -200,6 +217,7 @@ function Menu({
   selectedValues,
   onClear,
   multiSelectSeparator,
+  popoverMode = 'adaptive',
   placeholder = 'Select',
   disabled,
   onSelect,
@@ -209,17 +227,51 @@ function Menu({
   const [open, setOpen] = useState(false)
   const container = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
+  const popup = useRef<HTMLDivElement>(null)
+  const owner = useId()
+  const [position, setPosition] = useState({ left: 0, top: 0 })
   const close = () => {
     setOpen(false)
     onClose?.()
     trigger.current?.focus()
   }
   const show = open && !disabled
+  useLayoutEffect(() => {
+    const node = trigger.current,
+      menu = popup.current
+    if (!show || !node || !menu) return
+    const win = node.ownerDocument.defaultView!
+    function update() {
+      const a = node!.getBoundingClientRect(),
+        b = menu!.getBoundingClientRect()
+      const top =
+        a.bottom + b.height + 2 > win.innerHeight && a.top > b.height
+          ? a.top - b.height - 2
+          : a.bottom + 2
+      setPosition({
+        left: Math.max(
+          0,
+          Math.min(a.left + (a.width - b.width) / 2, win.innerWidth - b.width),
+        ),
+        top: Math.max(0, Math.min(top, win.innerHeight - b.height)),
+      })
+    }
+    update()
+    win.addEventListener('resize', update)
+    win.addEventListener('scroll', update, true)
+    return () => {
+      win.removeEventListener('resize', update)
+      win.removeEventListener('scroll', update, true)
+    }
+  }, [show, props.options])
   useEffect(() => {
     const doc = container.current?.ownerDocument
     if (!show || !doc) return
     const outside = (e: PointerEvent) => {
-      if (!container.current?.contains(e.target as Node)) {
+      if (
+        !container.current?.contains(e.target as Node) &&
+        !popup.current?.contains(e.target as Node)
+      ) {
         setOpen(false)
         onClose?.()
       }
@@ -254,7 +306,14 @@ function Menu({
       }
       ref={container}
       onBlur={(e) => {
-        if (show && !e.currentTarget.contains(e.relatedTarget)) setOpen(false)
+        if (
+          show &&
+          !e.currentTarget.contains(e.relatedTarget) &&
+          e.relatedTarget
+            ?.closest('[data-menu-owner]')
+            ?.getAttribute('data-menu-owner') !== owner
+        )
+          setOpen(false)
       }}
     >
       <div className={classic ? 'Dropdown-button-wrapper' : undefined}>
@@ -290,27 +349,37 @@ function Menu({
         >
           <span
             className={
-              kind === 'GenericDropdown' ? 'GenericDropdown-value' : undefined
+              kind === 'GenericDropdown'
+                ? 'GenericDropdown-value'
+                : kind === 'DropdownSelector'
+                  ? 'DropdownSelector-default-value'
+                  : undefined
             }
           >
             {selectedValues?.length ? (
               selectedValues.map((v, i) => (
                 <span className="GenericDropdown-multi-select" key={v}>
-                  <span className="GenericDropdown-selected-value-multi">
-                    {props.options.find((o) => o.value === v)?.label ?? v}
+                  <span className="GenericDropdown-multi-select-value">
+                    <span className="GenericDropdown-selected-value-multi">
+                      {props.options.find((o) => o.value === v)?.label ?? v}
+                    </span>
+                    {onClear && (
+                      <span
+                        className="GenericDropdown-close-button"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          onClear(v)
+                        }}
+                      >
+                        ×
+                      </span>
+                    )}
                   </span>
-                  {onClear && (
-                    <span
-                      className="GenericDropdown-close-button"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        onClear(v)
-                      }}
-                    >
-                      ×
+                  {i + 1 < selectedValues.length && (
+                    <span className="GenericDropdown-multi-select-separator">
+                      {multiSelectSeparator}
                     </span>
                   )}
-                  {i + 1 < selectedValues.length && multiSelectSeparator}
                 </span>
               ))
             ) : (
@@ -345,16 +414,22 @@ function Menu({
         </button>
       </div>
       {show &&
-        (classic ? (
-          options
-        ) : (
-          <div
-            {...darkScope}
-            className="Tooltip placement-bottom GenericDropdown-items-list-tooltip"
-          >
-            <div className="Tooltip-inner">{options}</div>
-          </div>
-        ))}
+        (classic
+          ? options
+          : trigger.current &&
+            createPortal(
+              <div
+                ref={popup}
+                data-menu-owner={owner}
+                style={{ position: 'fixed', ...position }}
+                {...(popoverMode === 'dark' ? darkScope : {})}
+                className="Tooltip placement-bottom GenericDropdown-items-list-tooltip"
+              >
+                <div className="Tooltip-inner">{options}</div>
+              </div>,
+              trigger.current.closest('[role=dialog],[role=alertdialog]') ??
+                layerTarget('tethered', trigger.current.ownerDocument),
+            ))}
     </div>
   )
 }
