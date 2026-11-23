@@ -1,0 +1,319 @@
+@import './avatar.css';
+.ContactPane,
+.ContactPicker,
+.ContactSelectorItem,
+.ContactName {
+  font-family: SuperMailSans, 'Superhuman Adelle', Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  color: var(--origin-color-text-base-default);
+}
+.ContactPane {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-width: 260px;
+  max-width: 423px;
+  width: clamp(260px, 423px, calc(24.47vw + 33 * (1440px - 100vw) / 480));
+  height: 100%;
+  overflow: hidden;
+  background: var(--origin-color-background-base-accent);
+  font-size: 12px;
+  line-height: 16px;
+}
+.ContactPane[hidden] {
+  display: none;
+}
+.ContactPane button,
+.PeopleTooltip button {
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+}
+.ContactPane a,
+.PeopleTooltip a {
+  color: inherit;
+  text-decoration: none;
+}
+.ContactPane a:hover,
+.ContactPane button:hover,
+.PeopleTooltip a:hover {
+  text-decoration: underline;
+}
+.ContactPane-name {
+  padding: 32px 2rem 24px;
+  font-size: 16px;
+  line-height: 24px;
+  overflow-wrap: anywhere;
+}
+.ContactPane-overlay {
+  flex: 1;
+  overflow: auto;
+  padding: 0 2rem 20px;
+}
+.ContactPane-overlay.isScrolled {
+  box-shadow: inset 0 1px 0 var(--origin-color-border-base-default);
+}
+.ContactPane section {
+  padding-bottom: 20px;
+}
+.ContactPane .ContactHeader {
+  display: flex;
+  gap: 13px;
+  padding-bottom: 16px;
+  color: var(--origin-color-text-base-subdued);
+  overflow-wrap: anywhere;
+}
+.ContactHeader > div {
+  min-width: 0;
+}
+.ContactHeader .Avatar {
+  margin-top: 4px;
+}
+.ContactHeader ul {
+  padding: 0;
+  list-style: none;
+  margin: 0;
+}
+.ContactEmail {
+  font-weight: bold;
+  margin: 4px 0;
+  color: var(--origin-color-text-base-default);
+}
+.ContactEmail button:first-child,
+.ContactPane-name button:first-child {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.ContactPane .ContactCopy {
+  padding: 4px;
+  margin: -4px 0;
+  vertical-align: middle;
+  opacity: 0;
+  color: var(--origin-color-icon-base-subdued);
+  border-radius: 50%;
+  transition: opacity 150ms ease;
+}
+.ContactCopy:focus-visible,
+.ContactHeader:hover .ContactCopy,
+.ContactPane-name:hover .ContactCopy {
+  opacity: 1;
+}
+.ContactCopy:hover {
+  background: var(--origin-color-background-base-default);
+  box-shadow: var(--origin-elevation-base-low);
+}
+.ContactInsights,
+.ContactPane .ContactThread {
+  color: var(--origin-color-text-base-subdued);
+}
+.ContactInsights div + div {
+  margin-top: 8px;
+}
+.ContactPane .ContactSectionHeading,
+.ContactNetworks a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: bold;
+  margin-bottom: 8px;
+}
+.ContactNetworks svg,
+.ContactSectionHeading svg {
+  color: var(--origin-color-icon-social-default);
+  flex: none;
+}
+.ContactNetworks a:hover svg,
+.ContactSectionHeading:hover svg {
+  color: var(--origin-color-icon-social-hover);
+}
+.ContactNetworks:empty {
+  display: none;
+}
+.ContactPane .ContactThread {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 8px;
+  margin: 8px 0;
+}
+.ContactThread span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+.ContactThread time {
+  display: none;
+  font-size: 10px;
+}
+.ContactThread:is(:hover, :focus-visible) time {
+  display: block;
+}
+.ContactName {
+  position: relative;
+  overflow-wrap: anywhere;
+}
+.ContactName-external {
+  color: var(--origin-color-text-brand-default);
+}
+.PeopleTooltip,
+.ContactSelectorList {
+  box-shadow: var(--origin-elevation-base-low);
+  background: var(--origin-color-background-base-default);
+  color: var(--origin-color-text-base-default);
+  border: 1px solid var(--origin-color-border-base-default);
+  border-radius: var(--origin-radius-small);
+  position: absolute;
+}
+.PeopleTooltip {
+  top: 100%;
+  left: 0;
+  padding: 6px 10px;
+  width: max-content;
+  z-index: var(--origin-z-index-tooltip);
+}
+.ContactPicker {
+  position: relative;
+  width: 100%;
+}
+.ContactPicker input {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--origin-color-border-base-default);
+  padding: 8px 28px 8px 0;
+}
+.ContactAdd {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--origin-color-text-brand-default);
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.ContactSelectorList {
+  width: 100%;
+  box-sizing: border-box;
+  z-index: 2000;
+  margin: 7px -1px;
+  padding: 11px 0;
+  max-height: min(350px, 50vh);
+  overflow: auto;
+}
+.ContactSelectorList > div {
+  display: table;
+  width: 100%;
+}
+.ContactSelectorItem {
+  display: table-row;
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 28px;
+}
+.ContactSelectorItem[aria-selected='true'] {
+  background: var(--origin-color-fill-active-default);
+}
+.ContactSelectorItem > div {
+  display: table-cell;
+  vertical-align: middle;
+}
+.ContactSelectorItem-avatar {
+  padding-left: 18px;
+}
+.ContactSelectorItem-name,
+.ContactSelectorItem-email {
+  padding: 4px 16px 0;
+  max-width: 450px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--origin-color-text-base-subdued);
+}
+.ContactSelectorItem-name {
+  min-width: 165px;
+}
+.ContactSelectorItem-email small {
+  display: block;
+  font-size: 11px;
+  line-height: 16px;
+}
+.ContactSelectorItem-highlighted {
+  color: var(--origin-color-text-base-default);
+}
+.ContactPicker .ContactSelectorItem {
+  height: 36px;
+}
+@media (max-resolution: 1dppx) {
+  .ContactPane {
+    font-size: 13px;
+    letter-spacing: 0.005em;
+  }
+  .ContactPane-name {
+    font-size: 17px;
+    letter-spacing: 0;
+  }
+  .ContactSelectorItem {
+    font-size: 14px;
+  }
+}
+.Theme-light .Avatar-default-image-body [fill],
+.Theme-dark .Avatar-default-image-body [fill] {
+  fill: color-mix(in srgb, var(--origin-color-icon-base-subdued), white 50%);
+}
+.ContactName-external {
+  color: var(--origin-color-icon-guest);
+}
+.ContactName-email,
+.ContactName-fullName {
+  white-space: pre;
+}
+.ContactName-email-long,
+.ContactName-fullName-long {
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.ContactName-expanded .ContactName-email {
+  color: var(--origin-color-text-base-subdued);
+}
+.ContactName-tooltip-detail {
+  display: block;
+  font-size: 11px;
+  font-weight: normal;
+  opacity: 0.7;
+}
+.ContactHeader > a,
+.ContactHeader > div > a {
+  display: block;
+  line-height: 20px;
+  padding-top: 4px;
+}
+.ContactPane .ContactCopy:focus-visible {
+  opacity: 1;
+}
+.ContactHeader .Avatar {
+  flex-shrink: 0;
+}
+.ContactPane-name,
+.ContactEmail,
+.ContactInsights {
+  user-select: text;
+}
+.ContactNetworks a {
+  padding-bottom: 4px;
+}
+.ContactPicker:focus-within input {
+  border-bottom-color: var(--origin-color-border-focus-default);
+}
+.ContactSelectorItem[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.55;
+}
