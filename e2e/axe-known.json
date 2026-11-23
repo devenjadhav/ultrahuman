@@ -1,23 +1,11 @@
 {
-  "compose": {
-    "color-contrast": [[".schedule"], [".reminder"]],
-    "tabindex": [
-      [".expandRecipients"],
-      [".popAction"],
-      ["input[aria-label=\"To\"]"],
-      [".ComposeForm-subject"],
-      ["iframe"],
-      ["button[aria-label=\"Send\"]"],
-      [".schedule"],
-      [".reminder"],
-      [".InvokeAI"],
-      [".Snippet"],
-      [".Attach"],
-      [".Discard"]
-    ]
-  },
+  "compose": {},
   "thread": {
-    "color-contrast": [[".ThreadLabel"]]
+    "color-contrast": [
+      [
+        ".ThreadLabel"
+      ]
+    ]
   },
   "inbox": {
     "color-contrast": [
@@ -86,33 +74,87 @@
       ]
     ],
     "nested-interactive": [
-      ["#ThreadListItem-273a"],
-      ["#ThreadListItem-2711"],
-      ["#ThreadListItem-274a"],
-      ["#ThreadListItem-2726"],
-      ["#ThreadListItem-2749"],
-      ["#ThreadListItem-2724"],
-      ["#ThreadListItem-2717"],
-      ["#ThreadListItem-271d"],
-      ["#ThreadListItem-2722"],
-      ["#ThreadListItem-2740"],
-      ["#ThreadListItem-273c"],
-      ["#ThreadListItem-2718"],
-      ["#ThreadListItem-2729"],
-      ["#ThreadListItem-2735"],
-      ["#ThreadListItem-272a"],
-      ["#ThreadListItem-272f"],
-      ["#ThreadListItem-272c"],
-      ["#ThreadListItem-2739"],
-      ["#ThreadListItem-274c"],
-      ["#ThreadListItem-2715"],
-      ["#ThreadListItem-2748"],
-      ["#ThreadListItem-2736"],
-      ["#ThreadListItem-2727"],
-      ["#ThreadListItem-2738"],
-      ["#ThreadListItem-2743"],
-      ["#ThreadListItem-274d"],
-      ["#ThreadListItem-2737"]
+      [
+        "#ThreadListItem-273a"
+      ],
+      [
+        "#ThreadListItem-2711"
+      ],
+      [
+        "#ThreadListItem-274a"
+      ],
+      [
+        "#ThreadListItem-2726"
+      ],
+      [
+        "#ThreadListItem-2749"
+      ],
+      [
+        "#ThreadListItem-2724"
+      ],
+      [
+        "#ThreadListItem-2717"
+      ],
+      [
+        "#ThreadListItem-271d"
+      ],
+      [
+        "#ThreadListItem-2722"
+      ],
+      [
+        "#ThreadListItem-2740"
+      ],
+      [
+        "#ThreadListItem-273c"
+      ],
+      [
+        "#ThreadListItem-2718"
+      ],
+      [
+        "#ThreadListItem-2729"
+      ],
+      [
+        "#ThreadListItem-2735"
+      ],
+      [
+        "#ThreadListItem-272a"
+      ],
+      [
+        "#ThreadListItem-272f"
+      ],
+      [
+        "#ThreadListItem-272c"
+      ],
+      [
+        "#ThreadListItem-2739"
+      ],
+      [
+        "#ThreadListItem-274c"
+      ],
+      [
+        "#ThreadListItem-2715"
+      ],
+      [
+        "#ThreadListItem-2748"
+      ],
+      [
+        "#ThreadListItem-2736"
+      ],
+      [
+        "#ThreadListItem-2727"
+      ],
+      [
+        "#ThreadListItem-2738"
+      ],
+      [
+        "#ThreadListItem-2743"
+      ],
+      [
+        "#ThreadListItem-274d"
+      ],
+      [
+        "#ThreadListItem-2737"
+      ]
     ]
   }
 }

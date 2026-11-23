@@ -65,14 +65,14 @@ export function DatePalette({
   const panel = useModalFocus(true, onClose)
   const title = schedule ? 'Send later' : 'Remind me'
   return (
-    <Overlay onClose={onClose}>
+    <Overlay className="Command" onClose={onClose}>
       <div
         ref={panel}
         tabIndex={-1}
         role="dialog"
         aria-label={title}
         aria-modal="true"
-        className="Command ComposeDatePalette"
+        className="ComposeDatePalette"
         onKeyDown={(e) => {
           if (
             (e.ctrlKey || e.metaKey) &&
@@ -113,6 +113,17 @@ export function DatePalette({
           <span className="Command-header-text">{title}</span>
         </div>
         <div className="Command-input-container">
+          <input
+            className="Command-input"
+            aria-label={title}
+            autoFocus
+            placeholder="Try: 8 am, 3 days, aug 7"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value)
+              setIndex(0)
+            }}
+          />
           {showCondition && (
             <Dropdown
               label="Condition"
@@ -125,17 +136,6 @@ export function DatePalette({
               onSelect={(value) => setConditional(value === 'conditional')}
             />
           )}
-          <input
-            className="Command-input"
-            aria-label={title}
-            autoFocus
-            placeholder="Try: 8 am, 3 days, aug 7"
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value)
-              setIndex(0)
-            }}
-          />
         </div>
         {rows.map((r, i) => (
           <button

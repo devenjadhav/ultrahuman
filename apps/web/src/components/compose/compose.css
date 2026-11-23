@@ -34,6 +34,21 @@
 .ComposeForm .ComposeForm-header {
   overflow-y: auto;
 }
+/* Reserve the first row's end for the header buttons, which follow Send and
+   the other footer actions in DOM order (spec 05 §4.16). */
+.ComposeForm-header {
+  --pop-actions-width: 32px;
+  --expand-action-width: 0px;
+}
+.isPoppedOutCompose .ComposeForm-header {
+  --pop-actions-width: 64px;
+}
+.ComposeForm-header.headerExpanded {
+  --expand-action-width: 28px;
+}
+.ComposeForm-Sticky-Header > :first-child {
+  max-width: calc(100% - var(--pop-actions-width) - var(--expand-action-width));
+}
 .ComposeForm-Scroll {
   overflow: auto;
 }
@@ -88,6 +103,13 @@
   text-align: left;
   white-space: nowrap;
   flex-grow: 0;
+}
+.ComposeForm .ComposeForm-actionPane .ComposeForm-submit-text.secondary {
+  color: color-mix(
+    in srgb,
+    var(--origin-color-text-base-default) 70%,
+    var(--origin-color-background-base-default)
+  );
 }
 .ComposeForm .ComposeForm-icons {
   flex: none;
@@ -202,41 +224,20 @@
   resize: none;
 }
 .ComposeDatePalette {
-  background: var(--origin-color-background-elevated-default, white);
-  color: var(--origin-color-text-base-default, #222);
-  border-radius: var(--origin-radius-large, 6px);
+  position: absolute;
+  top: max(12px, calc(50% - 199px));
+  width: min(680px, 95vw);
+  max-height: 90vh;
+  overflow: auto;
+  padding: 16px 0 8px;
+  background: var(--origin-color-background-dark-default);
+  color: var(--origin-color-text-light-default);
+  border-radius: var(--origin-radius-large);
   box-shadow: 0 15px 40px #0003;
-  padding: 24px;
-  width: min(420px, 95vw);
   font:
     14px/21px SuperMailSans,
     Arial,
     sans-serif;
-}
-.ComposeDatePalette {
-  position: absolute;
-  top: max(12px, calc(50% - 199px));
-  padding: 16px 0 8px;
-  width: min(680px, 95vw);
-  max-height: 90vh;
-  overflow: auto;
-  background: var(--origin-color-background-dark-default, #28292d);
-  color: #fafafa;
-}
-.ComposeDatePalette .Command-title {
-  display: block;
-  font-size: 14px;
-  padding: 0 36px;
-}
-.ComposeDatePalette input {
-  display: block;
-  font:
-    21px/32px 'Superhuman Operator Mono Book',
-    monospace;
-  letter-spacing: -0.0225em;
-  width: 100%;
-  margin: 20px 0;
-  padding: 0;
 }
 .ComposeDatePalette .Command-item {
   width: 100%;
@@ -303,7 +304,7 @@
 .ComposeDatePalette .Command-input-container {
   display: flex;
   align-items: center;
-  flex-direction: row-reverse;
+  flex-direction: row;
   gap: 16px;
   height: 32px;
   padding: 0 36px;
@@ -313,6 +314,15 @@
 .ComposeDatePalette .Command-input {
   flex: 1;
   min-width: 0;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font:
+    21px/32px 'Superhuman Operator Mono Book',
+    monospace;
+  letter-spacing: -0.0225em;
 }
 .ComposeDatePalette .Dropdown {
   font-size: 13px;
