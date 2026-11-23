@@ -4,6 +4,29 @@
   "private": true,
   "type": "module",
   "description": "Local sync service: Gmail OAuth + sync engine + SQLite (FTS5) + HTTP/WS API consumed by the renderer and by personal tooling",
-  "scripts": { "dev": "echo 'TODO: implemented by sync-engine handoff'", "typecheck": "tsc --noEmit -p tsconfig.json", "test": "vitest run --passWithNoTests" },
-  "dependencies": { "@ultrahuman/core": "*" }
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "start": "node dist/index.js",
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "@ultrahuman/core": "*",
+    "better-sqlite3": "^12.4.0",
+    "fastify": "^5.6.0",
+    "nodemailer": "^8.0.0",
+    "stream-json": "^1.9.1",
+    "ws": "^8.18.0",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.0",
+    "@types/mailparser": "^3.4.0",
+    "@types/nodemailer": "^7.0.0",
+    "@types/stream-json": "^1.7.0",
+    "@types/ws": "^8.18.0",
+    "mailparser": "^3.7.0",
+    "tsx": "^4.20.0"
+  }
 }

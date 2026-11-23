@@ -1,0 +1,25 @@
+import type { Account, Contact, Draft, Label, Message, Modifier } from '@ultrahuman/core';
+export type { Account, Attachment, Contact, Draft, EmailAddress, Label, ListId, ListPage, Message, Modifier, QueuedModifier, ServerEvent, Snippet, SplitInbox, SplitRule, SyncStatus, Thread, ThreadMeta } from '@ultrahuman/core';
+
+export interface MailPage { ids: string[]; next?: string }
+export interface HistoryPage extends MailPage { historyId: string }
+export interface ReplayContext {
+  draft?: Draft;
+  parent?: Message;
+  key: string;
+  attachment: (messageId: string, id: string) => Promise<string>;
+}
+export interface MailProvider {
+  profile(): Promise<string>;
+  labels(): Promise<Label[]>;
+  list(page?: string, query?: string): Promise<MailPage>;
+  history(start: string, page?: string): Promise<HistoryPage>;
+  threads(ids: string[], full?: boolean): Promise<Map<string, Message[]>>;
+  replay(modifier: Modifier, context: ReplayContext): Promise<{ label?: Label; providerDraftId?: string }>;
+  contacts(): AsyncIterable<Partial<Contact> & {email:string}>;
+  download(messageId: string, attachmentId: string, file: string): Promise<void>;
+}
+export type ProviderFactory = (account: Account) => MailProvider;
+export class Fault extends Error {
+  constructor(public statusCode: number, message: string) { super(message); }
+}

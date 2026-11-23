@@ -1,0 +1,92 @@
+import type {Draft, EmailAddress, ListId, Message, Modifier, SplitInbox, SplitRule, Thread, ThreadMeta} from './types.js';
+
+export function flags(m: Message): Message {
+  const has = (label:string) => m.labelIds.includes(label);
+  return {...m,isUnread:has('UNREAD'),isDraft:has('DRAFT'),isStarred:has('STARRED'),isSent:has('SENT')};
+}
+export function aggregate(messages: Message[], meta: ThreadMeta):Thread {
+  const first = messages[0]!, last = messages.at(-1)!;
+  const labels = [...new Set(messages.flatMap(m=>m.labelIds))];
+  const people = new Map<string,EmailAddress>();
+  for (const m of messages) for (const a of [m.from,...m.to,...m.cc]) if(a.email) people.set(a.email.toLowerCase(),a);
+  return {id:last.threadId,accountId:last.accountId,historyId:last.historyId,subject:first.subject,snippet:last.snippet,
+    participants:[...people.values()],labelIds:labels,lastMessageAt:last.internalDate,firstMessageAt:first.internalDate,
+    messageCount:messages.length,unreadCount:messages.filter(m=>m.isUnread).length,hasDrafts:labels.includes('DRAFT'),
+    hasAttachments:messages.some(m=>m.hasAttachments),isStarred:labels.includes('STARRED'),isImportant:labels.includes('IMPORTANT'),
+    isInInbox:labels.includes('INBOX'),isInSpam:labels.includes('SPAM'),isInTrash:labels.includes('TRASH'),meta:{...meta,isDone:!labels.some(l=>['INBOX','TRASH','SPAM'].includes(l))}};
+}
+export function labelChange(m:Modifier):[string[],string[]] {
+  switch(m.type){
+    case 'modifyLabels':case 'modifyMessageLabels':return [m.add,m.remove];
+    case 'trash':return [['TRASH'],['INBOX','SPAM']];
+    case 'untrash':return [['INBOX'],['TRASH']];
+    case 'markRead':return m.read?[[],['UNREAD']]:[['UNREAD'],[]];
+    case 'star':return m.starred?[['STARRED'],[]]:[[],['STARRED']];
+    case 'snooze':return m.until===null?[['INBOX'],[]]:[[],['INBOX']];
+    default:return [[],[]];
+  }
+}
+export function apply(messages:Message[],meta:ThreadMeta,m:Modifier):Message[]{
+  if(m.type==='deleteForever') return [];
+  if(m.type==='remind') meta.reminder=m.at===null?null:{at:m.at,onlyIfNoReply:m.onlyIfNoReply};
+  if(m.type==='snooze') meta.snoozedUntil=m.until;
+  const [add,remove]=labelChange(m);
+  if(!add.length&&!remove.length)return messages;
+  return messages.map(msg=>m.type==='modifyMessageLabels'&&!m.messageIds.includes(msg.id)?msg:flags({...msg,labelIds:[...new Set([...msg.labelIds.filter(l=>!remove.includes(l)),...add])]}));
+}
+export function draftMessage(d:Draft):Message {
+  return flags({id:'local:'+d.id,threadId:d.threadId||'draft:'+d.id,accountId:d.accountId,internalDate:d.updatedAt,labelIds:['DRAFT'],from:d.from,to:d.to,cc:d.cc,bcc:d.bcc,replyTo:[],subject:d.subject,snippet:d.bodyHtml.replace(/<[^>]+>/g,' ').slice(0,180),bodyHtml:d.bodyHtml,attachments:d.attachments,hasAttachments:!!d.attachments.length,isUnread:false,isSent:false,isDraft:true,isStarred:false});
+}
+export function searchTerms(q:string){
+  return (q.match(/(?:[^\s":]+:)?(?:"[^"]*"|[^\s]+)/g)??[]).map(term=>{
+    const match=/^(from|to|cc|bcc|subject|label|list|filename|rfc822msgid|in|is|has):(.*)$/i.exec(term);
+    return {field:match?.[1]?.toLowerCase()??'',value:(match?.[2]??term).replace(/^"|"$/g,'').toLowerCase()};
+  }).filter(t=>t.value);
+}
+export function fields(t:Thread,ms:Message[]) {
+  const addresses=(arr:EmailAddress[])=>arr.map(a=>[a.name,a.email].join(' ')).join(' ');
+  return {subject:t.subject,content:ms.map(m=>[m.snippet,m.bodyText,m.bodyHtml?.replace(/<[^>]+>/g,' ')].join(' ')).join(' '),
+    from:addresses(ms.map(m=>m.from)),to:addresses(ms.flatMap(m=>m.to)),cc:addresses(ms.flatMap(m=>m.cc)),bcc:addresses(ms.flatMap(m=>m.bcc)),
+    attachments:ms.flatMap(m=>m.attachments.map(a=>a.filename)).join(' '),labels:t.labelIds.join(' '),list:ms.map(m=>m.listId).join(' '),rfc822msgid:ms.map(m=>m.rfc822MessageId).join(' ')};
+}
+export const column=(field:string)=>({filename:'attachments',label:'labels',is:'labels',in:'labels',has:'attachments'}[field]??field);
+export function matches(rule:SplitRule,t:Thread,ms:Message[],other:boolean):boolean{
+  switch(rule.kind){
+    case 'all':return true;
+    case 'important':return t.isImportant;
+    case 'other':return other;
+    case 'label':return rule.labelIds.some(l=>t.labelIds.includes(l));
+    case 'from':return ms.some(m=>rule.addresses.some(a=>a.toLowerCase()===m.from.email.toLowerCase())||rule.domains.some(d=>m.from.email.toLowerCase().endsWith('@'+d.toLowerCase().replace(/^@/,''))));
+    case 'query':{
+      const data:Record<string,string>=fields(t,ms);
+      return searchTerms(rule.query).every(({field,value})=>{
+        if(field==='has'&&value==='attachment')return t.hasAttachments;
+        if(field==='is'&&value==='read')return !t.unreadCount;
+        return (field?data[column(field)]??'':Object.values(data).join(' ')).toLowerCase().includes(value);
+      });
+    }
+    case 'and':return rule.rules.every(r=>matches(r,t,ms,other));
+    case 'or':return rule.rules.some(r=>matches(r,t,ms,other));
+    case 'not':return !matches(rule.rule,t,ms,other);
+  }
+}
+export function membership(t:Thread,ms:Message[],splits:SplitInbox[],now=Date.now()):ListId[]{
+  const ids:ListId[]=t.labelIds.map(l=>'label:'+l as ListId);
+  if(t.isInTrash)ids.push('trash');
+  if(t.isInSpam)ids.push('spam');
+  if(t.isInTrash||t.isInSpam)return ids;
+  ids.push('all');
+  if(t.isInInbox){
+    ids.push('inbox',t.isImportant?'important':'other');
+    const claimed=splits.some(s=>s.rule.kind!=='other'&&matches(s.rule,t,ms,false));
+    for(const s of splits)if(matches(s.rule,t,ms,!claimed))ids.push('split:'+s.id);
+  }
+  if(t.isStarred)ids.push('starred');
+  if(t.hasDrafts)ids.push('drafts');
+  if(t.labelIds.includes('SENT'))ids.push('sent');
+  if(t.meta.snoozedUntil!=null)ids.push('snoozed');
+  if(t.meta.reminder&&t.meta.reminder.at<=now)ids.push('reminders');
+  if(t.meta.scheduledSendAt!=null)ids.push('scheduled');
+  if(t.meta.isDone)ids.push('done');
+  return ids;
+}
