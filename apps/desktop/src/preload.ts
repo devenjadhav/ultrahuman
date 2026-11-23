@@ -41,6 +41,8 @@ const api: NativeApi = {
   print: call('SH_ON_PRINT'), printToPdf: call('SH_ON_PRINT_TO_PDF'), setZoom: call('SET_ZOOM_FACTOR'),
   getZoom: call('GET_ZOOM_FACTOR'), onZoomChange: listen('ZOOM_FACTOR_CHANGE'),
   setSpellcheckLanguages: call('SET_SPELLCHECK_LANGUAGES'), getSystemInfo: call('GET_SYSTEM_INFO'),
+  getSystemMemory: call('GET_SYSTEM_MEMORY'), getSystemCpu: call('GET_SYSTEM_CPU'),
+  getSystemDisplay: call('GET_SYSTEM_DISPLAY'), getSystemStorage: call('GET_SYSTEM_STORAGE'),
   setPendingAuthProvider: call('SET_PENDING_AUTH_PROVIDER'), setLoginUuid: call('SET_LOGIN_UUID'),
   popOutCompose: call('POP_OUT_COMPOSE'), onDeepLink: listen('DEEP_LINK', true), onPowerEvent: listen('POWER_EVENT'),
   onKeyboardShortcuts: listen('KEYBOARD_SHORTCUTS')

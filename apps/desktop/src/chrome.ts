@@ -11,16 +11,54 @@ function button(label: string, glyph: string, action: StripAction, id?: string) 
   b.onclick = e => { e.stopPropagation(); strip.act(action, id) }
   return b
 }
+const controls = document.createElement('div')
+bar.append(controls)
+if (strip.platform === 'darwin') {
+  controls.className = 'Mac-WindowControls'
+  for (const [label,glyph,action] of [['Close','×','closeWindow'],['Minimize','−','minimize'],['Full Screen','+','fullscreen']] as const) {
+    const control = button(label,glyph,action)
+    control.onclick = e => strip.act(action === 'fullscreen' && e.altKey ? 'maximize' : action)
+    controls.append(control)
+  }
+}
 if (strip.platform === 'win32') {
+  controls.className = 'Windows-WindowControls'
+  controls.append(button('Minimize','−','minimize'),button('Maximize or restore','□','maximize'),button('Close','×','closeWindow'))
   list.classList.add('Tabs-Windows')
   const menu = button('Application menu', '☰', 'menu')
   menu.className = 'MenuButton'
   bar.append(menu)
 }
 bar.ondblclick = e => { if (e.target === bar || e.target === list) strip.act('maximize') }
+const finder = document.createElement('div')
+finder.className = 'FindInPage Tabs-item'
+const input = document.createElement('input')
+input.className = 'FindInPage-input'
+input.setAttribute('aria-label','Find in page')
+input.type = 'search'
+const count = document.createElement('span')
+count.className = 'FindInPage-count'
+const closeFind = document.createElement('button')
+closeFind.textContent = '×'
+closeFind.setAttribute('aria-label','Close find')
+closeFind.onclick = () => strip.stopFind()
+input.oninput = () => { count.textContent = ''; strip.find(input.value,false,true) }
+input.onkeydown = e => {
+  if (e.key === 'Escape') strip.stopFind()
+  if (e.key === 'Enter') strip.find(input.value,true,!e.shiftKey)
+}
+finder.append(input,count,closeFind)
+strip.onFind(event => {
+  if (event === 'show') { finder.classList.add('isVisible'); input.focus(); input.select() }
+  else if (event === 'hide') finder.classList.remove('isVisible')
+  else count.textContent = event.activeMatchOrdinal + ' / ' + event.matches
+})
 strip.onState(state => {
-  document.body.style.background = state.background
+  document.body.style.background = state.image ? 'transparent' : state.background
+  controls.hidden = state.fullscreen && strip.platform === 'darwin'
+  controls.classList.toggle('windowIsBlurred',!state.focused)
   document.body.className = state.image ? 'zero' : state.theme
+  const refocus = document.activeElement === input
   list.replaceChildren()
   list.style.visibility = state.splash ? 'hidden' : 'visible'
   for (const tab of state.tabs) {
@@ -65,5 +103,6 @@ strip.onState(state => {
   const add = button('Add account', '', 'add')
   add.className = 'Tabs-item Tabs-add'
   add.innerHTML = '<svg viewBox="0 0 8 8"><path d="M3.5 0h1v8h-1zM0 3.5h8v1H0z"/></svg>'
-  list.append(add)
+  list.append(finder,add)
+  if (refocus) input.focus()
 })

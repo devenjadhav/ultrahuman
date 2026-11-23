@@ -25,8 +25,11 @@ export function trusted(url: string) {
 }
 export class DesktopWindow {
   readonly win: BrowserWindow
+  readonly stripView?: WebContentsView
   readonly tabs: Tabs
   readonly views = new Map<string, WebContentsView>()
+  private lastClosed?: Tab
+  private query = ''
   private ready = new Set<number>()
   private pending = new Map<number, [string, unknown][]>()
   private shown?: WebContentsView
@@ -42,27 +45,38 @@ export class DesktopWindow {
       ...bounds, title:'Ultrahuman', minWidth:780, minHeight:300, show:false, backgroundColor:this.background,
       titleBarStyle: compose || process.platform === 'linux' ? 'default' : process.platform === 'darwin' ? 'hiddenInset' : 'hidden',
       trafficLightPosition: { x:12, y:14 },
-      titleBarOverlay: !compose && process.platform === 'win32' ? { height:40, color:this.background } : false,
+      titleBarOverlay:false,
       autoHideMenuBar:true,
       webPreferences:{ preload:file('chrome-preload.cjs'), sandbox:true, contextIsolation:true, nodeIntegration:false }
     })
     const host = this.win.webContents
     host.setWindowOpenHandler(() => ({action:'deny'}))
     host.on('will-navigate', e => e.preventDefault())
-    host.on('did-finish-load', () => this.sync())
+    if (!compose) {
+      this.stripView = new WebContentsView({webPreferences:{preload:file('chrome-preload.cjs'),sandbox:true,contextIsolation:true}})
+      this.stripView.setBackgroundColor('#00000000')
+      const strip = this.stripView.webContents
+      strip.setWindowOpenHandler(() => ({action:'deny'}))
+      strip.on('will-navigate', e => e.preventDefault())
+      strip.on('did-finish-load', () => this.strip())
+      this.shortcuts(strip)
+      if (process.platform === 'darwin') this.win.setWindowButtonVisibility(false)
+      void strip.loadURL(chromeUrl)
+    }
     this.win.once('ready-to-show', () => { this.win.show(); this.current?.focus() })
     this.win.on('resize', () => { this.layout(); hooks.changed() })
     this.win.on('move',hooks.changed).on('maximize',hooks.changed).on('unmaximize',hooks.changed)
       .on('enter-full-screen',hooks.changed).on('leave-full-screen',hooks.changed)
-    this.win.on('focus', () => this.strip())
+    this.win.on('focus', () => { this.strip(); this.updateBadge() })
     this.win.on('blur', () => this.strip())
     this.win.on('closed', () => {
       for (const v of this.views.values()) if (!v.webContents.isDestroyed()) v.webContents.close()
       this.views.clear()
+      if (this.stripView && !this.stripView.webContents.isDestroyed()) this.stripView.webContents.close()
     })
     for (const tab of this.tabs.items) this.mount(tab)
     this.sync()
-    void host.loadURL(chromeUrl)
+    void host.loadFile(file('browserWindow.html'))
     if (state?.maximized) this.win.maximize()
     if (state?.fullscreen) this.win.setFullScreen(true)
   }
@@ -90,12 +104,8 @@ export class DesktopWindow {
       for (const [channel,data] of this.pending.get(wc.id) ?? []) wc.send(channel,data)
       this.pending.delete(wc.id)
     })
-    wc.on('before-input-event', (e, input) => {
-      if (this.compose || input.type !== 'keyDown' || input.alt) return
-      if (this.tabs.shortcut(input.key,input.control,input.meta,input.shift,process.platform === 'darwin')) {
-        e.preventDefault(); this.sync(true)
-      }
-    })
+    wc.on('found-in-page',(_e,result) => { if (wc === this.current) this.stripView?.webContents.send('FIND_STATE',result) })
+    this.shortcuts(wc)
     this.hooks.attach(wc,this)
     const url = new URL(entry)
     if (tab.account) url.searchParams.set('accountId', tab.account.id)
@@ -112,42 +122,99 @@ export class DesktopWindow {
       this.pending.set(wc.id,queue)
     }
   }
+  find(query: string,next: boolean,forward: boolean) {
+    this.query = query
+    if (query) this.current?.findInPage(query,{ findNext:!next,forward })
+    else this.current?.stopFindInPage('clearSelection')
+  }
+  endFind() {
+    this.current?.stopFindInPage('keepSelection')
+    this.stripView?.webContents.send('FIND_STATE','hide')
+    this.current?.focus()
+  }
+  private shortcuts(wc: WebContents) {
+    wc.on('before-input-event', (e, input) => {
+      if (this.compose || input.type !== 'keyDown') return
+      const mac = process.platform === 'darwin'
+      const mod = mac ? input.meta : input.control
+      const key = input.key.toLowerCase()
+      if (!input.alt && this.tabs.shortcut(input.key,input.control,input.meta,input.shift,mac)) this.sync(true)
+      else if (mod && key === 'f' && !input.shift && !input.alt) {
+        this.stripView?.webContents.focus()
+        this.stripView?.webContents.send('FIND_STATE','show')
+      } else if (mod && key === 'g' && !input.alt) this.find(this.query,true,!input.shift)
+      else if (mod && input.shift && key === 't' && this.lastClosed) {
+        this.add(this.lastClosed); this.lastClosed = undefined
+      } else if (mod && input.alt && ['arrowleft','arrowright'].includes(key)) {
+        this.tabs.step(key === 'arrowright' ? 1 : -1); this.sync(true)
+      } else if (mod && !input.shift && !input.alt && ['[',']','arrowleft','arrowright'].includes(key)) {
+        const history = this.current?.navigationHistory
+        if (key === '[' || key === 'arrowleft') { if (history?.canGoBack()) history.goBack() }
+        else if (history?.canGoForward()) history.goForward()
+      } else if (mod && input.alt && input.shift && key === 'v') this.current?.pasteAndMatchStyle()
+      else return
+      e.preventDefault()
+    })
+  }
   private layout() {
     if (!this.shown || this.win.isDestroyed()) return
     const {width,height} = this.win.getContentBounds()
-    const y = this.compose ? 0 : 41
-    this.shown.setBounds({ x:0,y,width,height:Math.max(0,height-y) })
+    this.shown.setBounds({ x:0,y:0,width,height })
+    this.stripView?.setBounds({ x:0,y:0,width,height:41 })
   }
   private strip() {
     if (this.win.isDestroyed()) return
     const backdrop = this.tabs.active.backdrop
     const state: StripState = { ...this.tabs.snapshot(), focused:this.win.isFocused(), theme:this.theme,
-      image:!!backdrop.isImageVisible, splash:!!backdrop.isOnboardingSplashActive, background:this.background }
-    this.win.webContents.send('SH_STATE_CHANGE',state)
+      image:!!backdrop.isImageVisible, splash:!!backdrop.isOnboardingSplashActive, background:this.background, fullscreen:this.win.isFullScreen() }
+    this.stripView?.webContents.send('SH_STATE',state)
   }
   sync(focus = false) {
     const view = this.views.get(this.tabs.selected)!
     if (this.shown !== view) {
       if (this.shown) this.win.contentView.removeChildView(this.shown)
       this.win.contentView.addChildView(view)
+      if (this.stripView) this.win.contentView.addChildView(this.stripView)
       this.shown = view
     }
     this.layout()
     if (focus) view.webContents.focus()
     this.win.setBackgroundColor(this.background)
+    view.setBackgroundColor(this.background)
+    this.updateBadge()
     this.win.setTitle(this.compose ? 'Compose — Ultrahuman' : this.tabs.active.title + ' — Ultrahuman')
     this.strip()
     this.hooks.changed()
+  }
+  private badgeImages = new Map<string,Electron.NativeImage>()
+  setBadge(tab: Tab, value: string, image?: Electron.NativeImage) {
+    tab.badge = value
+    if (image) this.badgeImages.set(tab.id,image)
+    else this.badgeImages.delete(tab.id)
+    this.updateBadge()
+    this.hooks.changed()
+  }
+  private updateBadge() {
+    const tab = this.tabs.active
+    const value = tab.badge ?? ''
+    if (process.platform === 'win32') this.win.setOverlayIcon(this.badgeImages.get(tab.id) ?? null,value)
+    else if (this.win.isFocused()) {
+      if (app.dock) app.dock.setBadge(value)
+      else app.setBadgeCount(Number.parseInt(value,10) || 0)
+    }
   }
   add(tab?: Tab) { this.mount(this.tabs.add(tab)); this.sync(true) }
   close(id: string) {
     const view = this.views.get(id)
     if (!view) return
+    const closed = this.tabs.items.find(t => t.id === id)
     if (!this.tabs.close(id)) { this.win.close(); return }
+    this.lastClosed = closed
     this.sync(true)
     this.ready.delete(view.webContents.id)
     this.pending.delete(view.webContents.id)
     this.views.delete(id)
+    this.badgeImages.delete(id)
     view.webContents.close()
   }
   setZoom(value: number) {
@@ -167,6 +234,9 @@ export class DesktopWindow {
       case 'reorder': this.tabs.reorder(id,target); this.sync(); break
       case 'copy': { const url = this.views.get(id)?.webContents.getURL(); if (url) clipboard.writeText(url); break }
       case 'menu': Menu.getApplicationMenu()?.popup({window:this.win}); break
+      case 'minimize': this.win.minimize(); break
+      case 'closeWindow': this.win.close(); break
+      case 'fullscreen': this.win.setFullScreen(!this.win.isFullScreen()); break
       case 'maximize': if (this.win.isMaximized()) this.win.unmaximize(); else this.win.maximize()
     }
   }

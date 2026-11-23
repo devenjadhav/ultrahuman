@@ -120,8 +120,10 @@ function register() {
       return fn(ctx,...args as A)
     })
   }
-  const chromeOwner = (e: Electron.IpcMainEvent) => [...windows].find(w => w.win.webContents === e.sender && e.senderFrame === e.sender.mainFrame && e.senderFrame?.url === chromeUrl)
+  const chromeOwner = (e: Electron.IpcMainEvent) => [...windows].find(w => w.stripView?.webContents === e.sender && e.senderFrame === e.sender.mainFrame && e.senderFrame?.url === chromeUrl)
   ipcMain.on('STRIP_ACTION',(e,action,id,target) => chromeOwner(e)?.act(action,id,target))
+  ipcMain.on('FIND_IN_PAGE',(e,query,next,forward) => chromeOwner(e)?.find(text(query),!!next,!!forward))
+  ipcMain.on('STOP_FIND_IN_PAGE',e => chromeOwner(e)?.endFind())
   ipcMain.on('CONNECTIVITY',(e,event) => {
     if (chromeOwner(e) && ['online','offline'].includes(event)) broadcast('POWER_EVENT',event)
   })
@@ -141,13 +143,9 @@ function register() {
     w.sync()
   })
   handle('SH_SET_BADGE_TEXT',({w,tab},value: string,png?: string) => {
-    tab.badge = text(value,64)
-    if (process.platform === 'win32') {
-      const image = value && png && png.startsWith('data:image/png;base64,') && png.length < 65536 ? nativeImage.createFromDataURL(png) : null
-      w.win.setOverlayIcon(image,value)
-    } else if (app.dock) app.dock.setBadge(value)
-    else app.setBadgeCount(Number.parseInt(value,10) || 0)
-    changed()
+    const image = process.platform === 'win32' && value && png && png.startsWith('data:image/png;base64,') && png.length < 65536
+      ? nativeImage.createFromDataURL(png) : undefined
+    w.setBadge(tab,text(value,64),image)
   })
   for (const channel of ['CREATE_NOTIFICATION','UPDATE_NOTIFICATION']) handle(channel,({tab},n: Notice) => {
     if (tab.account && tab.account.id !== n.accountId) throw new Error('Wrong account')
@@ -204,7 +202,8 @@ async function command(id: string) {
     case 'reload': w?.current?.reload(); break
     case 'fullscreen': w?.win.setFullScreen(!w.win.isFullScreen()); break
     case 'dev': w?.current?.toggleDevTools(); break
-    case 'chromeDev': w?.win.webContents.toggleDevTools(); break
+    case 'chromeDev': w?.stripView?.webContents.toggleDevTools(); break
+    case 'windowDev': w?.win.webContents.toggleDevTools(); break
     case 'zoomIn': case 'zoomOut': case 'resetZoom': w?.setZoom(id === 'resetZoom' ? 1 : w.zoom*(id === 'zoomIn' ? 1.2 : 1/1.2)); break
     case 'print': if (w?.current) w.current.send('SH_TRIGGER_PRINT'); break
     case 'pdf': if (w?.current) await pdf(w.current,w.win); break
@@ -227,6 +226,28 @@ function installMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(menuTree(process.platform,id => { void command(id).catch(console.warn) },
     store.data.spellcheck,updates,app.isDefaultProtocolClient('mailto'))))
 }
+async function populateFirstWindow(w: DesktopWindow) {
+  const initial = w.tabs.selected
+  await server.lifecycle.waitReady()
+  const res = await fetch(server.base+'/api/accounts',{signal:AbortSignal.timeout(2000),redirect:'error'})
+  if (!res.ok) return
+  const accounts: unknown = await res.json()
+  if (!Array.isArray(accounts) || w.win.isDestroyed() || w.tabs.items.length !== 1 || w.tabs.selected !== initial) return
+  const list = accounts.filter(a => a && typeof a.id === 'string' && typeof a.email === 'string').sort((a,b) => a.position-b.position)
+  if (!list.length) return
+  const selected = w.tabs.active.account?.id ?? list[0].id
+  for (const account of list) {
+    if (w.tabs.items.some(t => t.account?.id === account.id)) continue
+    const tab = blankTab()
+    tab.title = account.email
+    tab.account = {id:account.id,email:account.email}
+    w.add(tab)
+  }
+  if (!w.tabs.items[0]?.account) w.close(initial)
+  const tab = w.tabs.items.find(t => t.account?.id === selected)
+  if (tab) w.tabs.select(tab.id)
+  w.sync()
+}
 function initialize() {
   store = new Store(path.join(app.getPath('userData'),'desktop-session.json'))
   const dir = process.env.ULTRAHUMAN_SERVER_DIR || (app.isPackaged ? path.join(process.resourcesPath,'server') : path.resolve(__dirname,'../../server'))
@@ -241,7 +262,7 @@ function initialize() {
   powerMonitor.on('resume', () => broadcast('POWER_EVENT','resume'))
   nativeTheme.on('updated', () => windows.forEach(w => w.sync()))
   for (const state of store.data.windows) create(state)
-  if (!windows.size) create()
+  if (!windows.size) void populateFirstWindow(create()).catch(err => console.warn('Initial accounts:',err.message))
   started = true
   queued.splice(0).forEach(route)
   process.argv.forEach(receive)
@@ -257,7 +278,7 @@ else {
   app.on('open-url',(e,url) => { e.preventDefault(); receive(url) })
   app.on('second-instance',(_e,argv) => { if (!argv.some(receive) && started) front(focused() ?? create()) })
   app.on('activate', () => { if (started && !windows.size) create() })
-  app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit() })
+  app.on('window-all-closed', () => { app.quit() })
   app.on('before-quit',e => {
     if (!started || stopped) return
     e.preventDefault()

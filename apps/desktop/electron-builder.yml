@@ -18,8 +18,12 @@ mac:
   notarize: false
   # Release builds can supply CSC_LINK and signing credentials via the environment.
 linux:
+  executableName: ultrahuman
+  syncDesktopName: true
   category: Office
   mimeTypes: [x-scheme-handler/mailto, x-scheme-handler/ultrahuman]
   target: AppImage
 win:
+  executableName: Ultrahuman
   target: nsis
+afterPack: scripts/package-server.cjs

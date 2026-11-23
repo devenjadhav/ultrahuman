@@ -87,7 +87,8 @@ export function serverAt(port: number, dir: string, packaged: boolean) {
     pause: (ms, signal) => delay(ms, undefined, { signal }),
     launch() {
       const built = path.join(dir, 'dist', 'index.js')
-      const node = process.env.ULTRAHUMAN_NODE ?? 'node'
+      const runtime = path.join(dir,'bin',process.platform === 'win32' ? 'node.exe' : 'node')
+      const node = process.env.ULTRAHUMAN_NODE ?? (packaged && existsSync(runtime) ? runtime : 'node')
       const compiled = existsSync(built)
       if (!compiled && packaged) throw new Error('Missing sync service at ' + built)
       // Invoke npm through node on Windows so paths never pass through cmd.exe.

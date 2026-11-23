@@ -19,7 +19,7 @@ export function menuTree(platform: string, run: (id: string) => void, spellcheck
     { label: 'View', submenu: [action('Reload', 'reload', mod+'R'), sep, action('Toggle Full Screen', 'fullscreen', mac ? 'Ctrl+Command+F' : 'F11'), sep,
       action('Actual Size', 'resetZoom', mod+'0'), action('Zoom In', 'zoomIn', mod+'Plus'), action('Zoom Out', 'zoomOut', mod+'-'), sep,
       action('Toggle Foreground Developer Tools', 'dev', mac ? 'Alt+Command+I' : 'Ctrl+Shift+I'),
-      action('Toggle Tabs Developer Tools', 'chromeDev'), action('Toggle Window Developer Tools', 'chromeDev')] },
+      { label:'Toggle Background Developer Tools',enabled:false }, action('Toggle Tabs Developer Tools', 'chromeDev'), action('Toggle Window Developer Tools', 'windowDev')] },
     { role: 'window', submenu: [action('Next Tab', 'next', mod+'Shift+]'), action('Previous Tab', 'prev', mod+'Shift+['), role('minimize'),
       ...(mac ? [role('close'), sep, role('front')] : [])] },
     { label: 'Help', role: 'help', submenu: [...(mac ? [] : [update, mail, role('about'), sep]),

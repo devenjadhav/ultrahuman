@@ -39,6 +39,10 @@ export interface NativeApi {
   onZoomChange: Listener<number>
   setSpellcheckLanguages(languages: string[]): Promise<void>
   getSystemInfo(): Promise<{platform: string; arch: string; memoryBytes: number; cpuCount: number; scaleFactor: number}>
+  getSystemMemory(): Promise<{total:number; free:number}>
+  getSystemCpu(): Promise<Array<{model:string; speed:number; times:Record<string,number>}>>
+  getSystemDisplay(): Promise<Array<{id:number; bounds:{x:number;y:number;width:number;height:number}; scaleFactor:number}>>
+  getSystemStorage(): Promise<{bsize:number; blocks:number; bavail:number}>
   setPendingAuthProvider(provider: string | null): Promise<void>
   setLoginUuid(uuid: string | null): Promise<void>
   popOutCompose(compose?: Compose): Promise<void>
@@ -46,4 +50,3 @@ export interface NativeApi {
   onPowerEvent: Listener<PowerEvent>
   onKeyboardShortcuts: Listener<void>
 }
-declare global { interface Window { NativeApi: NativeApi } }

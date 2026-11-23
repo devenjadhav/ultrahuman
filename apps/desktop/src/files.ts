@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs'
 import { writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import type { Download } from './native-api'
-import { externalAllowed } from './links'
+import { externalAllowed, parseLink } from './links'
 
 export function contextMenu(wc: WebContents, win: BrowserWindow, external: (url: string) => void) {
   wc.on('context-menu', (_e,p) => {
@@ -17,7 +17,9 @@ export function contextMenu(wc: WebContents, win: BrowserWindow, external: (url:
     if (p.linkURL) {
       if (externalAllowed(p.linkURL)) add('Open Link', () => external(p.linkURL))
       const mail = p.linkURL.startsWith('mailto:')
-      add(mail ? 'Copy Email Address' : 'Copy Link', () => clipboard.writeText(mail ? p.linkURL.slice(7) : p.linkURL))
+      const draft = mail ? parseLink(p.linkURL) : null
+      const address = draft?.type === 'compose' ? draft.to.join(',') : p.linkURL
+      add(mail ? 'Copy Email Address' : 'Copy Link', () => clipboard.writeText(address))
     }
     if (p.mediaType === 'image') {
       add('Copy Image', () => wc.copyImageAt(p.x,p.y))
