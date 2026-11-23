@@ -169,6 +169,37 @@ it('undoes a message once and starts the next queued timer after promotion', () 
   act(() => vi.advanceTimersByTime(500))
   expect(screen.queryByRole('status')).toBeNull()
 })
+it('expires a queued mail action even while another notification occupies its slot', () => {
+  vi.useFakeTimers()
+  const expired = vi.fn()
+  function Trigger() {
+    const enqueue = useMessageBar()
+    return (
+      <button
+        onClick={() => {
+          enqueue({ children: 'Persistent', duration: 0 })
+          enqueue({
+            children: 'Expiring action',
+            expiresAt: Date.now() + 500,
+            onClose: expired,
+          })
+        }}
+      >
+        Queue actions
+      </button>
+    )
+  }
+  render(
+    <MessageBarProvider maxVisible={1}>
+      <Trigger />
+    </MessageBarProvider>,
+  )
+  fireEvent.click(screen.getByText('Queue actions'))
+  act(() => vi.advanceTimersByTime(500))
+  expect(expired).toHaveBeenCalledOnce()
+  fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+  expect(screen.queryByRole('status')).toBeNull()
+})
 it('derives Unicode initials and a stable Origin hue, and handles photo failure', () => {
   expect(originAvatarInitials('  Alice van Lee ')).toBe('AL')
   expect(originAvatarInitials('𐐀 Jones')).toBe('𐐀J')

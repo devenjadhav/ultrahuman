@@ -135,7 +135,8 @@ export function Workspace({
   function setNotice({ ticket, text }: { ticket: UndoTicket; text: string }) {
     const { remove } = enqueue({
       children: text,
-      duration: Math.max(1, ticket.expires - Date.now()),
+      duration: 0,
+      expiresAt: ticket.expires,
       onUndo: ticket.canUndo
         ? () => {
             if (ticket.canUndo && Date.now() <= ticket.expires)

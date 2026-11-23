@@ -135,6 +135,8 @@ export interface MessageBarProps {
   align?: 'left' | 'center'
   onClick?: () => void
   duration?: number
+  /** Absolute deadline for queued actions backed by an expiring ticket. */
+  expiresAt?: number
   onUndo?: () => void
   onClose?: () => void
 }
@@ -329,6 +331,23 @@ export function MessageBarProvider({
       },
     }
   }, [])
+  useEffect(() => {
+    const next = Math.min(...queue.map((item) => item.expiresAt ?? Infinity))
+    if (!Number.isFinite(next)) return
+    const timer = setTimeout(
+      () => {
+        const expired = queue.filter(
+          (item) =>
+            item.expiresAt !== undefined && item.expiresAt <= Date.now(),
+        )
+        const ids = new Set(expired.map((item) => item.id))
+        setQueue((items) => items.filter((item) => !ids.has(item.id)))
+        for (const item of expired) item.onClose?.()
+      },
+      Math.max(0, next - Date.now()),
+    )
+    return () => clearTimeout(timer)
+  }, [queue])
   useEffect(() => {
     if (!undoKeys || !queue.length) return
     function key(event: KeyboardEvent) {
