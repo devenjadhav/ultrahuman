@@ -87,6 +87,7 @@ export function apply(t: Thread, m: Modifier): Thread | undefined {
         ;(m.until ? remove : add).push('INBOX')
         break
       case 'remind':
+        meta.autoReminder = !!m.at && !!m.automatic
         if (m.archive) {
           remove.push('INBOX')
           meta.snoozedUntil = m.at

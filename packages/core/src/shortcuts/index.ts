@@ -16,6 +16,7 @@ const priority: Record<Scope, number> = {
 }
 const modifiers = ['ctrl', 'alt', 'meta', 'shift']
 const aliases: Record<string, string> = {
+  '⌘': 'meta',
   command: 'meta',
   cmd: 'meta',
   control: 'ctrl',

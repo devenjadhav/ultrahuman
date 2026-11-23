@@ -1,3 +1,4 @@
+import type { Attachment, ListPage } from '@ultrahuman/core'
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -10,6 +11,8 @@ type Flight = {
   promise: Promise<unknown>
   controller: AbortController
   users: number
+  listeners: Set<(page: ListPage) => void>
+  latest?: ListPage
 }
 export class Client {
   private flights = new Map<string, Flight>()
@@ -63,50 +66,60 @@ export class Client {
     signal?: AbortSignal,
     onProgress?: (percent: number) => void,
   ) {
-    return new Promise<import('@ultrahuman/core').Attachment>(
-      (resolve, reject) => {
-        if (signal?.aborted) {
-          reject(signal.reason)
-          return
-        }
-        const request = new XMLHttpRequest()
-        const abort = () => request.abort()
-        request.open('POST', new URL(path, this.base))
-        request.responseType = 'json'
-        request.setRequestHeader('Content-Type', 'application/octet-stream')
-        request.upload.onprogress = (e) => {
-          if (e.lengthComputable) onProgress?.((100 * e.loaded) / e.total)
-        }
-        request.onloadend = () => signal?.removeEventListener('abort', abort)
-        request.onabort = () =>
-          reject(new DOMException('Upload cancelled', 'AbortError'))
-        request.onerror = () => reject(new Error('Attachment upload failed'))
-        request.onload = () => {
-          if (
-            request.status >= 200 &&
-            request.status < 300 &&
-            request.response?.id
+    return new Promise<Attachment>((resolve, reject) => {
+      if (signal?.aborted) {
+        reject(signal.reason)
+        return
+      }
+      const request = new XMLHttpRequest()
+      const abort = () => request.abort()
+      request.open('POST', new URL(path, this.base))
+      request.responseType = 'json'
+      request.setRequestHeader('Content-Type', 'application/octet-stream')
+      request.upload.onprogress = (e) => {
+        if (e.lengthComputable) onProgress?.((100 * e.loaded) / e.total)
+      }
+      request.onloadend = () => signal?.removeEventListener('abort', abort)
+      request.onabort = () =>
+        reject(new DOMException('Upload cancelled', 'AbortError'))
+      request.onerror = () => reject(new Error('Attachment upload failed'))
+      request.onload = () => {
+        if (
+          request.status >= 200 &&
+          request.status < 300 &&
+          request.response?.id
+        )
+          resolve(request.response)
+        else
+          reject(
+            new ApiError(
+              request.status,
+              request.response?.error ?? 'Attachment upload failed',
+            ),
           )
-            resolve(request.response)
-          else
-            reject(
-              new ApiError(
-                request.status,
-                request.response?.error ?? 'Attachment upload failed',
-              ),
-            )
-        }
-        signal?.addEventListener('abort', abort, { once: true })
-        request.send(file)
-      },
-    )
+      }
+      signal?.addEventListener('abort', abort, { once: true })
+      request.send(file)
+    })
   }
   delete<T>(path: string) {
     return this.request<T>(path, 'DELETE')
   }
-  async searchPage(
+  searchPage(
     path: string,
-    preview: (page: import('@ultrahuman/core').ListPage) => void,
+    preview: (page: ListPage) => void,
+    signal?: AbortSignal,
+  ) {
+    return this.shared(
+      path + '#ndjson',
+      (controller, publish) => this.readSearch(path, publish, controller),
+      signal,
+      preview,
+    )
+  }
+  private async readSearch(
+    path: string,
+    preview: (page: ListPage) => void,
     signal?: AbortSignal,
   ) {
     const timeout = AbortSignal.timeout(120000)
@@ -116,11 +129,11 @@ export class Client {
     })
     if (!response.ok) throw new ApiError(response.status, await response.text())
     if (!response.headers.get('content-type')?.includes('application/x-ndjson'))
-      return (await response.json()) as import('@ultrahuman/core').ListPage
+      return (await response.json()) as ListPage
     const reader = response.body!.getReader()
     const decoder = new TextDecoder()
     let buffer = ''
-    let final: import('@ultrahuman/core').ListPage | undefined
+    let final: ListPage | undefined
     try {
       for (;;) {
         const { value, done } = await reader.read()
@@ -128,9 +141,7 @@ export class Client {
         buffer += decoder.decode(value, { stream: true })
         let end
         while ((end = buffer.indexOf('\n')) >= 0) {
-          const page = JSON.parse(
-            buffer.slice(0, end),
-          ) as import('@ultrahuman/core').ListPage
+          const page = JSON.parse(buffer.slice(0, end)) as ListPage
           buffer = buffer.slice(end + 1)
           if (page.partialReason === 'pending') preview(page)
           else final = page
@@ -148,8 +159,24 @@ export class Client {
   invalidate(path: string) {
     // Existing readers finish independently. A subsequent read starts fresh.
     this.flights.delete(path)
+    this.flights.delete(path + '#ndjson')
   }
   get<T>(path: string, signal?: AbortSignal): Promise<T> {
+    return this.shared(
+      path,
+      (controller) => this.request<T>(path, 'GET', controller),
+      signal,
+    )
+  }
+  private shared<T>(
+    path: string,
+    start: (
+      signal: AbortSignal,
+      preview: (page: ListPage) => void,
+    ) => Promise<T>,
+    signal?: AbortSignal,
+    preview?: (page: ListPage) => void,
+  ): Promise<T> {
     if (signal?.aborted) return Promise.reject(signal.reason)
     let flight = this.flights.get(path)
     if (!flight) {
@@ -157,17 +184,26 @@ export class Client {
       flight = {
         controller,
         users: 0,
-        promise: this.request(path, 'GET', controller.signal),
+        listeners: new Set(),
+        promise: start(controller.signal, (page) => {
+          flight!.latest = page
+          for (const listener of flight!.listeners) listener(page)
+        }),
       }
       this.flights.set(path, flight)
     }
     const f = flight
     f.users++
+    if (preview) {
+      f.listeners.add(preview)
+      if (f.latest) preview(f.latest)
+    }
     return new Promise((resolve, reject) => {
       let done = false
       const release = () => {
         if (done) return
         done = true
+        if (preview) f.listeners.delete(preview)
         signal?.removeEventListener('abort', abort)
         if (--f.users === 0) {
           if (this.flights.get(path) === f) this.flights.delete(path)

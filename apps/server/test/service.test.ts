@@ -843,3 +843,13 @@ it('streams a binary upload and round-trips its exact bytes', async () => {
     (await svc.app.inject(upload.json().url)).rawPayload.equals(bytes),
   ).toBe(true);
 });
+
+it('returns matched display text for local stemmed subject, snippet and contact terms', () => {
+  svc.store.update(a, 'x', [msg('x')]);
+  const matches = svc.store.page(a, 'search:race run from:ada').matches?.x;
+  expect(matches?.subject).toContainEqual({ text: 'Race', matched: true });
+  expect(matches?.snippet).toContainEqual({ text: 'running', matched: true });
+  expect(matches?.from?.some((r) => r.matched && /ada/i.test(r.text))).toBe(
+    true,
+  );
+});

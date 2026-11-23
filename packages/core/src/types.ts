@@ -167,7 +167,7 @@ export type ListId =
   | `contact:${string}` | `label:${string}` | `split:${string}` | `search:${string}`;
 
 export interface SearchRun { text: string; matched: boolean }
-export interface SearchMatch { subject: SearchRun[]; snippet: SearchRun[] }
+export interface SearchMatch { subject: SearchRun[]; snippet: SearchRun[]; from?:SearchRun[];to?:SearchRun[];cc?:SearchRun[];bcc?:SearchRun[] }
 export interface ListPage {
   matches?: Record<ThreadId,SearchMatch>;
   listId: ListId;
@@ -247,7 +247,7 @@ export type Modifier =
   | { type: 'untrash'; accountId: AccountId; threadIds: ThreadId[] }
   | { type: 'deleteForever'; accountId: AccountId; threadIds: ThreadId[] }
   | { type: 'snooze'; accountId: AccountId; threadIds: ThreadId[]; until: UnixMillis | null; onlyIfNoReply?: boolean }
-  | { type: 'remind'; accountId: AccountId; threadIds: ThreadId[]; at: UnixMillis | null; onlyIfNoReply: boolean; archive?: boolean }
+  | { type: 'remind'; accountId: AccountId; threadIds: ThreadId[]; at: UnixMillis | null; onlyIfNoReply: boolean; archive?: boolean; automatic?:boolean }
   | { type: 'sendDraft'; accountId: AccountId; draftId: DraftId; sendAt?: UnixMillis | null; undoUntil?: UnixMillis; abortOnReply?: boolean }
   | { type: 'saveDraft'; accountId: AccountId; draft: Draft }
   | { type: 'discardDraft'; accountId: AccountId; draftId: DraftId }

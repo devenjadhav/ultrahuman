@@ -1,3 +1,4 @@
+import { withinBulkCutoff, type BulkSelectionTarget } from '@ultrahuman/core'
 import { createStore } from 'zustand/vanilla'
 import type {
   Thread,
@@ -19,6 +20,7 @@ import { endpoints as url } from '../api/endpoints'
 export interface ListState {
   ids: string[]
   matches?: ListPage['matches']
+  bulkTarget?: BulkSelectionTarget
   viewport?: { start: number; end: number }
   countComplete?: boolean
   countEstimated?: boolean
@@ -106,6 +108,29 @@ export class Mailbox {
   patch(l: ListId, p: Partial<ListState>) {
     this.store.setState({
       lists: { ...this.state.lists, [l]: { ...this.list(l), ...p } },
+    })
+  }
+  bulkMembers(target: BulkSelectionTarget, ids: string[]) {
+    const include = new Set(target.include),
+      exclude = new Set(target.exclude)
+    return new Set(
+      ids.filter((id) => {
+        const t = this.state.threads[id]
+        return (
+          include.has(id) ||
+          (!!t && !exclude.has(id) && withinBulkCutoff(t, target))
+        )
+      }),
+    )
+  }
+  selectBulk(target: BulkSelectionTarget) {
+    const list = this.list(target.listId)
+    this.patch(target.listId, {
+      bulkTarget: target,
+      selected: this.bulkMembers(
+        target,
+        list.ids.filter((id) => !list.departing.has(id)),
+      ),
     })
   }
   private render(ids: string[]) {
@@ -394,9 +419,12 @@ export class Mailbox {
           sameFocus >= 0
             ? sameFocus
             : Math.max(0, Math.min(current.focus, ids.length - 1)),
-        selected: new Set(
-          [...current.selected].filter((id) => ids.includes(id)),
-        ),
+        selected: current.bulkTarget
+          ? this.bulkMembers(
+              current.bulkTarget,
+              ids.filter((id) => !current.departing.has(id)),
+            )
+          : new Set([...current.selected].filter((id) => ids.includes(id))),
       })
     } catch (e) {
       if (version === this.generation.get(l))

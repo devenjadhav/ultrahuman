@@ -14,7 +14,7 @@ import {
   type Part,
 } from './mime.js';
 import { oneClick } from './unsubscribe.js';
-import { labelChange } from './model.js';
+import { labelChange, maxStoredBodyBytes } from './model.js';
 import {
   Fault,
   type Account,
@@ -150,15 +150,23 @@ export class Gmail implements MailProvider {
     return {
       ...l,
       accountId: this.account.id,
+      kind: 'label',
       color: l.color
         ? { background: l.color.backgroundColor, text: l.color.textColor }
         : undefined,
     };
   }
   async labels() {
-    return (await this.get<{ labels: GoogleLabel[] }>('/labels')).labels.map(
-      (l) => this.label(l),
-    );
+    const labels = (
+      await this.get<{ labels: GoogleLabel[] }>('/labels')
+    ).labels.map((l) => this.label(l));
+    const byName = new Map(labels.map((l) => [l.name, l.id]));
+    for (const label of labels) {
+      const slash = label.name.lastIndexOf('/');
+      label.parentId =
+        slash < 0 ? null : (byName.get(label.name.slice(0, slash)) ?? null);
+    }
+    return labels;
   }
   async list(page?: string, q?: string) {
     const res = await this.get<{
@@ -206,9 +214,9 @@ export class Gmail implements MailProvider {
         const handle = await open(file, 'r');
         try {
           const { buffer, bytesRead } = await handle.read(
-            Buffer.alloc(256 * 1024),
+            Buffer.alloc(maxStoredBodyBytes),
             0,
-            256 * 1024,
+            maxStoredBodyBytes,
             0,
           );
           return buffer.subarray(0, bytesRead);

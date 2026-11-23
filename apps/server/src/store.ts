@@ -17,6 +17,8 @@ import type {
 import { Fault } from './types.js';
 import {
   aggregate,
+  maxStoredBodyBytes,
+  limitBody,
   apply,
   column,
   draftMessage,
@@ -110,6 +112,34 @@ export class Store {
           .all() as { account: string; id: string }[];
         for (const { account, id } of threads) this.project(account, id);
         this.db.prepare('INSERT INTO migrations VALUES(2,unixepoch())').run();
+      }
+      if (!this.db.prepare('SELECT 1 FROM migrations WHERE version=3').get()) {
+        const rows = this.db
+          .prepare(
+            `SELECT account,id,thread_id FROM messages
+          WHERE length(CAST(json_extract(json,'$.bodyHtml') AS BLOB))>? OR length(CAST(json_extract(json,'$.bodyText') AS BLOB))>?`,
+          )
+          .all(maxStoredBodyBytes, maxStoredBodyBytes) as {
+          account: string;
+          id: string;
+          thread_id: string;
+        }[];
+        const update = this.db.prepare(
+          'UPDATE messages SET json=? WHERE account=? AND id=?',
+        );
+        const affected = new Map<string, Set<string>>();
+        for (const row of rows) {
+          const m = this.message(row.account, row.id)!;
+          if (m.bodyHtml) m.bodyHtml = limitBody(m.bodyHtml);
+          if (m.bodyText) m.bodyText = limitBody(m.bodyText);
+          update.run(JSON.stringify(m), row.account, row.id);
+          const ids = affected.get(row.account) ?? new Set<string>();
+          ids.add(row.thread_id);
+          affected.set(row.account, ids);
+        }
+        for (const [account, ids] of affected)
+          for (const id of ids) this.project(account, id);
+        this.db.prepare('INSERT INTO migrations VALUES(3,unixepoch())').run();
       }
       this.db.exec(
         "UPDATE modifiers SET status='pending',json=json_set(json,'$.status','pending') WHERE status='inflight'",
@@ -306,7 +336,9 @@ export class Store {
               attachments: prev!.attachments,
               hasAttachments: prev!.hasAttachments,
             }
-          : msg;
+          : { ...msg };
+        if (m.bodyHtml) m.bodyHtml = limitBody(m.bodyHtml);
+        if (m.bodyText) m.bodyText = limitBody(m.bodyText);
         this.db
           .prepare('INSERT OR REPLACE INTO messages VALUES(?,?,?,?,?,?)')
           .run(
@@ -671,7 +703,7 @@ export class Store {
     }
     return labels;
   }
-  enqueue(m: Modifier) {
+  enqueue(m: Modifier, coalesce = true) {
     return this.db.transaction(() => {
       const a = m.accountId;
       const did =
@@ -752,6 +784,7 @@ export class Store {
         !(tail.modifier.type === 'remind' && tail.modifier.archive) &&
         JSON.stringify(tail.targets) === JSON.stringify(job.targets);
       if (
+        coalesce &&
         tail?.status === 'pending' &&
         tail.bulkTotal === undefined &&
         !tail.attempts &&
@@ -1008,10 +1041,14 @@ export class Store {
     let matches: ListPage['matches'];
     if (list.startsWith('search:') && threads.length) {
       const terms = searchTerms(list.slice(7))
-        .filter((t) => !t.negative && (!t.field || t.field === 'subject'))
+        .filter(
+          (t) =>
+            !t.negative &&
+            ['', 'subject', 'from', 'to', 'cc', 'bcc'].includes(t.field),
+        )
         .map(
           (t) =>
-            (t.field ? 'subject:' : '') +
+            (t.field ? '"' + t.field + '":' : '') +
             '"' +
             t.value.replaceAll('"', '""') +
             '"',
@@ -1021,7 +1058,9 @@ export class Store {
         const rows = this.db
           .prepare(
             `
-          SELECT t.id,highlight(thread_search,0,?,?) subject,snippet(thread_search,1,?,?,'…',24) snippet
+          SELECT t.id,highlight(thread_search,0,?,?) subject,snippet(thread_search,1,?,?,'…',24) snippet,
+            highlight(thread_search,2,?,?) sender,highlight(thread_search,3,?,?) recipient,
+            highlight(thread_search,4,?,?) cc,highlight(thread_search,5,?,?) bcc
           FROM thread_search JOIN threads t ON t.rowid=thread_search.rowid
           WHERE thread_search MATCH ? AND t.account=? AND t.id IN (SELECT value FROM json_each(?))
         `,
@@ -1031,10 +1070,26 @@ export class Store {
             mark,
             mark,
             mark,
+            mark,
+            mark,
+            mark,
+            mark,
+            mark,
+            mark,
+            mark,
+            mark,
             terms.join(' OR '),
             a,
             JSON.stringify(threads.map((t) => t.id)),
-          ) as { id: string; subject: string; snippet: string }[];
+          ) as {
+          id: string;
+          subject: string;
+          snippet: string;
+          sender: string;
+          recipient: string;
+          cc: string;
+          bcc: string;
+        }[];
         const runs = (s: string) =>
           s
             .split(mark)
@@ -1043,7 +1098,14 @@ export class Store {
         matches = Object.fromEntries(
           rows.map((r) => [
             r.id,
-            { subject: runs(r.subject), snippet: runs(r.snippet) },
+            {
+              subject: runs(r.subject),
+              snippet: runs(r.snippet),
+              from: runs(r.sender),
+              to: runs(r.recipient),
+              cc: runs(r.cc),
+              bcc: runs(r.bcc),
+            },
           ]),
         );
       }

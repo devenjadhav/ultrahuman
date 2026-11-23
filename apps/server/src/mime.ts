@@ -1,5 +1,6 @@
 import MailComposer from 'nodemailer/lib/mail-composer/index.js';
 import addressparser from 'nodemailer/lib/addressparser/index.js';
+import { limitBody, maxStoredBodyBytes } from './model.js';
 import { createHash } from 'node:crypto';
 import type { Draft, EmailAddress, Message, ReplayContext } from './types.js';
 export function addresses(value: string): EmailAddress[] {
@@ -125,7 +126,7 @@ export function normalize(
       const charset = /charset\s*=\s*"?([^;"\s]+)/i.exec(
         header(p, 'content-type'),
       )?.[1];
-      const remaining = 256 * 1024 - Buffer.byteLength(m[key] ?? '');
+      const remaining = maxStoredBodyBytes - Buffer.byteLength(m[key] ?? '');
       if (!remaining) return;
       const data = Buffer.from(
         body.data.slice(0, 4 * Math.ceil(remaining / 3)),
@@ -137,9 +138,7 @@ export function normalize(
       } catch {
         text = data.toString();
       }
-      const bounded = Buffer.from(text).subarray(0, remaining);
-      m[key] =
-        (m[key] ?? '') + new TextDecoder().decode(bounded, { stream: true });
+      m[key] = (m[key] ?? '') + limitBody(text, remaining);
     }
     p.parts?.forEach(visit);
   }

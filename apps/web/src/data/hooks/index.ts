@@ -177,15 +177,42 @@ export function useMessageBody(id: string) {
 }
 export function useSelection(l: ListId) {
   const b = useMailbox()
+  const bulkTarget = useStore(b.store, () => b.list(l).bulkTarget)
   const selected = useStore(b.store, () => b.list(l).selected)
   const actions = useMemo(
     () => ({
+      selectBulk: (
+        target: Omit<
+          import('@ultrahuman/core').BulkSelectionTarget,
+          'listId'
+        > = {},
+      ) => b.selectBulk({ ...target, listId: l }),
       toggle: (id: string) => {
         const list = b.list(l)
         if (list.departing.has(id)) return
         const selected = new Set(list.selected)
         if (!selected.delete(id)) selected.add(id)
-        b.patch(l, { selected, selectionAnchor: id })
+        const target = list.bulkTarget
+        if (target) {
+          const include = new Set(target.include),
+            exclude = new Set(target.exclude)
+          if (selected.has(id)) {
+            exclude.delete(id)
+            include.add(id)
+          } else {
+            include.delete(id)
+            exclude.add(id)
+          }
+          b.patch(l, {
+            bulkTarget: {
+              ...target,
+              include: [...include],
+              exclude: [...exclude],
+            },
+            selected,
+            selectionAnchor: id,
+          })
+        } else b.patch(l, { selected, selectionAnchor: id })
       },
       selectRange: (to: string) => {
         const list = b.list(l),
@@ -199,14 +226,22 @@ export function useSelection(l: ListId) {
             .slice(Math.min(from, end), Math.max(from, end) + 1)
             .filter((id) => !list.departing.has(id)),
         )
-        b.patch(l, { selected, selectionAnchor: list.ids[from] })
+        b.patch(l, {
+          bulkTarget: undefined,
+          selected,
+          selectionAnchor: list.ids[from],
+        })
       },
       clear: () =>
-        b.patch(l, { selected: new Set(), selectionAnchor: undefined }),
+        b.patch(l, {
+          bulkTarget: undefined,
+          selected: new Set(),
+          selectionAnchor: undefined,
+        }),
     }),
     [b, l],
   )
-  return { selected, ...actions }
+  return { selected, bulkTarget, ...actions }
 }
 export function useKeyboardCursor(l: ListId) {
   const b = useMailbox(),

@@ -137,8 +137,9 @@ export function parseNaturalDate(
           ? 1
           : (8 - today.getUTCDay()) % 7 || 7
     const hour = namedTime[2] === 'morning' ? morning : 13
-    const date = at(delta, hour, 0)
-    return result(+date > +now ? date : at(delta + 1, hour, 0), 'preset')
+    const minute = namedTime[2] === 'morning' ? (d.morningMinute ?? 0) : 0
+    const date = at(delta, hour, minute)
+    return result(+date > +now ? date : at(delta + 1, hour, minute), 'preset')
   }
   const suffix = clockPattern.exec(s)
   const time = suffix ? clock(suffix[1]!) : [morning, d.morningMinute ?? 0]

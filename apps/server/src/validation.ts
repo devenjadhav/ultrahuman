@@ -74,6 +74,7 @@ export const modifier: z.ZodType<Modifier> = z.discriminatedUnion('type', [
     at: time.nullable(),
     onlyIfNoReply: z.boolean(),
     archive: z.boolean().optional(),
+    automatic: z.boolean().optional(),
   }),
   z.object({
     type: z.literal('sendDraft'),

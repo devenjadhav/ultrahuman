@@ -56,6 +56,22 @@ export function labelIdsToListMembership(
   if (labels.has('SENT')) lists.push('sent')
   return lists
 }
+export function withinBulkCutoff(
+  t: Pick<Thread, 'id' | 'lastMessageAt' | 'unreadCount' | 'isStarred'>,
+  target: import('./types.js').BulkSelectionTarget,
+) {
+  if (
+    (target.keepUnread && t.unreadCount) ||
+    (target.keepStarred && t.isStarred)
+  )
+    return false
+  const cutoff = target.cutoff
+  return (
+    !cutoff ||
+    t.lastMessageAt < cutoff.lastMessageAt ||
+    (t.lastMessageAt === cutoff.lastMessageAt && t.id <= cutoff.id)
+  )
+}
 function change(ids: string[], add: string[], remove: string[]) {
   const set = new Set(ids)
   for (const id of remove) set.delete(id)
@@ -75,6 +91,7 @@ export function applyModifierLocally(t: Thread, m: Modifier): Thread | null {
     case 'deleteForever':
       return null
     case 'remind':
+      meta.autoReminder = !!m.at && !!m.automatic
       meta.reminder =
         m.at === null ? null : { at: m.at, onlyIfNoReply: m.onlyIfNoReply }
       if (m.archive) {

@@ -10,6 +10,13 @@ import type {
   ThreadMeta,
 } from './types.js';
 
+export const maxStoredBodyBytes = 256 * 1024;
+export function limitBody(text: string, limit = maxStoredBodyBytes) {
+  if (Buffer.byteLength(text) <= limit) return text;
+  return new TextDecoder().decode(Buffer.from(text).subarray(0, limit), {
+    stream: true,
+  });
+}
 export function flags(m: Message): Message {
   const has = (label: string) => m.labelIds.includes(label);
   return {
@@ -110,6 +117,8 @@ export function apply(
     meta.snoozedUntil = m.at;
     meta.snoozeOnlyIfNoReply = m.onlyIfNoReply;
   }
+  if (m.type === 'remind' || m.type === 'snooze') delete meta.reminderError;
+  if (m.type === 'remind') meta.autoReminder = !!m.at && !!m.automatic;
   if (m.type === 'remind')
     meta.reminder =
       m.at === null ? null : { at: m.at, onlyIfNoReply: m.onlyIfNoReply };

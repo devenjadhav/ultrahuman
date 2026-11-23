@@ -181,7 +181,10 @@ export class Engine {
               .map((m) => m.id),
           )
         : [];
-      const job = this.store.enqueue({ ...modifier, threadIds: [...ids] });
+      const job = this.store.enqueue(
+        { ...modifier, threadIds: [...ids] },
+        false,
+      );
       job.bulkTotal = ids.size;
       if (!ids.size) job.status = 'done';
       this.store.write(job);
