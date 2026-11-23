@@ -1,0 +1,21 @@
+{
+  "name": "ultrahuman",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Ultrahuman — a from-scratch clone of the Superhuman email client, for personal use",
+  "workspaces": ["packages/*", "apps/*"],
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm test --workspaces --if-present",
+    "dev:server": "npm run dev -w @ultrahuman/server",
+    "dev:web": "npm run dev -w @ultrahuman/web",
+    "dev:desktop": "npm run dev -w @ultrahuman/desktop"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0",
+    "@types/node": "^22.0.0"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "name": "@ultrahuman/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Local sync service: Gmail OAuth + sync engine + SQLite (FTS5) + HTTP/WS API consumed by the renderer and by personal tooling",
+  "scripts": { "dev": "echo 'TODO: implemented by sync-engine handoff'", "typecheck": "tsc --noEmit -p tsconfig.json", "test": "vitest run --passWithNoTests" },
+  "dependencies": { "@ultrahuman/core": "*" }
+}

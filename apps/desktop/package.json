@@ -1,0 +1,9 @@
+{
+  "name": "@ultrahuman/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Electron shell: windows, account tabs, menus, notifications, badge, mailto:, OAuth loopback; spawns @ultrahuman/server and loads @ultrahuman/web",
+  "scripts": { "dev": "echo 'TODO: implemented by electron-shell handoff'", "typecheck": "tsc --noEmit -p tsconfig.json", "test": "vitest run --passWithNoTests" },
+  "dependencies": { "@ultrahuman/core": "*" }
+}

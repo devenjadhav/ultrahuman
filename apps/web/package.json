@@ -1,0 +1,9 @@
+{
+  "name": "@ultrahuman/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The React renderer (the Superhuman UI clone). Runs in Electron and in a browser against @ultrahuman/server",
+  "scripts": { "dev": "echo 'TODO: scaffolded after design-token spec lands'", "typecheck": "tsc --noEmit -p tsconfig.json", "test": "vitest run --passWithNoTests" },
+  "dependencies": { "@ultrahuman/core": "*", "@ultrahuman/mail-render": "*", "@ultrahuman/ui": "*" }
+}
