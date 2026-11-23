@@ -54,6 +54,28 @@ function TextPreview({file}: {file:Attachment}) {
   },[file.url])
   return <pre>{value}</pre>
 }
+// The service deliberately sends Content-Disposition: attachment. Give the browser
+// PDF viewer a typed blob URL only after checking the actual file signature.
+function PdfPreview({file}: {file:Attachment}) {
+  const [url,setUrl] = useState('')
+  const [failed,setFailed] = useState(false)
+  useEffect(() => {
+    const abort = new AbortController()
+    let objectUrl = ''
+    async function load() {
+      const response = await fetch(file.url!, {signal:abort.signal})
+      if (!response.ok) throw Error()
+      const blob = await response.blob()
+      if ((await blob.slice(0,5).text()) !== '%PDF-') throw Error()
+      if (abort.signal.aborted) return
+      objectUrl = URL.createObjectURL(blob.slice(0,blob.size,'application/pdf'))
+      setUrl(objectUrl)
+    }
+    void load().catch(() => {if (!abort.signal.aborted) setFailed(true)})
+    return () => {abort.abort();if (objectUrl) URL.revokeObjectURL(objectUrl)}
+  },[file.url])
+  return url ? <iframe title={file.filename} src={url}/> : <span>{failed?'This PDF is unavailable.':'Loading…'}</span>
+}
 export function AttachmentPreview({files,index,setIndex,close}: {files:Attachment[];index:number;setIndex(i:number):void;close():void}) {
   const file = files[index]!
   const download = useRef<HTMLAnchorElement>(null)
@@ -64,7 +86,7 @@ export function AttachmentPreview({files,index,setIndex,close}: {files:Attachmen
     return nativeReader()?.onDownload?.(d => {
       if (d.filename === file.filename && d.path && d.state === 'completed') setPath(d.path)
     })
-  },[file])
+  },[file.id,file.url,file.filename])
   useEffect(() => {
     const key = (e:KeyboardEvent) => {
       if (e.key === 'ArrowLeft') setIndex(Math.max(index-1,0))
@@ -88,7 +110,7 @@ export function AttachmentPreview({files,index,setIndex,close}: {files:Attachmen
     <div className="AttachmentPreview-carousel" onClick={e => {if (e.target === e.currentTarget) close()}}>
       {failed ? <span>This file is unavailable.</span> :
       type.startsWith('image/') ? <img className="AttachmentPreview-image" src={file.url} alt={file.filename} onError={() => setFailed(true)} onClick={() => setIndex(Math.min(files.length-1,index+1))}/> :
-      type === 'application/pdf' ? <iframe title={file.filename} sandbox="" src={file.url}/> :
+      type === 'application/pdf' ? <PdfPreview key={file.id} file={file}/> :
       type.startsWith('video/') ? <video controls src={file.url} onError={() => setFailed(true)}/> :
       type.startsWith('audio/') ? <audio controls src={file.url} onError={() => setFailed(true)}/> :
       type.startsWith('text/') || type === 'message/rfc822' ? <TextPreview key={file.id} file={file}/> : <span>Preview unavailable · {formatSize(file.size)}</span>}

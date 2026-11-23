@@ -1,5 +1,5 @@
 import type { Attachment, EmailAddress, Message } from '@ultrahuman/core'
-import { splitQuotedHtml, splitQuotedText, textToHtml } from '@ultrahuman/mail-render'
+import { splitQuotedHtml, splitQuotedText, textToHtml } from './mail-render.js'
 import { preferences } from '../../data/preferences'
 import { endpoints } from '../../data/api/endpoints'
 
@@ -32,8 +32,13 @@ export function allowImages(account: string, sender: string) {
 }
 export function resolveFiles(message: Message, base: string): Attachment[] {
   return message.attachments.flatMap(file => {
-    const url = new URL(file.url || endpoints.attachment(message.accountId, message.id, file.id), base)
-    return ['http:', 'https:', 'blob:'].includes(url.protocol) ? [{...file, url: url.href}] : []
+    const fallback = endpoints.attachment(message.accountId, message.id, file.id)
+    let url = new URL(fallback, base)
+    if (file.url && URL.canParse(file.url,base)) {
+      const supplied = new URL(file.url,base)
+      if (supplied.protocol === 'blob:' || supplied.origin === url.origin) url = supplied
+    }
+    return [{...file, url: url.href}]
   })
 }
 export interface NativeReader {

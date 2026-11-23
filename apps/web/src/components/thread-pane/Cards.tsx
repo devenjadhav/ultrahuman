@@ -13,7 +13,7 @@ export function CalendarInvite({invite,onRespond}: {invite:Invite;onRespond?:(re
     </div>
     <div className="CalendarInvite-rows"><div className="CalendarInvite-row"><b className="CalendarInvite-question">RSVP</b>
       {(['Yes','Maybe','No'] as const).map(r => <button key={r} className={'CalendarInvite-rsvpButton'+(r===invite.response?' isSelected':'')} disabled={!onRespond} aria-pressed={r===invite.response} onClick={() => onRespond?.(r)}>{r}</button>)}</div>
-      {Object.entries({When:invite.when,Where:invite.where,Who:invite.who?.slice(0,15).join(', ')+(invite.who && invite.who.length>15?' and '+(invite.who.length-15)+' more':''),About:invite.about}).map(([label,value]) => value && value!=='undefined' && <div key={label} className="CalendarInvite-row"><b className="CalendarInvite-question">{label}</b><div className="CalendarInvite-property">{value}</div></div>)}
+      {Object.entries({When:invite.when,Where:invite.where,Who:invite.who && invite.who.slice(0,15).join(', ')+(invite.who.length>15?' and '+(invite.who.length-15)+' more':''),About:invite.about}).map(([label,value]) => value && <div key={label} className="CalendarInvite-row"><b className="CalendarInvite-question">{label}</b><div className="CalendarInvite-property">{value}</div></div>)}
     </div>
   </section>
 }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from 'zustand'
 import type { Attachment, Message } from '@ultrahuman/core'
-import { buildEmailDocument, observeEmailFrame, sanitizeEmailHtml } from '@ultrahuman/mail-render'
+import { buildEmailDocument, observeEmailFrame, sanitizeEmailHtml } from './mail-render.js'
 import { preferences } from '../../data/preferences'
 import { allowImages, bodyParts, imageAllowed, nativeReader, openExternal } from './model'
 

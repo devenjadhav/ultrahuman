@@ -1,0 +1,118 @@
+// @vitest-environment jsdom
+import {createRef} from 'react'
+import {act,cleanup,fireEvent,render,screen,waitFor,within} from '@testing-library/react'
+import {afterEach,beforeAll,describe,expect,it,vi} from 'vitest'
+import {DataContext} from '../../data/hooks'
+import {preferences} from '../../data/preferences'
+import {ThreadPane,type ThreadPaneController,type ThreadPaneProps} from './index'
+import {account,fixtureThread,previewRuntime} from './preview/fixtures'
+import {AttachmentCard,formatSize} from './Attachments'
+import {participants} from './model'
+beforeAll(()=>{
+  HTMLDialogElement.prototype.showModal = function(){this.setAttribute('open','')}
+  HTMLDialogElement.prototype.close = function(){this.removeAttribute('open')}
+  vi.stubGlobal('ResizeObserver',class {observe(){} disconnect(){}})
+})
+afterEach(()=>{cleanup();vi.restoreAllMocks()})
+async function setup(id='proof',props:Partial<ThreadPaneProps>={},thread=fixtureThread(id,'Studio correspondence')) {
+  const runtime=previewRuntime([thread])
+  const post=vi.spyOn(runtime.api,'post')
+  const ref=createRef<ThreadPaneController>()
+  const result=render(<DataContext.Provider value={runtime}><ThreadPane ref={ref} accountId={account.id} threadId={id} standaloneKeys {...props}/></DataContext.Provider>)
+  await waitFor(()=>expect(ref.current).toBeTruthy())
+  return {...result,ref,thread,post,runtime}
+}
+describe('reader interactions',()=>{
+  it('opens unread messages and drafts, retaining them after the automatic mark-read. The last message stays expanded.',async()=>{
+    const t=fixtureThread('proof','Unread thread')
+    t.messages![1]!.isUnread=true;t.messages![2]!.isDraft=true;t.messages![2]!.labelIds.push("DRAFT")
+    const {container,ref}=await setup('proof',{},t)
+    expect(container.querySelectorAll('.MessagePane-expanded')).toHaveLength(3)
+    act(()=>ref.current!.lastMessage())
+    act(()=>ref.current!.collapse())
+    expect(container.querySelectorAll('.MessagePane-expanded')).toHaveLength(3)
+    act(()=>ref.current!.toggleAll())
+    expect(container.querySelectorAll('.MessagePane-expanded')).toHaveLength(6)
+    act(()=>ref.current!.toggleAll())
+    expect(container.querySelectorAll('.MessagePane-expanded')).toHaveLength(2)
+  })
+  it('formats group, self and condensed recipient names',()=>{
+    const m=fixtureThread('proof','test').messages![0]!
+    expect(participants(m,[account.email],false,true)).toBe('Maya Lin')
+    expect(participants(m,[account.email],true,true,true)).toBe('Maya Lin to Me +1')
+    const self={...m,from:m.to[0]!,cc:[]}
+    expect(participants(self,[account.email],true,false)).toBe('Note to self')
+    expect(participants({...self,bcc:self.to},[account.email],true,false)).toBe('Me to Bcc: Me')
+  })
+  it('shows address details and cycles trimmed content via keyboard',async()=>{
+    await setup()
+    fireEvent.keyDown(window,{key:'H',shiftKey:true})
+    const details=screen.getByRole('region',{name:'Message details'})
+    expect(within(details).getByText('Cc')).toBeTruthy()
+    expect(details.textContent).toContain('<maya@fieldwork.example>')
+    fireEvent.keyDown(window,{key:'o'})
+    expect(screen.getByTitle('Trimmed content').getAttribute('sandbox')).toBe('allow-same-origin')
+    fireEvent.click(screen.getByLabelText('Show trimmed content'))
+    expect(screen.queryByTitle('Trimmed content')).toBeNull()
+  })
+  it('keeps remote images blocked until requested and persists the address in mailbox preferences',async()=>{
+    await setup('newsletter')
+    const frame=screen.getByTitle('Message from Sunday Editions')
+    expect(frame.getAttribute('srcdoc')).not.toContain('https://images.unsplash.com/')
+    fireEvent.click(screen.getByRole('button',{name:'Always show from sender'}))
+    expect(frame.getAttribute('srcdoc')).toContain('https://images.unsplash.com/')
+    expect(JSON.parse(localStorage.getItem('ultrahuman.ui')!).threadImageSenders.atelier).toContain('letters@sunday.example')
+    cleanup()
+    await setup('newsletter')
+    expect(screen.queryByRole('button',{name:'Show images'})).toBeNull()
+    preferences.setState(Object.assign({},preferences.getState(),{threadImageSenders:{}}))
+  })
+  it('moves keyboard focus and mounts the inline form in its target card',async()=>{
+    const {ref,container}=await setup('proof',{renderInlineCompose:i=><textarea aria-label={i.kind}/>})
+    fireEvent.keyDown(window,{key:'p'})
+    expect(ref.current!.messageId).toBe('proof-4')
+    fireEvent.keyDown(window,{key:'a'})
+    const form=screen.getByRole('textbox',{name:'replyAll'})
+    expect(form.closest('article')?.dataset.messageId).toBe('proof-4')
+    fireEvent.keyDown(form,{key:'n'})
+    expect(ref.current!.messageId).toBe('proof-4')
+    act(()=>ref.current!.dismissCompose())
+    fireEvent.keyDown(window,{key:'n'})
+    expect(ref.current!.messageId).toBe('proof-5')
+    expect(container.querySelector('textarea')).toBeNull()
+  })
+  it('archives with an undo ticket and emits completion after submission',async()=>{
+    const completed=vi.fn()
+    const {post}=await setup('proof',{onThreadActionCompleted:completed})
+    fireEvent.keyDown(window,{key:'e'})
+    await waitFor(()=>expect(completed).toHaveBeenCalledWith('archive',expect.objectContaining({canUndo:true})))
+    expect(post).toHaveBeenCalledWith('/api/atelier/modifiers',{type:'modifyLabels',accountId:'atelier',threadIds:['proof'],add:[],remove:['INBOX']})
+    fireEvent.click(screen.getByRole('button',{name:'Undo'}))
+    await waitFor(()=>expect(post.mock.calls.some(([,m])=>JSON.stringify(m).includes('"add":["INBOX"]'))).toBe(true))
+  })
+  it('requires unsubscribe confirmation and targets the source message',async()=>{
+    const {post}=await setup('newsletter')
+    const launch=()=>fireEvent.click(screen.getByRole('button',{name:'Unsubscribe'}))
+    launch()
+    expect(screen.getByRole('dialog').textContent).toContain('Would you like to unsubscribe from Sunday Editions?')
+    fireEvent.click(screen.getByRole('button',{name:'Cancel'}))
+    expect(post.mock.calls.some(([,m])=>(m as {type:string}).type==='unsubscribe')).toBe(false)
+    launch();fireEvent.click(screen.getByRole('button',{name:'Confirm'}))
+    await waitFor(()=>expect(post).toHaveBeenCalledWith('/api/atelier/modifiers',{type:'unsubscribe',accountId:'atelier',threadId:'newsletter',messageId:'newsletter-0'}))
+  })
+  it('renders attachment name, type, byte size, separate download and preview targets',()=>{
+    const file={id:'a',messageId:'m',filename:'Budget.xlsx',size:1536,mimeType:'application/octet-stream',isInline:false,url:'/budget'}
+    const preview=vi.fn()
+    render(<AttachmentCard file={file} onPreview={preview}/>)
+    expect(formatSize(file.size)).toBe('1.5 KB')
+    expect(screen.getByText('XLSX').className).toContain('isSpreadsheet')
+    fireEvent.click(screen.getByText('Budget.xlsx'))
+    expect(preview).toHaveBeenCalledWith(file)
+    expect(screen.getByLabelText('Download Budget.xlsx').getAttribute('download')).toBe('Budget.xlsx')
+  })
+  it('reports missing conversations after the detail response',async()=>{
+    const runtime=previewRuntime([])
+    render(<DataContext.Provider value={runtime}><ThreadPane threadId="gone" accountId={account.id}/></DataContext.Provider>)
+    expect(await screen.findByText('Conversation not found.')).toBeTruthy()
+  })
+})

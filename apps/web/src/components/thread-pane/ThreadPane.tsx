@@ -1,6 +1,6 @@
 import {forwardRef,useEffect,useImperativeHandle,useMemo,useRef,useState,type ForwardedRef} from 'react'
 import {useStore} from 'zustand'
-import {findUnsubscribe} from '@ultrahuman/mail-render'
+import {findUnsubscribe} from './mail-render.js'
 import type {Message,Modifier,Thread} from '@ultrahuman/core'
 import {AccountContext,useAccounts,useDispatchModifier,useLabels,useRuntime,useThread} from '../../data/hooks'
 import {closeThread} from '../../data/router'
