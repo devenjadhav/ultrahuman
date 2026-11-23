@@ -10,10 +10,8 @@ body {
   flex-direction: column;
   background: var(--origin-color-background-base-default);
   color: var(--origin-color-text-base-default);
-  font:
-    14px/20px SuperMailSans,
-    Arial,
-    sans-serif;
+  font-size: 14px;
+  line-height: 20px;
 }
 .ReaderPreview nav {
   display: flex;

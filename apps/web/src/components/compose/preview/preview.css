@@ -5,11 +5,6 @@ body {
   margin: 0;
   background: var(--origin-color-background-base-default, #fafafa);
   color: var(--origin-color-text-base-default, #222);
-  font-family: SuperMailSans, 'Superhuman Adelle', Arial, sans-serif;
-}
-body.Theme-dark {
-  background: var(--origin-color-background-base-default, #27292d);
-  color: var(--origin-color-text-base-default, #eee);
 }
 .PreviewNav {
   height: 64px;

@@ -118,6 +118,7 @@ html:has(.PublicThread) {
 
 body {
     --origin-rem: 16;
+    --uh-email-font-family: "Superhuman Adelle Email", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji";
     font-family: "Superhuman Adelle", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji";
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -127,6 +128,7 @@ body {
 }
 body.Theme-carbon { background: #27292d }
 body:is(.Theme-dark,.Theme-light):not(.Theme-legacy-origin) {
+    --uh-email-font-family: "SuperMailSans Email", "Superhuman Adelle Email", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji";
     font-family: SuperMailSans, "Superhuman Adelle", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji";
     color: var(--origin-color-text-base-default);
     background: var(--origin-color-background-base-default);

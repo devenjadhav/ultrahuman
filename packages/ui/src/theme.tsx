@@ -47,6 +47,22 @@ export function readThemeSetting(
   }
   return 'light'
 }
+/** Share the host's registered font faces with a same-origin reading or editing frame. */
+export function syncEmailFonts(frame: HTMLIFrameElement) {
+  const content = frame.contentDocument
+  if (!content?.body) return
+  // FontFace objects retain their trusted host stylesheet as the resource owner.
+  // The reader can keep its default-src 'none' policy for sender content.
+  frame.ownerDocument.fonts?.forEach((face) => {
+    if (face.family.includes(' Email') || face.family.includes('emoji')) {
+      content.fonts?.add(face)
+    }
+  })
+  content.body.style.fontFamily = getComputedStyle(frame).getPropertyValue(
+    '--uh-email-font-family',
+  )
+}
+
 export interface ThemeOptions {
   legacyOrigin?: boolean
   onChange?: (theme: ComputedTheme) => void

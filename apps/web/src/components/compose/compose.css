@@ -1,7 +1,6 @@
 @import './reference.css';
 
 :where(.ComposeForm, .ContactSelectorList) {
-  font-family: SuperMailSans, 'Superhuman Adelle', Arial, sans-serif;
   color: var(--origin-color-text-base-default, #242428);
   -webkit-font-smoothing: antialiased;
 }

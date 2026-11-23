@@ -14,11 +14,8 @@
   container-type: inline-size;
   background: var(--pane-bg);
   color: var(--pane-ink);
-  font:
-    14px/1.714 SuperMailSans,
-    'Superhuman Adelle',
-    Arial,
-    sans-serif;
+  font-size: 14px;
+  line-height: 24px;
   -webkit-font-smoothing: antialiased;
 }
 .ThreadPaneView.isVisible {
@@ -95,6 +92,7 @@
   justify-content: center;
 }
 .ThreadPane-header {
+  font-size: 12px;
   width: 100%;
   max-width: calc(640px + 8rem);
   padding: 24px 4rem 20px;

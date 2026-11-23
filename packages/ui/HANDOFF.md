@@ -29,6 +29,8 @@ const textColor = tokens.color.textBaseDefault
 
 `applyTheme(setting, root?, options?)` returns a media-listener cleanup function. Reapplying to the same root replaces the subscription and preserves unrelated classes. Pass a Document or HTMLElement. `ThemeProvider` uses the document body by default. Its `setting` prop can be changed by account settings. With an email, a supplied setting is cached under `<email>:theme`. `useTheme()` returns the raw setting and computed theme. The optional `legacyOrigin` flag mirrors the ORIGIN_SNOW bridge. `reduceMotion` and the OS reduced-motion query suppress animation.
 
+`syncEmailFonts(frame)` shares the registered email and emoji faces with a same-origin reading or editing frame and applies the resolved mail font stack. Call it after frame load and when the theme changes.
+
 | Setting | Computed body classes | Origin mode |
 |---|---|---|
 | snow | Theme-snow | light |

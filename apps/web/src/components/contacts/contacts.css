@@ -2,7 +2,6 @@
 .ContactPicker,
 .ContactSelectorItem,
 .ContactName {
-  font-family: SuperMailSans, 'Superhuman Adelle', Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
   color: var(--origin-color-text-base-default);
 }
