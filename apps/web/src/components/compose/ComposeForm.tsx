@@ -1,5 +1,4 @@
-import { HintBubble } from '../hints/HintBubble'
-import { Key, QueuedMessage } from '@ultrahuman/ui'
+import { HintTooltip, Key, QueuedMessage } from '@ultrahuman/ui'
 import {
   useContext,
   useEffect,
@@ -1420,7 +1419,7 @@ function DraftController(
     <>
       {popped && p.popoutMount ? createPortal(surface, p.popoutMount) : surface}
       {hint && !busy && (
-        <HintBubble
+        <HintTooltip
           className={popped ? 'hasPoppedOutDraft' : ''}
           closeLabel="Close hint"
           onClose={() => setHint(null)}
@@ -1432,7 +1431,7 @@ function DraftController(
             ))}{' '}
             {hint.text}
           </span>
-        </HintBubble>
+        </HintTooltip>
       )}
       {(busy || toast) && (
         <QueuedMessage

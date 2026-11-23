@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import strings from './strings.json'
 import { Key } from '../command-palette/Key'
 import { commandPreferences, savePreferences } from '../../commands/preferences'
-import { HintBubble } from './HintBubble'
+import { HintTooltip } from '@ultrahuman/ui'
 
 export type HintId = keyof typeof strings
 interface Hint {
@@ -64,7 +64,7 @@ export function ShowHintTooltip({
   }, [hint, leaving])
   if (!hint || demo) return null
   return (
-    <HintBubble
+    <HintTooltip
       leaving={leaving}
       closeLabel="Dismiss hint"
       onClose={() => {
@@ -94,6 +94,6 @@ export function ShowHintTooltip({
           </span>
         ),
       )}
-    </HintBubble>
+    </HintTooltip>
   )
 }

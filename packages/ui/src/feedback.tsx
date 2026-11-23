@@ -448,3 +448,38 @@ export function Nudge({
   )
 }
 export { Alert, type AlertProps, type AlertAction } from './alert'
+
+export function HintTooltip({
+  children,
+  className = '',
+  leaving,
+  closeLabel,
+  onClose,
+}: {
+  children: ReactNode
+  className?: string
+  leaving?: boolean
+  closeLabel: string
+  onClose(): void
+}) {
+  return createPortal(
+    <aside
+      {...darkScope}
+      role={leaving ? undefined : 'status'}
+      aria-hidden={leaving || undefined}
+      className={'Tooltip HintTooltip placement-bottom ' + className}
+    >
+      <div className="Tooltip-inner">
+        {children}
+        <button
+          className="HintTooltip-close"
+          aria-label={closeLabel}
+          onClick={onClose}
+        >
+          <span className="HintTooltip-close-icon" />
+        </button>
+      </div>
+    </aside>,
+    layerTarget('tooltip'),
+  )
+}

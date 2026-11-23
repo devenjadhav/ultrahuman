@@ -20,21 +20,6 @@
     left: 50%
 }
 
-.HintTooltip .Tooltip-inner {
-    pointer-events: initial;
-    position: relative;
-    left: -50%;
-    display: flex
-}
-
-.HintTooltip .Key:first-child {
-    margin-left: 0
-}
-
-.HintTooltip .KeyCode-keys {
-    display: flex
-}
-
 .HintTooltip-close {
     padding: 20px 20px;
     margin: -20px -20px;
@@ -112,10 +97,6 @@
     top: -1px
 }
 
-.HintTooltip.Tooltip {
-    animation-duration: 500ms
-}
-
 .HintTooltip-transition-exit {
     opacity: 1
 }
@@ -124,6 +105,6 @@
     opacity: 0;
     transition: opacity 500ms ease-in-out
 }
-.HintTooltip{position:absolute;white-space:nowrap;font:14px/20px SuperMailSans,"Superhuman Adelle",sans-serif}
-.HintTooltip .Tooltip-inner{border-radius:var(--origin-radius-small,4px);padding:8px 12px;color:var(--origin-color-text-light-default);background:var(--origin-color-background-dark-default);box-shadow:0 4px 12px #0002;align-items:center}
-.HintTooltip .HintTooltip-close{background:none;border:0}.HintTooltip-close-icon{display:block}
+.HintTooltip { white-space: nowrap }
+.HintTooltip-close { background: none; border: 0 }
+.HintTooltip-close-icon { display: block }
