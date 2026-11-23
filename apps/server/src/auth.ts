@@ -41,6 +41,9 @@ export class Auth {
     const { client_id } = this.credentials();
     for (const [id, s] of this.states)
       if (s.expires < Date.now()) this.states.delete(id);
+    // Bound memory held for abandoned flows; evict the oldest pending state first.
+    while (this.states.size >= 32)
+      this.states.delete(this.states.keys().next().value!);
     const state = randomBytes(32).toString('base64url'),
       verifier = randomBytes(48).toString('base64url');
     this.states.set(state, { verifier, expires: Date.now() + 600000 });
@@ -81,6 +84,11 @@ export class Auth {
       tmp = path + '.' + randomUUID();
     await writeFile(tmp, JSON.stringify(tokens), { mode: 0o600, flag: 'wx' });
     await rename(tmp, path);
+  }
+  /** Google reported an error for this flow: retire the state so its code can never be exchanged. */
+  deny(state: string): never {
+    this.states.delete(state);
+    throw new Fault(400, 'Google authorization was denied or failed');
   }
   async callback(state: string, code: string) {
     const pending = this.states.get(state);

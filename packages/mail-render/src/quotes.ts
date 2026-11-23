@@ -63,7 +63,7 @@ export function splitQuotedText(text: string): QuoteSplit {
   return { visible: text, quoted: '', kind: null };
 }
 export function splitQuotedHtml(html: string): QuoteSplit {
-  function split(nodes: Node[]): QuoteSplit {
+  function split(nodes: Node[], depth: number): QuoteSplit {
     let visible = '';
     for (const [i, n] of nodes.entries()) {
       let kind: QuoteKind = null;
@@ -117,12 +117,15 @@ export function splitQuotedHtml(html: string): QuoteSplit {
           )
             kind = lineKind(value);
         }
+        // Quote wrappers sit near the top of a message; stop descending past a
+        // sane depth so a deeply nested message costs O(depth x size) at most.
         if (
           !kind &&
+          depth < 64 &&
           n.childNodes.length &&
           !['style', 'script'].includes(n.tagName)
         ) {
-          const inner = split(n.childNodes);
+          const inner = split(n.childNodes, depth + 1);
           if (inner.kind) {
             const shell = serializeOuter({ ...n, childNodes: [] });
             const wrap = (s: string) =>
@@ -155,6 +158,12 @@ export function splitQuotedHtml(html: string): QuoteSplit {
     }
     return { visible, quoted: '', kind: null };
   }
-  const result = split(fragment(html));
-  return result.kind ? result : { visible: html, quoted: '', kind: null };
+  try {
+    const result = split(fragment(html), 0);
+    return result.kind ? result : { visible: html, quoted: '', kind: null };
+  } catch {
+    // parse5's serializer recurses once per nesting level; hostile depth
+    // overflows the stack. Treat the message as having no quote boundary.
+    return { visible: html, quoted: '', kind: null };
+  }
 }

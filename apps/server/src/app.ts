@@ -5,6 +5,7 @@ import { createReadStream, mkdirSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
+import { setImmediate as yieldToLoop } from 'node:timers/promises';
 import { ZodError, z } from 'zod';
 import { Store } from './store.js';
 import { Engine } from './engine.js';
@@ -46,10 +47,12 @@ export function service(
       'http://127.0.0.1:' + port + '/oauth2/callback',
       store,
     );
+  // JSON bodies stay small; only the binary upload route accepts the attachment limit.
+  const uploadLimit = 32 * 1024 * 1024;
   const app = Fastify({
     routerOptions: { maxParamLength: 8192 },
     logController: new LogController({ disableRequestLogging: true }),
-    bodyLimit: 32 * 1024 * 1024,
+    bodyLimit: 8 * 1024 * 1024,
     logger: {
       redact: [
         'req.headers.authorization',
@@ -149,9 +152,14 @@ export function service(
   app.post('/api/accounts/google/start', async () => auth.start());
   app.get('/oauth2/callback', async (req) => {
     const q = z
-      .object({ state: z.string(), code: z.string() })
+      .object({
+        state: z.string(),
+        code: z.string().optional(),
+        error: z.string().optional(),
+      })
       .parse(req.query);
-    const a = await auth.callback(q.state, q.code);
+    if (q.error !== undefined || q.code === undefined) auth.deny(q.state);
+    const a = await auth.callback(q.state, q.code!);
     emit({ type: 'accounts.changed' });
     engine.wake(a.id);
     return 'Account connected. You can close this window.';
@@ -201,7 +209,7 @@ export function service(
     { parseAs: 'buffer' },
     (_req, buf, cb) => cb(null, buf),
   );
-  app.post<Route>('/api/:account/attachments', async (req) => {
+  app.post<Route>('/api/:account/attachments', { bodyLimit: uploadLimit }, async (req) => {
     const { account } = req.params;
     const q = z
       .object({
@@ -262,7 +270,7 @@ export function service(
   app.post<Route>('/api/:account/labels', async (req) => {
     const name = z
       .object({
-        name: z.string().min(1),
+        name: schema.labelName,
         color: z.object({ background: z.string(), text: z.string() }).nullish(),
       })
       .parse(req.body);
@@ -310,15 +318,20 @@ export function service(
   app.post<Route>('/api/:account/splits', async (req) => {
     const v = schema.split.parse(req.body);
     checked(req.params.account, v);
-    const ids = store.db.transaction(() => {
-      store.put('splits', v.accountId, v.id, v);
-      const ids = store.db
-        .prepare('SELECT id FROM threads WHERE account=?')
-        .pluck()
-        .all(v.accountId) as string[];
-      for (const id of ids) store.project(v.accountId, id);
-      return ids;
-    })();
+    store.put('splits', v.accountId, v.id, v);
+    const ids = store.db
+      .prepare('SELECT id FROM threads WHERE account=?')
+      .pluck()
+      .all(v.accountId) as string[];
+    // Each thread's membership is independent; re-project in short transactions and
+    // yield between them so a large mailbox does not stall the event loop (better-sqlite3 is synchronous).
+    const reproject = store.db.transaction((chunk: string[]) => {
+      for (const id of chunk) store.project(v.accountId, id);
+    });
+    for (let i = 0; i < ids.length; i += 200) {
+      reproject(ids.slice(i, i + 200));
+      await yieldToLoop();
+    }
     emit({ type: 'threads.changed', accountId: v.accountId, threadIds: ids });
     return v;
   });
