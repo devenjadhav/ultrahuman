@@ -1,4 +1,4 @@
-import { Dropdown } from '@ultrahuman/ui'
+import { Alert, Dropdown } from '@ultrahuman/ui'
 import {
   useEffect,
   useLayoutEffect,
@@ -260,13 +260,7 @@ function PaletteView(props: Props & { contacts: Contact[] }) {
       e.key === 'Escape' ||
       (platform === 'mac' && e.ctrlKey && e.key === '[') ||
       (commandPreferences().backtick && e.key === '`')
-    if (confirm) {
-      if (esc) {
-        setConfirm(null)
-        requestAnimationFrame(() => input.current?.focus())
-      } else if (e.key === 'Enter') choose(confirm, false, true)
-      else return
-    } else if (e.key === '/' && (platform === 'mac' ? e.ctrlKey : e.altKey)) {
+    if (e.key === '/' && (platform === 'mac' ? e.ctrlKey : e.altKey)) {
       invoke('COPY_PRIVATE_CURRENT_LOCATION_LINK')
     } else if (mod && e.key.toLowerCase() === 'k') {
       if (root) change({ type: 'close' })
@@ -371,6 +365,49 @@ function PaletteView(props: Props & { contacts: Contact[] }) {
       </span>
     </div>
   )
+  if (confirm) {
+    const dismiss = () => {
+      setConfirm(null)
+      requestAnimationFrame(() => input.current?.focus())
+    }
+    return (
+      <div
+        onKeyDownCapture={(e) => {
+          if (
+            (platform === 'mac' && e.ctrlKey && e.key === '[') ||
+            (commandPreferences().backtick && e.key === '`')
+          ) {
+            e.preventDefault()
+            e.stopPropagation()
+            dismiss()
+          }
+        }}
+      >
+        <Alert
+          title={confirmTitle}
+          text={
+            importance
+              ? 'Move all messages, including any future messages, from ' +
+                confirm.argument?.value +
+                '?'
+              : 'Would you like to create the ' +
+                noun +
+                ' "' +
+                confirm.argument?.value +
+                '"?'
+          }
+          actions={[
+            {
+              label: importance ? 'Move' : 'Create',
+              onClick: () => choose(confirm, false, true),
+            },
+            { label: 'Cancel', onClick: () => {} },
+          ]}
+          onClose={dismiss}
+        />
+      </div>
+    )
+  }
   return (
     <div
       className={`Command Command-font-operator Command-${type}${hidden ? ' Command-hide-input' : ''}`}
@@ -389,7 +426,7 @@ function PaletteView(props: Props & { contacts: Contact[] }) {
         aria-modal="true"
         aria-label={prompt}
         onClick={(e) => {
-          if (!confirm && !(e.target as Element).closest('.Dropdown'))
+          if (!(e.target as Element).closest('.Dropdown'))
             input.current?.focus()
         }}
       >
@@ -397,115 +434,86 @@ function PaletteView(props: Props & { contacts: Contact[] }) {
           <span className="Command-header-icon">
             <CommandIcon id={type} />
           </span>
-          <div className="Command-header-text">
-            {confirm ? confirmTitle : prompt}
-          </div>
+          <div className="Command-header-text">{prompt}</div>
         </header>
-        {confirm ? (
-          <div className="Command-confirm">
-            <p>
-              {importance
-                ? 'Move all messages, including any future messages, from ' +
-                  confirm.argument?.value +
-                  '?'
-                : 'Would you like to create the ' +
-                  noun +
-                  ' "' +
-                  confirm.argument?.value +
-                  '"?'}{' '}
-            </p>
-            <button autoFocus onClick={() => choose(confirm, false, true)}>
-              {importance ? 'Move' : 'Create'}
-            </button>
-            <button
-              onClick={() => {
-                setConfirm(null)
-                requestAnimationFrame(() => input.current?.focus())
-              }}
-            >
-              Cancel
-            </button>
-          </div>
-        ) : (
-          <div className="Command-body">
-            <div className="Command-input-container">
-              {hasDropdown && (
-                <Dropdown
-                  triggerRef={dropdown}
-                  commandKeys
-                  value={String(condition)}
-                  options={options.map((value) => ({
-                    value: String(value),
-                    label: value ? 'if no reply' : 'regardless',
-                  }))}
-                  onClose={() => input.current?.focus()}
-                  onSelect={(value) => {
-                    setCondition(value === 'true')
-                    if (value === 'false') showHintTooltip('REMIND_REGARDLESS')
-                  }}
-                />
-              )}
-              <div className="Command-input-inner-container">
-                <input
-                  ref={input}
-                  className={
-                    'Command-input' +
-                    (nudge && !state.query ? ' gradientText' : '')
-                  }
-                  role="combobox"
-                  aria-label={prompt}
-                  aria-controls="command-rows"
-                  aria-expanded
-                  aria-activedescendant={'command-row-' + index}
-                  spellCheck={false}
-                  autoComplete="off"
-                  readOnly={hidden}
-                  placeholder={
-                    command?.picker === 'time'
-                      ? type === 'JUMP_TO_DATE'
-                        ? 'Try: nov 5, 2 weeks, 2028'
-                        : 'Try: 8 am, 3 days, aug 7'
-                      : type === 'NEW_SPLIT_INBOX'
-                        ? 'Name'
-                        : nudge
-                          ? 'Try: label, folder, trash, or unread'
-                          : ''
-                  }
-                  value={state.query}
-                  onChange={(e) =>
-                    change({ type: 'query', query: e.target.value })
-                  }
-                />
-              </div>
-            </div>
-            <div
-              className="Command-suggestions"
-              ref={list}
-              id="command-rows"
-              role="listbox"
-              onScroll={() => change({ type: 'expand' })}
-            >
-              {rows.map((r, i) =>
-                !r.footer && (i < 10 || state.expanded) ? rowView(r, i) : null,
-              )}
-            </div>
-            {rows.some((r) => r.footer) && (
-              <div className="Command-footer">
-                <div className="Command-break" />
-                {rows.map((r, i) => (r.footer ? rowView(r, i) : null))}
-              </div>
+        <div className="Command-body">
+          <div className="Command-input-container">
+            {hasDropdown && (
+              <Dropdown
+                triggerRef={dropdown}
+                commandKeys
+                value={String(condition)}
+                options={options.map((value) => ({
+                  value: String(value),
+                  label: value ? 'if no reply' : 'regardless',
+                }))}
+                onClose={() => input.current?.focus()}
+                onSelect={(value) => {
+                  setCondition(value === 'true')
+                  if (value === 'false') showHintTooltip('REMIND_REGARDLESS')
+                }}
+              />
             )}
-            {root && state.query.endsWith('j') && rows.length > 1 && (
-              <div className="Command-footer">
-                <div className="Command-break" />
-                <div className="Command-item Command-item-inert">
-                  Hint: hit <Key label="ctrl" />
-                  <Key label="J" /> to move down!
-                </div>
-              </div>
+            <div className="Command-input-inner-container">
+              <input
+                ref={input}
+                className={
+                  'Command-input' +
+                  (nudge && !state.query ? ' gradientText' : '')
+                }
+                role="combobox"
+                aria-label={prompt}
+                aria-controls="command-rows"
+                aria-expanded
+                aria-activedescendant={'command-row-' + index}
+                spellCheck={false}
+                autoComplete="off"
+                readOnly={hidden}
+                placeholder={
+                  command?.picker === 'time'
+                    ? type === 'JUMP_TO_DATE'
+                      ? 'Try: nov 5, 2 weeks, 2028'
+                      : 'Try: 8 am, 3 days, aug 7'
+                    : type === 'NEW_SPLIT_INBOX'
+                      ? 'Name'
+                      : nudge
+                        ? 'Try: label, folder, trash, or unread'
+                        : ''
+                }
+                value={state.query}
+                onChange={(e) =>
+                  change({ type: 'query', query: e.target.value })
+                }
+              />
+            </div>
+          </div>
+          <div
+            className="Command-suggestions"
+            ref={list}
+            id="command-rows"
+            role="listbox"
+            onScroll={() => change({ type: 'expand' })}
+          >
+            {rows.map((r, i) =>
+              !r.footer && (i < 10 || state.expanded) ? rowView(r, i) : null,
             )}
           </div>
-        )}
+          {rows.some((r) => r.footer) && (
+            <div className="Command-footer">
+              <div className="Command-break" />
+              {rows.map((r, i) => (r.footer ? rowView(r, i) : null))}
+            </div>
+          )}
+          {root && state.query.endsWith('j') && rows.length > 1 && (
+            <div className="Command-footer">
+              <div className="Command-break" />
+              <div className="Command-item Command-item-inert">
+                Hint: hit <Key label="ctrl" />
+                <Key label="J" /> to move down!
+              </div>
+            </div>
+          )}
+        </div>
       </section>
     </div>
   )

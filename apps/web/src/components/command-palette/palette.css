@@ -788,7 +788,6 @@ body.griddy .Command-inner {
 .Command-item-meta-right { margin-inline-start:auto }
 .Command-item-title strong { color:var(--origin-color-text-light-default); font-weight:600 }
 .Command svg { width:20px;height:20px;display:block }
-.Command-confirm {padding:12px 36px 24px;font-family:SuperMailSans,sans-serif}
 .Command-right-pane{position:absolute;right:0;top:0;bottom:0;overflow:auto;background:var(--origin-color-background-base-default);width:min(390px,36vw);box-shadow:0 0 20px #0001}
 @keyframes Command-gradient {from{background-position:100% 50%}to{background-position:0 50%}}
 @keyframes Command-breathe {from{opacity:.3}to{opacity:1}}

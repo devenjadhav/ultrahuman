@@ -252,10 +252,6 @@
     font-size: 14px;
   }
 }
-.Theme-light .Avatar-default-image-body [fill],
-.Theme-dark .Avatar-default-image-body [fill] {
-  fill: color-mix(in srgb, var(--origin-color-icon-base-subdued), white 50%);
-}
 .ContactName-external {
   color: var(--origin-color-icon-guest);
 }
