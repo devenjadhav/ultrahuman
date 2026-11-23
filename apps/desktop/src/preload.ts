@@ -1,0 +1,35 @@
+import { contextBridge, ipcRenderer } from 'electron'
+import type { NativeApi } from './native-api'
+const call = (channel: string) => (...args: unknown[]) => ipcRenderer.invoke(channel, ...args)
+function listen<T>(channel: string, queued = false) {
+  const callbacks = new Set<(arg: T) => void>()
+  const pending: T[] = []
+  ipcRenderer.on(channel, (_event, arg: T) => {
+    if (queued && !callbacks.size) pending.push(arg)
+    callbacks.forEach(fn => fn(arg))
+  })
+  return (fn: (arg: T) => void) => {
+    callbacks.add(fn)
+    pending.splice(0).forEach(fn)
+    return () => { callbacks.delete(fn) }
+  }
+}
+const api: NativeApi = {
+  isNative: true, platform: process.platform, version: process.argv.find(v => v.startsWith('--uh-version='))!.slice(13),
+  getServerBaseUrl: call('GET_SERVER_BASE_URL'), getAccount: call('GET_ACCOUNT'), setAccount: call('SH_SET_ACCOUNT'),
+  setBadge: call('SH_SET_BADGE_TEXT'), setTabTitle: call('SH_SET_TAB_TITLE'), setTheme: call('SH_SET_THEME'),
+  setBackdropState: call('SH_UPDATE_BACKDROP_STATE'), createNotification: call('CREATE_NOTIFICATION'),
+  updateNotification: call('UPDATE_NOTIFICATION'), clearNotification: call('CLEAR_NOTIFICATION'),
+  onNotificationClick: listen('NOTIFICATION_CLICKED', true), onNotificationAction: listen('NOTIFICATION_ACTION', true),
+  onNotificationClosed: listen('NOTIFICATION_CLOSED'), openExternal: call('OPEN_EXTERNAL_URL'),
+  previewFile: call('PREVIEW_FILE'), showItemInFolder: call('SHOW_ITEM_IN_FOLDER'),
+  getDownloadsLocation: call('GET_DOWNLOADS_LOCATION'), pickDownloadsLocation: call('SELECT_DOWNLOADS_LOCATION'),
+  changeDownloadsLocation: call('CHANGE_DOWNLOADS_LOCATION'), onDownload: listen('SH_FILE_DOWNLOAD'),
+  print: call('SH_ON_PRINT'), printToPdf: call('SH_ON_PRINT_TO_PDF'), setZoom: call('SET_ZOOM_FACTOR'),
+  getZoom: call('GET_ZOOM_FACTOR'), onZoomChange: listen('ZOOM_FACTOR_CHANGE'),
+  setSpellcheckLanguages: call('SET_SPELLCHECK_LANGUAGES'), getSystemInfo: call('GET_SYSTEM_INFO'),
+  setPendingAuthProvider: call('SET_PENDING_AUTH_PROVIDER'), setLoginUuid: call('SET_LOGIN_UUID'),
+  popOutCompose: call('POP_OUT_COMPOSE'), onDeepLink: listen('DEEP_LINK', true), onPowerEvent: listen('POWER_EVENT'),
+  onKeyboardShortcuts: listen('KEYBOARD_SHORTCUTS')
+}
+contextBridge.exposeInMainWorld('NativeApi', api)
