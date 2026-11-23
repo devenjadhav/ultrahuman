@@ -1,0 +1,58 @@
+import { attr, contents, fragment, serializeOuter, type Node } from './tree.js';
+export type QuoteKind = 'gmail'|'outlook'|'apple'|'yahoo'|'superhuman'|'quote'|'signature'|'forward'|null;
+export interface QuoteSplit { visible: string; quoted: string; kind: QuoteKind }
+const attribution = /^(?:On\s+.{3,500}\bwrote:|Le\s+.{3,500}\ba écrit\s*:|Am\s+.{3,500}\bschrieb\b.{0,200}:)\s*$/i;
+const header = /^From:[^\n]*\n\s*(?:Sent|Date):[^\n]*\n\s*To:[\s\S]{1,600}?Subject:/im;
+function lineKind(line: string): QuoteKind {
+  if (line === '-- ') return 'signature';
+  if (/^-{2,}\s*(?:Original Message|Forwarded message)\s*-{2,}$/i.test(line.trim())) return 'forward';
+  return attribution.test(line.trim()) ? 'quote' : null;
+}
+export function splitQuotedText(text: string): QuoteSplit {
+  const lines = text.split(/(?<=\n)/);
+  let offset = 0;
+  for (const raw of lines) {
+    const line = raw.replace(/\r?\n$/,'');
+    let kind = lineKind(line);
+    if (!kind && /^From:/i.test(line) && header.test(text.slice(offset,offset+1000))) kind = 'outlook';
+    if (!kind && /^\s*>/.test(line) && text.slice(offset).split(/\r?\n/).every(l=>!l.trim() || /^\s*>/.test(l))) kind='quote';
+    if (kind) return {visible:text.slice(0,offset),quoted:text.slice(offset),kind};
+    offset += raw.length;
+  }
+  return {visible:text,quoted:'',kind:null};
+}
+export function splitQuotedHtml(html: string): QuoteSplit {
+  function split(nodes: Node[]): QuoteSplit {
+    let visible = '';
+    for (const [i,n] of nodes.entries()) {
+      let kind: QuoteKind = null;
+      if ('tagName' in n) {
+        const classes = attr(n,'class').split(/\s+/);
+        if (classes.some(c=>['gmail_attr','gmail_quote'].includes(c))) kind='gmail';
+        else if (classes.some(c=>c === 'yahoo_quoted' || c.endsWith('_yahoo_quoted'))) kind='yahoo';
+        else if (classes.some(c=>/^sh-(?:quoted-content|quote|gmail-quote)$/.test(c))) kind='superhuman';
+        else if (/^divRplyFwdMsg$/i.test(attr(n,'id')) || /border-top:\s*solid\s+#e1e1e1/i.test(attr(n,'style'))) kind='outlook';
+        else if (n.tagName === 'blockquote' && attr(n,'type')==='cite') kind='apple';
+        else if (n.tagName === 'hr' && /^\s*(From:|On .+ wrote:)/i.test(nodes.slice(i+1,i+5).map(contents).join(''))) kind='quote';
+        if (!kind && ['div','p','span'].includes(n.tagName)) {
+          const value = contents(n);
+          if (/^From:/i.test(value.trimStart()) && header.test(value)) kind='outlook';
+          else if (!n.childNodes.some(c=>'tagName' in c && ['div','p'].includes(c.tagName))) kind=lineKind(value);
+        }
+        if (!kind && n.childNodes.length && !['style','script'].includes(n.tagName)) {
+          const inner = split(n.childNodes);
+          if (inner.kind) {
+            const shell = serializeOuter({...n,childNodes:[]});
+            const wrap = (s:string)=>s?shell.replace(/(<\/[^>]+>)$/,(_,end:string)=>s+end):'';
+            return {visible:visible+wrap(inner.visible),quoted:wrap(inner.quoted)+nodes.slice(i+1).map(serializeOuter).join(''),kind:inner.kind};
+          }
+        }
+      } else if ('value' in n) kind=lineKind(n.value);
+      if (kind) return {visible,quoted:nodes.slice(i).map(serializeOuter).join(''),kind};
+      visible += serializeOuter(n);
+    }
+    return {visible,quoted:'',kind:null};
+  }
+  const result=split(fragment(html));
+  return result.kind?result:{visible:html,quoted:'',kind:null};
+}
