@@ -1,0 +1,1150 @@
+[
+  {
+    "title": "Compose",
+    "aliases": [
+      "New Email",
+      "New Draft",
+      "Write Email",
+      "Send Email"
+    ],
+    "defaultScore": 1.75,
+    "scale": 1.2
+  },
+  {
+    "title": "Search",
+    "aliases": [
+      "Look Up"
+    ],
+    "defaultScore": 1.6,
+    "scale": 1
+  },
+  {
+    "title": "Shortcuts",
+    "aliases": [
+      "Keyboard Shortcuts",
+      "Short Cuts",
+      "Hotkeys",
+      "Hot Keys",
+      "Help"
+    ],
+    "defaultScore": 1.5,
+    "scale": 1
+  },
+  {
+    "title": "Learn",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Getting Started Checklist",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Help Center",
+    "aliases": [
+      "Help",
+      "Documentation",
+      "FAQs",
+      "Frequently Asked Questions",
+      "Guide",
+      "How do I…?",
+      "Learn More",
+      "Manual",
+      "Resources",
+      "Support",
+      "Troubleshooting"
+    ],
+    "defaultScore": 1.5,
+    "scale": 1
+  },
+  {
+    "title": "Guides",
+    "aliases": [
+      "Get Started Guide",
+      "Tutorial",
+      "Getting Started",
+      "How do I…?",
+      "Guide",
+      "Help"
+    ],
+    "defaultScore": 1.51,
+    "scale": 1
+  },
+  {
+    "title": "Share Feedback",
+    "aliases": [
+      "Opinion",
+      "Send Feedback"
+    ],
+    "defaultScore": 1.4,
+    "scale": 1
+  },
+  {
+    "title": "Contact Us",
+    "aliases": [
+      "Ask Question",
+      "Help",
+      "Say Hello",
+      "Support",
+      "Issue",
+      "Bug"
+    ],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Billing Support",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Attend a Live Webinar",
+    "aliases": [
+      "Tutorial",
+      "Coaching",
+      "Onboarding",
+      "Training",
+      "Book Onboarding",
+      "Webinar"
+    ],
+    "defaultScore": 1.52,
+    "scale": 1
+  },
+  {
+    "title": "Talk to Sales",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Attend Calendar Webinar",
+    "aliases": [
+      "Master Your Calendar",
+      "Calendar Training",
+      "Calendar",
+      "Webinar"
+    ],
+    "defaultScore": 1.3,
+    "scale": 1
+  },
+  {
+    "title": "Attend Mobile Webinar",
+    "aliases": [
+      "On the Go",
+      "Mobile Training",
+      "Mobile",
+      "Webinar"
+    ],
+    "defaultScore": 1.3,
+    "scale": 1
+  },
+  {
+    "title": "Compose to {email}",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Note to self",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Refer {email} to Superhuman Mail",
+    "aliases": [],
+    "defaultScore": 1.28,
+    "scale": 1
+  },
+  {
+    "title": "Refer to Superhuman Mail",
+    "aliases": [],
+    "defaultScore": 1.27,
+    "scale": 1
+  },
+  {
+    "title": "Copy Referral Link",
+    "aliases": [],
+    "defaultScore": 1.26,
+    "scale": 1
+  },
+  {
+    "title": "Add {email} to Team",
+    "aliases": [],
+    "defaultScore": 1.4,
+    "scale": 1
+  },
+  {
+    "title": "Add to Team",
+    "aliases": [],
+    "defaultScore": 1.3,
+    "scale": 1
+  },
+  {
+    "title": "Copy Team Join Link",
+    "aliases": [],
+    "defaultScore": 1.29,
+    "scale": 1
+  },
+  {
+    "title": "Bulk Actions",
+    "aliases": [
+      "Settings",
+      "Get Me To Zero"
+    ],
+    "defaultScore": 0.98,
+    "scale": 1
+  },
+  {
+    "title": "Signature(s)",
+    "aliases": [
+      "Settings",
+      "Toggle \"Sent via Superhuman\""
+    ],
+    "defaultScore": 0.98,
+    "scale": 1
+  },
+  {
+    "title": "Auto Bcc Settings",
+    "aliases": [
+      "CRM",
+      "HubSpot",
+      "Salesforce",
+      "Pipedrive"
+    ],
+    "defaultScore": 0.95,
+    "scale": 0.85
+  },
+  {
+    "title": "Emoji Settings",
+    "aliases": [
+      "Set Default Emoji",
+      "Personalize Emoji",
+      "Customize Emoji",
+      "Skin Tone Settings"
+    ],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Out of Office Reply Settings",
+    "aliases": [
+      "OOO Settings",
+      "Out of Office Settings",
+      "Vacation Mode"
+    ],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Instant Intro Settings",
+    "aliases": [
+      "Custom Intro",
+      "Intro Settings",
+      "Move sender to BCC"
+    ],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "open Outlook",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Redirect to Superhuman Mail",
+    "aliases": [],
+    "defaultScore": 0.97,
+    "scale": 1
+  },
+  {
+    "title": "Select All From Here",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Select All",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "View Raw Email Data",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Settings",
+    "aliases": [],
+    "defaultScore": 1.0,
+    "scale": 1
+  },
+  {
+    "title": "Calendar Settings",
+    "aliases": [
+      "Multiple Calendars",
+      "Add Calendar",
+      "Add Calendar Account",
+      "Timezone Settings",
+      "Meeting Link Settings",
+      "Zoom Links",
+      "Google Meet Links",
+      "Conference Links",
+      "Conference Calls",
+      "Video Calls",
+      "Event Settings"
+    ],
+    "defaultScore": 0.975,
+    "scale": 1
+  },
+  {
+    "title": "Scheduling Settings",
+    "aliases": [
+      "Scheduling Calendars",
+      "Busy Calendars",
+      "Busy Settings",
+      "Availability Calendars",
+      "Calendar Conflicts",
+      "When Am I Busy",
+      "Free Busy",
+      "Free/Busy",
+      "Scheduling Conflicts",
+      "AI Scheduling",
+      "Superhuman AI Settings"
+    ],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Notification Settings",
+    "aliases": [
+      "Event Notifications",
+      "Email Notifications",
+      "Calendar Notifications"
+    ],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Blocked Senders",
+    "aliases": [],
+    "defaultScore": 0.95,
+    "scale": 1
+  },
+  {
+    "title": "Auto Advance Settings",
+    "aliases": [],
+    "defaultScore": 0.95,
+    "scale": 1
+  },
+  {
+    "title": "Download Settings",
+    "aliases": [
+      "Download Destination",
+      "Download Folder",
+      "Download Location"
+    ],
+    "defaultScore": 0.95,
+    "scale": 1
+  },
+  {
+    "title": "Switch Accounts",
+    "aliases": [
+      "Profiles"
+    ],
+    "defaultScore": 1.1,
+    "scale": 1
+  },
+  {
+    "title": "Account Settings",
+    "aliases": [
+      "Accounts Settings",
+      "Settings",
+      "Account Colors",
+      "Account Colours",
+      "Account Shortcuts",
+      "Account Order",
+      "Reorder Accounts",
+      "Manage Accounts",
+      "Sign Out"
+    ],
+    "defaultScore": 0,
+    "scale": 0.85
+  },
+  {
+    "title": "Image Settings",
+    "aliases": [
+      "Settings",
+      "Block Tracking",
+      "Prevent Tracking",
+      "Pixel Blocking",
+      "Block Pixels",
+      "Block Images"
+    ],
+    "defaultScore": 0.95,
+    "scale": 1
+  },
+  {
+    "title": "Reminder Settings",
+    "aliases": [
+      "Remind Me Settings",
+      "Snooze Settings",
+      "Remind Settings",
+      "Auto Reminders"
+    ],
+    "defaultScore": 1.0,
+    "scale": 0.1
+  },
+  {
+    "title": "Auto Draft Settings",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Personalization",
+    "aliases": [
+      "Superhuman AI Settings"
+    ],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Custom Agent Builder",
+    "aliases": [
+      "Workflows",
+      "Automations"
+    ],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Generate MCP Token…",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Theme Settings",
+    "aliases": [
+      "Appearance Settings",
+      "Set Theme Style"
+    ],
+    "defaultScore": 0.95,
+    "scale": 1
+  },
+  {
+    "title": "Check for Updates",
+    "aliases": [
+      "Update Superhuman",
+      "Upgrade Version"
+    ],
+    "defaultScore": 0.9,
+    "scale": 1
+  },
+  {
+    "title": "Upgrade to Business",
+    "aliases": [],
+    "defaultScore": 0.85,
+    "scale": 1
+  },
+  {
+    "title": "Cancel Subscription",
+    "aliases": [
+      "Cancellation",
+      "End Subscription"
+    ],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Open Day",
+    "aliases": [
+      "Open Daily Calendar",
+      "Day View",
+      "See My Day",
+      "See Your Day"
+    ],
+    "defaultScore": 1.35,
+    "scale": 0.5
+  },
+  {
+    "title": "Open Week",
+    "aliases": [
+      "Open Calendar",
+      "Open Weekly Calendar",
+      "Week View",
+      "See My Week",
+      "See Your Week",
+      "Open Calendar Week"
+    ],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Jump to Date",
+    "aliases": [
+      "Go to Date",
+      "Change day"
+    ],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Close Calendar",
+    "aliases": [],
+    "defaultScore": 1.35,
+    "scale": 1
+  },
+  {
+    "title": "Meet With",
+    "aliases": [],
+    "defaultScore": 1.35,
+    "scale": 1
+  },
+  {
+    "title": "Create Booking Page",
+    "aliases": [
+      "Create Booking Link + Share Availability aliases"
+    ],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Show Weekends",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Hide Weekends",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Show Declined Events",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Hide Declined Events",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Start Tutorial",
+    "aliases": [
+      "Start Demo",
+      "Onboarding",
+      "How to use Superhuman"
+    ],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Version Info",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Add Account",
+    "aliases": [
+      "Authorize Account",
+      "Add Email",
+      "Sign In",
+      "Log In"
+    ],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Sign Out",
+    "aliases": [
+      "Log Out",
+      "Remove Account"
+    ],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Set Theme: Dark",
+    "aliases": [],
+    "defaultScore": 1.5,
+    "scale": 1
+  },
+  {
+    "title": "Set Theme: Light",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Set Theme: Match macOS",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Set Theme: Match Windows",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Set Theme: Match operating system",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Set Theme Style: Superhuman",
+    "aliases": [],
+    "defaultScore": 0.95,
+    "scale": 1
+  },
+  {
+    "title": "Set Theme Style: Classic",
+    "aliases": [],
+    "defaultScore": 0.95,
+    "scale": 1
+  },
+  {
+    "title": "Set Theme: Snow",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Set Theme: Carbon",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Set Theme: Match …",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Inbox Zero: Enable Animated Images",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Inbox Zero: Disable Animated Images",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Enable Backtick as Escape",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Disable Backtick as Escape",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Enable Email Notifications",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Disable Email Notifications",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Enable Send + Mark Done",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Disable Send + Mark Done",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Enable RSVP + Mark Done",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Disable RSVP + Mark Done",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Show Comment Bar",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Hide Comment Bar",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Enable Convert Hyphen to Bulleted List",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Disable Convert Hyphen to Bulleted List",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Show Sender Full Names",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Hide Sender Full Names",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Increase Unread Contrast",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Decrease Unread Contrast",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Enable (Team) Read Statuses",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Disable (Team) Read Statuses",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Enable Recent Opens",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Disable Recent Opens",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Enable Team Reply Indicators",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Disable Team Reply Indicators",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Enable Quick Tips",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Disable Quick Tips",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Enable Autocorrect",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Disable Autocorrect",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Enable Autocomplete",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Disable Autocomplete",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Autocorrect Settings",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "New Auto Label",
+    "aliases": [
+      "New AI Label",
+      "Create Auto Label"
+    ],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Copy to Private Snippets",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Create Snippet",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Create Snippet from Draft",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Create Snippet from Message",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Show Images",
+    "aliases": [
+      "Load Images",
+      "See Images",
+      "View Images"
+    ],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Filter Conversations",
+    "aliases": [],
+    "defaultScore": 1.57,
+    "scale": 1
+  },
+  {
+    "title": "Get Me To Zero",
+    "aliases": [
+      "Bulk Archive",
+      "Bulk Mark Done",
+      "Inbox Zero",
+      "Clean up my inbox"
+    ],
+    "defaultScore": 1.0,
+    "scale": 1
+  },
+  {
+    "title": "Download Superhuman Mail on Mobile",
+    "aliases": [
+      "iPhone App",
+      "Android App",
+      "iPad App",
+      "iOS App"
+    ],
+    "defaultScore": 1.0,
+    "scale": 1
+  },
+  {
+    "title": "Download Superhuman Mail for macOS",
+    "aliases": [],
+    "defaultScore": 1.52,
+    "scale": 1
+  },
+  {
+    "title": "Download Superhuman Mail for Windows",
+    "aliases": [],
+    "defaultScore": 1.52,
+    "scale": 1
+  },
+  {
+    "title": "Superhuman AI Settings",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "MCP (connect your AI tools to Superhuman Mail)",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Auto Label Settings",
+    "aliases": [
+      "AI Label Settings",
+      ""
+    ],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Auto Label Library",
+    "aliases": [
+      "Auto Label Templates",
+      ""
+    ],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Hide Empty Split Inboxes",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 0.4
+  },
+  {
+    "title": "Split Inbox Library",
+    "aliases": [
+      "Split Inbox Templates",
+      ""
+    ],
+    "defaultScore": 0,
+    "scale": 0.4
+  },
+  {
+    "title": "Auto Archive Settings",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Always Auto Archive Sender: {email}",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Never Auto Archive Sender: {email}",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Domain: {domain}",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Open Source Attribution",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Add File to Knowledge Base",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Add Link to Knowledge Base",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Achievements",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Show Mark Done Achievements",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Show Send Achievements",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Show IZ Achievements",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Salesforce Settings",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "HubSpot Settings",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Pipedrive Settings",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Copy Private Link to Current Location",
+    "aliases": [],
+    "defaultScore": 1.51,
+    "scale": 1
+  },
+  {
+    "title": "Copy Private Link to Conversation",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Create Empty Event",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Billing Page",
+    "aliases": [
+      "Manage Plan/Subscription/Account"
+    ],
+    "defaultScore": 0.8,
+    "scale": 1
+  },
+  {
+    "title": "Add Payment",
+    "aliases": [],
+    "defaultScore": 0.7,
+    "scale": 1
+  },
+  {
+    "title": "Update Payment Method",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "View Receipts",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "View Team Members (N)",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Manage Team",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Team Activity",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Team Features Toggles",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Security",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Team Features",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Privacy Policy",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Edit Profile",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Activate Superhuman AI",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Deactivate Superhuman AI",
+    "aliases": [],
+    "defaultScore": 0,
+    "scale": 1
+  },
+  {
+    "title": "Upgrade Superhuman AI",
+    "aliases": [
+      "Upgrade AI"
+    ],
+    "defaultScore": 0,
+    "scale": 1
+  }
+]

@@ -1,0 +1,662 @@
+{
+  "CUSTOM": [
+    "Next time, hit ",
+    [
+      "⌘",
+      "K"
+    ],
+    " and enter the label to go there faster!"
+  ],
+  "REPLY": [
+    "Next time, hit ",
+    [
+      "R"
+    ],
+    " to reply instantly!"
+  ],
+  "REPLY_ALL": [
+    "Next time, hit ",
+    [
+      "enter"
+    ],
+    " to reply all instantly!"
+  ],
+  "FORWARD": [
+    "Next time, hit ",
+    [
+      "F"
+    ],
+    " to forward instantly!"
+  ],
+  "SEND": [
+    "Next time, hit ",
+    [
+      "⌘",
+      "enter"
+    ],
+    " to send even faster!"
+  ],
+  "INSTANT_SEND": [
+    "Next time, hit ",
+    [
+      "⌘",
+      "shift",
+      "Z"
+    ],
+    " to Instant Send!"
+  ],
+  "EXPAND_MESSAGE": [
+    "Next time, hit ",
+    [
+      "O"
+    ],
+    " to instantly expand a message!"
+  ],
+  "COLLAPSE_MESSAGE": [
+    "Next time, hit ",
+    [
+      "O"
+    ],
+    " to instantly collapse a message!"
+  ],
+  "EXPAND_ALL_MESSAGES": [
+    "Hit ",
+    [
+      "shift",
+      "O"
+    ],
+    " to instantly expand all messages!"
+  ],
+  "COLLAPSE_ALL_MESSAGES": [
+    "Hit ",
+    [
+      "shift",
+      "O"
+    ],
+    " to instantly collapse all messages!"
+  ],
+  "EXPAND_HEADER": [
+    "Next time, hit ",
+    [
+      "shift",
+      "H"
+    ],
+    " to instantly expand a message header!"
+  ],
+  "COLLAPSE_HEADER": [
+    "Next time, hit ",
+    [
+      "shift",
+      "H"
+    ],
+    " to instantly collapse a message header!"
+  ],
+  "EXPAND_DRAFT_QUOTED_CONTENT": [
+    "Go faster next time: use ",
+    [
+      "↓"
+    ],
+    " to focus ",
+    [
+      "…"
+    ],
+    ", then hit ",
+    [
+      "enter"
+    ],
+    "!"
+  ],
+  "INTRO_NEXT_TIME_BCC": [
+    "Next time, hit ",
+    [
+      "⌘",
+      "shift",
+      "I"
+    ],
+    "to instantly move contacts to BCC!"
+  ],
+  "INTRO_TRY_AGAIN": [
+    "Not quite right? Hit",
+    [
+      "⌘",
+      "shift",
+      "I"
+    ],
+    " again!"
+  ],
+  "INTRO_SINGLE_RECIPIENT": [
+    "Next time, hit ",
+    [
+      "⌘",
+      "shift",
+      "I"
+    ],
+    "on an intro to instantly start a response."
+  ],
+  "BCC_REPLY_WARNING": [
+    "Careful, you were on BCC! Reply instead of Reply All? ",
+    [
+      "esc",
+      "R"
+    ]
+  ],
+  "CYCLE_COLORS": [
+    "Next time, hit ",
+    [
+      "⌘",
+      "O"
+    ],
+    " to instantly change color!"
+  ],
+  "TOGGLE_ORDERED_LIST": [
+    "Next time, hit ",
+    [
+      "⌘",
+      "shift",
+      "7"
+    ],
+    " to instantly toggle a numbered list!"
+  ],
+  "TOGGLE_UNORDERED_LIST": [
+    "Next time, hit ",
+    [
+      "⌘",
+      "shift",
+      "8"
+    ],
+    " to instantly toggle a bullet list!"
+  ],
+  "TOGGLE_QUOTE": [
+    "Next time, hit ",
+    [
+      "⌘",
+      "shift",
+      "9"
+    ],
+    " to instantly toggle a quote!"
+  ],
+  "SET_LINK": [
+    "Next time, hit ",
+    [
+      "⌘",
+      "K"
+    ],
+    " to instantly set a link!"
+  ],
+  "REMOVE_LINK": [
+    "Next time, hit ",
+    [
+      "⌘",
+      "K"
+    ],
+    " to instantly remove a link!"
+  ],
+  "CLIPBOARD_LINK": [
+    "Next time, just select text and hit ",
+    [
+      "⌘",
+      "V"
+    ],
+    " to instantly set a link!"
+  ],
+  "INCLUDE_ATTACHMENT": [
+    "Want to include the original attachment?  Hit ",
+    [
+      "⌘",
+      "K"
+    ],
+    " → Include Original Attachment!"
+  ],
+  "INCLUDE_ATTACHMENTS": [
+    "Want to include the original attachments?  Hit ",
+    [
+      "⌘",
+      "K"
+    ],
+    " → Include Original Attachments!"
+  ],
+  "COPIED_RECIPIENTS": [
+    "Recipients copied to clipboard."
+  ],
+  "COPY_RECIPIENTS_INTENT": [
+    "To copy recipients faster, hit ",
+    [
+      "⌘",
+      "K"
+    ],
+    " → Copy Recipients!"
+  ],
+  "COPIED_ATTACHMENTS": [
+    "Attachments copied to clipboard. Hit",
+    [
+      "⌘",
+      "V"
+    ],
+    " in a draft to paste them."
+  ],
+  "COPIED_THREAD_SUBJECT": [
+    "Subject copied to clipboard."
+  ],
+  "COPY_THREAD_SUBJECT_INTENT": [
+    "To copy the subject faster, hit ",
+    [
+      "⌘",
+      "K"
+    ],
+    " → Copy Subject!"
+  ],
+  "COPY_MESSAGE_INTENT": [
+    "Want to copy this message? Deselect the text and just hit",
+    [
+      "⌘",
+      "C"
+    ],
+    "!"
+  ],
+  "CMD_V_FOR_DRAFT": [
+    "Message copied to clipboard.",
+    "Hit ",
+    [
+      "⌘",
+      "V"
+    ],
+    "to use as new draft."
+  ],
+  "CMD_V_FOR_DRAFT_CMD_C_FOR_CONVO": [
+    "Message copied to clipboard.",
+    "Hit ",
+    [
+      "⌘",
+      "V"
+    ],
+    "to use as new draft.",
+    "Hit ",
+    [
+      "⌘",
+      "C"
+    ],
+    "again to copy conversation."
+  ],
+  "SNIPPET_DONE": [
+    "To use a Snippet, hit ",
+    [
+      "⌘",
+      ";"
+    ],
+    " at any time!"
+  ],
+  "OPEN_LINKS": [
+    "Hit ",
+    [
+      "⌘",
+      "O"
+    ],
+    " to open links instantly!"
+  ],
+  "OPEN_ATTACHMENTS": [
+    "Hit ",
+    [
+      "⌘",
+      "O"
+    ],
+    " to open attachments instantly!"
+  ],
+  "RSVP_INVITATIONS": [
+    "Next time, hit ",
+    [
+      "tab"
+    ],
+    " to RSVP instantly!"
+  ],
+  "ADD_TO_CALENDAR_INVITATIONS": [
+    "Next time, hit ",
+    [
+      "tab"
+    ],
+    " to add to your calendar instantly!"
+  ],
+  "TAB_TO_DATE": [
+    "Next time, hit ",
+    [
+      "tab"
+    ],
+    " to instantly see the calendar!"
+  ],
+  "COPIED_LINK_URL_BUTTON": [
+    "Link copied to clipboard. Hit ",
+    [
+      "ctralt",
+      "/"
+    ],
+    " to do this instantly!"
+  ],
+  "ENABLED_SEND_AND_DONE": [
+    "Enabled Send + Mark Done"
+  ],
+  "DISABLED_SEND_AND_DONE": [
+    "Disabled Send + Mark Done"
+  ],
+  "ENABLED_READ_STATUS": [
+    "Enabled Read Statuses"
+  ],
+  "DISABLED_READ_STATUS": [
+    "Disabled Read Statuses"
+  ],
+  "ENABLED_SALES_PACK": [
+    "Enabled Superhuman Mail for Sales"
+  ],
+  "DISABLED_SALES_PACK": [
+    "Disabled Superhuman Mail for Sales"
+  ],
+  "ENABLED_TEAM_DRAFT_INDICATORS": [
+    "Enabled Team Reply Indicators"
+  ],
+  "DISABLED_TEAM_DRAFT_INDICATORS": [
+    "Disabled Team Reply Indicators"
+  ],
+  "ENABLED_NOTIFICATIONS": [
+    "Enabled Notifications"
+  ],
+  "DISABLED_NOTIFICATIONS": [
+    "Disabled Notifications"
+  ],
+  "ENABLED_BACKTICK_AS_ESCAPE": [
+    "Enabled Backtick as Escape"
+  ],
+  "DISABLED_BACKTICK_AS_ESCAPE": [
+    "Disabled Backtick as Escape"
+  ],
+  "REDUCE_MOTION": [
+    "Animated Images Disabled"
+  ],
+  "ALLOW_MOTION": [
+    "Animated Images Enabled"
+  ],
+  "REFER_SIDEBAR": [
+    "Next time, hit",
+    [
+      "⌘",
+      "K"
+    ],
+    " → Refer to refer instantly!"
+  ],
+  "REFER_SIDEBAR_DECLINE": [
+    "Got it! To refer later, just hit ",
+    [
+      "⌘",
+      "K"
+    ],
+    " → Refer."
+  ],
+  "INVITE_SIDEBAR_DECLINE": [
+    "Got it! To invite later, just hit ",
+    [
+      "⌘",
+      "K"
+    ],
+    " → Invite."
+  ],
+  "JOIN_TEAM_DECLINE": [
+    "Got it! To start your own team, just hit ",
+    [
+      "⌘",
+      "K"
+    ],
+    " → Add to Team."
+  ],
+  "BULK_ACTION_REMIND": [
+    "You cannot set a reminder on conversations that have not loaded. Please clear your selection and try again."
+  ],
+  "BULK_ACTION_DISCARD_DRAFT": [
+    "You cannot discard drafts on conversations that have not loaded. Please clear your selection and try again."
+  ],
+  "BULK_ACTION_REMOVE_LABELS": [
+    "You cannot remove all labels on conversations that have not loaded. Please clear your selection and try again."
+  ],
+  "MOVE": [
+    "Want to move this conversation to another folder? Hit ",
+    [
+      "V"
+    ],
+    " to move!"
+  ],
+  "PREVIOUS_THREAD": [
+    "Next time, hit ",
+    [
+      "K"
+    ],
+    " to instantly open the previous conversation."
+  ],
+  "NEXT_THREAD": [
+    "Next time, hit ",
+    [
+      "J"
+    ],
+    " to instantly open the next conversation."
+  ],
+  "EMOJI_SETTINGS": [
+    "Want to personalize your emoji? Hit ",
+    [
+      "⌘",
+      "K"
+    ],
+    " → Emoji Settings!"
+  ],
+  "SEE_YOUR_WEEK_REMINDER": [
+    "Next time, hit ",
+    [
+      "2"
+    ],
+    " to see your week!"
+  ],
+  "SEE_YOUR_WEEK_NEW_SHORTCUT": [
+    "Please note: to make things faster, we're changing the calendar shortcut to ",
+    [
+      "2"
+    ],
+    "!"
+  ],
+  "QUICK_TIPS_ENABLED": [
+    "Enabled Quick Tips"
+  ],
+  "QUICK_TIPS_DISABLED": [
+    "Want to reenable Quick Tips? Hit ",
+    [
+      "⌘",
+      "K"
+    ],
+    " → Quick Tips!"
+  ],
+  "GET_ME_TO_ZERO_DO_IT_LATER": [
+    "Clean up your inbox anytime by hitting ",
+    [
+      "⌘",
+      "K"
+    ],
+    " → Get Me To Zero!"
+  ],
+  "GETTING_STARTED_CHECKLIST_REOPEN": [
+    "Want to see this again? Hit ",
+    [
+      "⌘",
+      "K"
+    ],
+    " → Getting Started Checklist!"
+  ],
+  "ENABLED_AUTOCORRECT": [
+    "Enabled Autocorrect"
+  ],
+  "DISABLED_AUTOCORRECT": [
+    "Disabled Autocorrect"
+  ],
+  "ENABLED_AUTOCOMPLETE": [
+    "Enabled Autocomplete"
+  ],
+  "DISABLED_AUTOCOMPLETE": [
+    "Disabled Autocomplete"
+  ],
+  "WRITING_UNKNOWN_LANGUAGE": [
+    "Writing in another language? Hit ",
+    [
+      "⌘",
+      "K"
+    ],
+    " → Autocorrect Settings"
+  ],
+  "MOBILE_DOWNLOAD": [
+    "To download the mobile app, hit ",
+    [
+      "⌘",
+      "K"
+    ],
+    " → Download Superhuman Mail on Mobile"
+  ],
+  "CYCLE_SIDEBAR": [
+    "Hit ",
+    [
+      "0"
+    ],
+    " to cycle through the sidebars!"
+  ],
+  "CYCLE_SIDEBAR_COMPOSE": [
+    "Hit ",
+    [
+      "⌘",
+      "shift",
+      "0"
+    ],
+    " to cycle through the sidebars!"
+  ],
+  "SEND_WITH_REMINDER": [
+    "Nice! Next time hit ",
+    [
+      "⌘",
+      "shift",
+      "H"
+    ],
+    " before sending, or ",
+    [
+      "H"
+    ],
+    " on any sent email."
+  ],
+  "CRM_CONTACT_SAVE": [
+    "Just hit ",
+    [
+      "⌘",
+      "enter"
+    ],
+    " to save contact!"
+  ],
+  "CRM_CONTACT_SAVE_CLICK": [
+    "Next time, just hit ",
+    [
+      "⌘",
+      "enter"
+    ],
+    " to save contact!"
+  ],
+  "CRM_CONTACT_DISCARD": [
+    "Next time, just hit ",
+    [
+      "⌘",
+      "shift",
+      ","
+    ],
+    " to discard your changes!"
+  ],
+  "CRM_CONTACT_EDIT_FIELD": [
+    "Next time, just hit ",
+    [
+      "⌘",
+      "K"
+    ],
+    " → Edit to quickly update a field!"
+  ],
+  "CRM_CONTACT_EDIT_PROPERTY": [
+    "Next time, just hit ",
+    [
+      "⌘",
+      "K"
+    ],
+    " → Edit to quickly update a property!"
+  ],
+  "SUMMARIZE": [
+    "Next time, just hit ",
+    [
+      "I"
+    ],
+    " to summarize!"
+  ],
+  "INSTANT_REPLY": [
+    "Next time, hit ",
+    [
+      "tab"
+    ],
+    "then ",
+    [
+      "enter"
+    ],
+    " to insert Instant Reply faster!"
+  ],
+  "INSTANT_EVENT_FROM_INSTANT_REPLY": [
+    "Next time, hit ",
+    [
+      "tab"
+    ],
+    "then ",
+    [
+      "enter"
+    ],
+    " to create an Instant Event faster!"
+  ],
+  "DISABLED_AI": [
+    "Deactivated Superhuman AI"
+  ],
+  "SHARE_THREAD": [
+    "Hit ",
+    [
+      "⌘",
+      "S"
+    ],
+    " again to copy a link to this conversation!"
+  ],
+  "SLACK_COMMENT_SHARE_COPY_LINK": [
+    "Tip: Share this live conversation in Slack and sync comments. ",
+    [
+      "⌘",
+      "K"
+    ],
+    " → Copy link to Shared Conversation"
+  ],
+  "CREATE_EVENT_REMAP": [
+    "Create event has a new shortcut. Hit ",
+    [
+      "shift",
+      "B"
+    ],
+    " to create an empty event."
+  ],
+  "TOGGLE_BASELINE_GRID": [
+    "Next time, hit ",
+    [
+      "ctralt",
+      "G"
+    ],
+    " to toggle baseline grid instantly!"
+  ],
+  "LEFT_RAIL_MAIL": [
+    "Next time, hit ",
+    [
+      "1"
+    ],
+    " to go to Mail instantly!"
+  ],
+  "LEFT_RAIL_CALENDAR": [
+    "Next time, hit ",
+    [
+      "2"
+    ],
+    " to go to Calendar instantly!"
+  ]
+}
