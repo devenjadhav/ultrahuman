@@ -1,27 +1,107 @@
-import type {Account,ServerEvent} from '@ultrahuman/core'
-import {createStore} from 'zustand/vanilla'
-import {Client,ApiError} from './api/client'
-import {endpoints as url} from './api/endpoints'
-import {Mailbox} from './store'
-import {EventBus,connect} from './events'
-import {Modifiers} from './modifiers'
-type NotificationEvent=Extract<ServerEvent,{type:'notification'}>
-export function notify(e:NotificationEvent){if(window.NativeApi?.createNotification)void window.NativeApi.createNotification({...e,id:e.messageId}).catch(console.error);else if(typeof Notification!=='undefined'&&Notification.permission==='granted')new Notification(e.title,{body:e.body})}
-export class Runtime{
- accounts=createStore<{items:Account[];error?:string}>(()=>({items:[]}))
- boxes=new Map<string,Mailbox>()
- mailbox=(id:string)=>{let box=this.boxes.get(id);if(!box){box=new Mailbox(id,this.api);this.boxes.set(id,box)}return box}
- modifiers=new Modifiers(this.mailbox)
- constructor(readonly api:Client,readonly bus=new EventBus(),readonly notifier=notify){}
- loadAccounts=async()=>{try{this.accounts.setState({items:(await this.api.get<Account[]>(url.accounts)).sort((a,b)=>a.position-b.position),error:undefined})}catch(e){this.accounts.setState({error:String(e)})}}
- refresh(box:Mailbox,ids=Object.keys(box.state.threads).filter(id=>box.state.threads[id]?.messages),lists=Object.keys(box.state.lists) as import('@ultrahuman/core').ListId[]){
- for(const l of lists)if(box.state.lists[l])void box.load(l,'refresh')
- for(const id of ids)if(box.state.threads[id])void box.detail(id).catch(e=>{if(e instanceof ApiError&&e.status===404)box.remove(id);else box.error(e)})
- }
- start(live=true){void this.loadAccounts();const off=this.bus.subscribe(e=>{
- switch(e.type){case 'accounts.changed':void this.loadAccounts();break;case 'modifier.status':this.modifiers.status(e);break;case 'notification':this.notifier(e);break
- case 'threads.changed':this.refresh(this.mailbox(e.accountId),e.threadIds,e.listIds);break;case 'labels.changed':{const box=this.mailbox(e.accountId);void box.labels().catch(box.error);break}
- case 'sync.status':this.mailbox(e.accountId).store.setState({sync:e.status});break}})
- const stop=live?connect(this.api.base,this.bus,()=>{this.modifiers.recover();void this.loadAccounts();for(const box of this.boxes.values())this.refresh(box)}):()=>{}
- return ()=>{off();stop()}}
+import type { Account, ServerEvent } from '@ultrahuman/core'
+import { createStore } from 'zustand/vanilla'
+import { Client, ApiError } from './api/client'
+import { endpoints as url } from './api/endpoints'
+import { Mailbox } from './store'
+import { EventBus, connect } from './events'
+import { Modifiers } from './modifiers'
+type NotificationEvent = Extract<ServerEvent, { type: 'notification' }>
+export function notify(e: NotificationEvent) {
+  if (window.NativeApi?.createNotification)
+    void window.NativeApi.createNotification({ ...e, id: e.messageId }).catch(
+      console.error,
+    )
+  else if (
+    typeof Notification !== 'undefined' &&
+    Notification.permission === 'granted'
+  )
+    new Notification(e.title, { body: e.body })
+}
+export class Runtime {
+  accounts = createStore<{ items: Account[]; error?: string }>(() => ({
+    items: [],
+  }))
+  boxes = new Map<string, Mailbox>()
+  mailbox = (id: string) => {
+    let box = this.boxes.get(id)
+    if (!box) {
+      box = new Mailbox(id, this.api)
+      this.boxes.set(id, box)
+    }
+    return box
+  }
+  modifiers = new Modifiers(this.mailbox)
+  constructor(
+    readonly api: Client,
+    readonly bus = new EventBus(),
+    readonly notifier = notify,
+  ) {}
+  loadAccounts = async () => {
+    try {
+      this.accounts.setState({
+        items: (await this.api.get<Account[]>(url.accounts)).sort(
+          (a, b) => a.position - b.position,
+        ),
+        error: undefined,
+      })
+    } catch (e) {
+      this.accounts.setState({ error: String(e) })
+    }
+  }
+  refresh(
+    box: Mailbox,
+    ids = Object.keys(box.state.threads).filter(
+      (id) => box.state.threads[id]?.messages,
+    ),
+    lists = Object.keys(box.state.lists) as import('@ultrahuman/core').ListId[],
+  ) {
+    for (const l of lists) if (box.state.lists[l]) void box.load(l, 'refresh')
+    for (const id of ids) {
+      if (!box.state.threads[id]) continue
+      box.invalidateDetail(id)
+      if (box.state.threads[id]?.messages)
+        void box.detail(id).catch((e) => {
+          if (e instanceof ApiError && e.status === 404) box.remove(id)
+          else box.error(e)
+        })
+    }
+  }
+  start(live = true) {
+    void this.loadAccounts()
+    const off = this.bus.subscribe((e) => {
+      switch (e.type) {
+        case 'accounts.changed':
+          void this.loadAccounts()
+          break
+        case 'modifier.status':
+          this.modifiers.status(e)
+          break
+        case 'notification':
+          this.notifier(e)
+          break
+        case 'threads.changed':
+          this.refresh(this.mailbox(e.accountId), e.threadIds, e.listIds)
+          break
+        case 'labels.changed': {
+          const box = this.mailbox(e.accountId)
+          void box.labels().catch(box.error)
+          break
+        }
+        case 'sync.status':
+          this.mailbox(e.accountId).store.setState({ sync: e.status })
+          break
+      }
+    })
+    const stop = live
+      ? connect(this.api.base, this.bus, () => {
+          this.modifiers.recover()
+          void this.loadAccounts()
+          for (const box of this.boxes.values()) this.refresh(box)
+        })
+      : () => {}
+    return () => {
+      off()
+      stop()
+    }
+  }
 }
