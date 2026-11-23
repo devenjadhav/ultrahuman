@@ -205,3 +205,37 @@ it('keeps the draft editable when flushing the save fails and never dispatches s
   ).not.toContain('sendDraft')
   stop()
 })
+
+it('blocks remote image loads in an expanded quote and preserves outgoing image URLs and CIDs', async () => {
+  const { displayHtml, outgoingHtml } = await import('./editorHtml')
+  const { account, message } = await fixture()
+  message.bodyHtml =
+    '<p>A photo</p><img src="https://images.example.org/photo.png">'
+  const reply = createDraft('quote', 'reply', account, message)
+  const t = document.createElement('template')
+  t.innerHTML = displayHtml(reply.bodyHtml, [], 'http://localhost:7777')
+  expect(t.content.querySelector('img')?.src).toMatch(/^data:image\//)
+  t.innerHTML = outgoingHtml(t.innerHTML)
+  expect(t.content.querySelector('img')?.src).toBe(
+    'https://images.example.org/photo.png',
+  )
+  const data = 'data:image/png;base64,AQ=='
+  const inline = displayHtml(
+    '<img src="cid:image%40local">',
+    [
+      {
+        id: 'a',
+        messageId: 'upload',
+        contentId: 'image@local',
+        isInline: true,
+        filename: 'a.png',
+        mimeType: 'image/png',
+        size: 1,
+        url: data,
+      },
+    ],
+    'http://localhost:7777',
+  )
+  expect(inline).toContain(data)
+  expect(outgoingHtml(inline)).toContain('src="cid:image@local"')
+})

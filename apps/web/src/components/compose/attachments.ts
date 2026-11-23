@@ -95,11 +95,26 @@ export function attachmentPreview(a: Attachment, base: string) {
   )
     return a.url
   try {
+    if (
+      /[\\\x00-\x20]/.test(a.url) ||
+      /(?:^|\/)(?:\.|%2e){1,2}(?=\/|$)/i.test(a.url)
+    )
+      return ''
     const url = new URL(a.url, base)
+    const parts = url.pathname.split('/')
     if (
       url.origin === new URL(base).origin &&
-      url.pathname.startsWith('/api/') &&
-      url.pathname.includes('/attachments/')
+      /^https?:$/.test(url.protocol) &&
+      !url.username &&
+      !url.password &&
+      !url.search &&
+      !url.hash &&
+      parts.length === 6 &&
+      parts[1] === 'api' &&
+      !!parts[2] &&
+      parts[3] === 'attachments' &&
+      decodeURIComponent(parts[4]!) === a.messageId &&
+      decodeURIComponent(parts[5]!) === a.id
     )
       return url.href
   } catch {

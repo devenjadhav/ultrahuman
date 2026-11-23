@@ -16,9 +16,9 @@ import {
 export const fields = ['to', 'cc', 'bcc'] as const
 export type Field = (typeof fields)[number]
 export type Signatures = Record<string, string>
-export function inlineHtml(html: string) {
+export function inlineHtml(html: string, blockRemoteImages = true) {
   const template = document.createElement('template')
-  template.innerHTML = sanitizeEmailHtml(html, { blockRemoteImages: true }).html
+  template.innerHTML = sanitizeEmailHtml(html, { blockRemoteImages }).html
   const wrapper = template.content.firstElementChild!
   wrapper.querySelectorAll('style').forEach((node) => node.remove())
   return wrapper.innerHTML
@@ -51,7 +51,9 @@ export function subjectFor(kind: Draft['kind'], subject = '') {
     : prefix + ': ' + subject
 }
 export function signatureBlock(html?: string) {
-  return html ? '<div class="sh-signature">' + inlineHtml(html) + '</div>' : ''
+  return html
+    ? '<div class="sh-signature">' + inlineHtml(html, false) + '</div>'
+    : ''
 }
 export function replaceSignature(body: string, signature?: string) {
   const template = document.createElement('template')
@@ -84,7 +86,7 @@ export function createDraft(
         ? buildForwardHeader(message) +
           '<br><br>' +
           (message.bodyHtml
-            ? inlineHtml(message.bodyHtml)
+            ? inlineHtml(message.bodyHtml, false)
             : textToHtml(message.bodyText ?? ''))
         : buildReplyQuote(message)
   return {

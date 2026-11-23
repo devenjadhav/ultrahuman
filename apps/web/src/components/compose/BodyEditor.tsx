@@ -10,7 +10,8 @@ import squireScript from 'squire-rte/dist/squire.js?raw'
 import type { Attachment } from '@ultrahuman/core'
 import { formatKeysForDisplay } from '@ultrahuman/core/shortcuts'
 import { textToHtml } from '@ultrahuman/mail-render'
-import { inlineHtml, inlineTrigger } from './model'
+import { displayHtml, outgoingHtml } from './editorHtml'
+import { inlineTrigger } from './model'
 import {
   applyFormat,
   colors,
@@ -109,44 +110,6 @@ function frameSource(base: string) {
     '</script>'
   )
 }
-function serialize(ed: Squire) {
-  const t = document.createElement('template')
-  t.innerHTML = ed.getHTML()
-  for (const img of t.content.querySelectorAll<HTMLImageElement>(
-    'img[data-cid]',
-  )) {
-    img.setAttribute('src', 'cid:' + img.dataset.cid)
-    img.removeAttribute('data-cid')
-  }
-  return t.innerHTML
-}
-function displayHtml(html: string, attachments: Attachment[], base: string) {
-  const t = document.createElement('template')
-  t.innerHTML = html
-  // Mark only known CID images, then restore their local preview after sanitization.
-  const originals = new Map<string, Attachment>()
-  for (const img of t.content.querySelectorAll('img[src^="cid:"]')) {
-    const attachment = attachments.find(
-      (a) => a.contentId === img.getAttribute('src')!.slice(4),
-    )
-    if (attachment) {
-      const marker = 'cid-' + crypto.randomUUID()
-      img.classList.add(marker)
-      originals.set(marker, attachment)
-    }
-  }
-  t.innerHTML = inlineHtml(t.innerHTML)
-  for (const [marker, a] of originals) {
-    const img = t.content.querySelector<HTMLImageElement>('.' + marker)
-    if (img) {
-      img.classList.remove(marker)
-      img.dataset.cid = a.contentId
-      const preview = attachmentPreview(a, base)
-      if (preview) img.src = preview
-    }
-  }
-  return t.innerHTML
-}
 export const BodyEditor = forwardRef<BodyApi, Props>(
   function BodyEditor(props, ref) {
     const toolbar = useRef<HTMLDivElement>(null)
@@ -168,7 +131,7 @@ export const BodyEditor = forwardRef<BodyApi, Props>(
     function notify() {
       const ed = editor.current
       if (!ed) return
-      const html = serialize(ed)
+      const html = outgoingHtml(ed.getHTML())
       if (html !== last.current) {
         last.current = html
         latest.current.onChange(html)
@@ -398,7 +361,9 @@ export const BodyEditor = forwardRef<BodyApi, Props>(
       selection: () => (editor.current ? bookmark(editor.current) : undefined),
       focus: () => editor.current?.focus(),
       html: () =>
-        editor.current ? serialize(editor.current) : latest.current.value,
+        editor.current
+          ? outgoingHtml(editor.current.getHTML())
+          : latest.current.value,
       insert: (html, replace) => {
         const ed = editor.current
         if (!ed) return
