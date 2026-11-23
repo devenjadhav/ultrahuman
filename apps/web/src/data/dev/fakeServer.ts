@@ -30,7 +30,7 @@ export function fakeServer(){
  if(search||p===url.list(a,last as ListId)){const l:ListId=search?`search:${q}`:last as ListId
  const rows=[...threads.values()].filter(t=>search?(t.subject+' '+t.snippet).toLowerCase().includes(q.toLowerCase()):belongs(t,l))
  const start=Number(u.searchParams.get('cursor')),end=start+12
- return json({accountId:a,listId:l,threads:rows.slice(start,end).map(({messages,...t})=>t),nextCursor:end<rows.length?String(end):null,totalEstimate:rows.length})}
+ return json({accountId:a,listId:l,threads:rows.slice(start,end).map(({messages,...t})=>t),nextCursor:end<rows.length?String(end):null,totalEstimate:rows.length,unreadCount:rows.filter(t=>t.unreadCount>0).length})}
  if(p===url.status(last))return queue.has(last)?json(queue.get(last)):missing()
  if(p===url.modifiers(a)&&init?.method==='POST'){const m:Modifier=JSON.parse(String(init.body)),id=crypto.randomUUID(),threadIds:string[]=[]
  for(const [key,t] of threads){const next=apply(t,m);if(next===t)continue;threadIds.push(key);if(next)threads.set(key,next);else threads.delete(key)}

@@ -10,7 +10,7 @@ export function parseRoute(input:string):Route{
  const accountIndex=/^\d+$/.test(a??'')?Number(a):0
  if(b==='thread'&&c)return {accountIndex,kind:'thread',threadId:c}
  if(b==='calendar')return {accountIndex,kind:'calendar',parts:[c,d,...rest].filter((x):x is string=>!!x)}
- if(b==='search')return {accountIndex,kind:'search',q:u.searchParams.get('q')??''}
+ if(b==='search')return {accountIndex,kind:'search',q:u.searchParams.get('q')??c??''}
  return {accountIndex,kind:'list',listId:b==='inbox'&&c==='split'&&d?`split:${d}`:b==='list'&&c?c as ListId:'inbox'}
 }
 export function href(r:Route):string{
@@ -20,7 +20,7 @@ export function href(r:Route):string{
 }
 export function navigate(r:Route){const old=parseRoute(location.href)
  const background=r.kind==='thread'&&'accountIndex'in old&&r.accountIndex===old.accountIndex?(old.kind==='thread'?history.state?.background:location.pathname+location.search):undefined
- history.pushState({background},'',href(r));window.dispatchEvent(new Event('popstate'))}
+ if(r.kind==='thread'&&old.kind==='thread'&&r.accountIndex===old.accountIndex)history.replaceState({background},'',href(r));else history.pushState({background},'',href(r));window.dispatchEvent(new Event('popstate'))}
 export function closeThread(){if(history.state?.background)history.back();else{const r=parseRoute(location.href);if(r.kind==='thread'){history.replaceState({},'',href({kind:'list',accountIndex:r.accountIndex,listId:'inbox'}));window.dispatchEvent(new Event('popstate'))}}}
 const subscribe=(fn:()=>void)=>{window.addEventListener('popstate',fn);return ()=>window.removeEventListener('popstate',fn)}
 export function useRoute(){return parseRoute(useSyncExternalStore(subscribe,()=>location.href))}

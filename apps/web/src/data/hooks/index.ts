@@ -40,7 +40,7 @@ export function useSearch(q:string){return useList(useMailbox().id,`search:${use
 export function useContactsAutocomplete(q:string){const b=useMailbox(),term=useDebounce(q),[result,set]=useState<Contact[]>([])
  useRequest(useCallback(async signal=>{const contacts=await b.api.get<Contact[]>(url.contacts(b.id,term),signal);b.store.setState({contacts:{...b.state.contacts,...Object.fromEntries(contacts.map(c=>[c.id,c]))}});set(contacts)},[b,term]),b);return result}
 export function useSyncStatus(){return useStore(useMailbox().store,s=>s.sync)}
-export function useUnreadCounts(){const b=useMailbox(),labels=useLabels(b.id);return useMemo(()=>Object.fromEntries(labels.map(l=>[l.id,l.threadsUnread??0])),[labels])}
+export function useUnreadCounts(){const b=useMailbox(),labels=useLabels(b.id),lists=useStore(b.store,s=>s.lists);return useMemo(()=>({...Object.fromEntries(labels.map(l=>[l.id,l.threadsUnread??0])),...Object.fromEntries(Object.entries(lists).map(([id,list])=>[id,list?.unreadCount??0]))}),[labels,lists])}
 export function useDispatchModifier(){return useRuntime().modifiers.dispatchModifier}
 // Per-mailbox writers survive component unmount and serialize saves of each draft.
 type Writer={timer?:ReturnType<typeof setTimeout>;tail:Promise<void>;dirty:boolean}

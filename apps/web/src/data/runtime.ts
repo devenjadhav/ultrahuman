@@ -1,6 +1,6 @@
 import type {Account,ServerEvent} from '@ultrahuman/core'
 import {createStore} from 'zustand/vanilla'
-import {Client} from './api/client'
+import {Client,ApiError} from './api/client'
 import {endpoints as url} from './api/endpoints'
 import {Mailbox} from './store'
 import {EventBus,connect} from './events'
@@ -16,7 +16,7 @@ export class Runtime{
  loadAccounts=async()=>{try{this.accounts.setState({items:(await this.api.get<Account[]>(url.accounts)).sort((a,b)=>a.position-b.position),error:undefined})}catch(e){this.accounts.setState({error:String(e)})}}
  refresh(box:Mailbox,ids=Object.keys(box.state.threads).filter(id=>box.state.threads[id]?.messages),lists=Object.keys(box.state.lists) as import('@ultrahuman/core').ListId[]){
  for(const l of lists)if(box.state.lists[l])void box.load(l,'refresh')
- for(const id of ids)if(box.state.threads[id]?.messages)void box.detail(id).catch(box.error)
+ for(const id of ids)if(box.state.threads[id])void box.detail(id).catch(e=>{if(e instanceof ApiError&&e.status===404)box.remove(id);else box.error(e)})
  }
  start(live=true){void this.loadAccounts();const off=this.bus.subscribe(e=>{
  switch(e.type){case 'accounts.changed':void this.loadAccounts();break;case 'modifier.status':this.modifiers.status(e);break;case 'notification':this.notifier(e);break
