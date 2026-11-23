@@ -1,4 +1,4 @@
-import { test, expect, focus, rowId } from '../fixture.mjs'
+import { test, expect, focus, rowId, rows } from '../fixture.mjs'
 const body = (p) => p.frameLocator('iframe.Sandbox').getByRole('textbox')
 async function compose(p, stack, subject) {
   const contact = (await stack.api('/contacts')).find(
@@ -98,5 +98,5 @@ test('send later persists scheduledSendAt in Scheduled', async ({
     )
     .toBeGreaterThan(Date.now())
   await p.goto(stack.web + '0/list/scheduled')
-  await expect(p.getByRole('option').filter({ hasText: subject })).toBeVisible()
+  await expect(rows(p).filter({ hasText: subject })).toBeVisible()
 })

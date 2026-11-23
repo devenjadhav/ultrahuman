@@ -41,14 +41,14 @@ The full Xvfb run finished in 1.7 minutes with 33 passes, five documented fixmes
 
 ## Bugs found
 
-Use `E2E_RECHECK=1 npm run test:e2e -- --grep 'from operator|axe '` to exercise the remaining sender-highlight and accessibility assertions.
+The 2026-11-23 fix round resolved every entry below except the reader label contrast. Use `E2E_RECHECK=1 npm run test:e2e -- --grep 'axe thread'` to exercise the remaining assertion.
 
 - **Resolved per spec 06.** The Shift+U / Shift+I test checks the search query after each toggle and verifies that every visible Unread result is unread. The U test checks the focused row and the mock Gmail label in both directions. Run both with `npm run test:e2e -- --grep 'Shift\+U|U toggles'`.
-- **Sender highlighting.** Press /, submit `from:letters@fieldnotes.example`. The results include the correct Field Notes threads, but the sender has no highlight. The row receives the complete operator expression for its substring matcher.
-- **Inbox accessibility.** Open Inbox and run the axe test. The resizable separator lacks a required ARIA value. Axe also reports insufficient contrast and nested interactive controls in options.
-- **Reader accessibility.** Open the first seeded conversation. Axe reports the separator's required ARIA value and a contrast violation.
-- **Compose accessibility.** Press C. Axe reports the separator, contrast on schedule/reminder controls, and positive tabindex values on recipient/editor/action controls. The rule names and affected targets for all three surfaces are checked in. Remove resolved targets when fixing the implementation.
-- **Additional observations.** Pressing Enter while the Important tab button has focus opened the highlighted conversation during exploration. Tab from the list switches splits successfully. In the integrated Send Later dialog, the custom-date input received focus but Playwright could not fill it because it had no visible area. Preset selection worked.
+- **Sender highlighting (resolved).** `from:`/`to:` values highlight the matching address and free text highlights subject and snippet; the `from operator` test runs without a fixme.
+- **Inbox accessibility (resolved).** Separator ARIA values, label chip contrast and nested interactive rows are fixed; `axe inbox` has no known targets left and rows are exposed as a grid.
+- **Reader accessibility.** The separator is fixed. The `.ThreadLabel` contrast violation remains and is the only entry left in `axe-known.json` (owner: thread-pane).
+- **Compose accessibility (resolved).** Positive tabindex values and schedule/reminder contrast are fixed; `axe compose` passes.
+- **Additional observations (resolved).** Enter/Space on a focused split tab activates the tab, and the Send Later custom-date input is visible and fillable.
 
 ## Baseline policy
 

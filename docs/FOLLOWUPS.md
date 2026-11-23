@@ -22,10 +22,10 @@
 ## packages/core
 - Reconcile date/snooze business rules with spec 09 and key map with spec 06 / `shortcuts.json`.
 
-## Bugs found by the E2E harness (2026-11-23) — assign after the ui-adoption pass merges
+## Bugs found by the E2E harness (2026-11-23) — fix round merged the same day
 - Resolved per spec 06. Shift+U toggles the Unread filter, Shift+I toggles the Gmail Important filter, and U toggles read status. The mailbox E2E suite covers all three.
-- Sender highlighting: `from:` searches pass the whole operator expression to the row's substring matcher; use search's `HighlightedText`/`highlightTerms` (owner: thread-list + search).
-- Enter on a focused split tab (e.g. "Important") opens the highlighted conversation instead of activating the tab (owner: split-inbox/thread-list).
-- Send Later custom-date input has no visible area so it cannot be filled (owner: commands picker / compose).
-- Accessibility (axe): resizable pane separator lacks `aria-valuenow` (shell); contrast violations on options/schedule/reminder controls (ui-kit tokens usage); nested interactive controls in options; positive tabindex values on recipient/editor/action controls (compose).
-- `E2E_RECHECK=1 npm run test:e2e -- --grep 'from operator|axe '` runs the remaining sender-highlight and accessibility assertions.
+- Resolved: sender highlighting. `from:`/`to:` values highlight the matching address, free text highlights subject and snippet, and `ListPage.matches` runs are preferred when present (thread-list, 3debd13).
+- Resolved: Enter/Space on a focused split tab activates the tab (thread-list, 3debd13).
+- Resolved: the Send Later custom-date input is visible and fillable (compose, 3403f27).
+- Resolved (axe): pane separators expose role, orientation and value (shell, df3887e); compose tab order without positive tabindex plus schedule/reminder contrast (compose, 3403f27); inbox rows are a grid with one activation target and label chips pass WCAG AA (thread-list, 3debd13). `e2e/axe-known.json` now lists only the reader's `.ThreadLabel` contrast entry.
+- Still open: `.ThreadLabel` contrast in the reader (owner: thread-pane; reuse thread-list's label swatches) and a moderate duplicate landmark on `.LeftPane` (shell). `E2E_RECHECK=1 npm run test:e2e -- --grep 'axe thread'` runs the remaining assertion.
