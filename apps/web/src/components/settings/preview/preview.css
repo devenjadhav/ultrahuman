@@ -1,0 +1,110 @@
+@font-face {
+  font-family: SuperMailSans;
+  src: url('./sans.woff2');
+}
+@font-face {
+  font-family: SuperMailSans;
+  src: url('./bold.woff2');
+  font-weight: 600 900;
+}
+@font-face {
+  font-family: SuperMailSerif;
+  src: url('./serif.woff2');
+}
+@font-face {
+  font-family: SuperMailSerif;
+  src: url('./italic.woff2');
+  font-style: italic;
+}
+body {
+  margin: 0;
+  color: var(--origin-color-text-base-default);
+  background: var(--origin-color-background-base-default);
+  font:
+    14px/20px SuperMailSans,
+    sans-serif;
+}
+.preview-shell {
+  display: grid;
+  grid-template-columns: 264px minmax(0, 1fr);
+  height: 100dvh;
+}
+.preview-sidebar {
+  position: relative;
+  background: var(--origin-color-background-base-subdued);
+  border-right: 1px solid var(--origin-color-border-base-subdued);
+}
+.preview-footer {
+  position: absolute;
+  bottom: 0;
+  height: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  left: 28px;
+  right: 28px;
+  color: var(--origin-color-text-base-subdued);
+}
+.preview-footer select {
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  border: 0;
+  max-width: 150px;
+}
+.preview-inbox {
+  overflow: hidden;
+  padding: 36px 30px;
+}
+.preview-inbox h1 {
+  font-size: 20px;
+  font-weight: 600;
+  margin: 0 0 20px;
+}
+.preview-inbox header {
+  font-size: 13px;
+  border-bottom: 1px solid var(--origin-color-border-base-default);
+  padding: 6px 0 12px;
+}
+.preview-thread {
+  display: grid;
+  grid-template-columns: 16px minmax(90px, 20%) 1fr auto;
+  align-items: baseline;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--origin-color-border-base-subdued);
+  white-space: nowrap;
+}
+.preview-thread span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.preview-thread small {
+  color: var(--origin-color-text-base-subdued);
+}
+.preview-thread i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--origin-color-icon-brand-default);
+}
+.preview-nav {
+  padding: 36px 32px;
+}
+.preview-nav b {
+  font-size: 16px;
+}
+.preview-nav p {
+  margin: 10px 0;
+}
+@media (max-width: 680px) {
+  .preview-shell {
+    grid-template-columns: 210px 1fr;
+  }
+  .preview-inbox {
+    padding: 32px 12px;
+  }
+  .preview-thread {
+    display: block;
+  }
+}
