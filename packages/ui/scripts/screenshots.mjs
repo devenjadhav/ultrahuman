@@ -6,7 +6,7 @@ const server = await createServer({
   configFile: fileURLToPath(
     new URL('../preview/vite.config.ts', import.meta.url),
   ),
-  server: { port: 0 },
+  server: { port: 5175, strictPort: false },
 })
 await server.listen()
 let browser
