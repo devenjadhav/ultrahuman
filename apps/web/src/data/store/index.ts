@@ -1,5 +1,5 @@
 import {createStore} from 'zustand/vanilla'
-import type {Thread,Message,ListId,ListPage,Modifier,Contact,Label,SplitInbox,Snippet,SyncStatus,QueuedModifier} from '@ultrahuman/core'
+import type {Thread,Draft,Message,ListId,ListPage,Modifier,Contact,Label,SplitInbox,Snippet,SyncStatus,QueuedModifier} from '@ultrahuman/core'
 import {apply,belongs} from '../local-rules'
 import {Client} from '../api/client'
 import {endpoints as url} from '../api/endpoints'
@@ -7,10 +7,10 @@ export interface ListState {
  ids:string[];cursor?:string|null;total:number;pending:boolean;loaded:boolean;error?:string;focus:number;selected:ReadonlySet<string>;departing:ReadonlySet<string>;anchor:number;pages:number
 }
 export const emptyList:ListState={ids:[],total:0,pending:false,loaded:false,focus:0,selected:new Set(),departing:new Set(),anchor:0,pages:0}
-interface Data {threads:Record<string,Thread>;messages:Record<string,Message>;lists:Partial<Record<ListId,ListState>>;labels:Label[];contacts:Record<string,Contact>;splits:SplitInbox[];snippets:Snippet[];sync:SyncStatus;queue:Record<string,QueuedModifier>;error?:string}
+interface Data {drafts:Record<string,Draft>;threads:Record<string,Thread>;messages:Record<string,Message>;lists:Partial<Record<ListId,ListState>>;labels:Label[];contacts:Record<string,Contact>;splits:SplitInbox[];snippets:Snippet[];sync:SyncStatus;queue:Record<string,QueuedModifier>;error?:string}
 type Entry={modifier:Modifier;result?:boolean}
 export class Mailbox{
- readonly store=createStore<Data>(()=>({threads:{},messages:{},lists:{},labels:[],contacts:{},splits:[],snippets:[],sync:{phase:'idle'},queue:{}}))
+ readonly store=createStore<Data>(()=>({drafts:{},threads:{},messages:{},lists:{},labels:[],contacts:{},splits:[],snippets:[],sync:{phase:'idle'},queue:{}}))
  private base=new Map<string,Thread>()
  private journal:Entry[]=[]
  private generation=new Map<ListId,number>()
@@ -33,7 +33,7 @@ export class Mailbox{
  for(const id of ids){const prev=before[id],next=this.state.threads[id];if(!prev&&!next)continue
  const was=prev&&belongs(prev,l),now=next&&belongs(next,l)
  if(was===now&&next)continue
- if(now)this.insert(l,id);else if(list.ids.includes(id)&&(!next||!l.startsWith('search:')))this.depart(l,id)
+ if(now)this.insert(l,id);else if(list?.ids.includes(id)&&(!next||!l.startsWith('search:')))this.depart(l,id)
  }}}
  update();return (success:boolean)=>{if(entry.result!==undefined)return;entry.result=success
  while(this.journal[0]?.result!==undefined){const j=this.journal.shift()!;if(j.result)for(const [id,t]of this.base){const next=apply(t,j.modifier);if(next)this.base.set(id,next);else this.base.delete(id)}}

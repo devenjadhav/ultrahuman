@@ -6,7 +6,7 @@ import {Mailbox} from './store'
 import {EventBus,connect} from './events'
 import {Modifiers} from './modifiers'
 type NotificationEvent=Extract<ServerEvent,{type:'notification'}>
-export function notify(e:NotificationEvent){if(window.NativeApi?.showNotification)window.NativeApi.showNotification(e);else if(typeof Notification!=='undefined'&&Notification.permission==='granted')new Notification(e.title,{body:e.body})}
+export function notify(e:NotificationEvent){if(window.NativeApi?.createNotification)void window.NativeApi.createNotification({...e,id:e.messageId}).catch(console.error);else if(typeof Notification!=='undefined'&&Notification.permission==='granted')new Notification(e.title,{body:e.body})}
 export class Runtime{
  accounts=createStore<{items:Account[];error?:string}>(()=>({items:[]}))
  boxes=new Map<string,Mailbox>()

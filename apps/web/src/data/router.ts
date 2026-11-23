@@ -11,7 +11,7 @@ export function parseRoute(input:string):Route{
  if(b==='thread'&&c)return {accountIndex,kind:'thread',threadId:c}
  if(b==='calendar')return {accountIndex,kind:'calendar',parts:[c,d,...rest].filter((x):x is string=>!!x)}
  if(b==='search')return {accountIndex,kind:'search',q:u.searchParams.get('q')??''}
- return {accountIndex,kind:'list',listId:b==='inbox'&&c==='split'&&d?'split:'+d:b==='list'&&c?c as ListId:'inbox'}
+ return {accountIndex,kind:'list',listId:b==='inbox'&&c==='split'&&d?:b==='list'&&c?c as ListId:'inbox'}
 }
 export function href(r:Route):string{
  switch(r.kind){case 'settings':return '/'+['settings',...r.parts.map(enc)].join('/');case 'compose':return '/compose/'+enc(r.draftId)}

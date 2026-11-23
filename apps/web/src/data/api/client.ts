@@ -11,7 +11,7 @@ export class Client {
  try{
  const response=await this.fetcher(new URL(path,this.base),{method,signal:signal?AbortSignal.any([signal,timed]):timed,...(body===undefined?{}:{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})})
  if(!response.ok)throw new ApiError(response.status,await response.text()||response.statusText)
- return response.status===204?undefined:await response.json()
+ return response.status===204?undefined as T:await response.json()
  }catch(error){if(signal?.aborted||method!=='GET'||attempt>=2||(error instanceof ApiError && error.status<500)||error instanceof SyntaxError)throw error}
  }}
  post<T>(path:string,body:unknown){return this.request<T>(path,'POST',undefined,body)}

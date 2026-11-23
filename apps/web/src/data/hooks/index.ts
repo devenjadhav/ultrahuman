@@ -1,0 +1,61 @@
+import {createContext,useCallback,useContext,useEffect,useMemo,useState} from 'react'
+import {useStore} from 'zustand'
+import type {Contact,Draft,ListId,Message,Snippet,SplitInbox} from '@ultrahuman/core'
+import type {Runtime} from '../runtime'
+import {endpoints as url} from '../api/endpoints'
+import type {Mailbox} from '../store'
+export const DataContext=createContext<Runtime|null>(null), AccountContext=createContext('')
+export function useRuntime(){const r=useContext(DataContext);if(!r)throw Error('Missing DataContext');return r}
+export function useMailbox(accountId?:string){const active=useContext(AccountContext);return useRuntime().mailbox(accountId??active)}
+export function useAccounts(){return useStore(useRuntime().accounts,s=>s.items)}
+function useRequest(work:(signal:AbortSignal)=>Promise<unknown>,box:Mailbox){
+ useEffect(()=>{const c=new AbortController();void work(c.signal).catch(e=>{if(!c.signal.aborted)box.error(e)});return ()=>c.abort()},[work,box])
+}
+export function useLabels(a:string){const b=useMailbox(a)
+ useRequest(useCallback(async signal=>{b.store.setState({labels:await b.api.get(url.labels(a),signal)})},[a,b]),b)
+ return useStore(b.store,s=>s.labels)}
+export function useCatalog(a:string){const b=useMailbox(a);useRequest(useCallback(async signal=>{const [splits,snippets]=await Promise.all([b.api.get<SplitInbox[]>(url.splits(a),signal),b.api.get<Snippet[]>(url.snippets(a),signal)]);b.store.setState({splits,snippets})},[a,b]),b)
+ return {splits:useStore(b.store,s=>s.splits),snippets:useStore(b.store,s=>s.snippets)}}
+export function useList(a:string,l:ListId){const b=useMailbox(a)
+ useRequest(useCallback(signal=>b.load(l,'first',signal),[b,l]),b)
+ const list=useStore(b.store,()=>b.list(l))
+ const actions=useMemo(()=>({getThreadAt:(i:number)=>b.state.threads[b.list(l).ids[i]??''],loadMore:()=>b.load(l,'more'),refresh:()=>b.load(l,'refresh'),setAnchor:(anchor:number)=>b.patch(l,{anchor}),onRangeEnd:(i:number)=>{if(i>=b.list(l).ids.length-5)void b.load(l,'more')}}),[b,l])
+ return {...list,...actions}}
+export function useThreadRow(id:string,accountId?:string){return useStore(useMailbox(accountId).store,s=>s.threads[id])}
+export function useThread(a:string,id:string,markRead=true){const b=useMailbox(a),runtime=useRuntime()
+ useRequest(useCallback(signal=>b.detail(id,signal),[b,id]),b)
+ const t=useThreadRow(id,a)
+ useEffect(()=>{if(markRead&&t?.messages&&t.unreadCount)runtime.modifiers.dispatchModifier({type:'markRead',accountId:a,threadIds:[id],read:true})},[markRead,id,a,!!t?.messages,runtime]) 
+ return t}
+export function useMessageBody(id:string){const b=useMailbox()
+ useRequest(useCallback(async signal=>{const m=b.state.messages[id];if(!m||m.bodyText!==undefined||m.bodyHtml!==undefined)return
+ const body=await b.api.get<Pick<Message,'bodyText'|'bodyHtml'>>(url.body(b.id,id),signal);b.store.setState({messages:{...b.state.messages,[id]:{...b.state.messages[id]!,...body}}})},[b,id]),b)
+ return useStore(b.store,s=>s.messages[id])}
+export function useSelection(l:ListId){const b=useMailbox();return {selected:useStore(b.store,()=>b.list(l).selected),toggle:useCallback((id:string)=>{const selected=new Set(b.list(l).selected);if(!selected.delete(id))selected.add(id);b.patch(l,{selected})},[b,l]),clear:useCallback(()=>b.patch(l,{selected:new Set()}),[b,l])}}
+export function useKeyboardCursor(l:ListId){const b=useMailbox(),focus=useStore(b.store,()=>b.list(l).focus)
+ const next=useStore(b.store,()=>b.list(l).ids[focus+1]);useRequest(useCallback(async signal=>{if(next&&!b.state.threads[next]?.messages)await b.detail(next,signal)},[b,next]),b)
+ return {focus,setFocus:useCallback((i:number)=>b.patch(l,{focus:Math.max(0,Math.min(i,b.list(l).ids.length-1))}),[b,l])}}
+function useDebounce(value:string){const [current,set]=useState(value);useEffect(()=>{const t=setTimeout(()=>set(value),180);return ()=>clearTimeout(t)},[value]);return current}
+export function useSearch(q:string){return useList(useMailbox().id,)}
+export function useContactsAutocomplete(q:string){const b=useMailbox(),term=useDebounce(q),[result,set]=useState<Contact[]>([])
+ useRequest(useCallback(async signal=>{const contacts=await b.api.get<Contact[]>(url.contacts(b.id,term),signal);b.store.setState({contacts:{...b.state.contacts,...Object.fromEntries(contacts.map(c=>[c.id,c]))}});set(contacts)},[b,term]),b);return result}
+export function useSyncStatus(){return useStore(useMailbox().store,s=>s.sync)}
+export function useUnreadCounts(){const b=useMailbox(),labels=useLabels(b.id);return useMemo(()=>Object.fromEntries(labels.map(l=>[l.id,l.threadsUnread??0])),[labels])}
+export function useDispatchModifier(){return useRuntime().modifiers.dispatchModifier}
+// Per-mailbox writers survive component unmount and serialize saves of each draft.
+type Writer={timer?:ReturnType<typeof setTimeout>;tail:Promise<void>;dirty:boolean}
+const writers=new WeakMap<Mailbox,Map<string,Writer>>()
+export function useDraft(id:string){
+ const b=useMailbox(),draft=useStore(b.store,s=>s.drafts[id])
+ useRequest(useCallback(async signal=>{if(b.state.drafts[id])return
+ const drafts=await b.api.get<Draft[]>(url.drafts(b.id),signal);const d=drafts.find(x=>x.id===id);if(d&&!b.state.drafts[id])b.store.setState({drafts:{...b.state.drafts,[id]:d}})},[b,id]),b)
+ const actions=useMemo(()=>{let group=writers.get(b);if(!group){group=new Map();writers.set(b,group)}
+ let writer=group.get(id);if(!writer){writer={tail:Promise.resolve(),dirty:false};group.set(id,writer)}const w=writer
+ const flush=()=>{clearTimeout(w.timer);if(!w.dirty)return w.tail
+ w.dirty=false;const d=b.state.drafts[id];w.tail=w.tail.then(async()=>{try{await b.api.post(url.drafts(b.id),d)}catch(e){if(b.state.drafts[id]===d)w.dirty=true;b.error(e)}});return w.tail}
+ return {flush,save:(d:Draft)=>{if(d.accountId!==b.id||d.id!==id)throw Error('Draft identity mismatch')
+ b.store.setState({drafts:{...b.state.drafts,[id]:{...d,updatedAt:Date.now()}}});w.dirty=true;clearTimeout(w.timer);w.timer=setTimeout(flush,400)}}
+ },[b,id]);useEffect(()=>()=>{void actions.flush()},[actions])
+ return {draft,...actions}
+}
+export function useErrorToast(){const b=useMailbox();return {error:useStore(b.store,s=>s.error),dismiss:useCallback(()=>b.store.setState({error:undefined}),[b])}}
