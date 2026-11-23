@@ -1,0 +1,164 @@
+import { z } from 'zod';
+import type { Modifier, SplitRule } from './types.js';
+const id = z.string().min(1).max(2048),
+  ids = z.array(id).min(1).max(500),
+  time = z.number().int().nonnegative(),
+  accountId = id;
+const addr = z.object({ email: z.email(), name: z.string().optional() }),
+  recipients = z.array(addr);
+const attachment = z.object({
+  id,
+  messageId: id,
+  filename: z.string(),
+  mimeType: z.string(),
+  size: time,
+  contentId: z.string().optional(),
+  isInline: z.boolean(),
+  url: z.string().optional(),
+});
+export const draft = z.object({
+  id,
+  accountId,
+  threadId: id.optional(),
+  inReplyToMessageId: id.optional(),
+  kind: z.enum(['new', 'reply', 'replyAll', 'forward']),
+  from: addr,
+  to: recipients,
+  cc: recipients,
+  bcc: recipients,
+  subject: z.string(),
+  bodyHtml: z.string(),
+  attachments: z.array(attachment),
+  scheduledSendAt: time.nullish(),
+  updatedAt: time,
+  providerDraftId: id.optional(),
+});
+const labels = { add: z.array(id), remove: z.array(id) };
+export const modifier: z.ZodType<Modifier> = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('modifyLabels'),
+    accountId,
+    threadIds: ids,
+    ...labels,
+  }),
+  z.object({
+    type: z.literal('modifyMessageLabels'),
+    accountId,
+    messageIds: ids,
+    ...labels,
+  }),
+  ...(['trash', 'untrash', 'deleteForever'] as const).map((type) =>
+    z.object({ type: z.literal(type), accountId, threadIds: ids }),
+  ),
+  z.object({
+    type: z.literal('snooze'),
+    accountId,
+    threadIds: ids,
+    until: time.nullable(),
+  }),
+  z.object({
+    type: z.literal('remind'),
+    accountId,
+    threadIds: ids,
+    at: time.nullable(),
+    onlyIfNoReply: z.boolean(),
+  }),
+  z.object({
+    type: z.literal('sendDraft'),
+    accountId,
+    draftId: id,
+    sendAt: time.nullish(),
+  }),
+  z.object({ type: z.literal('saveDraft'), accountId, draft }),
+  z.object({ type: z.literal('discardDraft'), accountId, draftId: id }),
+  z.object({
+    type: z.literal('markRead'),
+    accountId,
+    threadIds: ids,
+    read: z.boolean(),
+  }),
+  z.object({
+    type: z.literal('star'),
+    accountId,
+    threadIds: ids,
+    starred: z.boolean(),
+  }),
+  z.object({
+    type: z.literal('createLabel'),
+    accountId,
+    name: id,
+    color: z.object({ background: z.string(), text: z.string() }).nullish(),
+  }),
+  z.object({
+    type: z.literal('unsubscribe'),
+    accountId,
+    threadId: id,
+    messageId: id,
+  }),
+]);
+const rule: z.ZodType<SplitRule> = z.lazy(() =>
+  z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('all') }),
+    z.object({ kind: z.literal('important') }),
+    z.object({ kind: z.literal('other') }),
+    z.object({ kind: z.literal('label'), labelIds: z.array(id) }),
+    z.object({
+      kind: z.literal('from'),
+      addresses: z.array(z.string()),
+      domains: z.array(z.string()),
+    }),
+    z.object({ kind: z.literal('query'), query: z.string() }),
+    z.object({ kind: z.literal('and'), rules: z.array(rule) }),
+    z.object({ kind: z.literal('or'), rules: z.array(rule) }),
+    z.object({ kind: z.literal('not'), rule }),
+  ]),
+);
+export const split = z.object({
+  id,
+  accountId,
+  name: id,
+  position: z.number().int(),
+  hideWhenEmpty: z.boolean(),
+  rule,
+  template: z.string().optional(),
+});
+export const snippet = z.object({
+  id,
+  accountId: id.optional(),
+  name: id,
+  shortcut: z.string().optional(),
+  subject: z.string().optional(),
+  bodyHtml: z.string(),
+  to: recipients.optional(),
+  cc: recipients.optional(),
+  bcc: recipients.optional(),
+  attachments: z.array(attachment).optional(),
+  usageCount: time,
+  updatedAt: time,
+});
+export const listId = z.union([
+  z.enum([
+    'inbox',
+    'important',
+    'other',
+    'starred',
+    'snoozed',
+    'reminders',
+    'done',
+    'drafts',
+    'sent',
+    'scheduled',
+    'spam',
+    'trash',
+    'all',
+  ]),
+  z.templateLiteral(['label:', id]),
+  z.templateLiteral(['split:', id]),
+  z.templateLiteral(['search:', z.string()]),
+]);
+export const paging = z.object({
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+  cursor: z.string().max(8192).optional(),
+  q: z.string().max(2048).default(''),
+  remote: z.enum(['0', '1']).default('0'),
+});

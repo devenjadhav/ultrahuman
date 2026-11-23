@@ -1,0 +1,557 @@
+import { once } from 'node:events';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { simpleParser } from 'mailparser';
+import { service } from '../src/app.js';
+import { historyIds, Gmail } from '../src/gmail.js';
+import { mime, normalize } from '../src/mime.js';
+import {
+  Fault,
+  type Account,
+  type Draft,
+  type MailProvider,
+  type Message,
+  type Modifier,
+  type SplitInbox,
+} from '../src/types.js';
+
+const account: Account = {
+  id: 'test',
+  email: 'me@example.org',
+  displayName: 'Me',
+  provider: 'gmail',
+  position: 0,
+  aliases: [],
+  createdAt: 1,
+};
+const a = account.id;
+const msg = (id: string, labels = ['INBOX', 'UNREAD'], time = 5, thread = id) =>
+  normalize(
+    a,
+    {
+      id,
+      threadId: thread,
+      internalDate: String(time),
+      labelIds: labels,
+      snippet: 'Notes from the running club',
+      payload: {
+        headers: [
+          { name: 'Subject', value: 'Race schedule' },
+          { name: 'From', value: 'Ada <ada@example.org>' },
+          { name: 'To', value: 'Me <me@example.org>' },
+          { name: 'Message-ID', value: '<original@example.org>' },
+        ],
+      },
+    },
+    () => {},
+  );
+const draft: Draft = {
+  id: 'compose',
+  accountId: a,
+  kind: 'new',
+  from: { email: account.email },
+  to: [{ email: 'ada@example.org' }],
+  cc: [],
+  bcc: [{ email: 'private@example.org' }],
+  bodyHtml: '<b>Hello</b>',
+  subject: 'Résumé',
+  attachments: [],
+  updatedAt: 100,
+};
+let dir: string,
+  svc: ReturnType<typeof service>,
+  remote: Map<string, Message[]>;
+const replay = vi.fn<MailProvider['replay']>();
+const history = vi.fn<MailProvider['history']>();
+const list = vi.fn<MailProvider['list']>();
+let provider: MailProvider;
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'uh-test-'));
+  remote = new Map();
+  replay.mockReset().mockResolvedValue({});
+  history.mockReset().mockResolvedValue({ ids: [], historyId: '20' });
+  list.mockReset().mockResolvedValue({ ids: [] });
+  provider = {
+    replay,
+    list,
+    history,
+    profile: async () => '10',
+    threads: async (ids) =>
+      new Map([...remote].filter(([id]) => ids.includes(id))),
+    labels: async () => [],
+    contacts: async function* () {
+      yield { email: 'person@example.org', name: 'Person' };
+    },
+    download: async () => {},
+  };
+  svc = service(dir, 7777, () => provider);
+  svc.store.put('accounts', '', a, account);
+});
+afterEach(async () => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  await svc.app.close();
+  rmSync(dir, { recursive: true, force: true });
+});
+const enqueue = (m: Modifier) => svc.engine.enqueue(m).id;
+const ids = (list: Parameters<typeof svc.store.page>[1]) =>
+  svc.store.page(a, list).threads.map((t) => t.id);
+it('projects every system list, account-scoped labels, splits and keyset cursors', () => {
+  const splits: SplitInbox[] = [
+    {
+      id: 'team',
+      accountId: a,
+      position: 1,
+      name: 'Team',
+      hideWhenEmpty: true,
+      rule: {
+        kind: 'and',
+        rules: [
+          { kind: 'from', addresses: [], domains: ['example.org'] },
+          { kind: 'not', rule: { kind: 'label', labelIds: ['Muted'] } },
+          {
+            kind: 'or',
+            rules: [
+              { kind: 'query', query: 'subject:race from:ada' },
+              { kind: 'important' },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      id: 'remainder',
+      accountId: a,
+      position: 2,
+      name: 'Other',
+      hideWhenEmpty: false,
+      rule: { kind: 'other' },
+    },
+  ];
+  for (const split of splits) svc.store.put('splits', a, split.id, split);
+  for (const [id, labels] of Object.entries({
+    a: ['INBOX', 'IMPORTANT', 'UNREAD', 'STARRED', 'Label_1'],
+    b: ['INBOX', 'Muted'],
+    c: ['SENT'],
+    d: ['DRAFT'],
+    e: ['SPAM'],
+    f: ['TRASH'],
+  }))
+    svc.store.update(a, id, [msg(id, labels)]);
+  expect(ids('inbox')).toEqual(['b', 'a']);
+  expect(ids('important')).toEqual(['a']);
+  expect(ids('other')).toEqual(['b']);
+  expect(ids('label:Label_1')).toEqual(['a']);
+  expect(ids('split:team')).toEqual(['a']);
+  expect(ids('split:remainder')).toEqual(['b']);
+  expect(ids('sent')).toEqual(['c']);
+  expect(ids('done')).toEqual(['d', 'c']);
+  expect(ids('trash')).toEqual(['f']);
+  expect(ids('spam')).toEqual(['e']);
+  expect(ids('starred')).toEqual(['a']);
+  expect(ids('drafts')).toEqual(['d']);
+  expect(ids('all')).toHaveLength(4);
+  const page = svc.store.page(a, 'inbox', undefined, 1);
+  expect(page.unreadCount).toBe(1);
+  expect(svc.store.page(a, 'inbox', page.nextCursor!, 1).threads[0]?.id).toBe(
+    'a',
+  );
+  expect(() => svc.store.page(a, 'sent', page.nextCursor!)).toThrow();
+});
+it('indexes metadata and cached bodies with porter stemming, edits and removal', () => {
+  svc.store.update(
+    a,
+    'one',
+    [{ ...msg('one'), bodyText: 'Surveying forests' }],
+    true,
+  );
+  expect(ids('search:subject:race from:ada forest')).toEqual(['one']);
+  svc.store.update(a, 'one', [msg('one', ['SENT'])]);
+  expect(ids('search:forests')).toEqual(['one']);
+  svc.store.update(a, 'one', []);
+  expect(ids('search:forest')).toEqual([]);
+});
+it('rolls back a permanent provider rejection without clobbering later edits or provider deltas', async () => {
+  const m = msg('thread');
+  svc.store.update(a, m.id, [m]);
+  const j = enqueue({
+    type: 'markRead',
+    accountId: a,
+    threadIds: [m.id],
+    read: true,
+  });
+  enqueue({ type: 'star', accountId: a, threadIds: [m.id], starred: true });
+  svc.store.update(a, m.id, [{ ...m, subject: 'New subject' }]);
+  expect(svc.store.page(a, 'inbox').unreadCount).toBe(0);
+  replay.mockRejectedValueOnce(new Fault(400, 'Invalid label'));
+  await svc.engine.replayOne(a);
+  expect(svc.engine.getJob(j).status).toBe('failed');
+  expect(svc.store.page(a, 'inbox').unreadCount).toBe(1);
+  expect(ids('starred')).toContain(m.id);
+  await svc.engine.replayOne(a);
+  expect(svc.store.messages(a, m.id)[0]?.isStarred).toBe(true);
+});
+it('checkpoints successful targets on partial replay, supports pending cancellation', async () => {
+  for (const id of ['x', 'y']) svc.store.update(a, id, [msg(id)]);
+  replay
+    .mockResolvedValueOnce({})
+    .mockRejectedValueOnce(new Fault(403, 'Denied'));
+  enqueue({ type: 'trash', accountId: a, threadIds: ['x', 'y'] });
+  await svc.engine.replayOne(a);
+  expect(ids('trash')).toEqual(['x']);
+  expect(ids('inbox')).toEqual(['y']);
+  const j = enqueue({ type: 'deleteForever', accountId: a, threadIds: ['y'] });
+  expect(ids('inbox')).toEqual([]);
+  svc.engine.cancel(j);
+  expect(ids('inbox')).toEqual(['y']);
+});
+it('coalesces adjacent draft edits, retries rate limits, preserves provider ids', async () => {
+  vi.useFakeTimers();
+  const j = enqueue({ type: 'saveDraft', accountId: a, draft });
+  const k = enqueue({
+    type: 'saveDraft',
+    accountId: a,
+    draft: { ...draft, subject: 'Edited' },
+  });
+  expect(svc.engine.getJob(j).status).toBe('done');
+  replay
+    .mockRejectedValueOnce(new Fault(429, 'Quota'))
+    .mockResolvedValueOnce({ providerDraftId: 'gmail-id' });
+  await svc.engine.replayOne(a);
+  expect(svc.engine.getJob(k).status).toBe('pending');
+  vi.advanceTimersByTime(5000);
+  await svc.engine.replayOne(a);
+  expect(svc.store.get<Draft>('drafts', a, draft.id)?.providerDraftId).toBe(
+    'gmail-id',
+  );
+});
+it('resumes backfill, applies history changes including deletes, and sweeps on expired history', async () => {
+  remote.set('x', [msg('x')]);
+  remote.set('y', [msg('y')]);
+  list
+    .mockResolvedValueOnce({ ids: ['x'], next: 'p2' })
+    .mockResolvedValueOnce({ ids: ['y'] });
+  expect(await svc.engine.syncPage(a)).toBe(true);
+  expect(ids('inbox')).toEqual(['x']);
+  await svc.engine.syncPage(a);
+  expect(list).toHaveBeenLastCalledWith('p2');
+  remote.delete('x');
+  remote.set('y', [msg('y', ['TRASH'])]);
+  history
+    .mockResolvedValueOnce({ ids: ['x', 'y'], historyId: '19', next: 'h2' })
+    .mockResolvedValueOnce({ ids: [], historyId: '20' });
+  await svc.engine.syncPage(a);
+  await svc.engine.syncPage(a);
+  expect(history).toHaveBeenLastCalledWith('10', 'h2');
+  expect(ids('all')).toEqual([]);
+  expect(ids('trash')).toEqual(['y']);
+  history.mockRejectedValueOnce(new Fault(404, 'expired'));
+  await svc.engine.syncPage(a);
+  expect(history).toHaveBeenLastCalledWith('20', undefined);
+  await svc.engine.syncPage(a);
+  expect(ids('trash')).toEqual([]);
+  expect(
+    historyIds([
+      {
+        messagesAdded: [{ message: { threadId: 'x' } }],
+        messagesDeleted: [{ message: { threadId: 'y' } }],
+        labelsAdded: [{ message: { threadId: 'x' } }],
+      },
+    ]),
+  ).toEqual(['x', 'y']);
+});
+it('wakes snoozes, fires reminders once, cancels on reply and dispatches scheduled drafts once', async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(10000);
+  svc.store.update(a, 'x', [msg('x', ['INBOX'])]);
+  enqueue({ type: 'snooze', accountId: a, threadIds: ['x'], until: 11000 });
+  await svc.engine.replayOne(a);
+  enqueue({
+    type: 'remind',
+    accountId: a,
+    threadIds: ['x'],
+    at: 11000,
+    onlyIfNoReply: true,
+  });
+  await svc.engine.replayOne(a);
+  enqueue({
+    type: 'saveDraft',
+    accountId: a,
+    draft: { ...draft, scheduledSendAt: 11000 },
+  });
+  await svc.engine.replayOne(a);
+  expect(ids('snoozed')).toEqual(['x']);
+  expect(ids('scheduled')).toEqual(['draft:compose']);
+  expect(ids('reminders')).toEqual([]);
+  const emit = vi.spyOn(svc.engine, 'emit');
+  vi.advanceTimersByTime(1500);
+  svc.engine.schedule(a);
+  svc.engine.schedule(a);
+  expect(ids('snoozed')).toEqual([]);
+  expect(svc.store.page(a, 'inbox').unreadCount).toBe(1);
+  expect(ids('reminders')).toEqual(['x']);
+  expect(
+    emit.mock.calls.filter(([e]) => e.type === 'notification'),
+  ).toHaveLength(1);
+  while (await svc.engine.replayOne(a)) {}
+  expect(
+    replay.mock.calls.filter(([m]) => m.type === 'sendDraft'),
+  ).toHaveLength(1);
+  expect(ids('scheduled')).toEqual([]);
+  svc.store.update(a, 'x', [msg('x'), msg('reply', [], 11500, 'x')]);
+  expect(ids('reminders')).toEqual([]);
+});
+it('ranks sent contacts above equally recent senders and does not double count sync', async () => {
+  const now = Date.now(),
+    received = msg('r', [], now);
+  svc.store.update(a, 'r', [received]);
+  svc.store.update(a, 'r', [received]);
+  svc.store.update(a, 's', [
+    { ...msg('s', ['SENT'], now), to: [{ email: 'bea@example.com' }] },
+  ]);
+  svc.store.update(a, 'bot', [
+    {
+      ...received,
+      id: 'bot',
+      threadId: 'bot',
+      from: { email: 'no-reply@example.com' },
+    },
+  ]);
+  await svc.engine.importContacts(a);
+  const cs = svc.store.contacts(a, '');
+  expect(cs[0]?.email).toBe('bea@example.com');
+  expect(cs.at(-1)?.likelyNonPerson).toBe(true);
+  expect(svc.store.contacts(a, 'ada')[0]?.receivedCount).toBe(1);
+  expect(svc.store.contacts(a, 'person')).toHaveLength(1);
+});
+it('round trips MIME threading, Bcc and inline attachment bytes', async () => {
+  const path = join(dir, 'image');
+  writeFileSync(path, 'image bytes');
+  const raw = await mime(
+    {
+      ...draft,
+      attachments: [
+        {
+          id: 'pic',
+          messageId: 'm',
+          filename: 'pic.png',
+          mimeType: 'image/png',
+          size: 11,
+          isInline: true,
+          contentId: 'pic1',
+        },
+      ],
+    },
+    {
+      key: 'unique',
+      parent: msg('x'),
+      attachment: async () => path,
+    },
+  );
+  const mail = await simpleParser(Buffer.from(raw, 'base64url'));
+  expect(mail.subject).toBe(draft.subject);
+  expect(mail.inReplyTo).toBe('<original@example.org>');
+  expect(mail.references).toContain('original@example.org');
+  expect(mail.bcc).toBeTruthy();
+  expect(mail.attachments[0]?.cid).toBe('pic1');
+  expect(mail.attachments[0]?.content.toString()).toBe('image bytes');
+});
+it('uses Gmail multipart metadata reads and streams base64url attachment chunks', async () => {
+  const server = new Gmail(account, async () => 'mock', dir),
+    payload = Buffer.from([1, 2, 3, 4, 5, 6, 255, 255]);
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init: RequestInit) => {
+      expect(init.headers).toHaveProperty('Authorization', 'Bearer mock');
+      if (url.endsWith('/batch/gmail/v1')) {
+        expect(init.body).toContain('format=metadata');
+        return new Response(
+          ['x', 'y']
+            .map(
+              (id) =>
+                '--test\r\nContent-Type: application/http\r\n\r\nHTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n' +
+                JSON.stringify({
+                  id,
+                  messages: [{ id, threadId: id, internalDate: '5' }],
+                }) +
+                '\r\n',
+            )
+            .join('') + '--test--',
+          { headers: { 'content-type': 'multipart/mixed; boundary=test' } },
+        );
+      }
+      return new Response(
+        new ReadableStream({
+          start(c) {
+            for (const char of JSON.stringify({
+              size: 8,
+              data: payload.toString('base64url'),
+            }))
+              c.enqueue(Buffer.from(char));
+            c.close();
+          },
+        }),
+      );
+    }),
+  );
+  expect([...(await server.threads(['x', 'y'])).keys()]).toEqual(['x', 'y']);
+  const file = join(dir, 'output');
+  await server.download('x', 'attachment', file);
+  expect(readFileSync(file)).toEqual(payload);
+});
+it('serves the core HTTP contract, validates accounts and blocks cross-origin access', async () => {
+  const inject = svc.app.inject.bind(svc.app);
+  expect((await inject('/api/health')).json()).toEqual({ ok: true });
+  expect((await inject('/api/accounts')).json()).toEqual([account]);
+  expect((await inject('/api/missing/drafts')).statusCode).toBe(404);
+  expect(
+    (
+      await inject({
+        url: '/api/accounts',
+        headers: { origin: 'https://outside.example' },
+      })
+    ).statusCode,
+  ).toBe(403);
+  expect(
+    (
+      await inject({
+        method: 'POST',
+        url: '/api/test/drafts',
+        payload: { ...draft, accountId: 'elsewhere' },
+      })
+    ).statusCode,
+  ).toBe(400);
+  expect(
+    (
+      await inject({ method: 'POST', url: '/api/test/drafts', payload: draft })
+    ).json(),
+  ).toHaveProperty('id');
+  expect(
+    (await inject('/api/test/lists/drafts')).json().threads[0].subject,
+  ).toBe(draft.subject);
+});
+it('paginates a merged Gmail search and falls back to disk offline', async () => {
+  remote.set('p1', [msg('p1', [], 30)]);
+  remote.set('p2', [msg('p2', [], 5)]);
+  svc.store.update(a, 'local', [
+    { ...msg('local', [], 10), subject: 'needle' },
+  ]);
+  list
+    .mockResolvedValueOnce({ ids: ['p1'], next: 'next' })
+    .mockResolvedValueOnce({ ids: ['p2'] });
+  const page = await svc.engine.search(a, 'needle', undefined, 1);
+  expect(page.threads[0]?.id).toBe('p1');
+  const next = await svc.engine.search(a, 'needle', page.nextCursor!, 1);
+  expect(next.threads[0]?.id).toBe('local');
+  const last = await svc.engine.search(a, 'needle', next.nextCursor!, 1);
+  expect(last.threads[0]?.id).toBe('p2');
+  list.mockRejectedValueOnce(new Error('offline'));
+  expect(
+    await svc.engine.search(a, 'subject:needle', undefined, 5),
+  ).toMatchObject({ partial: true, threads: [{ id: 'local' }] });
+});
+it('recovers the inflight queue after restart and preserves complete request ids', async () => {
+  for (const id of ['x', 'y']) svc.store.update(a, id, [msg(id)]);
+  const m: Modifier = { type: 'trash', accountId: a, threadIds: ['x', 'y'] };
+  const id = enqueue(m),
+    j = svc.store.job(id)!;
+  j.status = 'inflight';
+  svc.store.write(j);
+  expect(() => service(dir, 7778, () => provider)).toThrow(
+    'Data directory in use',
+  );
+  await svc.app.close();
+  svc = service(dir, 7777, () => provider);
+  expect(svc.engine.getJob(id).status).toBe('pending');
+  await svc.engine.replayOne(a);
+  expect(svc.engine.getJob(id)).toMatchObject({ modifier: m, status: 'done' });
+});
+it('reconciles the synthetic draft and provider message into one thread', async () => {
+  replay.mockResolvedValueOnce({
+    providerDraftId: 'd1',
+    message: { id: 'remote', threadId: 'provider-thread' },
+  });
+  enqueue({ type: 'saveDraft', accountId: a, draft });
+  await svc.engine.replayOne(a);
+  svc.store.update(a, 'provider-thread', [
+    msg('remote', ['DRAFT'], 100, 'provider-thread'),
+  ]);
+  expect(ids('drafts')).toEqual(['provider-thread']);
+  expect(svc.store.page(a, 'drafts').threads[0]?.messageCount).toBe(1);
+  enqueue({ type: 'discardDraft', accountId: a, draftId: draft.id });
+  expect(ids('drafts')).toEqual([]);
+  await svc.engine.replayOne(a);
+  expect(ids('drafts')).toEqual([]);
+});
+it('consumes OAuth state once, verifies PKCE, writes 0600 tokens and shares refreshes', async () => {
+  const { createHash } = await import('node:crypto');
+  const { statSync } = await import('node:fs');
+  vi.stubEnv('GOOGLE_CLIENT_ID', 'client');
+  vi.stubEnv('GOOGLE_CLIENT_SECRET', 'secret');
+  try {
+    const url = new URL(svc.auth.start().url),
+      state = url.searchParams.get('state')!;
+    const fetcher = vi.fn(async (urlStr: string, init: RequestInit) => {
+      if (urlStr.endsWith('/userinfo'))
+        return Response.json({
+          email: 'second@example.org',
+          name: 'Second',
+          verified_email: true,
+        });
+      const body = init.body as URLSearchParams;
+      if (body.has('code_verifier'))
+        expect(
+          createHash('sha256')
+            .update(body.get('code_verifier')!)
+            .digest('base64url'),
+        ).toBe(url.searchParams.get('code_challenge'));
+      return Response.json({
+        access_token: 'token',
+        expires_in: 3600,
+        refresh_token: 'refresh',
+      });
+    });
+    vi.stubGlobal('fetch', fetcher);
+    expect(url.searchParams.get('redirect_uri')).toBe(
+      'http://127.0.0.1:7777/oauth2/callback',
+    );
+    const acct = await svc.auth.callback(state, 'auth-code');
+    expect(acct.id).not.toBe(a);
+    expect(acct.position).toBe(1);
+    expect(statSync(join(dir, 'tokens', acct.id + '.json')).mode & 0o777).toBe(
+      0o600,
+    );
+    await expect(svc.auth.callback(state, 'auth-code')).rejects.toThrow(
+      'Invalid',
+    );
+    await Promise.all([
+      svc.auth.token(acct.id, true),
+      svc.auth.token(acct.id, true),
+    ]);
+    expect(fetcher).toHaveBeenCalledTimes(3);
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+it('publishes committed thread changes over the loopback WebSocket', async () => {
+  const { WebSocket } = await import('ws');
+  const url = await svc.app.listen({ host: '127.0.0.1', port: 0 });
+  const ws = new WebSocket(url.replace('http:', 'ws:') + '/events', {
+    origin: 'http://localhost:5173',
+  });
+  try {
+    await once(ws, 'open');
+    const message = once(ws, 'message');
+    svc.store.update(a, 'w', [msg('w')]);
+    enqueue({ type: 'star', accountId: a, threadIds: ['w'], starred: true });
+    expect(JSON.parse(String((await message)[0]))).toMatchObject({
+      type: 'threads.changed',
+      accountId: a,
+      threadIds: ['w'],
+    });
+  } finally {
+    ws.terminate();
+  }
+});
