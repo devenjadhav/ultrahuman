@@ -60,3 +60,8 @@ export const eventColors = [
   'lime',
   'pink',
 ]
+
+export function calendarSwatch(hue: string) {
+  const color = '--origin-calendar-color-' + hue
+  return `var(${color}-swatch, var(${color}-token))`
+}

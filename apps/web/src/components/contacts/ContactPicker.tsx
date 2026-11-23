@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { EmailAddress } from '@ultrahuman/core'
 import { useContactsAutocomplete } from '../../data/hooks'
-import { Avatar } from './Avatar'
+import { Avatar } from '@ultrahuman/ui'
 type Person = EmailAddress & {
   avatarUrl?: string
   alias?: string

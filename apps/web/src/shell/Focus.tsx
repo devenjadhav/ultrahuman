@@ -44,7 +44,7 @@ export function Focus({ primary }: { primary: string }) {
       if (
         event.target instanceof Element &&
         event.target.closest(
-          'dialog[open],.ComposeOverlayHost,.Dialog[aria-modal=true]',
+          '[role=alertdialog],.ComposeDatePalette,.AttachmentPreview,.Dialog[aria-modal=true]',
         )
       )
         event.stopPropagation()

@@ -1,3 +1,4 @@
+import { Key, layerTarget } from '@ultrahuman/ui'
 import { useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import type { Thread } from '@ultrahuman/core'
@@ -115,10 +116,10 @@ export function ContextMenu({
           onClick={() => run(action)}
         >
           {name}
-          <kbd>{key}</kbd>
+          <Key>{key}</Key>
         </button>
       ))}
     </div>,
-    document.body,
+    layerTarget('tethered'),
   )
 }

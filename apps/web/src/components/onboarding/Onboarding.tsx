@@ -1,4 +1,4 @@
-import { MailWordmark } from '../settings/icons'
+import { MailWordmark } from '../settings/SettingsGlyph'
 import { useEffect, useState, type ReactNode } from 'react'
 import type { Account } from '@ultrahuman/core'
 import { useAccounts, useRuntime, useCatalog } from '../../data/hooks'

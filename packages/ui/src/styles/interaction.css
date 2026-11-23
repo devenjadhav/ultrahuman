@@ -17,3 +17,8 @@
 :is(.Theme-light,.Theme-dark) .Avatar-default-image-body [fill] {
   fill: color-mix(in srgb, var(--origin-color-icon-base-subdued), #fff 50%);
 }
+
+/* The extracted avatar rule omitted the interpolation color space. */
+:is(.Theme-light, .Theme-dark) .Avatar-default-image-body [fill] {
+  fill: color-mix(in srgb, var(--origin-color-icon-base-subdued), white 50%);
+}

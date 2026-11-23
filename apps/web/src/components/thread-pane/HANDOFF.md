@@ -71,13 +71,13 @@ Each modifier-backed action posts through `useDispatchModifier`. On successful l
 | 04 §3.8–3.10, §4.10 and §4.15, 11 | Four-up attachment cards, compact cards, drag-out, separate downloads, ZIP download, modal viewer, ICS and RSVP |
 | 04 §3.4, §4.11–4.20, 09, 15 §2.3 | Summary slots, read-status presentation, reminder/scheduled markers, unsubscribe confirmation, new arrivals, trash markers, print and nudges |
 | 05 §2.1, §4.1 | Inline compose slot beneath the selected message |
-| 02, 12, 16, 17 | Origin tokens, local avatar/icon/tooltip/key/dialog implementations, label navigation and provider-label move deltas |
+| 02, 12, 16, 17 | Shared tokens, avatars, icons, tooltips, keys and dialogs, label navigation and provider-label move deltas |
 
 The assignment calls for on-screen iframes, a collapsed-row avatar, sender image approvals and an ellipsis with accessible “Show trimmed content” text. Email bodies go through `buildEmailDocument` and `observeEmailFrame` with exactly `sandbox="allow-same-origin"`. Raw quote fragments re-enter the same renderer. The browser supplies the native PDF viewer with a typed blob after checking the file signature. Text previews render as text. The download service's attachment disposition is preserved.
 
 ## Integration requests and fidelity limits
 
-- Replace preview-only `_tokens.dev.css` and the two preview font files with the shared UI theme/font entry when integrating ui-kit. Swap the local avatar, extracted GDS paths in `icons.tsx`, Key/Tooltip, native dialog wrapper and MessageBar for their shared counterparts. Preview assets are sourced from the documented build 38dcdc18. Calendar JPG filenames retain their source hashes.
+- The shell and preview load the shared kit. The reader and editor share the host's email fonts across their iframe boundaries. Calendar JPG filenames retain their source hashes from build 38dcdc18.
 - Add typed `threadImageSenders: Record<AccountId, string[]>` to shared preferences. The reader currently adds this JSON-compatible field through the existing preferences store. Approvals are account-scoped, normalized by sender address, survive reload and apply to every matching message. “Show images” lasts for one message during the reader session.
 - Expose per-thread loading and HTTP-error status from `useThread`. The reader currently coalesces an additional error observer onto the same detail GET so another request's failure cannot mark the active thread missing.
 - Publish mail-render declarations or enable `allowImportingTsExtensions` in the web project. Direct typechecking through the current raw workspace exports produces TS5097. The local `mail-render.js` re-export and its narrow declaration file let Vite run the reviewed package while keeping the web compiler configuration intact.

@@ -1,3 +1,4 @@
+import { MessageBarProvider } from '@ultrahuman/ui'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useStore } from 'zustand'
@@ -195,6 +196,7 @@ function Router({
           />
         ) : (
           <AccountContext.Provider key={account.id} value={account.id}>
+      <MessageBarProvider>
             <SearchProvider
               onContactHighlight={setContactHighlight}
               onFocusResults={() =>
@@ -205,6 +207,7 @@ function Router({
             >
               <Mailbox {...{ account, index, windowDraft, contactHighlight }} />
             </SearchProvider>
+      </MessageBarProvider>
           </AccountContext.Provider>
         ))}{' '}
     </FirstRunGate>

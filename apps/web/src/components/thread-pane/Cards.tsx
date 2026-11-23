@@ -1,5 +1,6 @@
+import { Key } from '@ultrahuman/ui'
 import { useState, type ReactNode } from 'react'
-import { Icon } from './icons'
+import { Icon } from './ThreadGlyph'
 import './calendar-images.css'
 import { formatRelative, formatSnoozeBadge } from '@ultrahuman/core/dates'
 import type { Thread } from '@ultrahuman/core'
@@ -186,7 +187,7 @@ export function ThreadSummary({
   if (!summary?.headline && !summary?.loading)
     return (
       <button className="ThreadPane-header-status" onClick={toggle}>
-        Hit <kbd>I</kbd> to summarize
+        Hit <Key>I</Key> to summarize
       </button>
     )
   return (

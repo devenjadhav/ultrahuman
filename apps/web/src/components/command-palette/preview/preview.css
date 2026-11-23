@@ -1,5 +1,3 @@
-@font-face{font-family:"Superhuman Operator Mono Book";src:url(./operator.otf)}
-@font-face{font-family:SuperMailSans;src:url(./sans.woff2)}
 html{font-size:18px}
 body{margin:0;font:14px/1.45 SuperMailSans,sans-serif;background:var(--origin-color-background-base-default,#fafafa);color:var(--origin-color-text-base-default)}
 .Preview-shell{padding:0 4vw;max-width:1200px;margin:auto}

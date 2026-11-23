@@ -12,7 +12,7 @@ import { Keys, IconButton } from './controls'
 import { IconX } from './icons/IconX'
 import { layerTarget } from './portal'
 import { IconLegacyLeftChevron } from './icons/IconLegacyLeftChevron'
-import { darkScope } from './theme'
+import { darkScope, useTheme } from './theme'
 
 export function Overlay({
   children,
@@ -81,7 +81,15 @@ function focusable(panel: HTMLElement) {
   return [...panel.querySelectorAll<HTMLElement>(tabbables)].filter(
     (el) =>
       el.tabIndex >= 0 &&
-      !el.closest('[hidden],[inert],[aria-hidden=true]') &&
+      !el.closest('[hidden],[inert],[aria-hidden=true],fieldset:disabled') &&
+      !(
+        el instanceof HTMLInputElement &&
+        el.type === 'radio' &&
+        !el.checked &&
+        Array.from(
+          panel.querySelectorAll<HTMLInputElement>('input[type=radio]:checked'),
+        ).some((radio) => radio.name === el.name)
+      ) &&
       el.ownerDocument.defaultView?.getComputedStyle(el).display !== 'none',
   )
 }
@@ -123,7 +131,7 @@ export function useModalFocus(
         if (!e.repeat) {
           const primary =
             node.querySelector<HTMLButtonElement>(
-              'button.primaryAction:not(:disabled)',
+              'button.primaryAction:not(:disabled),button.isPrimary:not(:disabled)',
             ) ??
             node.querySelector<HTMLButtonElement>(
               'button.Dialog-action:not(.isSecondary):not(.isTertiary):not(:disabled),button.origin-button-primary:not(:disabled)',
@@ -208,9 +216,11 @@ export function Dialog({
   offline,
   onEscape,
   onBackdropClick,
-  'data-origin-mode': mode,
+  'data-origin-mode': explicitMode,
   container,
 }: DialogProps) {
+  const { theme } = useTheme()
+  const mode = explicitMode ?? (theme === 'carbon' ? 'light' : undefined)
   const id = useId()
   const panel = useModalFocus(
     open,
@@ -273,7 +283,12 @@ export function Dialog({
       <div className="Dialog-scrollable">
         <div className="Dialog-content">
           <div className="Dialog-header-tag-container">
-            <div className="Dialog-header" id={id}>
+            <div
+              className="Dialog-header"
+              role="heading"
+              aria-level={1}
+              id={id}
+            >
               {title}
             </div>
             {tag}

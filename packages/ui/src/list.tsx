@@ -7,6 +7,8 @@ import {
   useState,
   type KeyboardEvent,
   type ReactNode,
+  type ButtonHTMLAttributes,
+  type RefObject,
 } from 'react'
 import { IconLegacyActionChevronDown } from './icons/IconLegacyActionChevronDown'
 import { createPortal } from 'react-dom'
@@ -43,8 +45,12 @@ function Options({
   kind,
   focus = false,
   selectedValues,
+  commandKeys,
+  actions = false,
 }: ListProps & {
+  actions?: boolean
   kind: ListKind
+  commandKeys?: boolean
   focus?: boolean
   selectedValues?: readonly string[]
 }) {
@@ -69,7 +75,12 @@ function Options({
   }, [active?.value])
   function navigate(e: KeyboardEvent) {
     let next: ListOption | undefined
-    switch (e.key) {
+    const key = commandKeys
+      ? ({ j: 'ArrowDown', k: 'ArrowUp', ArrowLeft: 'Escape', Tab: 'Escape' }[
+          e.key
+        ] ?? e.key)
+      : e.key
+    switch (key) {
       case 'ArrowDown':
         next = enabled[(index + 1) % enabled.length]
         break
@@ -116,7 +127,7 @@ function Options({
   return (
     <div
       ref={box}
-      role="listbox"
+      role={actions ? 'menu' : 'listbox'}
       aria-multiselectable={selectedValues ? true : undefined}
       tabIndex={0}
       aria-label={label ?? title ?? 'Options'}
@@ -164,10 +175,13 @@ function Options({
                 </div>
               )}
               <div
-                role="option"
+                role={actions ? 'menuitem' : 'option'}
                 id={id + '-' + i}
                 aria-selected={
-                  selectedValues?.includes(row.value) ?? row.value === value
+                  actions
+                    ? undefined
+                    : (selectedValues?.includes(row.value) ??
+                      row.value === value)
                 }
                 aria-disabled={row.disabled}
                 data-active={current}
@@ -203,6 +217,12 @@ export function GenericList(props: ListProps) {
 }
 
 export interface DropdownProps extends ListProps {
+  triggerRef?: RefObject<HTMLButtonElement>
+  triggerProps?: ButtonHTMLAttributes<HTMLButtonElement> & {
+    'data-field'?: string
+  }
+  openOnFocus?: boolean
+  commandKeys?: boolean
   placeholder?: string
   disabled?: boolean
 }
@@ -212,9 +232,22 @@ export interface GenericDropdownProps extends DropdownProps {
   popoverMode?: 'adaptive' | 'dark'
   multiSelectSeparator?: string
 }
+interface ActionMenuProps {
+  label: string
+  trigger: ReactNode
+  actions: readonly { label: string; run: () => void; keepOpen?: boolean }[]
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+  layer?: Parameters<typeof layerTarget>[0]
+}
+
 function Menu({
   kind,
   selectedValues,
+  triggerRef,
+  triggerProps,
+  openOnFocus,
+  commandKeys,
   onClear,
   multiSelectSeparator,
   popoverMode = 'adaptive',
@@ -222,18 +255,32 @@ function Menu({
   disabled,
   onSelect,
   onClose,
+  actionMenu,
   ...props
-}: GenericDropdownProps & { kind: Exclude<ListKind, 'GenericList'> }) {
-  const [open, setOpen] = useState(false)
+}: Omit<GenericDropdownProps, 'onSelect'> & {
+  onSelect?: ListProps['onSelect']
+  kind: Exclude<ListKind, 'GenericList'>
+  actionMenu?: ActionMenuProps
+}) {
+  const [localOpen, setLocalOpen] = useState(false)
+  const open = actionMenu?.open ?? localOpen
+  const setOpen = (value: boolean) => {
+    setLocalOpen(value)
+    actionMenu?.onOpenChange?.(value)
+  }
   const container = useRef<HTMLDivElement>(null)
-  const trigger = useRef<HTMLButtonElement>(null)
+  const localTrigger = useRef<HTMLButtonElement>(null)
+  const trigger = triggerRef ?? localTrigger
+  const restoring = useRef(false)
   const popup = useRef<HTMLDivElement>(null)
   const owner = useId()
   const [position, setPosition] = useState({ left: 0, top: 0 })
   const close = () => {
     setOpen(false)
-    onClose?.()
+    restoring.current = true
     trigger.current?.focus()
+    restoring.current = false
+    onClose?.()
   }
   const show = open && !disabled
   useLayoutEffect(() => {
@@ -285,11 +332,19 @@ function Menu({
     <Options
       {...props}
       kind={kind}
+      actions={!!actionMenu}
+      commandKeys={commandKeys}
       selectedValues={selectedValues}
       focus
       onClose={close}
       onSelect={(v) => {
-        onSelect(v)
+        if (actionMenu) {
+          const action = actionMenu.actions.find((row) => row.label === v)
+          if (!action?.keepOpen) close()
+          action?.run()
+          return
+        }
+        onSelect?.(v)
         if (!selectedValues) close()
       }}
     />
@@ -319,20 +374,26 @@ function Menu({
       <div className={classic ? 'Dropdown-button-wrapper' : undefined}>
         <button
           type="button"
+          {...triggerProps}
           ref={trigger}
+          onFocus={() => {
+            if (openOnFocus && !restoring.current) setOpen(true)
+          }}
           className={
-            classic
-              ? 'Dropdown-button'
-              : kind === 'GenericDropdown'
-                ? 'GenericDropdown' +
-                  (selectedValues?.length ? ' has-multi-select-items' : '')
-                : 'DropdownSelector-button isClickable'
+            actionMenu
+              ? 'DropdownSelector-action-button'
+              : classic
+                ? 'Dropdown-button'
+                : kind === 'GenericDropdown'
+                  ? 'GenericDropdown' +
+                    (selectedValues?.length ? ' has-multi-select-items' : '')
+                  : 'DropdownSelector-button isClickable'
           }
           disabled={disabled}
           aria-label={props.label}
-          aria-haspopup="listbox"
+          aria-haspopup={actionMenu ? 'menu' : 'listbox'}
           aria-expanded={show}
-          onClick={() => setOpen((v) => !v)}
+          onClick={() => setOpen(!!openOnFocus || !open)}
           onKeyDown={(e) => {
             if ((e.key === 'Backspace' || e.key === 'Delete') && onClear) {
               const last = selectedValues?.at(-1) ?? props.value
@@ -347,70 +408,78 @@ function Menu({
             }
           }}
         >
-          <span
-            className={
-              kind === 'GenericDropdown'
-                ? 'GenericDropdown-value'
-                : kind === 'DropdownSelector'
-                  ? 'DropdownSelector-default-value'
-                  : undefined
-            }
-          >
-            {selectedValues?.length ? (
-              selectedValues.map((v, i) => (
-                <span className="GenericDropdown-multi-select" key={v}>
-                  <span className="GenericDropdown-multi-select-value">
-                    <span className="GenericDropdown-selected-value-multi">
-                      {props.options.find((o) => o.value === v)?.label ?? v}
-                    </span>
-                    {onClear && (
-                      <span
-                        className="GenericDropdown-close-button"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          onClear(v)
-                        }}
-                      >
-                        ×
-                      </span>
-                    )}
-                  </span>
-                  {i + 1 < selectedValues.length && (
-                    <span className="GenericDropdown-multi-select-separator">
-                      {multiSelectSeparator}
-                    </span>
-                  )}
-                </span>
-              ))
-            ) : (
+          {actionMenu ? (
+            actionMenu.trigger
+          ) : (
+            <>
               <span
                 className={
-                  kind === 'GenericDropdown' && selected
-                    ? 'GenericDropdown-selected-value'
-                    : kind === 'GenericDropdown'
-                      ? 'GenericDropdown-placeholder'
+                  kind === 'GenericDropdown'
+                    ? 'GenericDropdown-value'
+                    : kind === 'DropdownSelector'
+                      ? 'DropdownSelector-default-value'
                       : undefined
                 }
               >
-                {selected?.label ?? placeholder}
+                {selectedValues?.length ? (
+                  selectedValues.map((v, i) => (
+                    <span className="GenericDropdown-multi-select" key={v}>
+                      <span className="GenericDropdown-multi-select-value">
+                        <span className="GenericDropdown-selected-value-multi">
+                          {props.options.find((o) => o.value === v)?.label ?? v}
+                        </span>
+                        {onClear && (
+                          <span
+                            className="GenericDropdown-close-button"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              onClear(v)
+                            }}
+                          >
+                            ×
+                          </span>
+                        )}
+                      </span>
+                      {i + 1 < selectedValues.length && (
+                        <span className="GenericDropdown-multi-select-separator">
+                          {multiSelectSeparator}
+                        </span>
+                      )}
+                    </span>
+                  ))
+                ) : (
+                  <span
+                    className={
+                      kind === 'GenericDropdown' && selected
+                        ? 'GenericDropdown-selected-value'
+                        : kind === 'GenericDropdown'
+                          ? 'GenericDropdown-placeholder'
+                          : undefined
+                    }
+                  >
+                    {selected?.label ?? placeholder}
+                  </span>
+                )}
               </span>
-            )}
-          </span>
-          <span
-            className={
-              kind === 'GenericDropdown'
-                ? 'GenericDropdown-icons-container'
-                : undefined
-            }
-          >
-            <span
-              className={
-                classic ? 'Dropdown-button-arrow' : kind + '-dropdown-button'
-              }
-            >
-              <IconLegacyActionChevronDown size={12} />
-            </span>
-          </span>
+              <span
+                className={
+                  kind === 'GenericDropdown'
+                    ? 'GenericDropdown-icons-container'
+                    : undefined
+                }
+              >
+                <span
+                  className={
+                    classic
+                      ? 'Dropdown-button-arrow'
+                      : kind + '-dropdown-button'
+                  }
+                >
+                  <IconLegacyActionChevronDown size={12} />
+                </span>
+              </span>
+            </>
+          )}
         </button>
       </div>
       {show &&
@@ -428,7 +497,10 @@ function Menu({
                 <div className="Tooltip-inner">{options}</div>
               </div>,
               trigger.current.closest('[role=dialog],[role=alertdialog]') ??
-                layerTarget('tethered', trigger.current.ownerDocument),
+                layerTarget(
+                  actionMenu?.layer ?? 'tethered',
+                  trigger.current.ownerDocument,
+                ),
             ))}
     </div>
   )
@@ -442,3 +514,15 @@ export const GenericDropdown = (props: GenericDropdownProps) => (
 export const DropdownSelector = (props: DropdownProps) => (
   <Menu {...props} kind="DropdownSelector" />
 )
+
+/** A menu of commands using the same positioning and keyboard handling as a selector. */
+export function ActionMenu(props: ActionMenuProps) {
+  return (
+    <Menu
+      kind="DropdownSelector"
+      label={props.label}
+      actionMenu={props}
+      options={props.actions.map(({ label }) => ({ label, value: label }))}
+    />
+  )
+}

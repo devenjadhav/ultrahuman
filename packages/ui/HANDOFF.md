@@ -29,6 +29,8 @@ const textColor = tokens.color.textBaseDefault
 
 `applyTheme(setting, root?, options?)` returns a media-listener cleanup function. Reapplying to the same root replaces the subscription and preserves unrelated classes. Pass a Document or HTMLElement. `ThemeProvider` uses the document body by default. Its `setting` prop can be changed by account settings. With an email, a supplied setting is cached under `<email>:theme`. `useTheme()` returns the raw setting and computed theme. The optional `legacyOrigin` flag mirrors the ORIGIN_SNOW bridge. `reduceMotion` and the OS reduced-motion query suppress animation.
 
+`syncEmailFonts(frame)` shares the registered email and emoji faces with a same-origin reading or editing frame and applies the resolved mail font stack. Call it after frame load and when the theme changes.
+
 | Setting | Computed body classes | Origin mode |
 |---|---|---|
 | snow | Theme-snow | light |
@@ -65,9 +67,11 @@ All components below are named exports. Buttons, input fields, text areas, check
 | Spinner, Skeleton | Spinner takes size and accessible label. Skeleton takes width, height and circle. | 16 §3.11 |
 | Divider, Badge | GenericList divider rule, used within the list. Origin badge supports blue, red, yellow and transparent. | 16 §3.8 and Origin badge CSS |
 
+The web client also uses `ActionMenu` for calendar commands, `HintTooltip` for keyboard teaching hints and `QueuedMessage` for controlled toasts. Their layer, focus and lifetime contracts are described in the [web adoption handoff](../../apps/web/UI-ADOPTION-HANDOFF.md).
+
 ## Reproduction and evidence
 
-- `src/styles/tokens.css` matches the source token file byte for byte. `node scripts/generate-tokens.mjs [tokens.json]` generates typed variable references. The non-Origin token buckets remain available in CSS.
+- `src/styles/tokens.css` preserves the source token declarations. The four classic mail/calendar buckets also match the Snow and Carbon body selectors used by the shell. `node scripts/generate-tokens.mjs [tokens.json]` generates typed variable references. The non-Origin token buckets remain available in CSS.
 - `node scripts/extract-styles.mjs [pretty-css]` selects original primitive selectors with their media queries, support conditions and cascade order, and collects the global keyframes.
 - `node scripts/extract-icons.mjs [pretty-page-js]` parses the bundle as syntax, without running it. It handles createElement and JSX-runtime forms. Each generated TSX has the original view box, decorative accessibility, sizing via `size`, and scoped IDs for gradients and masks. Single-color glyphs inherit currentColor. Multicolor assets retain their paints.
 - [Icon catalog](src/icons/CATALOG.md) lists 711 distinct SVGs and every matching bundle line, including additional legacy and assistant art. The final paragraph lists runtime-driven calls omitted from static extraction. A static component represents the default geometry when its source branches on runtime props. Extraction preserves static SVG attributes and groups. It does not reconstruct arbitrary JavaScript rendering logic.

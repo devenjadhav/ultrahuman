@@ -1,10 +1,5 @@
-import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react'
+import { Overlay, useModalFocus, layerTarget } from '@ultrahuman/ui'
+import { useLayoutEffect, useState, type ReactNode } from 'react'
 export function Popup({
   title,
   anchor,
@@ -16,9 +11,7 @@ export function Popup({
   onClose: () => void
   children: ReactNode
 }) {
-  const box = useRef<HTMLDivElement>(null),
-    close = useRef(onClose)
-  close.current = onClose
+  const box = useModalFocus(true, onClose)
   const [pos, setPos] = useState({ left: 0, top: 0 })
   useLayoutEffect(() => {
     const place = () => {
@@ -64,54 +57,16 @@ export function Popup({
       window.removeEventListener('scroll', place, true)
     }
   }, [anchor])
-  useEffect(() => {
-    const previous = document.activeElement as HTMLElement
-    const el = box.current!
-    if (!el.contains(document.activeElement)) el.focus()
-    const key = (e: KeyboardEvent) => {
-      if (
-        e.defaultPrevented ||
-        document
-          .querySelectorAll('.SYWPopup')
-          .item(document.querySelectorAll('.SYWPopup').length - 1) !== el
-      )
-        return
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        close.current()
-      }
-      if (e.key === 'Tab') {
-        const focusable = [
-          ...el.querySelectorAll<HTMLElement>(
-            'input,button,select,textarea,a[href],[tabindex="0"]',
-          ),
-        ].filter((x) => !x.hasAttribute('disabled') && x.offsetParent !== null)
-        if (!focusable.length) return
-        if (
-          e.shiftKey &&
-          (document.activeElement === focusable[0] ||
-            document.activeElement === el)
-        ) {
-          e.preventDefault()
-          focusable.at(-1)!.focus()
-        } else if (!e.shiftKey && document.activeElement === focusable.at(-1)) {
-          e.preventDefault()
-          focusable[0]!.focus()
-        }
-      }
-    }
-    document.addEventListener('keydown', key)
-    return () => {
-      document.removeEventListener('keydown', key)
-      if (previous?.isConnected) previous.focus()
-    }
-  }, [])
   return (
-    <div
-      className="CalendarPopup-mask"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose()
-      }}
+    <Overlay
+      container={layerTarget('see-your-week-tethered')}
+      onClose={onClose}
+      className={
+        'CalendarPopup-mask' +
+        (document.querySelector('.SeeYourWeekPage.showingDay')
+          ? ' showingDay'
+          : '')
+      }
     >
       <div
         className="SYWPopup SYWPopup-positioned CalendarSurface"
@@ -124,6 +79,6 @@ export function Popup({
       >
         {children}
       </div>
-    </div>
+    </Overlay>
   )
 }

@@ -14,11 +14,8 @@
   container-type: inline-size;
   background: var(--pane-bg);
   color: var(--pane-ink);
-  font:
-    14px/1.714 SuperMailSans,
-    'Superhuman Adelle',
-    Arial,
-    sans-serif;
+  font-size: 14px;
+  line-height: 24px;
   -webkit-font-smoothing: antialiased;
 }
 .ThreadPaneView.isVisible {
@@ -87,12 +84,15 @@
   min-height: 0;
 }
 .ThreadPane-header-container {
+  flex-direction: column;
+  align-items: center;
   width: 100%;
   z-index: 2;
   display: flex;
   justify-content: center;
 }
 .ThreadPane-header {
+  font-size: 12px;
   width: 100%;
   max-width: calc(640px + 8rem);
   padding: 24px 4rem 20px;
@@ -104,7 +104,7 @@
   margin-bottom: -1px;
   border-bottom: 1px solid
     var(--origin-color-border-base-subdued, rgba(0, 0, 0, 0.085));
-  box-shadow: 0 4px 8px -6px rgba(0, 0, 0, 0.2);
+
 }
 .ThreadPane-subject-label {
   position: relative;
@@ -156,36 +156,12 @@
   place-items: center;
   color: var(--origin-color-icon-base-default, #777);
 }
-.ThreadPane-tooltip {
-  position: absolute;
-  z-index: 4;
-  top: calc(100% + 5px);
-  left: 50%;
-  transform: translateX(-50%);
-  background: var(--pane-ink);
-  color: var(--pane-bg);
-  padding: 4px 8px;
-  border-radius: 4px;
-  font-size: 12px;
-  line-height: 16px;
-  white-space: nowrap;
-  pointer-events: none;
-  visibility: hidden;
-}
-.ThreadActions-button:hover .ThreadPane-tooltip,
-.ThreadActions-button:focus-visible .ThreadPane-tooltip {
-  visibility: visible;
-  transition: visibility 0s 150ms;
-}
 .ThreadPaneView kbd {
   border: 1px solid currentColor;
   border-radius: 3px;
   font: inherit;
   padding: 0 3px;
   margin: 0 2px;
-}
-.ThreadPane-tooltip kbd {
-  margin-left: 6px;
 }
 .ThreadPane-header-status,
 .ThreadSummary {
@@ -306,22 +282,14 @@
 }
 .MessagePane-collapsed .Avatar {
   margin-right: 8px;
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
   flex-shrink: 0;
-  border-radius: 50%;
-  font-size: 9px;
-  color: var(--pane-muted);
-  background: var(--pane-fill);
 }
 .MessagePane-snippet {
   flex: 1;
   min-width: 0;
   margin-right: 0.5rem;
 }
-.MessagePane-collapsed svg {
+.MessagePane-collapsed > svg {
   margin-right: 8px;
   color: var(--pane-muted);
 }
@@ -611,32 +579,21 @@
 .SmallAttachmentCard .Attachment-size {
   display: none;
 }
-.ThreadPane-dialog {
-  border: 0;
-  border-radius: 8px;
-  box-shadow: 0 12px 48px #0004;
-  background: var(--card-bg);
-  color: var(--pane-ink);
-  font: inherit;
-  max-width: min(420px, 92vw);
-  padding: 24px;
-}
-.ThreadPane-dialog::backdrop {
-  background: rgba(0, 0, 0, 0.34);
-}
-.ThreadPane-dialog h2 {
+
+
+.ThreadPane-dialog-content h2 {
   font-size: 18px;
   margin: 0 0 12px;
 }
-.ThreadPane-dialog section > button,
-.ThreadPane-dialog form > button {
+.ThreadPane-dialog-content section > button,
+.ThreadPane-dialog-content form > button {
   font-weight: 600;
   padding: 4px 8px;
   background: var(--pane-fill);
   border-radius: 4px;
   margin-right: 8px;
 }
-.ThreadPane-dialog label {
+.ThreadPane-dialog-content label {
   display: block;
   margin: 12px 0;
 }
@@ -665,7 +622,7 @@
   color: white;
   overflow: hidden;
 }
-.AttachmentPreview::backdrop {
+.Overlay:has(> .AttachmentPreview) .Overlay-backdrop {
   background: rgba(0, 0, 0, 0.9);
 }
 .AttachmentPreview-header {
@@ -912,12 +869,9 @@
   .ReadStatus,
   .CalendarInvite-rsvpButton,
   .MessageBar,
-  .ThreadPane-tooltip,
   .Attachment-download,
   .MessagePane-image-bar,
-  .ThreadPane-dialog {
-    display: none !important;
-  }
+  .AttachmentPreview { display: none; }
   .ThreadPaneView,
   .ThreadPane,
   .ThreadPane-container,
@@ -1002,25 +956,18 @@
 .ThreadPane-messages:hover {
   scrollbar-color: var(--origin-color-border-base-default, #aaa) transparent;
 }
-.ThreadPane-dialog:not(.AttachmentPreview) {
-  width: 550px;
-  max-width: calc(100vw - 32px);
-  max-height: calc(100dvh - 72px);
-  padding: 20px 32px;
-  background: var(--pane-bg);
-  box-shadow: var(--origin-elevation-base-high, 0 4px 16px #1414130f);
-}
-.ThreadPane-dialog h2 {
+
+.ThreadPane-dialog-content h2 {
   font-size: 16px;
   line-height: 20px;
   font-weight: 400;
 }
-.ThreadPane-dialog section > button,
-.ThreadPane-dialog form > button {
+.ThreadPane-dialog-content section > button,
+.ThreadPane-dialog-content form > button {
   padding: 8px 12px 4px;
   font-weight: 400;
 }
-.ThreadPane-dialog .isPrimary {
+.ThreadPane-dialog-content .isPrimary {
   background: var(--origin-color-button-primary-fill-default, #714cb6);
   color: var(--origin-color-button-primary-content-default, white);
 }
@@ -1079,19 +1026,6 @@
 .Theme-dark .SandboxedRender:not(.isDark) {
   background: white;
 }
-.ThreadPane-tooltip {
-  display: none;
-}
-.ThreadActions-button:is(:hover, :focus-visible) .ThreadPane-tooltip {
-  display: block;
-}
-.ThreadActions
-  .ThreadActions-button:nth-last-child(-n + 2)
-  .ThreadPane-tooltip {
-  left: auto;
-  right: 0;
-  transform: none;
-}
 .LinkPreview {
   max-width: 33vw;
   transition: max-width 150ms linear;
@@ -1131,3 +1065,21 @@
   max-height: 269px;
   overflow: auto;
 }
+
+.ThreadPane-gradient {
+  width: min(100%, calc(640px + 8rem));
+  position: relative;
+  z-index: 1;
+  height: 8px;
+  margin-bottom: -8px;
+  opacity: 0;
+  pointer-events: none;
+  background: linear-gradient(0deg, transparent, rgba(0, 0, 0, .05));
+  box-shadow: 0 -1px rgba(0, 0, 0, .05);
+  transition: opacity .6s cubic-bezier(.165,.84,.44,1);
+}
+.Theme-carbon .ThreadPane-gradient {
+  background: linear-gradient(0deg, transparent, rgba(0, 0, 0, .15));
+  box-shadow: 0 -1px rgba(0,0,0,.04), 0 -.5px rgba(255,255,255,.05);
+}
+.ThreadPane-header.isScrolled + .ThreadPane-gradient { opacity: 1; }

@@ -1,3 +1,4 @@
+import { syncEmailFonts, useTheme } from '@ultrahuman/ui/theme'
 import { useEffect, useMemo, useRef } from 'react'
 import { useStore } from 'zustand'
 import type { Attachment, Message } from '@ultrahuman/core'
@@ -52,6 +53,11 @@ export function EmailFrame({
       }),
     [html, files, blocked, dark],
   )
+  const frameRef = useRef<HTMLIFrameElement>(null)
+  const { theme } = useTheme()
+  useEffect(() => {
+    if (frameRef.current) syncEmailFonts(frameRef.current)
+  }, [theme])
   const cleanup = useRef<() => void>()
   const current = useRef({ onFocus, onPreview, onLinkHover })
   current.current = { onFocus, onPreview, onLinkHover }
@@ -59,6 +65,7 @@ export function EmailFrame({
   return (
     <iframe
       className={'SandboxedRender' + (dark ? ' isDark' : '')}
+      ref={frameRef}
       title={title}
       sandbox="allow-same-origin"
       srcDoc={doc}
@@ -69,8 +76,9 @@ export function EmailFrame({
         if (!content?.body) return
         const style = content.createElement('style')
         style.textContent =
-          'body{font:14px/24px SuperMailSans,Arial,sans-serif}@media(max-resolution:1dppx){body{font-size:15px}}.uh-dark{background:transparent}'
+          'body{font-size:14px;line-height:24px}@media(max-resolution:1dppx){body{font-size:15px}}.uh-dark{background:transparent}'
         content.head.append(style)
+        syncEmailFonts(frame)
         const stop = observeEmailFrame(frame, (url) => {
           if (url.startsWith('#'))
             content.getElementById(url.slice(1))?.scrollIntoView()

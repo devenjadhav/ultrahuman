@@ -3,9 +3,11 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
+  type KeyboardEventHandler,
 } from 'react'
 import { createPortal } from 'react-dom'
 import { layerTarget } from './portal'
@@ -13,6 +15,8 @@ import { IconX } from './icons/IconX'
 import { darkScope } from './theme'
 
 export interface Action {
+  autoFocus?: boolean
+  onKeyDown?: KeyboardEventHandler<HTMLButtonElement>
   label: string
   onClick: () => void
 }
@@ -94,6 +98,8 @@ export function Notification({
                   type="button"
                   className="Notification-action"
                   key={a.label}
+                  autoFocus={a.autoFocus}
+                  onKeyDown={a.onKeyDown}
                   onClick={a.onClick}
                 >
                   {a.label}
@@ -119,6 +125,9 @@ export function Notification({
   )
 }
 export interface MessageBarProps {
+  type?: Parameters<typeof Notification>[0]['type']
+  actions?: readonly Action[]
+  dismissible?: boolean
   children: ReactNode
   title?: ReactNode
   color?: 'red' | 'purple' | 'slate' | 'green' | 'gradient'
@@ -126,6 +135,8 @@ export interface MessageBarProps {
   align?: 'left' | 'center'
   onClick?: () => void
   duration?: number
+  /** Absolute deadline for queued actions backed by an expiring ticket. */
+  expiresAt?: number
   onUndo?: () => void
   onClose?: () => void
 }
@@ -139,6 +150,9 @@ export function MessageBar({
   onClick,
   onUndo,
   onClose,
+  actions = [],
+  type,
+  dismissible = true,
 }: MessageBarProps) {
   const [closed, setClosed] = useState(false),
     [hover, setHover] = useState(false),
@@ -182,7 +196,8 @@ export function MessageBar({
       >
         <Notification
           countdown={duration > 0 ? seconds : undefined}
-          onClose={close}
+          type={type}
+          onClose={dismissible ? close : undefined}
           actions={
             onUndo
               ? [
@@ -193,8 +208,9 @@ export function MessageBar({
                       close()
                     },
                   },
+                  ...actions,
                 ]
-              : []
+              : actions
           }
         >
           {title}
@@ -251,9 +267,36 @@ export function MessageBar({
   )
 }
 type Toast = MessageBarProps & { id: number }
+interface ToastHandle {
+  update(props: MessageBarProps): void
+  remove(): void
+}
 const ToastContext = createContext<
-  ((toast: MessageBarProps) => void) | undefined
+  ((toast: MessageBarProps) => ToastHandle) | undefined
 >(undefined)
+
+// A controlled notification shares the queue while its originating surface
+// owns the lifetime (for example, a postponed send with a live Undo ticket).
+export function QueuedMessage(props: MessageBarProps) {
+  const enqueue = useContext(ToastContext)
+  const handle = useRef<ToastHandle>()
+  const latest = useRef(props)
+  latest.current = props
+  useLayoutEffect(() => {
+    if (!enqueue) return
+    handle.current = enqueue(latest.current)
+    return () => handle.current?.remove()
+  }, [enqueue])
+  useLayoutEffect(() => {
+    handle.current?.update(props)
+  }, [props])
+  return enqueue ? null : (
+    <MessageBarProvider>
+      <QueuedMessage {...props} />
+    </MessageBarProvider>
+  )
+}
+
 export function useMessageBar() {
   const enqueue = useContext(ToastContext)
   if (!enqueue) throw new Error('useMessageBar requires a MessageBarProvider')
@@ -273,7 +316,38 @@ export function MessageBarProvider({
   const enqueue = useCallback((toast: MessageBarProps) => {
     const item = { duration: 8000, ...toast, id: sequence.current++ }
     setQueue((current) => [...current, item])
+    return {
+      update(props: MessageBarProps) {
+        setQueue((rows) =>
+          rows.map((row) =>
+            row.id === item.id
+              ? { duration: 8000, ...props, id: item.id }
+              : row,
+          ),
+        )
+      },
+      remove() {
+        setQueue((rows) => rows.filter((row) => row.id !== item.id))
+      },
+    }
   }, [])
+  useEffect(() => {
+    const next = Math.min(...queue.map((item) => item.expiresAt ?? Infinity))
+    if (!Number.isFinite(next)) return
+    const timer = setTimeout(
+      () => {
+        const expired = queue.filter(
+          (item) =>
+            item.expiresAt !== undefined && item.expiresAt <= Date.now(),
+        )
+        const ids = new Set(expired.map((item) => item.id))
+        setQueue((items) => items.filter((item) => !ids.has(item.id)))
+        for (const item of expired) item.onClose?.()
+      },
+      Math.max(0, next - Date.now()),
+    )
+    return () => clearTimeout(timer)
+  }, [queue])
   useEffect(() => {
     if (!undoKeys || !queue.length) return
     function key(event: KeyboardEvent) {
@@ -374,3 +448,38 @@ export function Nudge({
   )
 }
 export { Alert, type AlertProps, type AlertAction } from './alert'
+
+export function HintTooltip({
+  children,
+  className = '',
+  leaving,
+  closeLabel,
+  onClose,
+}: {
+  children: ReactNode
+  className?: string
+  leaving?: boolean
+  closeLabel: string
+  onClose(): void
+}) {
+  return createPortal(
+    <aside
+      {...darkScope}
+      role={leaving ? undefined : 'status'}
+      aria-hidden={leaving || undefined}
+      className={'Tooltip HintTooltip placement-bottom ' + className}
+    >
+      <div className="Tooltip-inner">
+        {children}
+        <button
+          className="HintTooltip-close"
+          aria-label={closeLabel}
+          onClick={onClose}
+        >
+          <span className="HintTooltip-close-icon" />
+        </button>
+      </div>
+    </aside>,
+    layerTarget('tooltip'),
+  )
+}

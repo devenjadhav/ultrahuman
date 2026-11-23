@@ -1,3 +1,4 @@
+import { Avatar } from '@ultrahuman/ui'
 import { useMemo, useState, type ReactNode } from 'react'
 import type { Message, Thread } from '@ultrahuman/core'
 import {
@@ -8,7 +9,7 @@ import {
 } from '@ultrahuman/core/dates'
 import { useMessageBody, useRuntime } from '../../data/hooks'
 import { useCalendarAttachment } from './calendar'
-import { Icon } from './icons'
+import { Icon } from './ThreadGlyph'
 import { Tool } from './primitives'
 import { MessageBody } from './MessageBody'
 import { DownloadAll } from './DownloadAll'
@@ -117,15 +118,12 @@ export function MessagePane(p: Props) {
           aria-expanded={false}
         >
           <span className="MessagePane-focus-corners" />
-          <span className="Avatar" aria-hidden>
-            {(m.from.name || m.from.email)
-              .trim()
-              .split(/\s+/)
-              .slice(0, 2)
-              .map((w) => w[0])
-              .join('')
-              .toUpperCase()}
-          </span>
+          <Avatar
+            small
+            name={m.from.name}
+            email={m.from.email}
+            fallback={{ initial: {} }}
+          />
           <span className="MessagePane-from">{label}</span>
           {indicator}
           <span className="MessagePane-snippet">{m.snippet}</span>

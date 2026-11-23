@@ -65,14 +65,14 @@ Call `useThreadListController(listId)` under the same runtime and account as the
 
 | Reference | Applied behavior |
 | --- | --- |
-| 03 §§2–4.6, 12 §§3.9–4.9 | Text-only inbox rows. The left controls are a checkbox and the unread/star indicators. A local Avatar appears in the preview account menu. Importance determines split membership and has an accessibility description. The source row has no separate importance glyph. |
+| 03 §§2–4.6, 12 §§3.9–4.9 | Text-only inbox rows. The left controls are a checkbox and the unread/star indicators. The preview account menu uses the shared Avatar. Importance determines split membership and has an accessibility description. |
 | 03 §§3.2–3.7, 4.6–4.8 | 36 px rows, 68 px attachment rows, 48 px date groups, measured sender names, search-only counts, status precedence, highlight overlay, selection, 200 ms departure and 400 ms arrival. The source's text advance table and width calculation are in textMetrics.ts. Subject and snippet have a CSS gap. The named ThreadListSnippetSeparator in the source is a section heading in the Snippets folder. |
 | 01 §3, 02, 17 §§3.6–3.7 | Responsive preview rems, original list CSS and Origin tokens, hashed label colors, Gmail palette classes, selected chip inversion. |
 | 06 §4.2, 10 §§2.1, 4.1 | Repeat navigation, Shift ranges, Tab and Shift+Tab cycling, go-to sequences, counts below 1000, hidden tab collapse, selected-empty retention and two-folder bullet. |
 | 07 §2.4, 09, 03 §4.9 | Search uses the same list and attachment cards. Visible search matches are bold. Scheduled and reminder dates use core formatting and the fallback picker uses core snooze presets. Loading, offline, error, ordinary empty, workflow empty and inbox-zero presentations are distinct. |
-| 03 §§3.8–3.9, 4.3, 16 | Context menu, bottom-left undo notification, native modal focus management and local feedback while shared primitives are pending integration. |
+| 03 §§3.8–3.9, 4.3, 16 | Context menu, shared dialog focus management and queued Undo notifications. |
 
-The preview imports a verbatim copy of tokens.css, two SuperMailSans font files and the original `ftue-ibz-bg-origin.3d43a7dd8e88f5932cf6.jpg`. It has no runtime dependency on the original site's image hosts. The list uses the original 101-frame star asset, bundled unread-dot SVGs and locally extracted action paths. After merging the UI kit, import `@ultrahuman/ui/styles.css` at shell boot and apply its theme engine. Replace the preview tokens/fonts, Avatar, local icon wrappers, browser-title tooltips, dialog and feedback presentation with their shared equivalents. Preserve the source status sprite, list geometry and row event targets.
+The shell and preview load `@ultrahuman/ui/styles.css`. The list keeps the original inbox-zero photo, 101-frame star asset, unread-dot sprites and row geometry. Avatars, action artwork, tooltips, dialogs and transient feedback use the shared kit.
 
 ## Data-layer requests and fidelity limits
 

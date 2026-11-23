@@ -1,12 +1,3 @@
-@font-face {
-  font-family: SuperMailSans;
-  src: url('./regular.woff2');
-}
-@font-face {
-  font-family: SuperMailSans;
-  font-weight: 700;
-  src: url('./bold.woff2');
-}
 body {
   margin: 0;
   font:

@@ -98,10 +98,10 @@ describe('mailbox keyboard entry points', () => {
     key('h')
     input = screen.getByRole('combobox', { name: 'Remind me' })
     key('Tab', {}, input)
-    const drop = screen.getByRole('button', { name: /if no reply ⌄/ })
+    const drop = screen.getByRole('listbox', { name: 'Options' })
     key('ArrowDown', {}, drop)
     key('Enter', {}, drop)
-    expect(screen.getByRole('button', { name: /regardless ⌄/ })).toBeDefined()
+    expect(screen.getByRole('button', { name: 'regardless' })).toBeDefined()
     key('Enter', {}, input)
     await waitFor(() =>
       expect(box.state.threads[id]?.meta.snoozedUntil).toBeGreaterThan(

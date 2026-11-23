@@ -1,5 +1,11 @@
 import './contacts.css'
-export * from './Avatar'
+export {
+  Avatar,
+  avatarColor,
+  avatarInitials,
+  accountColors,
+  type AvatarProps,
+} from '@ultrahuman/ui'
 export * from './ContactName'
 export * from './ContactPicker'
 export * from './ContactPane'

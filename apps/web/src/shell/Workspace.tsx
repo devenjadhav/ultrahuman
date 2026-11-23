@@ -6,7 +6,7 @@ import {
   useState,
 } from 'react'
 import { useStore } from 'zustand'
-import { MessageBar, Notification } from '@ultrahuman/ui'
+import { MessageBar, QueuedMessage, useMessageBar } from '@ultrahuman/ui'
 import type { Account, ListId } from '@ultrahuman/core'
 import {
   useAccounts,
@@ -75,7 +75,6 @@ import {
   editorActions,
   useCommands,
 } from './adapters/commands'
-import { Layer } from './adapters/Layers'
 import { nativeApi } from './platform'
 import { useNative } from './native'
 import { Rail, Folders, Resize, Footer, paneStyle } from './Chrome'
@@ -174,10 +173,26 @@ export function Workspace({
   )
   const [pop, setPop] = useState(false)
   const [popHost, setPopHost] = useState<HTMLDivElement | null>(null)
-  const [notice, setNotice] = useState<{
-    ticket: UndoTicket
-    text: string
-  } | null>(null)
+  const enqueue = useMessageBar()
+  const lastNotice = useRef<{ ticket: UndoTicket; remove(): void }>()
+  function setNotice({ ticket, text }: { ticket: UndoTicket; text: string }) {
+    const { remove } = enqueue({
+      children: text,
+      duration: 0,
+      expiresAt: ticket.expires,
+      onUndo: ticket.canUndo
+        ? () => {
+            if (ticket.canUndo && Date.now() <= ticket.expires)
+              void ticket.undo()
+          }
+        : undefined,
+      onClose: () => {
+        if (lastNotice.current?.ticket === ticket)
+          lastNotice.current = undefined
+      },
+    })
+    lastNotice.current = { ticket, remove }
+  }
   const { error, dismiss } = useErrorToast(),
     sync = useSyncStatus()
   const accountSettings = useSettings(account.id)
@@ -209,14 +224,6 @@ export function Workspace({
         lastLists: { ...s.lastLists, [account.id]: listId },
       }))
   }, [route.kind, listId, account.id])
-  useEffect(() => {
-    if (!notice) return
-    const timer = setTimeout(
-      () => setNotice(null),
-      Math.max(0, notice.ticket.expires - Date.now()),
-    )
-    return () => clearTimeout(timer)
-  }, [notice])
   const go = (listId: ListId) => {
     setFolders(false)
     navigate({ kind: 'list', accountIndex: index, listId })
@@ -352,10 +359,12 @@ export function Workspace({
     if (threadId !== id) open(id)
   }
   function undo() {
+    const notice = lastNotice.current
     if (!notice?.ticket.canUndo || Date.now() > notice.ticket.expires)
       return false
     void notice.ticket.undo()
-    setNotice(null)
+    notice.remove()
+    lastNotice.current = undefined
     return true
   }
   const unreadMode = useStore(
@@ -671,6 +680,7 @@ export function Workspace({
                 },
                 onReply: reply,
                 onFolders: () => setFolders((v) => !v),
+                  externalErrorFeedback: true,
                 onUndoTicket: (ticket, text) => setNotice({ ticket, text }),
                 onSplitSettings: () => openSettings('split-inbox'),
               }}
@@ -852,22 +862,10 @@ export function Workspace({
         </div>
       )}
       {offline && <MessageBar color="slate">Offline</MessageBar>}
-      {(error || notice) && (
-        <Layer target="toast">
-          <div className="NotificationsStack">
-            <Notification
-              type={error ? 'error' : 'info'}
-              onClose={error ? dismiss : () => setNotice(null)}
-              actions={
-                !error && notice?.ticket.canUndo
-                  ? [{ label: 'Undo', onClick: undo }]
-                  : []
-              }
-            >
-              {error ?? notice?.text}
-            </Notification>
-          </div>
-        </Layer>
+      {error && (
+        <QueuedMessage type="error" duration={0} onClose={dismiss}>
+          {error}
+        </QueuedMessage>
       )}
     </main>
   )

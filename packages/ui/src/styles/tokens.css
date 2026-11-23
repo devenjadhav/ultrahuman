@@ -1346,7 +1346,8 @@ body[data-origin-theme=superhuman]:not(.Theme-legacy-origin) {
 }
 
 /* ===== Legacy-origin (Classic Carbon rendered through Origin vars) DARK (web_style.page.css L8233-8336) ===== */
-[data-origin-theme=superhuman][data-origin-mode=dark].Theme-legacy-origin.Theme-dark {
+[data-origin-theme=superhuman][data-origin-mode=dark].Theme-legacy-origin.Theme-dark,
+[data-origin-theme=superhuman][data-origin-mode=dark].Theme-carbon:not(.Theme-dark) {
     --origin-radius-button-small: 2px;
     --origin-radius-button-large: 6px;
     --origin-radius-half: 2px;
@@ -1572,7 +1573,8 @@ body[data-origin-theme=superhuman]:not(.Theme-legacy-origin) {
 :root,
 :host,
 [data-origin-theme=superhuman] [data-origin-mode=dark].Theme-legacy-origin.Theme-dark,
-[data-origin-theme=superhuman][data-origin-mode=dark].Theme-legacy-origin.Theme-dark {
+[data-origin-theme=superhuman][data-origin-mode=dark].Theme-legacy-origin.Theme-dark,
+[data-origin-theme=superhuman][data-origin-mode=dark].Theme-carbon:not(.Theme-dark) {
     --origin-calendar-color-blue-token: rgb(115, 182, 219);
     --origin-calendar-color-blue-text-accepted: rgba(255, 255, 255, 0.9);
     --origin-calendar-color-blue-fill-accepted: rgb(99.8, 153.8, 184.2);
@@ -2205,7 +2207,8 @@ body[data-origin-theme=superhuman]:not(.Theme-legacy-origin) {
 [data-origin-theme=superhuman] [data-origin-mode=light].Theme-legacy-origin.Theme-light,
 
 /* ===== Legacy-origin (Classic Snow rendered through Origin vars) LIGHT (web_style.page.css L9100-9196) ===== */
-[data-origin-theme=superhuman][data-origin-mode=light].Theme-legacy-origin.Theme-light {
+[data-origin-theme=superhuman][data-origin-mode=light].Theme-legacy-origin.Theme-light,
+[data-origin-theme=superhuman][data-origin-mode=light].Theme-snow:not(.Theme-light) {
     --origin-color-background-base-default: #fff;
     --origin-color-background-base-inverse: rgb(255, 255, 255);
     --origin-color-background-base-subdued: #f6f6f6;
@@ -2424,7 +2427,8 @@ body[data-origin-theme=superhuman]:not(.Theme-legacy-origin) {
 :root,
 :host,
 [data-origin-theme=superhuman] [data-origin-mode=light].Theme-legacy-origin.Theme-light,
-[data-origin-theme=superhuman][data-origin-mode=light].Theme-legacy-origin.Theme-light {
+[data-origin-theme=superhuman][data-origin-mode=light].Theme-legacy-origin.Theme-light,
+[data-origin-theme=superhuman][data-origin-mode=light].Theme-snow:not(.Theme-light) {
     --origin-calendar-color-blue-token: rgb(115, 182, 219);
     --origin-calendar-color-blue-text-accepted: white;
     --origin-calendar-color-blue-fill-accepted: rgb(115, 182, 219);

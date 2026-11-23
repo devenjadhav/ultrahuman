@@ -1,3 +1,4 @@
+import { Avatar } from '@ultrahuman/ui'
 import { useContext, useEffect, useId, useRef, useState } from 'react'
 import { DescriptionEditor } from './description'
 import { parseEventTime } from './natural'
@@ -80,6 +81,12 @@ export function CreateEventAttendeesField({
         .filter((a) => !a.resource)
         .map((a) => (
           <div className="CreateEventAttendeesField-attendee" key={a.email}>
+            <Avatar
+              small
+              name={a.displayName}
+              email={a.email}
+              fallback={{ initial: { width: 20, fontSize: 12 } }}
+            />
             <span>
               {a.displayName ?? a.email}
               {busy.includes(a.email) ? ' (busy)' : ''}

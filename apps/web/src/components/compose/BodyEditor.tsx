@@ -1,3 +1,5 @@
+import { syncEmailFonts } from '@ultrahuman/ui/theme'
+import { Key, Tooltip } from '@ultrahuman/ui'
 import {
   forwardRef,
   useEffect,
@@ -20,7 +22,7 @@ import {
   type Format,
 } from './formatting'
 import { attachmentPreview } from './attachments'
-import { IconTrash } from './icons'
+import { IconTrash } from '@ultrahuman/ui/icons'
 
 export interface BodySelection {
   start: number[]
@@ -85,13 +87,6 @@ type Props = {
   placeholder: string
   autoFocus?: boolean
 }
-const emailFonts = Object.values(
-  import.meta.glob<string>('../../../../../packages/ui/src/styles/fonts.css', {
-    query: '?inline',
-    eager: true,
-    import: 'default',
-  }),
-)[0]
 // Squire reads window.getSelection and uses realm-specific DOM constructors. Load
 // its distribution in the editing document. Only the bundled script gets a nonce.
 function frameSource(base: string) {
@@ -103,7 +98,7 @@ function frameSource(base: string) {
     nonce +
     "'; style-src 'unsafe-inline'; font-src 'self' data:; img-src data: blob: 'self' " +
     origin +
-    '; base-uri \'none\'; form-action \'none\'"><style>html,body{margin:0;background:transparent}body{overflow:hidden}.Squire{outline:none;min-height:20px;font:12px/20px "SuperMailSans Email","Superhuman Adelle Email",SuperMailSans,Arial,sans-serif;overflow-wrap:anywhere;position:relative}.Squire[data-empty="true"]:focus:before{content:attr(placeholder);position:absolute;opacity:.55;pointer-events:none}blockquote{border-left:2px solid #aaa;margin:0 0 0 4px;padding-left:12px}img{max-width:100%;height:auto}a{color:#4a8fe1}@media(max-resolution:1dppx){.Squire{font-size:13px}}</style><div class="Squire" role="textbox" aria-multiline="true" aria-label="Message body"></div><script nonce="' +
+    '; base-uri \'none\'; form-action \'none\'"><style>html,body{margin:0;background:transparent}body{overflow:hidden}.Squire{outline:none;min-height:20px;font-size:12px;line-height:20px;overflow-wrap:anywhere;position:relative}.Squire[data-empty="true"]:focus:before{content:attr(placeholder);position:absolute;opacity:.55;pointer-events:none}blockquote{border-left:2px solid #aaa;margin:0 0 0 4px;padding-left:12px}img{max-width:100%;height:auto}a{color:#4a8fe1}@media(max-resolution:1dppx){.Squire{font-size:13px}}</style><div class="Squire" role="textbox" aria-multiline="true" aria-label="Message body"></div><script nonce="' +
     nonce +
     '">' +
     squireScript.replace(/<\/script/gi, '<\\/script') +
@@ -246,15 +241,11 @@ export const BodyEditor = forwardRef<BodyApi, Props>(
       last.current = latest.current.value
       root.setAttribute('placeholder', latest.current.placeholder)
       function theme() {
+        syncEmailFonts(f)
         root.style.color = getComputedStyle(f).color
       }
       theme()
       resize()
-      if (emailFonts) {
-        const style = doc.createElement('style')
-        style.textContent = emailFonts
-        doc.head.append(style)
-      }
       const themeWatch = new MutationObserver(theme)
       themeWatch.observe(f.closest('[data-origin-theme]') ?? document.body, {
         attributes: true,
@@ -538,7 +529,7 @@ export const BodyEditor = forwardRef<BodyApi, Props>(
                   aria-label="Remove link"
                   onClick={() => run('Insert link')}
                 >
-                  <IconTrash />
+                  <IconTrash size={16} />
                 </button>
               </div>
             ) : (
@@ -550,62 +541,63 @@ export const BodyEditor = forwardRef<BodyApi, Props>(
                 {formats
                   .slice(0, extra ? formats.length : 10)
                   .map(([name, key, tag, Icon]) => (
-                    <button
-                      type="button"
-                      aria-label={name}
-                      title={name + (key ? ' · ' + keyLabel(key) : '')}
-                      aria-pressed={
-                        tag ? editor.current?.hasFormat(tag) : undefined
-                      }
-                      className={
-                        'TextFormatter-button TextFormatter-button-' +
-                        name.toLowerCase().replaceAll(' ', '-') +
-                        (tag && editor.current?.hasFormat(tag)
-                          ? ' isSelected'
-                          : '') +
-                        (held ? ' showKey' : '')
-                      }
+                    <Tooltip
                       key={name}
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => {
-                        const hint: Partial<Record<Format, string>> = {
-                          'Text color': 'to instantly change color!',
-                          'Numbered list':
-                            'to instantly toggle a numbered list!',
-                          'Bulleted list': 'to instantly toggle a bullet list!',
-                          'Block quote': 'to instantly toggle a quote!',
-                          'Insert link': edHasLink()
-                            ? 'to instantly remove a link!'
-                            : 'to instantly set a link!',
-                        }
-                        if (key && hint[name])
-                          props.onHint(keyLabel(key), hint[name]!)
-                        run(name)
-                      }}
+                      content={
+                        <>
+                          {name}{' '}
+                          {key &&
+                            keyLabel(key)
+                              .split(' ')
+                              .map((label, i) => <Key key={i}>{label}</Key>)}
+                        </>
+                      }
                     >
-                      {held && key ? (
-                        key.replace('shift+', '⇧').toUpperCase()
-                      ) : Icon ? (
-                        <Icon size={16} />
-                      ) : name === 'Text color' ? (
-                        <i className="TextFormatter-color" />
-                      ) : name === 'Font size' ? (
-                        'Aa'
-                      ) : (
-                        'T×'
-                      )}
-                      <span className="FormatterHint" role="tooltip">
-                        {name}{' '}
-                        {key &&
-                          keyLabel(key)
-                            .split(' ')
-                            .map((k, i) => (
-                              <kbd className="Key" key={i}>
-                                {k}
-                              </kbd>
-                            ))}
-                      </span>
-                    </button>
+                      <button
+                        type="button"
+                        aria-label={name}
+                        aria-pressed={
+                          tag ? editor.current?.hasFormat(tag) : undefined
+                        }
+                        className={
+                          'TextFormatter-button TextFormatter-button-' +
+                          name.toLowerCase().replaceAll(' ', '-') +
+                          (tag && editor.current?.hasFormat(tag)
+                            ? ' isSelected'
+                            : '') +
+                          (held ? ' showKey' : '')
+                        }
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => {
+                          const hint: Partial<Record<Format, string>> = {
+                            'Text color': 'to instantly change color!',
+                            'Numbered list':
+                              'to instantly toggle a numbered list!',
+                            'Bulleted list':
+                              'to instantly toggle a bullet list!',
+                            'Block quote': 'to instantly toggle a quote!',
+                            'Insert link': edHasLink()
+                              ? 'to instantly remove a link!'
+                              : 'to instantly set a link!',
+                          }
+                          if (key && hint[name])
+                            props.onHint(keyLabel(key), hint[name]!)
+                          run(name)
+                        }}
+                      >
+                        {held && key ? (
+                          key.replace('shift+', '⇧').toUpperCase()
+                        ) : Icon ? (
+                          <Icon size={16} />
+                        ) : name === 'Text color' ? (
+                          <i className="TextFormatter-color" />
+                        ) : name === 'Font size' ? (
+                          'Aa'
+                        ) : (
+                          'T×'
+                        )}
+                      </button>
+                    </Tooltip>
                   ))}
                 <button
                   aria-label="More formatting"

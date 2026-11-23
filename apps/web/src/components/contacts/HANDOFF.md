@@ -1,6 +1,6 @@
 # Contacts sidebar and people UI
 
-Import from `src/components/contacts` to load the components and their stylesheet. The production shell supplies Origin tokens, the active theme, SuperMailSans, and the responsive root rem scale. The preview loads its own copies.
+Import from `src/components/contacts` to load the components and their stylesheet. The shell and preview load the kit's theme tokens, typefaces and responsive rem scale.
 
 ## Run and verify
 
@@ -31,7 +31,7 @@ The connected pane calls `useSearch` inside a subtree keyed by mailbox and email
 
 ## Avatar swap
 
-The branch's UI package is a placeholder. The local Avatar follows the sibling UI kit's public props, color names, single initial, localStorage override key, image preload, silhouette, and Origin badge icons. Pane avatars use the 56px silhouette fallback. Picker avatars use 20px initials. Pass photos as `src`. After merging the UI kit, switch both callers and the barrel export to the shared Avatar, remove the local Avatar/Avatar CSS and its badge-only icons, and load the kit's global styles. Keep the pane's social/mail/copy icons. The local member badge uses a native title until the kit supplies its anchored tooltip.
+The contacts barrel re-exports the shared Avatar and its helpers. Pane avatars use the 56 px silhouette fallback. Picker avatars use 20 px initials. Pass photos as `src`. The kit owns image loading, color overrides, fallback artwork and badges.
 
 ## Fidelity and integration decisions
 

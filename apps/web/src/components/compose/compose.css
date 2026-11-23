@@ -1,7 +1,6 @@
 @import './reference.css';
 
-:where(.ComposeForm, .ContactSelectorList, .NotificationsStack) {
-  font-family: SuperMailSans, 'Superhuman Adelle', Arial, sans-serif;
+:where(.ComposeForm, .ContactSelectorList) {
   color: var(--origin-color-text-base-default, #242428);
   -webkit-font-smoothing: antialiased;
 }
@@ -77,16 +76,6 @@
 .ContactSelectorList {
   max-width: calc(100vw - 12px);
   overflow: auto;
-}
-.ContactSelectorList .Avatar {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: var(--origin-color-background-brand-default, #aeb1dd);
-  color: white;
-  font: 600 12px Arial;
 }
 .ContactSelectorScrollBar-content {
   width: 100%;
@@ -212,15 +201,6 @@
   flex: 1;
   resize: none;
 }
-.ComposeDialogBackdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 3004;
-  background: #0004;
-  display: grid;
-  place-items: center;
-}
-.ComposeAlert,
 .ComposeDatePalette {
   background: var(--origin-color-background-elevated-default, white);
   color: var(--origin-color-text-base-default, #222);
@@ -232,15 +212,6 @@
     14px/21px SuperMailSans,
     Arial,
     sans-serif;
-}
-.ComposeAlert p {
-  white-space: pre-line;
-}
-.ComposeAlert button {
-  padding: 6px 12px;
-  background: var(--origin-color-fill-active-default, #eee);
-  border-radius: 4px;
-  margin-right: 6px;
 }
 .ComposeDatePalette {
   position: absolute;
@@ -285,28 +256,8 @@
   color: white;
   background: #ffffff1a;
 }
-.Command-item small {
+.ComposeDatePalette .Command-item small {
   font: 14px/20px inherit;
-}
-.NotificationsStack {
-  position: fixed;
-  bottom: 32px;
-  left: 44px;
-  z-index: 1000;
-}
-.Notification-transition-layer {
-  height: 48px;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 0 20px;
-  border-radius: var(--origin-radius-small, 4px);
-  background: var(--origin-color-background-elevated-default, #fff);
-  box-shadow: var(--origin-elevation-base-low, 0 3px 12px #0002);
-  font-size: 12px;
-}
-.Notification-action {
-  font-weight: 600;
 }
 .ComposePaneView[hidden] {
   display: none;
@@ -368,50 +319,8 @@
   color: #fafafa;
   background: var(--origin-color-background-dark-default, #333);
 }
-.ContactSelectorItem .Avatar img {
-  border-radius: 50%;
-  object-fit: cover;
-}
 .TextFormatter-button {
   position: relative;
-}
-.FormatterHint {
-  position: absolute;
-  bottom: 100%;
-  left: 50%;
-  transform: translateX(-50%);
-  visibility: hidden;
-  line-height: 16px;
-  font:
-    12px/16px SuperMailSans,
-    Arial,
-    sans-serif;
-  white-space: nowrap;
-  background: var(--origin-color-tooltip-background-default, #333);
-  color: var(--origin-color-tooltip-content-default, #fff);
-  padding: 6px 8px;
-  border-radius: 4px;
-  pointer-events: none;
-}
-.TextFormatter-button:is(:hover, :focus-visible) .FormatterHint {
-  visibility: visible;
-}
-.FormatterHint kbd {
-  padding: 1px 3px;
-  background: #ffffff24;
-  border-radius: 2px;
-}
-.ComposeOverlayHost * {
-  box-sizing: border-box;
-}
-.ComposeOverlayHost :where(button, input, select) {
-  color: inherit;
-  font: inherit;
-  border: 0;
-  background: transparent;
-}
-.ComposeOverlayHost button {
-  cursor: pointer;
 }
 .EmojiPicker-tooltip {
   display: flex;
@@ -432,131 +341,10 @@
 .EmojiPicker-tooltip button[aria-selected='true'] {
   background: var(--origin-color-fill-active-default);
 }
-.ComposeHintLayer {
-  position: fixed;
-  transform: translate(-50%, -100%);
-  z-index: 3002;
-  pointer-events: none;
-}
-.ComposeHintLayer .Tooltip-inner {
-  display: block;
-  padding: 6px 7px 3px;
-  background: var(--origin-color-tooltip-background-default, #45494e);
-  color: var(--origin-color-tooltip-content-default, #fff);
-  border-radius: 4px;
-  box-shadow:
-    0 2px 4px #0002,
-    0 2px 12px #0001;
-  white-space: nowrap;
-  font:
-    600 12px/20px SuperMailSans,
-    Arial,
-    sans-serif;
-}
-.ComposeHintLayer .KeyCode {
-  display: block;
-}
-.ComposeHintLayer small {
-  display: block;
-  font: inherit;
-  opacity: 0.75;
-}
-.ComposeHintLayer kbd {
-  padding: 1px 3px;
-  background: #ffffff24;
-  border-radius: 2px;
-  font: inherit;
-}
-.ComposeAlert.Alert {
-  width: min(340px, 95vw);
-  padding: 12px 24px 20px 16px;
-  background: var(--origin-color-background-base-default, #fff);
-  color: var(--origin-color-text-base-default, #222);
-  font:
-    14px/20px SuperMailSans,
-    Arial,
-    sans-serif;
-}
-.ComposeAlert .Alert-text {
-  margin: 8px 0;
-  overflow-wrap: break-word;
-}
-.ComposeAlert .Alert-action-container {
-  display: flex;
-  flex-direction: row-reverse;
-  align-items: center;
-  height: 28px;
-}
-.ComposeAlert .Alert-action {
-  padding: 4px 10px;
-  font:
-    600 12px/20px SuperMailSans,
-    Arial,
-    sans-serif;
-}
-.ComposeOverlayHost:has(.Alert) {
-  z-index: 3005;
-}
-.Notification-content {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  height: 100%;
-}
 .From .DropdownSelector {
   padding: 0 0 4px 6px;
 }
 .From .DropdownSelector-button {
   padding-top: 2px;
   margin-bottom: 2px;
-}
-.ComposeAlert .Alert-action {
-  padding: 8px 12px 4px;
-  background: transparent;
-  color: var(--origin-color-text-base-subdued);
-  font-size: 14px;
-  font-weight: 400;
-}
-.ComposeAlert .Alert-action:is(:focus, :hover) {
-  background: var(--origin-color-button-primary-fill-default, #714cb6);
-  color: var(--origin-color-button-primary-content-default, #fff);
-}
-.HintTooltip {
-  position: fixed;
-  z-index: 100;
-  bottom: 18px;
-  left: 50%;
-  pointer-events: none;
-}
-.HintTooltip.hasPoppedOutDraft {
-  bottom: 48px;
-}
-.HintTooltip .Tooltip-inner {
-  pointer-events: auto;
-  position: relative;
-  left: -50%;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  border-radius: 4px;
-  padding: 6px 8px;
-  color: var(--origin-color-tooltip-content-default, #fff);
-  background: var(--origin-color-tooltip-background-default, #45494e);
-  font:
-    600 12px/20px SuperMailSans,
-    Arial,
-    sans-serif;
-}
-.HintTooltip .Key {
-  border-radius: 3px;
-  padding: 1px 3px;
-  background: #ffffff24;
-  font: inherit;
-  margin-right: 2px;
-}
-.HintTooltip button {
-  cursor: pointer;
-  border: 0;
-  background: transparent;
-  color: inherit;
 }

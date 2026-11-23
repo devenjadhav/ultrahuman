@@ -1,3 +1,6 @@
+import { MessageBarProvider, QueuedMessage } from '@ultrahuman/ui'
+import '@ultrahuman/ui/styles.css'
+import { ThemeProvider } from '@ultrahuman/ui/theme'
 import { createRoot } from 'react-dom/client'
 import { useEffect, useState } from 'react'
 import { useStore } from 'zustand'
@@ -25,7 +28,6 @@ import {
   onAppIntent,
 } from '../../../commands/shortcuts'
 import { Keys } from '../Key'
-import '../_tokens.dev.css'
 import './preview.css'
 const runtime = fakeServer()
 function Row({
@@ -128,10 +130,6 @@ function Preview() {
   const [intent, setIntent] = useState('')
   useEffect(() => runtime.start(false), [])
   useEffect(() => onAppIntent((i) => setIntent(i.id)), [])
-  useEffect(() => {
-    document.body.className =
-      theme === 'snow' ? 'Theme-light Theme-snow' : 'Theme-dark Theme-carbon'
-  }, [theme])
   const account = accounts['accountIndex' in route ? route.accountIndex : 0]
   if (!account) return <p>Loading inbox…</p>
   const background =
@@ -145,34 +143,42 @@ function Preview() {
         ? (`search:${background.q}` as const)
         : 'inbox'
   return (
-    <AccountContext.Provider value={account.id}>
-      <CommandSystemProvider listId={listId} key={account.id}>
-        <div className="Preview-shell">
-          <header>
-            <strong>Ultrahuman</strong>
-            <span>{account.email}</span>
-          </header>
-          <Toolbar />
-          {route.kind === 'thread' ? (
-            <Thread id={route.threadId} />
-          ) : (
-            <List id={listId} />
-          )}
-          <footer aria-live="polite">
-            {intent.replaceAll('_', ' ')}
-            <ErrorToast />
-          </footer>
-        </div>
-      </CommandSystemProvider>
-    </AccountContext.Provider>
+    <ThemeProvider setting={theme === 'snow' ? 'light' : 'dark'}>
+      <AccountContext.Provider value={account.id}>
+        <CommandSystemProvider listId={listId} key={account.id}>
+          <div className="Preview-shell">
+            <header>
+              <strong>Ultrahuman</strong>
+              <span>{account.email}</span>
+            </header>
+            <Toolbar />
+            {route.kind === 'thread' ? (
+              <Thread id={route.threadId} />
+            ) : (
+              <List id={listId} />
+            )}
+            <footer aria-live="polite">
+              {intent.replaceAll('_', ' ')}
+              <ErrorToast />
+            </footer>
+          </div>
+        </CommandSystemProvider>
+      </AccountContext.Provider>
+    </ThemeProvider>
   )
 }
 function ErrorToast() {
   const { error, dismiss } = useErrorToast()
-  return error ? <button onClick={dismiss}>{error}</button> : null
+  return error ? (
+    <QueuedMessage type="error" duration={0} onClose={dismiss}>
+      {error}
+    </QueuedMessage>
+  ) : null
 }
 createRoot(document.getElementById('superhuman')!).render(
   <DataContext.Provider value={runtime}>
-    <Preview />
+    <MessageBarProvider>
+      <Preview />
+    </MessageBarProvider>
   </DataContext.Provider>,
 )

@@ -1,3 +1,4 @@
+import { MessageBarProvider } from '@ultrahuman/ui'
 import { createRoot } from 'react-dom/client'
 import { useEffect, useMemo, useState } from 'react'
 import { fakeServer } from '../../../data/dev/fakeServer'
@@ -10,10 +11,12 @@ import {
   SeeYourWeekPage,
 } from '../index'
 import { browserZone, dayOf, weekDays } from '../dates'
-import { Icon } from '../icons'
+import { Icon } from '../CalendarGlyph'
 import { validDay } from '../controller'
 import { Popup } from '../popup'
-import '../_tokens.dev.css'
+import '@ultrahuman/ui/styles.css'
+import { ThemeProvider } from '@ultrahuman/ui'
+import { appearance, setAppearance } from '../../../shell/appearance'
 import './preview.css'
 const runtime = fakeServer(),
   today = dayOf(new Date(), browserZone)
@@ -35,7 +38,7 @@ const ics = [
   'END:VCALENDAR',
 ].join('\r\n')
 function Preview() {
-  const [dark, setDark] = useState(preferences.getState().theme === 'carbon'),
+  const [theme, setTheme] = useState(() => appearance(preferences.getState())),
     [invite, setInvite] = useState(false)
   const initialDate = new URLSearchParams(location.search).get('date')
   const controller = useMemo(
@@ -68,69 +71,77 @@ function Preview() {
     window.addEventListener('popstate', back)
     return () => window.removeEventListener('popstate', back)
   }, [controller])
-  const mode = dark ? 'dark' : 'light'
+  const dark = theme === 'dark' || theme === 'carbon'
   return (
     <DataContext.Provider value={runtime}>
       <AccountContext.Provider value="demo">
-        <div
-          className={
-            'CalendarPreview Theme-' +
-            mode +
-            ' Theme-' +
-            (dark ? 'carbon' : 'snow')
-          }
-          data-origin-theme="superhuman"
-          data-origin-mode={mode}
-        >
-          <nav className="CalendarPreview-rail" aria-label="Calendar preview">
-            <button
-              aria-label="Week view"
-              title="Open Week"
-              onClick={() => controller.setView('week')}
-            >
-              <Icon name="calendar" />
-            </button>
-            <button
-              aria-label="Day view"
-              title="Open Day"
-              onClick={() => controller.setView('day')}
-            >
-              <Icon name="snooze" />
-            </button>
-            <button
-              aria-label="Preview invitation"
-              title="Calendar invitation"
-              onClick={() => setInvite(true)}
-            >
-              <Icon name="mail" />
-            </button>
-            <button
-              aria-label="Switch theme"
-              title="Switch theme"
-              onClick={() => {
-                setDark(!dark)
-                preferences.setState({ theme: dark ? 'snow' : 'carbon' })
-              }}
-            >
-              {dark ? '☼' : '☾'}
-            </button>
-          </nav>
-          <SeeYourWeekPage
-            provider={provider}
-            controller={controller}
-            dayBackground={<CalendarInvite provider={provider} ics={ics} />}
-          />
-          {invite && (
-            <Popup title="Calendar invitation" onClose={() => setInvite(false)}>
-              <CalendarInvite provider={provider} ics={ics} />
-              <footer>
-                <button onClick={() => setInvite(false)}>Close</button>
-              </footer>
-            </Popup>
-          )}
-        </div>
+        <ThemeProvider setting={theme}>
+          <div className="CalendarPreview">
+            <nav className="CalendarPreview-rail" aria-label="Calendar preview">
+              <button
+                aria-label="Week view"
+                title="Open Week"
+                onClick={() => controller.setView('week')}
+              >
+                <Icon name="calendar" />
+              </button>
+              <button
+                aria-label="Day view"
+                title="Open Day"
+                onClick={() => controller.setView('day')}
+              >
+                <Icon name="snooze" />
+              </button>
+              <button
+                aria-label="Preview invitation"
+                title="Calendar invitation"
+                onClick={() => setInvite(true)}
+              >
+                <Icon name="mail" />
+              </button>
+              <button
+                aria-label="Switch theme"
+                title="Switch theme"
+                onClick={() => {
+                  const next =
+                    theme === 'snow'
+                      ? 'carbon'
+                      : theme === 'carbon'
+                        ? 'snow'
+                        : dark
+                          ? 'light'
+                          : 'dark'
+                  setTheme(next)
+                  setAppearance(next)
+                }}
+              >
+                {dark ? '☼' : '☾'}
+              </button>
+            </nav>
+            <SeeYourWeekPage
+              provider={provider}
+              controller={controller}
+              dayBackground={<CalendarInvite provider={provider} ics={ics} />}
+            />
+            {invite && (
+              <Popup
+                title="Calendar invitation"
+                onClose={() => setInvite(false)}
+              >
+                <CalendarInvite provider={provider} ics={ics} />
+                <footer>
+                  <button onClick={() => setInvite(false)}>Close</button>
+                </footer>
+              </Popup>
+            )}
+          </div>
+        </ThemeProvider>
       </AccountContext.Provider>
     </DataContext.Provider>
   )
 }
-createRoot(document.getElementById('root')!).render(<Preview />)
+createRoot(document.getElementById('root')!).render(
+  <MessageBarProvider>
+    <Preview />
+  </MessageBarProvider>,
+)

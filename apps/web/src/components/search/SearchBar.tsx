@@ -1,6 +1,9 @@
 import { Fragment, useRef, type KeyboardEvent } from 'react'
 import { useSearchController } from './controller'
-import { SearchGlyph } from './icons'
+import {
+  IconClose202179,
+  IconLegacyHeaderSearch204703,
+} from '@ultrahuman/ui/icons'
 import { activeToken, queryChips } from './model'
 import './search.css'
 
@@ -227,7 +230,11 @@ export function SearchBar() {
       >
         <span className="SearchIcon-focus">
           <span className="SearchIcon-icon">
-            <SearchGlyph close={c.active} />
+            {c.active ? (
+              <IconClose202179 size={12} />
+            ) : (
+              <IconLegacyHeaderSearch204703 size={14} />
+            )}
           </span>
         </span>
       </button>

@@ -19,7 +19,7 @@ import type {
   TimeRange,
 } from './types'
 import { safeUrl } from './Invite'
-import { Chevron } from './icons'
+import { Chevron } from './CalendarGlyph'
 export interface AvailabilityBlock {
   slots: Availability[]
   timeZone: string

@@ -70,8 +70,8 @@ describe('settings routes and focus', () => {
     const dialog = screen.getByRole('dialog'),
       first = screen.getByRole('button', { name: 'Close' }),
       last = screen.getByLabelText('Superhuman')
-    expect(document.activeElement).toBe(dialog)
-    fireEvent.keyDown(dialog, { key: 'Tab', shiftKey: true })
+    expect(document.activeElement).toBe(first)
+    fireEvent.keyDown(first, { key: 'Tab', shiftKey: true })
     expect(document.activeElement).toBe(last)
     fireEvent.keyDown(last, { key: 'Tab' })
     expect(document.activeElement).toBe(first)

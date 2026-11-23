@@ -2,7 +2,8 @@ import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { EmailAddress } from '@ultrahuman/core'
 import { useContactsAutocomplete } from '../../data/hooks'
-import { ContactAvatar, Highlight } from './ContactAvatar'
+import { Avatar, layerTarget } from '@ultrahuman/ui'
+import { Highlight } from './Highlight'
 import { parseRecipients, validAddress, type Field } from './model'
 
 function label(a: EmailAddress) {
@@ -367,7 +368,13 @@ export function RecipientList({
                   }}
                 >
                   <span className="ContactSelectorItem-avatar">
-                    <ContactAvatar contact={c} />
+                    <Avatar
+                      small
+                      fallback={{ initial: {} }}
+                      name={c.name}
+                      email={c.email}
+                      src={c.avatarUrl}
+                    />
                   </span>
                   <span className="ContactSelectorItem-name">
                     <Highlight query={text} value={c.name ?? ''} />
@@ -379,7 +386,7 @@ export function RecipientList({
               ))}
             </div>
           </div>,
-          input.current!.closest('[data-origin-theme]') ?? document.body,
+          input.current!.closest('[role=dialog]') ?? layerTarget('tethered'),
         )}
     </div>
   )

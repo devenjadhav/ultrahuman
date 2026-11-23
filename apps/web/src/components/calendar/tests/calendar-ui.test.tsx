@@ -85,7 +85,7 @@ it('renders 9am on both sides of the DST weekend and supports create/edit/delete
     await screen.findByRole('button', { name: 'Design critique' }),
   )
   fireEvent.click(screen.getByRole('button', { name: 'Event actions' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Edit' }))
   const edit = await screen.findByRole('dialog', { name: 'Edit event' })
   fireEvent.change(within(edit).getByLabelText('Event title'), {
     target: { value: 'Design roundtable' },
@@ -96,7 +96,7 @@ it('renders 9am on both sides of the DST weekend and supports create/edit/delete
     await screen.findByRole('button', { name: 'Design roundtable' }),
   )
   fireEvent.click(screen.getByRole('button', { name: 'Event actions' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }))
   fireEvent.click(
     within(screen.getByRole('dialog', { name: 'Delete event' })).getByRole(
       'button',

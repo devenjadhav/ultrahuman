@@ -1,3 +1,4 @@
+import { Key } from '@ultrahuman/ui'
 import { useEffect, useState } from 'react'
 import type { Account } from '@ultrahuman/core'
 import { useSyncStatus } from '../../data/hooks'
@@ -217,7 +218,7 @@ export function Shortcuts() {
             <span>{s.title}</span>
             <span>
               {s.keys.slice(0, 3).map((key) => (
-                <kbd key={key}>{displayKeys(key)}</kbd>
+                <Key key={key}>{displayKeys(key)}</Key>
               ))}
             </span>
           </div>

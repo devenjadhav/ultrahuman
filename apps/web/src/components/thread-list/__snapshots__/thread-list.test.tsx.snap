@@ -21,9 +21,10 @@ exports[`row structure – departing 1`] = `
       >
         <svg
           aria-hidden="true"
-          fill="none"
+          fill="currentColor"
+          focusable="false"
           height="14"
-          viewBox="0 0 15 14"
+          viewBox="0 72 15 14"
           width="15"
         />
       </span>
@@ -122,9 +123,10 @@ exports[`row structure – draft 1`] = `
       >
         <svg
           aria-hidden="true"
-          fill="none"
+          fill="currentColor"
+          focusable="false"
           height="14"
-          viewBox="0 0 15 14"
+          viewBox="0 72 15 14"
           width="15"
         />
       </span>
@@ -230,9 +232,10 @@ exports[`row structure – highlighted 1`] = `
       >
         <svg
           aria-hidden="true"
-          fill="none"
+          fill="currentColor"
+          focusable="false"
           height="14"
-          viewBox="0 0 15 14"
+          viewBox="0 72 15 14"
           width="15"
         />
       </span>
@@ -297,61 +300,66 @@ exports[`row structure – highlighted 1`] = `
     <span
       class="ThreadActions"
     >
-      <button
-        aria-label="Mark Done"
-        class="ThreadActions-button"
-        title="Mark Done"
-        type="button"
-      >
-        <span
-          class="ThreadActions-icon ThreadActions-icon-done"
+      <span>
+        <button
+          aria-label="Mark Done"
+          class="ThreadActions-button"
+          type="button"
         >
-          <svg
-            aria-hidden="true"
-            fill="none"
-            height="16"
-            stroke="currentColor"
-            viewBox="0 0 16 14"
-            width="16"
-          />
-        </span>
-      </button>
-      <button
-        aria-label="Remind Me"
-        class="ThreadActions-button"
-        title="Remind Me"
-        type="button"
-      >
-        <span
-          class="ThreadActions-icon ThreadActions-icon-snooze"
+          <span
+            class="ThreadActions-icon ThreadActions-icon-done"
+          >
+            <svg
+              aria-hidden="true"
+              fill="none"
+              focusable="false"
+              height="16"
+              viewBox="0 0 16 14"
+              width="16"
+            />
+          </span>
+        </button>
+      </span>
+      <span>
+        <button
+          aria-label="Remind Me"
+          class="ThreadActions-button"
+          type="button"
         >
-          <svg
-            aria-hidden="true"
-            fill="currentColor"
-            height="16"
-            viewBox="0 0 14 14"
-            width="16"
-          />
-        </span>
-      </button>
-      <button
-        aria-label="Superhuman Command"
-        class="ThreadActions-button"
-        title="Superhuman Command"
-        type="button"
-      >
-        <span
-          class="ThreadActions-icon ThreadActions-icon-command"
+          <span
+            class="ThreadActions-icon ThreadActions-icon-snooze"
+          >
+            <svg
+              aria-hidden="true"
+              fill="none"
+              focusable="false"
+              height="16"
+              viewBox="0 0 14 14"
+              width="16"
+            />
+          </span>
+        </button>
+      </span>
+      <span>
+        <button
+          aria-label="Superhuman Command"
+          class="ThreadActions-button"
+          type="button"
         >
-          <svg
-            aria-hidden="true"
-            fill="currentColor"
-            height="16"
-            viewBox="0 0 14 14"
-            width="16"
-          />
-        </span>
-      </button>
+          <span
+            class="ThreadActions-icon ThreadActions-icon-command"
+          >
+            <svg
+              aria-hidden="true"
+              fill="none"
+              focusable="false"
+              height="16"
+              viewBox="0 0 14 14"
+              width="16"
+            />
+          </span>
+        </button>
+      </span>
     </span>
   </div>
 </div>
@@ -378,9 +386,10 @@ exports[`row structure – read 1`] = `
       >
         <svg
           aria-hidden="true"
-          fill="none"
+          fill="currentColor"
+          focusable="false"
           height="14"
-          viewBox="0 0 15 14"
+          viewBox="0 72 15 14"
           width="15"
         />
       </span>
@@ -478,9 +487,10 @@ exports[`row structure – scheduled 1`] = `
       >
         <svg
           aria-hidden="true"
-          fill="none"
+          fill="currentColor"
+          focusable="false"
           height="14"
-          viewBox="0 0 15 14"
+          viewBox="0 72 15 14"
           width="15"
         />
       </span>
@@ -579,7 +589,8 @@ exports[`row structure – selected 1`] = `
       >
         <svg
           aria-hidden="true"
-          fill="none"
+          fill="currentColor"
+          focusable="false"
           height="14"
           viewBox="0 0 15 14"
           width="15"
@@ -680,9 +691,10 @@ exports[`row structure – unread 1`] = `
       >
         <svg
           aria-hidden="true"
-          fill="none"
+          fill="currentColor"
+          focusable="false"
           height="14"
-          viewBox="0 0 15 14"
+          viewBox="0 72 15 14"
           width="15"
         />
       </span>
