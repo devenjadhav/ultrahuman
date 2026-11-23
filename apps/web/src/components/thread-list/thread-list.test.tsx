@@ -23,7 +23,7 @@ import {
   emptyMessage,
   fitNames,
   listEntries,
-  senderNames,
+  senderLabels,
   senderInfo,
 } from './model'
 import { SplitTabs } from '../split-inbox/SplitTabs'
@@ -95,12 +95,14 @@ describe('sender column', () => {
       ['Ana', 'lee'],
     ],
   ] as const)('formats %j', (contacts, expected) =>
-    expect(senderNames([...contacts], user)).toEqual(expected),
+    expect(senderLabels([...contacts], user).map((s) => s.name)).toEqual(
+      expected,
+    ),
   )
   it('fits middle names starting at the end and preserves a search match', () => {
     const names = ['Ann', 'Bill', 'Chris', 'Di']
-    expect(fitNames(names, 17, (s) => s.length)).toBe('Ann .. Chris, Di')
-    expect(fitNames(names, 9, (s) => s.length, 'bill')).toBe('Ann .. Bill, Di')
+    expect(fitNames(names, 17, (s) => s.length)).toEqual([0, 2, 3])
+    expect(fitNames(names, 9, (s) => s.length, new Set([1]))).toEqual([0, 1, 3])
   })
   it('uses last recipients for drafts and sent recipients in Sent', () => {
     const t = {
@@ -114,10 +116,12 @@ describe('sender column', () => {
         },
       ],
     } as Thread
-    expect(senderInfo(t, 'sent', user).names).toEqual(['Morgan Red'])
-    expect(senderInfo({ ...t, hasDrafts: true }, 'drafts', user)).toEqual({
+    expect(senderInfo(t, 'sent').contacts.map((c) => c.name)).toEqual([
+      'Morgan Red',
+    ])
+    expect(senderInfo({ ...t, hasDrafts: true }, 'drafts')).toEqual({
       prefix: 'Draft',
-      names: ['Morgan Red'],
+      contacts: [{ email: 'm@x', name: 'Morgan Red' }],
     })
   })
 })
@@ -446,4 +450,86 @@ it('renders file-type cards for search hits and passes the attachment to the vie
   expect(link.querySelector('.isPdf')).not.toBeNull()
   fireEvent.click(link)
   expect(preview).toHaveBeenCalledWith(t.id, attachment)
+})
+
+describe('search row matches', () => {
+  async function searchRow(
+    query: string,
+    matches?: import('@ultrahuman/core').SearchMatch,
+  ) {
+    const runtime = fakeServer(),
+      box = runtime.mailbox('demo'),
+      listId = `search:${query}` as const
+    const fieldNotes = {
+      name: 'Field Notes',
+      email: 'letters@fieldnotes.example',
+    }
+    box.ingest([
+      {
+        ...thread,
+        participants: [fieldNotes, person],
+        senders: [fieldNotes, person],
+        recipients: [{ email: 'lee@example.com', name: 'Lee Moss' }],
+      },
+    ])
+    box.patch(listId, {
+      loaded: true,
+      ids: [thread.id],
+      total: 1,
+      matches: matches ? { [thread.id]: matches } : undefined,
+    })
+    const { container } = render(
+      <DataContext.Provider value={runtime}>
+        <ListView accountId={box.id} listId={listId} />
+      </DataContext.Provider>,
+    )
+    await waitFor(() =>
+      expect(container.querySelector('#ThreadListItem-a')).toBeTruthy(),
+    )
+    return (column: string) =>
+      Array.from(
+        container.querySelectorAll(
+          '.ThreadListItem-' + column + ' .Snippet-highlight',
+        ),
+        (el) => el.textContent,
+      )
+  }
+  it('maps address terms to the matching displayed names and free terms to the copy', async () => {
+    const hits = await searchRow(
+      'from:letters@fieldnotes.example to:lee@example.com notes -from:ana@example.org label:Meeting',
+    )
+    expect(hits('from')).toEqual(['Field', 'Lee'])
+    expect(hits('subject')).toEqual(['notes'])
+    expect(hits('snippet')).toEqual(['notes'])
+  })
+  it('does not highlight mailbox filters or negative terms', async () => {
+    const hits = await searchRow(
+      'label:notes in:inbox -from:letters@fieldnotes.example',
+    )
+    expect([...hits('subject'), ...hits('snippet'), ...hits('from')]).toEqual(
+      [],
+    )
+  })
+  it('prefers field-specific page runs, including an indexed snippet and address hits', async () => {
+    const hits = await searchRow('notes from:fieldnotes.example', {
+      subject: [
+        { text: 'Meeting', matched: true },
+        { text: ' notes', matched: false },
+      ],
+      snippet: [
+        { text: 'Earlier   message: ', matched: false },
+        { text: 'selected passage', matched: true },
+      ],
+      from: [
+        {
+          text: 'Field Notes letters@fieldnotes.example Ana Lee ',
+          matched: false,
+        },
+        { text: person.email, matched: true },
+      ],
+    })
+    expect(hits('from')).toEqual(['Ana'])
+    expect(hits('subject')).toEqual(['Meeting'])
+    expect(hits('snippet')).toEqual(['selected passage'])
+  })
 })

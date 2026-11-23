@@ -592,6 +592,7 @@ function ThreadList(props: ListViewProps) {
                 </div>
               ) : (
                 <ThreadListItem
+                  match={list.matches?.[row.id]}
                   onPreviewAttachment={props.onPreviewAttachment}
                   key={row.id}
                   {...{

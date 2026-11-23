@@ -67,22 +67,22 @@ exports[`row structure – departing 1`] = `
         dir="auto"
       >
         Meeting 
-        <b
+        <span
           class="Snippet-highlight"
         >
           notes
-        </b>
+        </span>
       </div>
       <div
         class="ThreadListItem-snippet"
         dir="auto"
       >
         Here are the 
-        <b
+        <span
           class="Snippet-highlight"
         >
           notes
-        </b>
+        </span>
         .
       </div>
     </div>
@@ -176,22 +176,22 @@ exports[`row structure – draft 1`] = `
         dir="auto"
       >
         Meeting 
-        <b
+        <span
           class="Snippet-highlight"
         >
           notes
-        </b>
+        </span>
       </div>
       <div
         class="ThreadListItem-snippet"
         dir="auto"
       >
         Here are the 
-        <b
+        <span
           class="Snippet-highlight"
         >
           notes
-        </b>
+        </span>
         .
       </div>
     </div>
@@ -278,22 +278,22 @@ exports[`row structure – highlighted 1`] = `
         dir="auto"
       >
         Meeting 
-        <b
+        <span
           class="Snippet-highlight"
         >
           notes
-        </b>
+        </span>
       </div>
       <div
         class="ThreadListItem-snippet"
         dir="auto"
       >
         Here are the 
-        <b
+        <span
           class="Snippet-highlight"
         >
           notes
-        </b>
+        </span>
         .
       </div>
     </div>
@@ -431,22 +431,22 @@ exports[`row structure – read 1`] = `
         dir="auto"
       >
         Meeting 
-        <b
+        <span
           class="Snippet-highlight"
         >
           notes
-        </b>
+        </span>
       </div>
       <div
         class="ThreadListItem-snippet"
         dir="auto"
       >
         Here are the 
-        <b
+        <span
           class="Snippet-highlight"
         >
           notes
-        </b>
+        </span>
         .
       </div>
     </div>
@@ -533,22 +533,22 @@ exports[`row structure – scheduled 1`] = `
         dir="auto"
       >
         Meeting 
-        <b
+        <span
           class="Snippet-highlight"
         >
           notes
-        </b>
+        </span>
       </div>
       <div
         class="ThreadListItem-snippet"
         dir="auto"
       >
         Here are the 
-        <b
+        <span
           class="Snippet-highlight"
         >
           notes
-        </b>
+        </span>
         .
       </div>
     </div>
@@ -635,22 +635,22 @@ exports[`row structure – selected 1`] = `
         dir="auto"
       >
         Meeting 
-        <b
+        <span
           class="Snippet-highlight"
         >
           notes
-        </b>
+        </span>
       </div>
       <div
         class="ThreadListItem-snippet"
         dir="auto"
       >
         Here are the 
-        <b
+        <span
           class="Snippet-highlight"
         >
           notes
-        </b>
+        </span>
         .
       </div>
     </div>
@@ -737,22 +737,22 @@ exports[`row structure – unread 1`] = `
         dir="auto"
       >
         Meeting 
-        <b
+        <span
           class="Snippet-highlight"
         >
           notes
-        </b>
+        </span>
       </div>
       <div
         class="ThreadListItem-snippet"
         dir="auto"
       >
         Here are the 
-        <b
+        <span
           class="Snippet-highlight"
         >
           notes
-        </b>
+        </span>
         .
       </div>
     </div>

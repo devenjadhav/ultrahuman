@@ -79,12 +79,8 @@ test('from operator returns matching threads and highlights the sender', async (
   ).threads
   await expect(rows(p).first()).toContainText('Field Notes')
   expect(results.map((t) => t.id)).toContain(await rowId(rows(p).first()))
-  test.fixme(
-    !process.env.E2E_RECHECK,
-    'from: filters Gmail correctly but the sender has no highlighted span',
-  )
   await expect(
-    rows(p).first().locator('.Snippet-highlight').first(),
+    rows(p).first().locator('.ThreadListItem-from .Snippet-highlight').first(),
   ).toBeVisible()
 })
 test('newsletter deep link renders body and allows images', async ({
