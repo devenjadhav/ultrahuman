@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from 'react'
+import { useEffect, useRef, type Ref, type RefObject } from 'react'
 import { useThreadRow } from '../data/hooks'
 import { ThreadPane, type ThreadPaneController, type ThreadPaneProps, type ComposeKind } from '../components/thread-pane'
 import { ListView, type ListViewProps } from '../components/thread-list'
@@ -6,8 +6,8 @@ import { SearchBar, useSearchController } from '../components/search'
 import { SearchView } from './SearchView'
 
 export interface ReplyRequest { threadId:string; kind:ComposeKind; popped:boolean }
-export function MailView({ list, reader, thread, request, composeVisible }: {
-  list: ListViewProps; reader: RefObject<ThreadPaneController>; thread: ThreadPaneProps | null
+export function MailView({ list, reader, readerRef, thread, request, composeVisible }: {
+  list: ListViewProps; reader: RefObject<ThreadPaneController>; readerRef: Ref<ThreadPaneController>; thread: ThreadPaneProps | null
   request: ReplyRequest | null; composeVisible:boolean
 }) {
   const search = useSearchController()
@@ -25,6 +25,6 @@ export function MailView({ list, reader, thread, request, composeVisible }: {
       {search.active && search.resultQuery && <SearchView query={search.resultQuery} accountId={list.accountId}/>}
       {(!search.active || search.resultQuery && !search.semantic) && <ListView {...list}/>}
     </div>
-    {thread && <ThreadPane {...thread} ref={reader}/>}
+    {thread && <ThreadPane {...thread} ref={readerRef}/>}
   </>
 }

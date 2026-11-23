@@ -4,6 +4,7 @@ import type {
   ServerEvent,
   Thread,
 } from '@ultrahuman/core'
+import { ApiError } from './api/client'
 import { endpoints } from './api/endpoints'
 import type { Mailbox } from './store'
 import { apply } from './local-rules'
@@ -208,6 +209,14 @@ export class Modifiers {
         return id
       })
       .catch((e) => {
+        // A pristine editor has no provider draft. Its discard is complete
+        // when the service confirms that this specific resource is absent.
+        if (modifier.type === 'discardDraft' && e instanceof ApiError && e.status === 404 &&
+          e.message === '{"error":"Draft not found"}') {
+          inverse.length = 0
+          finish(true)
+          return 'absent:' + modifier.draftId
+        }
         finish(false)
         box.error(e)
         return undefined
@@ -215,7 +224,7 @@ export class Modifiers {
     return {
       submitted,
       expires,
-      canUndo: inverse.length > 0,
+      get canUndo() { return inverse.length > 0 },
       undo: async () => {
         if (undone || Date.now() > expires || !inverse.length) return false
         undone = true

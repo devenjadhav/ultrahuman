@@ -48,3 +48,5 @@ body {font:14px/1.45 SuperMailSans, sans-serif;color:var(--origin-color-text-bas
 body:has(.LayerTarget-modal>.Command,.LayerTarget-modal>.ShortcutsHelp) .Main {overflow:hidden}
 .shell-list:has(>.ThreadListHeader.isSearch) .ThreadListView>.ThreadListHeader {display:none}
 @media print {.LeftRail,.LeftPane,.ActionPane-floating,.RightPane,.NotificationsStack,.shell-list[hidden] {display:none!important}}
+.shell-sidebar>.ContactPane {width:100%;max-width:none}
+.shell-contact-toggle {position:absolute;right:8px;top:8px;z-index:3;border:0;border-radius:4px;background:var(--origin-color-background-base-accent);color:var(--origin-color-text-base-subdued);cursor:pointer;font-size:18px}

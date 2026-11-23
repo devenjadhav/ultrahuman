@@ -1,13 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useStore } from 'zustand'
 import type { Account, ListId } from '@ultrahuman/core'
-import { useAccounts, useMailbox, useList, useMessageBody, useSyncStatus, useErrorToast } from '../data/hooks'
+import { useAccounts, useMailbox, useList, useMessageBody, useSyncStatus, useErrorToast, useRuntime } from '../data/hooks'
 import { navigate, closeThread, href, useRoute } from '../data/router'
 import { preferences } from '../data/preferences'
 import { useCommandSystem } from '../commands/shortcuts'
 import { useSearchController } from '../components/search'
 import { useThreadListController, type UndoTicket } from '../components/thread-list'
-import { useThreadPaneController, type ComposeIntent, type ComposeKind } from '../components/thread-pane'
+import { type ThreadPaneController, type ComposeIntent, type ComposeKind } from '../components/thread-pane'
+import { ContactPane, type ContactIntent } from '../components/contacts'
 import { ComposeForm, type ComposeCommands, type ComposeFormProps } from '../components/compose'
 import { createDraft } from '../components/compose/model'
 import { textToHtml } from '@ultrahuman/mail-render'
@@ -32,9 +33,31 @@ export interface WorkspaceProps {
 export function Workspace({account,index,listId,windowDraft,setDraftId}:WorkspaceProps) {
   const route = useRoute(), box = useMailbox(), accounts = useAccounts(), search = useSearchController()
   const list = useThreadListController(listId), data = useList(account.id,listId)
-  const reader = useThreadPaneController(), editor = useRef<ComposeCommands>(null)
-  const {invoke} = useCommandSystem()
-  const [folders,setFolders] = useState(false), [right,setRight] = useState(true)
+  const reader = useRef<ThreadPaneController | null>(null), editor = useRef<ComposeCommands>(null)
+  const runtime = useRuntime()
+  const [messageId,setMessageId] = useState('')
+  const readerRef = useCallback((instance:ThreadPaneController|null) => {
+    reader.current = instance
+    if (instance) setMessageId(instance.messageId)
+  }, [])
+  const intro = useRef(false)
+  const sender = useStore(box.store,s => s.messages[messageId]?.from)
+  const right = useStore(preferences,s => !(s as typeof s & {contactsCollapsed?:boolean}).contactsCollapsed)
+  const toggleRight = () => preferences.setState(s => ({...s,contactsCollapsed:right}))
+  function contactIntent(intent:ContactIntent) {
+    if (intent.type === 'edit-profile') {navigate({kind:'settings',parts:['profile']});return}
+    if (intent.type === 'instant-intro' && reader.current) {
+      intro.current = true
+      reader.current.replyAll()
+      return
+    }
+    const id = crypto.randomUUID()
+    const seeded = createDraft(id,'new',account)
+    seeded.to = [{email:intent.email}]
+    runtime.modifiers.dispatchModifier({type:'saveDraft',accountId:account.id,draft:seeded})
+    compose(false,id)
+  }
+  const [folders,setFolders] = useState(false)
   const width = useStore(preferences,s => s.paneWidths.right)
   const [request,setRequest] = useState<ReplyRequest | null>(null)
   const [inline,setInline] = useState<{id:string; thread:string} | null>(null)
@@ -46,7 +69,7 @@ export function Workspace({account,index,listId,windowDraft,setDraftId}:Workspac
   const draft = route.kind === 'compose' ? route.draftId : windowDraft
   const inlineId = threadId && inline?.thread === threadId ? inline.id : undefined
   useEffect(() => {setDraftId(draft ?? inlineId)},[draft,inlineId,setDraftId])
-  useEffect(() => {setInline(null)},[threadId])
+  useLayoutEffect(() => {setInline(null)},[threadId])
   useEffect(() => {
     if (route.kind === 'list') preferences.setState(s => ({lastLists:{...s.lastLists,[account.id]:listId}}))
   },[route.kind,listId,account.id])
@@ -60,7 +83,10 @@ export function Workspace({account,index,listId,windowDraft,setDraftId}:Workspac
   const calendar = () => navigate({kind:'calendar', accountIndex:index, parts:['week']})
   const settings = () => navigate({kind:'settings', parts:[]})
   const open = (id:string) => {
-    search.recordResultOpen()
+    if (search.active) {
+      search.recordResultOpen()
+      if (search.resultQuery !== search.committed) history.replaceState(history.state,'',href({kind:'search',accountIndex:index,q:search.resultQuery}))
+    }
     const rank = box.list(listId).ids.indexOf(id)
     if (rank >= 0) list?.focus(rank,false)
     navigate({kind:'thread', accountIndex:index, threadId:id})
@@ -70,7 +96,10 @@ export function Workspace({account,index,listId,windowDraft,setDraftId}:Workspac
     const candidates = position < 0 ? state.ids.slice(state.focus) :
       direction === 1 ? state.ids.slice(position+1) : state.ids.slice(0,position).reverse()
     const next = candidates.find(id => !state.departing.has(id))
-    if (next) open(next)
+    if (next) {
+      list?.focus(state.ids.indexOf(next))
+      open(next)
+    }
     else if (afterAction) closeThread()
   }
   function compose(popped=false, id=crypto.randomUUID() as string) {
@@ -136,12 +165,17 @@ export function Workspace({account,index,listId,windowDraft,setDraftId}:Workspac
     const {id,threadIds} = intent
     if (id.match(/^(REPLY(_ALL)?|FORWARD)(_POP_OUT)?$/) && threadIds[0])
       reply(threadIds[0],id.startsWith('REPLY_ALL')?'replyAll':id.startsWith('FORWARD')?'forward':'reply',id.endsWith('POP_OUT'))
+    else if (id === 'INSTANT_INTRO' && sender) contactIntent({type:'instant-intro',accountId:account.id,email:sender.email})
     else if (id === 'POP_OUT_COMPOSE') compose(true)
     else if (id === 'SEARCH') search.focus()
+    else if (id === 'SUBMIT_SEARCH') search.submit()
+    else if (id === 'PREVIOUS_SEARCH_SUGGESTION') search.historyPrev()
+    else if (id === 'NEXT_SEARCH_SUGGESTION') search.historyNext()
+    else if (id === 'ACCEPT_SEARCH_SUGGESTION') search.choose(search.current)
     else if (id === 'CLOSE_SEARCH') search.escape()
     else if (id === 'BACK' && search.active) search.close()
     else if (id === 'CALENDAR_DAY') navigate({kind:'calendar',accountIndex:index,parts:['day']})
-    else if (id === 'CYCLE_RIGHT_PANE_GLOBAL') setRight(v => !v)
+    else if (id === 'CYCLE_RIGHT_PANE_GLOBAL') toggleRight()
     else if (id === 'ACTION_PANE_BACK') closeThread()
     else if (id === 'ACTION_PANE_UP_DOWN') adjacent(/(up|k|p)$/.test(intent.argument?.key ?? '')?-1:1)
     else if (id === 'LABEL_SWITCHER_CLOSE') setFolders(false)
@@ -167,12 +201,29 @@ export function Workspace({account,index,listId,windowDraft,setDraftId}:Workspac
         <Folders open={folders} select={go} email={account.email}/></>}
       <div className="ContentPane layout-ContentPane">
         {route.kind === 'calendar' ? <CalendarView/> : route.kind === 'settings' ? <SettingsView parts={route.parts} close={mail}/> :
-          !windowDraft && <MailView reader={reader} request={request} composeVisible={!!draft && !pop} list={{
+          !windowDraft && <MailView reader={reader} readerRef={readerRef} request={request} composeVisible={!!draft && !pop} list={{
             accountId:account.id,listId,onOpenThread:open,onListChange:go,onSearch:search.focus,onCompose:() => compose(),
             onEscape:() => {if (search.active) search.focus()},onReply:reply,onFolders:() => setFolders(v => !v),
             onUndoTicket:(ticket,text) => setNotice({ticket,text}),onSplitSettings:settings,
           }} thread={threadId ? {accountId:account.id,threadId,sourceList:listId,onNavigateThread:adjacent,
-            onComposeIntent:intent => setInline({id:crypto.randomUUID(),thread:intent.threadId}),
+            onComposeIntent:intent => {
+              const id = crypto.randomUUID()
+              if (intro.current) {
+                intro.current = false
+                const message = box.state.messages[intent.messageId]
+                if (message) {
+                  const seeded = createDraft(id,'replyAll',account,message)
+                  const sender = message.from
+                  const keep = (person:{email:string}) => person.email.toLowerCase() !== sender.email.toLowerCase()
+                  seeded.to = seeded.to.filter(keep)
+                  seeded.cc = seeded.cc.filter(keep)
+                  seeded.bcc = [sender]
+                  seeded.bodyHtml = textToHtml('Thanks ' + (sender.name || sender.email).split(' ')[0] + '! (to BCC)') + seeded.bodyHtml
+                  runtime.modifiers.dispatchModifier({type:'saveDraft',accountId:account.id,draft:seeded})
+                }
+              }
+              setInline({id,thread:intent.threadId})
+            },
             renderInlineCompose:intent => inlineId && <InlineDraft {...composeProps} key={inlineId} intent={intent} draftId={inlineId}
               initiallyPoppedOut={pop} onClose={() => {reader.current?.dismissCompose();setInline(null);setPop(false)}}/>,
             onThreadActionCompleted:(action,ticket) => {
@@ -186,8 +237,10 @@ export function Workspace({account,index,listId,windowDraft,setDraftId}:Workspac
           <div className="ThreadPane-container layout-ThreadPane">{form}</div></div>}
       </div>
       {right && !windowDraft && <aside className="RightPane layout-RightPane" style={paneStyle(width)}><Resize side="right"/>
-        <div className="shell-sidebar"/>{!zero && <Footer calendar={calendar} settings={settings}/>}</aside>}
+        <div className="shell-sidebar">{threadId && sender && <ContactPane accountId={account.id} email={sender.email} onIntent={contactIntent}/>}</div>{!zero && <Footer calendar={calendar} settings={settings}/>}</aside>}
     </div>
+    {threadId && <button className="shell-contact-toggle" aria-expanded={right} onClick={toggleRight}
+      aria-label={right?'Hide contact pane':'Show contact pane'} title={right?'Hide contact pane':'Show contact pane'}>{right?'›':'‹'}</button>}
     <div ref={setPopHost} className="shell-popout"/>
     {zero && <div className="Footer"><Footer calendar={calendar} settings={settings}/></div>}
     {offline && <div className="MessageBar" role="status">Offline</div>}
