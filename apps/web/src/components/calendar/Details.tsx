@@ -1,3 +1,4 @@
+import { ActionMenu } from '@ultrahuman/ui'
 import { useState } from 'react'
 import { when } from './dates'
 import { answers, RSVPButtons, safeUrl } from './Invite'
@@ -28,8 +29,7 @@ export function EventDetails({
   onClose: () => void
   onEdit: (e: CalendarEvent) => void
 }) {
-  const [menu, setMenu] = useState(false),
-    [action, setAction] = useState<'delete' | 'edit' | RSVP>(),
+  const [action, setAction] = useState<'delete' | 'edit' | RSVP>(),
     [all, setAll] = useState(false),
     [pending, setPending] = useState(false),
     [error, setError] = useState('')
@@ -57,7 +57,6 @@ export function EventDetails({
     }
   }
   function perform(op: NonNullable<typeof action>) {
-    setMenu(false)
     if (event.recurringEventId || op === 'delete') setAction(op)
     else void run(op)
   }
@@ -67,15 +66,13 @@ export function EventDetails({
     url.searchParams.set('authuser', provider.email)
     url.searchParams.set('shxr', '0')
     const native = window.NativeApi as
-      | { openExternal?: (url: string) => Promise<void> }
-      | undefined
+      { openExternal?: (url: string) => Promise<void> } | undefined
     try {
       if (native?.openExternal) await native.openExternal(url.href)
       else window.open(url.href, '_blank', 'noopener,noreferrer')
     } catch (e) {
       setError(String(e))
     }
-    setMenu(false)
   }
   const row = (
     key: string,
@@ -112,26 +109,21 @@ export function EventDetails({
           >
             {event.summary || '(No title)'}
           </button>
-          <button
-            aria-label="Event actions"
-            aria-expanded={menu}
-            onClick={() => setMenu(!menu)}
-          >
-            •••
-          </button>
-          {menu && (
-            <div className="DropdownSelector EventDetails-menu-items">
-              {canEdit && <button onClick={() => perform('edit')}>Edit</button>}
-              {calendar.writable && (
-                <button onClick={() => perform('delete')}>Delete</button>
-              )}
-              {safeUrl(event.htmlLink) && (
-                <button onClick={openInCalendar}>
-                  Open in Google Calendar
-                </button>
-              )}
-            </div>
-          )}
+          <ActionMenu
+            label="Event actions"
+            trigger="•••"
+            actions={[
+              ...(canEdit
+                ? [{ label: 'Edit', run: () => perform('edit') }]
+                : []),
+              ...(calendar.writable
+                ? [{ label: 'Delete', run: () => perform('delete') }]
+                : []),
+              ...(safeUrl(event.htmlLink)
+                ? [{ label: 'Open in Google Calendar', run: openInCalendar }]
+                : []),
+            ]}
+          />
         </div>
         <div className="EventDetails-scrollable">
           {row(

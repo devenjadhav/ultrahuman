@@ -1,5 +1,5 @@
 import { calendarSwatch } from './colors'
-import { QueuedMessage } from '@ultrahuman/ui'
+import { ActionMenu, QueuedMessage } from '@ultrahuman/ui'
 import { hues } from './colors'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
@@ -502,79 +502,56 @@ export function SeeYourWeekPage({
                   <Icon name="plus" />
                   Create
                 </button>
-                <button
-                  aria-label="Calendar options"
-                  aria-expanded={menu}
-                  onClick={() => setMenu(!menu)}
-                >
-                  •••
-                </button>
-                {menu && (
-                  <>
-                    <button
-                      className="CalendarDropdown-dismiss"
-                      aria-label="Dismiss options"
-                      onClick={() => setMenu(false)}
-                    />
-                    <div className="DropdownSelector Calendar-options">
-                      <button
-                        onClick={() => {
-                          setJump(date)
-                          setTool('jump')
-                          setMenu(false)
-                        }}
-                      >
-                        Jump to Date
-                      </button>
-                      <button
-                        onClick={() => {
-                          controller.toggleView()
-                          setMenu(false)
-                        }}
-                      >
-                        {dayView ? 'Open Week' : 'Open Day'}
-                      </button>
-                      <button
-                        onClick={() => change({ weekends: !settings.weekends })}
-                      >
-                        {settings.weekends ? 'Hide' : 'Show'} Weekends
-                      </button>
-                      <button
-                        onClick={() => change({ declined: !settings.declined })}
-                      >
-                        {settings.declined ? 'Hide' : 'Show'} Declined Events
-                      </button>
-                      <button
-                        onClick={() => {
-                          setMenu(false)
-                          controller.openCreate('instant')
-                        }}
-                      >
-                        Create Instant Event
-                      </button>
-                      <button onClick={() => controller.openCreate('ai')}>
-                        Create Event with AI
-                      </button>
-                      <button onClick={share}>Share Availability</button>
-                      <button
-                        onClick={() => {
-                          setMenu(false)
-                          setTool('settings')
-                        }}
-                      >
-                        Calendar settings
-                      </button>
-                      <button
-                        onClick={() => {
-                          setShowSidebar(!showSidebar)
-                          setMenu(false)
-                        }}
-                      >
-                        Calendars
-                      </button>
-                    </div>
-                  </>
-                )}
+                <ActionMenu
+                  label="Calendar options"
+                  trigger="•••"
+                  open={menu}
+                  onOpenChange={setMenu}
+                  layer="see-your-week-tethered"
+                  actions={[
+                    {
+                      label: 'Jump to Date',
+                      run: () => {
+                        setJump(date)
+                        setTool('jump')
+                      },
+                    },
+                    {
+                      label: dayView ? 'Open Week' : 'Open Day',
+                      run: () => controller.toggleView(),
+                    },
+                    {
+                      label:
+                        (settings.weekends ? 'Hide' : 'Show') + ' Weekends',
+                      keepOpen: true,
+                      run: () => change({ weekends: !settings.weekends }),
+                    },
+                    {
+                      label:
+                        (settings.declined ? 'Hide' : 'Show') +
+                        ' Declined Events',
+                      keepOpen: true,
+                      run: () => change({ declined: !settings.declined }),
+                    },
+                    {
+                      label: 'Create Instant Event',
+                      run: () => controller.openCreate('instant'),
+                    },
+                    {
+                      label: 'Create Event with AI',
+                      run: () => controller.openCreate('ai'),
+                    },
+                    { label: 'Share Availability', run: share },
+                    {
+                      label: 'Calendar settings',
+                      run: () => setTool('settings'),
+                    },
+                    {
+                      label: 'Calendars',
+                      run: () => setShowSidebar(!showSidebar),
+                    },
+                  ]}
+                />
               </div>
             </div>
           </section>
