@@ -1,0 +1,29 @@
+appId: local.ultrahuman.mail
+productName: Ultrahuman
+directories:
+  output: release
+files:
+  - dist/**/*
+  - package.json
+protocols:
+  - name: Email
+    schemes: [mailto]
+  - name: Ultrahuman
+    schemes: [ultrahuman]
+mac:
+  category: public.app-category.productivity
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+  notarize: false
+  # Release builds can supply CSC_LINK and signing credentials via the environment.
+linux:
+  executableName: ultrahuman
+  syncDesktopName: true
+  category: Office
+  mimeTypes: [x-scheme-handler/mailto, x-scheme-handler/ultrahuman]
+  target: AppImage
+win:
+  executableName: Ultrahuman
+  target: nsis
+afterPack: scripts/package-server.cjs

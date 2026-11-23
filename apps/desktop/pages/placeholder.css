@@ -1,0 +1,24 @@
+:root {
+  color-scheme: light dark;
+  font: 16px system-ui;
+  color: CanvasText;
+  background: Canvas;
+}
+body {
+  display: grid;
+  place-content: center;
+  min-height: 100vh;
+  margin: 0;
+}
+main {
+  max-width: 32rem;
+  padding: 2rem;
+}
+h1 {
+  font-weight: 560;
+  letter-spacing: -0.04em;
+}
+p {
+  line-height: 1.55;
+  opacity: 0.72;
+}

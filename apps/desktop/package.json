@@ -4,6 +4,25 @@
   "private": true,
   "type": "module",
   "description": "Electron shell: windows, account tabs, menus, notifications, badge, mailto:, OAuth loopback; spawns @ultrahuman/server and loads @ultrahuman/web",
-  "scripts": { "dev": "echo 'TODO: implemented by electron-shell handoff'", "typecheck": "tsc --noEmit -p tsconfig.json", "test": "vitest run --passWithNoTests" },
-  "dependencies": { "@ultrahuman/core": "*" }
+  "scripts": {
+    "dev": "npm run build && electron .",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "build": "node scripts/build.mjs",
+    "pack": "npm run build && electron-builder --config electron-builder.cjs --dir",
+    "dist": "npm run build && electron-builder --config electron-builder.cjs --publish never",
+    "smoke": "npm run build && node scripts/smoke.mjs"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  },
+  "productName": "Ultrahuman",
+  "main": "dist/main.cjs",
+  "devDependencies": {
+    "electron": "45.4.1",
+    "electron-builder": "26.18.0",
+    "esbuild": "^0.25.0"
+  },
+  "author": "Ultrahuman contributors",
+  "desktopName": "ultrahuman.desktop"
 }
