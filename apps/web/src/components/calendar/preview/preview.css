@@ -1,7 +1,47 @@
-@font-face{font-family:SuperMailSans;src:url(./61d96e9ccb089bdad7cf.woff2) format('woff2');font-display:swap}
-@font-face{font-family:SuperMailSans;src:url(./c52edd77feb182576cb3.woff2) format('woff2');font-weight:700;font-display:swap}
-.CalendarPreview{--origin-rem:16;min-height:100vh;background:var(--origin-color-background-base-default);color:var(--origin-color-text-base-default);font-family:SuperMailSans,sans-serif}
-.CalendarPreview-rail{position:fixed;inset:0 auto 0 0;width:40px;display:flex;align-items:center;gap:6px;flex-direction:column;padding-top:24px;background:var(--origin-color-background-base-accent);border-right:1px solid var(--origin-color-border-base-muted)}
-.CalendarPreview-rail button{border:0;border-radius:5px;width:30px;height:30px;background:transparent;color:var(--origin-color-icon-base-default);font-size:19px;cursor:pointer}
-.CalendarPreview-rail button:hover{background:var(--origin-color-fill-hover-default)}
-.CalendarPreview-rail button:last-child{margin-top:auto;margin-bottom:42px}
+@font-face {
+  font-family: SuperMailSans;
+  src: url(./61d96e9ccb089bdad7cf.woff2) format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: SuperMailSans;
+  src: url(./c52edd77feb182576cb3.woff2) format('woff2');
+  font-weight: 700;
+  font-display: swap;
+}
+.CalendarPreview {
+  --origin-rem: 16;
+  min-height: 100vh;
+  background: var(--origin-color-background-base-default);
+  color: var(--origin-color-text-base-default);
+  font-family: SuperMailSans, sans-serif;
+}
+.CalendarPreview-rail {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: 40px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-direction: column;
+  padding-top: 24px;
+  background: var(--origin-color-background-base-accent);
+  border-right: 1px solid var(--origin-color-border-base-muted);
+}
+.CalendarPreview-rail button {
+  border: 0;
+  border-radius: 5px;
+  width: 30px;
+  height: 30px;
+  background: transparent;
+  color: var(--origin-color-icon-base-default);
+  font-size: 19px;
+  cursor: pointer;
+}
+.CalendarPreview-rail button:hover {
+  background: var(--origin-color-fill-hover-default);
+}
+.CalendarPreview-rail button:last-child {
+  margin-top: auto;
+  margin-bottom: 42px;
+}
