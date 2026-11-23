@@ -1,0 +1,147 @@
+@property --scroll-opacity {
+    syntax: "<number>";
+    initial-value: 0;
+    inherits: true
+}
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    outline: none;
+    text-decoration: none
+}
+
+html {
+    line-height: 0;
+    overflow: hidden;
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    user-select: none;
+    cursor: default
+}
+
+:where(html.isDesktop, html.isBrowser) body {
+    background: var(--origin-color-background-base-default)
+}
+
+html.isDesktop:not(.isElectronNativeWithoutBackdrop) {
+    background: none
+}
+
+.isSelectable {
+    -webkit-user-select: text;
+    -moz-user-select: text;
+    user-select: text;
+    cursor: text
+}
+
+.truncate {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis
+}
+html {
+    --native-tabbar-height: 41px;
+    font-size: 18px;
+    height: 100vh
+}
+
+html.isElectronNativeWithoutBackdrop {
+    margin-top: var(--native-tabbar-height);
+    height: calc(100vh - var(--native-tabbar-height))
+}
+
+html:has(.PublicThread) {
+    height: 100dvh
+}
+
+.isElectronNativeWithoutBackdrop body {
+    position: absolute;
+    height: calc(100vh - var(--native-tabbar-height));
+    width: 100vw
+}
+
+@media(max-width: 9999px) {
+    html {
+        font-size: 18px
+    }
+}
+
+@media(max-width: 1680px) {
+    html {
+        font-size: 17px
+    }
+
+    html.hasPoppedOutDraft {
+        font-size: 13px
+    }
+}
+
+@media(max-width: 1440px) {
+    html {
+        font-size: 15px
+    }
+
+    html.hasPoppedOutDraft {
+        font-size: 11px
+    }
+}
+
+@media(max-width: 1280px) {
+    html {
+        font-size: 13.5px
+    }
+
+    html.hasPoppedOutDraft {
+        font-size: 10px
+    }
+}
+
+@media(max-width: 1152px) {
+    html {
+        font-size: 12px
+    }
+
+    html.hasPoppedOutDraft {
+        font-size: 10px
+    }
+}
+
+@media(max-width: 1024px) {
+    html {
+        font-size: 10px
+    }
+}
+
+body {
+    --origin-rem: 16;
+    font-family: "Superhuman Adelle", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    color: rgba(0,0,0,.9);
+    font-size: 12px;
+    line-height: 16px;
+}
+body.Theme-carbon { background: #27292d; color: hsla(0,0%,100%,.9) }
+body:is(.Theme-dark,.Theme-light):not(.Theme-legacy-origin) {
+    font-family: SuperMailSans, "Superhuman Adelle", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji";
+    color: var(--origin-color-text-base-default);
+    background: var(--origin-color-background-base-default);
+}
+@media(max-resolution: 1dppx) {
+    body { font-size: 13px; letter-spacing: .005em }
+}
+::selection { background-color: var(--origin-color-text-selection-default, Highlight) }
+:focus-visible { outline: 2px solid var(--origin-color-border-focus-default); outline-offset: 2px }
+::-webkit-scrollbar { width: var(--origin-space-3); height: var(--origin-space-3) }
+::-webkit-scrollbar-track { margin-block: var(--origin-radius-5); background: transparent }
+::-webkit-scrollbar-thumb {
+    border: var(--origin-space-half) solid transparent;
+    border-radius: var(--origin-radius-25);
+    background-color: var(--origin-color-border-base-subdued);
+    background-clip: padding-box;
+}
+@media(prefers-reduced-motion: reduce) {
+    *, *::after, *::before { animation-duration: .01ms !important; transition-duration: .01ms !important; animation-iteration-count: 1 !important }
+}
