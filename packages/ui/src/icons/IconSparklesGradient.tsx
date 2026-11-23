@@ -1,7 +1,7 @@
 import { useId } from 'react'
 import type { IconProps } from './types'
 
-export function IconInline236587({size, ...props}: IconProps) {
+export function IconSparklesGradient({size, ...props}: IconProps) {
   const id = useId()
   return (
     <svg viewBox={"0 0 16 16"} fill={"none"} width={size ?? 16} height={size ?? 16} {...props} aria-hidden="true" focusable="false">

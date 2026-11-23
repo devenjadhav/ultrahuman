@@ -145,3 +145,65 @@ body:is(.Theme-dark,.Theme-light):not(.Theme-legacy-origin) {
 @media(prefers-reduced-motion: reduce) {
     *, *::after, *::before { animation-duration: .01ms !important; transition-duration: .01ms !important; animation-iteration-count: 1 !important }
 }
+.Main::-webkit-scrollbar {
+    background-color: rgba(0, 0, 0, 0);
+    width: 11px;
+    height: 11px
+}
+
+@media screen {
+    .Theme-carbon .Main::-webkit-scrollbar {
+        width: 12px;
+        height: 12px
+    }
+}
+
+.Main::-webkit-scrollbar-track {
+    background: rgba(0, 0, 0, 0)
+}
+
+.Main::-webkit-scrollbar-thumb {
+    width: 7px;
+    height: 7px;
+    border: 2px solid rgba(0, 0, 0, 0);
+    background: rgba(0, 0, 0, var(--scroll-opacity));
+    background-clip: padding-box;
+    border-radius: 100px
+}
+
+@media screen {
+    .Theme-carbon .Main::-webkit-scrollbar-thumb {
+        box-shadow: 0 0 0 .75px hsla(0, 0%, 100%, .2) inset
+    }
+}
+
+@media screen {
+    .Theme-carbon .Main::-webkit-scrollbar-thumb:active {
+        box-shadow: 0 0 0 .75px hsla(0, 0%, 100%, .4) inset
+    }
+}
+
+.Main {
+    --scroll-opacity: 0;
+    transition: --scroll-opacity .2s ease-in-out
+}
+
+.Main.showScrollBar,
+.Main::-webkit-scrollbar-thumb:hover {
+    --scroll-opacity: 0.5
+}
+
+.Main::-webkit-resizer,
+.Main::-webkit-scrollbar-button,
+.Main::-webkit-scrollbar-corner {
+    display: none
+}
+
+.Main::-webkit-scrollbar:vertical {
+    display: none
+}
+
+.Main::-webkit-scrollbar:horizontal {
+    display: block
+}
+

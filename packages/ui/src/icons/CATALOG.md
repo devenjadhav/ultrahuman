@@ -138,6 +138,7 @@ Generated from web_38dcdc18d91b0a52a609.page.js. Line numbers refer to the prett
 | IconAgentsResumeBuilder | 0 0 20 20 | AgentsResumeBuilder | 168275 |
 | IconAgentsTranslator | 0 0 20 20 | AgentsTranslator | 50516 |
 | IconAgentsWritingGuidelines | 0 0 20 20 | AgentsWritingGuidelines | 50578 |
+| IconAha | 0 0 21 7 | Aha! | 204351 |
 | IconAnonymousUserSvg | 0 0 14 14 | AnonymousUserSvg | 400721 |
 | IconAppsAboutme | 0 0 20 20 | AppsAboutme | 201242 |
 | IconAppsAha | 0 0 32 20 | AppsAha | 361076 |
@@ -219,8 +220,7 @@ Generated from web_38dcdc18d91b0a52a609.page.js. Line numbers refer to the prett
 | IconBlocksPlus | 0 0 20 20 | BlocksPlus | 179682 |
 | IconBolt | 0 0 16 16 | Bolt | 323797 |
 | IconBookOpen | 0 0 20 20 | BookOpen | 237985 |
-| IconBranded | 0 0 128 128 | Branded | 166153 |
-| IconBranded175250 | 0 0 128 128 | Branded | 175250 |
+| IconBranded | 0 0 128 128 | Branded | 166153, 175250 |
 | IconBug | 0 0 20 20 | Bug | 179718 |
 | IconBuilding | 0 0 20 20 | Building | 179757 |
 | IconCalendar | 0 0 20 20 | Calendar | 211066 |
@@ -333,18 +333,14 @@ Generated from web_38dcdc18d91b0a52a609.page.js. Line numbers refer to the prett
 | IconHandshake | 0 0 20 20 | handshake | 376560 |
 | IconHeart | 0 0 20 20 | Heart | 238761 |
 | IconHouse | 0 0 20 20 | House | 54257 |
+| IconHubSpot | 0 0 16 16 | HubSpot | 201980, 227764 |
 | IconIcon | 0 0 12 12 | icon | 334266 |
 | IconIcons | 4 4 16 16 | Icons | 205100 |
 | IconIllustrationSpotHighwayMileMarker | 0 0 100 100 | IllustrationSpotHighwayMileMarker | 181277 |
 | IconImage | 0 0 20 20 | Image | 181404 |
 | IconImageText | 0 0 20 20 | ImageText | 238819 |
 | IconImprove | 0 0 20 20 | ImproveIcon | 403389 |
-| IconInboxZeroStreakAnimationSvg | unspecified | InboxZeroStreakAnimation-svg | 341400 |
 | IconInfo | 0 0 20 20 | Info | 181443 |
-| IconInline227833 | 0 0 11 11 | Inline | 227833 |
-| IconInline227849 | 0 0 11 11 | Inline | 227849 |
-| IconInline227865 | 0 0 11 11 | Inline | 227865 |
-| IconInline236587 | 0 0 16 16 | Inline | 236587 |
 | IconInterfaceApps | 0 0 16 16 | InterfaceApps | 32518 |
 | IconInterfaceCheckmark | 0 0 16 16 | InterfaceCheckmark | 168322 |
 | IconInterfaceClose | 0 0 16 16 | InterfaceClose | 168359 |
@@ -382,7 +378,6 @@ Generated from web_38dcdc18d91b0a52a609.page.js. Line numbers refer to the prett
 | IconLegacyAddGroup | 0 0 12 12 | DEPRECATED_addGroup | 204579 |
 | IconLegacyAddReaction | 4 4 16 16 | DEPRECATED_addReaction | 201465 |
 | IconLegacyAddToTeam | 0 0 13 12 | DEPRECATED_addToTeam | 203534 |
-| IconLegacyAha | 0 0 21 7 | DEPRECATED_aha | 204351 |
 | IconLegacyAiCompose | 0 0 14 15 | DEPRECATED_aiCompose | 203153 |
 | IconLegacyAiLabelsSparkle | 0 0 12 12 | DEPRECATED_aiLabelsSparkle | 203235 |
 | IconLegacyAiLeftRail | 0 0 11 12 | DEPRECATED_aiLeftRail | 203181 |
@@ -470,7 +465,6 @@ Generated from web_38dcdc18d91b0a52a609.page.js. Line numbers refer to the prett
 | IconLegacyHeaderSearch | 0 0 12 12 | DEPRECATED_headerSearch | 204686 |
 | IconLegacyHeaderSearch204703 | 0 0 14 14 | DEPRECATED_headerSearch | 204703 |
 | IconLegacyHomepage | 0 0 16 16 | DEPRECATED_homepage | 201705 |
-| IconLegacyHubspot | 0 0 16 16 | DEPRECATED_hubspot | 201980, 227764 |
 | IconLegacyInfo | 0 0 14 14 | DEPRECATED_info | 203368 |
 | IconLegacyInstagram | 0 0 16 16 | DEPRECATED_instagram | 201636 |
 | IconLegacyLaptop | 0 0 16 11 | DEPRECATED_laptop | 202815 |
@@ -499,7 +493,6 @@ Generated from web_38dcdc18d91b0a52a609.page.js. Line numbers refer to the prett
 | IconLegacyOpenLinkInPopup | 0 0 12 12 | DEPRECATED_openLinkInPopup | 203835 |
 | IconLegacyPadlock | 0 0 14 14 | DEPRECATED_padlock | 203663 |
 | IconLegacyPaperclip | 0 0 18 8 | DEPRECATED_paperclip | 202361 |
-| IconLegacyPipedrive | 0 0 16 16 | DEPRECATED_pipedrive | 202016, 227798 |
 | IconLegacyPitches | 0 0 10 10 | DEPRECATED_pitches | 204328 |
 | IconLegacyPlus | 0 0 12 12 | DEPRECATED_plus | 204602 |
 | IconLegacyPlusCircle | 0 0 16 16 | DEPRECATED_plusCircle | 204622 |
@@ -523,7 +516,6 @@ Generated from web_38dcdc18d91b0a52a609.page.js. Line numbers refer to the prett
 | IconLegacyRsvpAccepted | 0 0 12 12 | DEPRECATED_rsvpAccepted | 203457 |
 | IconLegacyRsvpDeclined | 0 0.25 12 12 | DEPRECATED_rsvpDeclined | 203478 |
 | IconLegacyRsvpTentative | 0 0 12 12 | DEPRECATED_rsvpTentative | 203499 |
-| IconLegacySalesforce | 0 0 16 16 | DEPRECATED_salesforce | 201950, 227736 |
 | IconLegacySearch | 0 0 15 15 | DEPRECATED_search | 202167 |
 | IconLegacySensitivityLabelShield | 0 0 8 9 | DEPRECATED_sensitivityLabelShield | 201819 |
 | IconLegacySensitivityLabelShield201829 | 0 0 8 9 | DEPRECATED_sensitivityLabelShield | 201829 |
@@ -624,7 +616,6 @@ Generated from web_38dcdc18d91b0a52a609.page.js. Line numbers refer to the prett
 | IconNote | 0 0 20 20 | Note | 181754 |
 | IconOriginAvatarSilhouette | 0 0 40 40 | origin-avatar-silhouette | 173714 |
 | IconOriginBrandedLoaderShape | 0 0 28 39 | origin-branded-loader-shape | 175219 |
-| IconOriginSwitchIndicator | unspecified | origin-switch-indicator | 177585 |
 | IconPaperclip | 0 0 20 20 | Paperclip | 238591 |
 | IconPaperPlane | 0 0 20 20 | PaperPlane | 238618 |
 | IconPen | 0 0 18 18 | PenIcon | 418379 |
@@ -636,6 +627,7 @@ Generated from web_38dcdc18d91b0a52a609.page.js. Line numbers refer to the prett
 | IconPencilSquircle181793 | 0 0 20 20 | PencilSquircle | 181793 |
 | IconPercent | 0 0 20 20 | Percent | 181868 |
 | IconPercentStack | 0 0 20 20 | PercentStack | 53906 |
+| IconPipedrive | 0 0 16 16 | Pipedrive | 202016, 227798 |
 | IconPixelBlocking | 0 0 13 10 | PixelBlocking | 202573 |
 | IconPlanStepIndicator | 0 0 16 16 | PlanStepIndicator | 21914 |
 | IconPlaySquircle | 0 0 20 20 | PlaySquircle | 181904 |
@@ -645,13 +637,15 @@ Generated from web_38dcdc18d91b0a52a609.page.js. Line numbers refer to the prett
 | IconPopIn | 0 0 20 20 | PopIn | 238703 |
 | IconPopOut | 0 0 20 20 | PopOut | 238730 |
 | IconPrinter | 0 0 20 20 | Printer | 53936 |
-| IconProfileIconWithInitial | 0 0 RESOURCE RESOURCE | Profile-icon-with-initial | 227692 |
-| IconProgressRing | unspecified | ProgressRing | 419747 |
 | IconPuzzle | 0 0 20 20 | Puzzle | 181981 |
 | IconQuestionSquircle | 0 0 20 20 | QuestionSquircle | 295993 |
 | IconRemove | 0 0 12 12 | RemoveIcon | 43700 |
 | IconRenderBusinessFeatures | 0 0 15 12 | _renderBusinessFeatures | 382473, 385492 |
 | IconRook | 0 0 20 20 | Rook | 54025 |
+| IconRsvpAccepted | 0 0 11 11 | RsvpAccepted | 227833 |
+| IconRsvpDeclined | 0 0 11 11 | RsvpDeclined | 227849 |
+| IconRsvpTentative | 0 0 11 11 | RsvpTentative | 227865 |
+| IconSalesforce | 0 0 16 16 | Salesforce | 201950, 227736 |
 | IconSave | 0 0 20 20 | Save | 182017 |
 | IconSearch | 0 0 20 20 | Search | 182055 |
 | IconShapes | 0 0 20 20 | Shapes | 182091 |
@@ -673,6 +667,7 @@ Generated from web_38dcdc18d91b0a52a609.page.js. Line numbers refer to the prett
 | IconSolidCheckmarkUnchecked | 0 0 14 14 | SolidCheckmarkUnchecked | 285417 |
 | IconSparkleGlyph | 0 0 54 54 | SparkleGlyph | 290697 |
 | IconSparkles | 0 0 20 20 | Sparkles | 182238 |
+| IconSparklesGradient | 0 0 16 16 | SparklesGradient | 236587 |
 | IconSpeaker | 0 0 20 20 | Speaker | 54052 |
 | IconSpinner | 0 0 20 20 | Spinner | 182274 |
 | IconSquircle | 0 0 20 20 | Squircle | 182310 |
@@ -715,10 +710,9 @@ Generated from web_38dcdc18d91b0a52a609.page.js. Line numbers refer to the prett
 | IconVideo | 0 0 20 20 | Video | 211033 |
 | IconWarning | 0 0 20 20 | Warning | 182649 |
 | IconWarningFill | 0 0 20 20 | WarningFill | 182613 |
-| IconWebpackModules | unspecified | __webpack_modules__ | 163453, 170672 |
 | IconWifiSlash | 0 0 20 20 | WifiSlash | 55611 |
 | IconX | 0 0 20 20 | X | 182760 |
 | IconXSmall | 0 0 20 20 | XSmall | 182688 |
 | IconXSquircleFill | 0 0 20 20 | XSquircleFill | 182724 |
 
-Calls without inline geometry (dynamic children or DOM construction) at lines 89860, 90169, 90860, 90891, 90986, 91153, 92994, 285394, 300074.
+Calls with runtime-only geometry or DOM construction at lines 89860, 90169, 90860, 90891, 90986, 91153, 92994, 163453, 170672, 177585, 227692, 285394, 300074, 341400, 419747.

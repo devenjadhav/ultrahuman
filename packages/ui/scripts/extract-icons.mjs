@@ -1,13 +1,15 @@
 import {parse} from 'acorn'
 import {ancestor} from 'acorn-walk'
 import {createHash} from 'node:crypto'
-import {mkdirSync, readFileSync, writeFileSync} from 'node:fs'
+import {existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync} from 'node:fs'
 import {basename} from 'node:path'
 
 const bundle = process.argv[2] ?? '/root/projects/Ultrahuman/_extracted/pretty/web_38dcdc18d91b0a52a609.page.js'
 const dir = new URL('../src/icons/', import.meta.url)
 mkdirSync(dir, {recursive: true})
 const write = (name, data) => writeFileSync(new URL(name, dir), data)
+const oldCatalog = new URL('CATALOG.md', dir)
+const previousNames = existsSync(oldCatalog) ? [...readFileSync(oldCatalog,'utf8').matchAll(/^\| (Icon\w+) \|/gm)].map(m=>m[1]) : []
 const source = readFileSync(bundle, 'utf8')
 const ast = parse(source, {ecmaVersion: 'latest', locations: true, sourceType: 'module'})
 const catalog = [], hashes = new Map(), names = new Set(), skipped = []
@@ -21,7 +23,7 @@ function properties(node) {
 function literal(node) {
   if (node.type === 'Literal') return node.value
   if (node.type === 'UnaryExpression' && node.operator === '-' && node.argument.type === 'Literal') return -node.argument.value
-  if (node.type === 'TemplateLiteral' && node.expressions.every(e => e.type === 'Identifier')) return node.quasis.map(q => q.value.cooked).join('RESOURCE')
+  if (node.type === 'TemplateLiteral' && /^(url\(#|[\w-]*$)/.test(node.quasis[0].value.cooked) && node.expressions.every(e => e.type === 'Identifier')) return node.quasis.map(q => q.value.cooked).join('RESOURCE')
 }
 
 function readTree(node) {
@@ -34,7 +36,7 @@ function readTree(node) {
   const props = {}, children = []
   for (const [key, value] of properties(node.arguments[1])) {
     if (key === 'children') children.push(...readTree(value))
-    else if (geometry.test(key) || ['className','data-icon','aria-label'].includes(key)) {
+    else if (geometry.test(key) || ['className','data-icon','data-icon-name','aria-label'].includes(key)) {
       const val = literal(value)
       if (val !== undefined) props[key] = val
     }
@@ -51,11 +53,14 @@ ancestor(ast, {CallExpression(node, parents) {
   if (!tree.children.length) {skipped.push(line); return}
   const p = tree.props
   const scope = parents.toReversed().flatMap(n => [n.key?.name, n.id?.name]).find(s => typeof s === 'string' && s.length > 3 && !['render','children'].includes(s))
-  const context = p['data-icon'] || p['aria-label'] || p.className || scope || 'Inline'
+  // These SVGs draw runtime layout, text or progress, with no fixed icon geometry.
+  if ([163453,170672,177585,227692,341400,419747].includes(line)) {skipped.push(line);return}
+  const usage = {227833:'RsvpAccepted',227849:'RsvpDeclined',227865:'RsvpTentative',236587:'SparklesGradient'}
+  const context = p['data-icon'] || p['data-icon-name'] || usage[line] || p['aria-label'] || p.className || scope || 'Inline'
   let name = 'Icon' + pascal((context === 'ReplyIcon' ? 'AgentReply' : context).replace(/^DEPRECATED_/, 'Legacy ').replace(/Icon$/,''))
   if (!p.viewBox && p.width && p.height) p.viewBox = '0 0 '+parseFloat(p.width)+' '+parseFloat(p.height)
   const {width = 20, height = width} = p
-  for (const k of ['width','height','className','data-icon','aria-label']) delete p[k]
+  for (const k of ['width','height','className','data-icon','data-icon-name','aria-label']) delete p[k]
   const paints = new Set()
   function walk(n, callback) {callback(n); n.children.forEach(c => walk(c,callback))}
   walk(tree,n => {
@@ -65,7 +70,7 @@ ancestor(ast, {CallExpression(node, parents) {
     }
   })
   walk(tree,n => {
-    for (const key of ['className','data-icon','aria-label']) delete n.props[key]
+    for (const key of ['className','data-icon','data-icon-name','aria-label']) delete n.props[key]
     for (const key of ['fill','stroke']) if (paints.size === 1 && paints.has(n.props[key])) n.props[key] = 'currentColor'
     for (const [key,value] of Object.entries(n.props)) {
       if (key === 'id') n.props[key] = 'RESOURCE-' + String(value).replace(/^RESOURCE-?/,'')
@@ -95,10 +100,14 @@ ancestor(ast, {CallExpression(node, parents) {
   hashes.set(hash,row)
   catalog.push(row)
 }})
+for (const obsolete of previousNames.filter(n=>!names.has(n))) {
+  const file = new URL(obsolete+'.tsx',dir)
+  if(existsSync(file)) unlinkSync(file)
+}
 catalog.sort((a,b)=>a.name.localeCompare(b.name))
 write('types.ts', "import type { SVGProps } from 'react'\nexport type IconProps = SVGProps<SVGSVGElement> & { size?: number | string }\n")
 const exports = catalog.map(r => `export { ${r.name} } from './${r.name}'`)
 for (const [from,to] of Object.entries(aliases)) if (names.has('Icon'+from) && !names.has('Icon'+to)) exports.push(`export { Icon${from} as Icon${to} } from './Icon${from}'`)
 write('index.ts', exports.join('\n')+'\nexport type { IconProps } from "./types"\n')
-write('CATALOG.md', '# Inline SVG catalog\n\nGenerated from '+basename(bundle)+'. Line numbers refer to the pretty bundle.\n\n| Component | View box | Source context | Lines |\n|---|---|---|---|\n'+catalog.map(r => `| ${r.name} | ${r.viewBox} | ${r.context} | ${r.lines.join(', ')} |`).join('\n')+'\n\nCalls without inline geometry (dynamic children or DOM construction) at lines '+skipped.join(', ')+'.\n')
+write('CATALOG.md', '# Inline SVG catalog\n\nGenerated from '+basename(bundle)+'. Line numbers refer to the pretty bundle.\n\n| Component | View box | Source context | Lines |\n|---|---|---|---|\n'+catalog.map(r => `| ${r.name} | ${r.viewBox} | ${r.context} | ${r.lines.join(', ')} |`).join('\n')+'\n\nCalls with runtime-only geometry or DOM construction at lines '+skipped.join(', ')+'.\n')
 console.log(catalog.length+' unique SVG components')

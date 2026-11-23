@@ -1,0 +1,17 @@
+/* Native controls used in place of clickable div/span elements. */
+:where(.Dialog-close, .Dropdown-button, .DropdownSelector-button, .GenericDropdown-value, .Notification-action, .Notification-closeIcon-container, .MessageBar-close, .Alert-action, .Nudge-close, .Nudge-container .cta) {
+  border: 0; padding: 0; background: transparent; color: inherit; font: inherit; cursor: pointer;
+}
+.Dialog-close .Close-icon { display: block }
+.Dialog { overflow-y: auto; max-width: 100% }
+.Dialog[data-size=small] { width: 340px }
+.Dialog[data-size=large] { width: 582px }
+.Dialog-with-sticky-footer .Dialog-scrollable { overflow-y: auto }
+.Overlay.centerContent { position: fixed; z-index: var(--origin-z-index-modal) }
+.GenericList:focus-within .GenericList-content-item[data-active=true],
+.GenericList-content-item[aria-selected=true] { background: #f2f4fa }
+:is(.Theme-light,.Theme-dark) .GenericList:focus-within .GenericList-content-item[data-active=true],
+:is(.Theme-light,.Theme-dark) .GenericList-content-item[aria-selected=true] { background: var(--origin-color-fill-active-default) }
+.GenericDropdown, .DropdownSelector { position: relative }
+.GenericDropdown-item-row[data-active=true] { background: var(--origin-color-fill-hover-default) }
+.NotificationsStack .MessageBar { pointer-events: auto }

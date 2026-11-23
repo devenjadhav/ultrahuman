@@ -1,7 +1,7 @@
 import { useId } from 'react'
 import type { IconProps } from './types'
 
-export function IconLegacySalesforce({size, ...props}: IconProps) {
+export function IconSalesforce({size, ...props}: IconProps) {
   const id = useId()
   return (
     <svg fill={"none"} viewBox={"0 0 16 16"} width={size ?? "16"} height={size ?? "16"} {...props} aria-hidden="true" focusable="false">
