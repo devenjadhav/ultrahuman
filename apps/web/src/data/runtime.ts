@@ -19,7 +19,12 @@ export function notify(e: NotificationEvent) {
     new Notification(e.title, { body: e.body })
 }
 export class Runtime {
-  accounts = createStore<{ items: Account[]; loaded?:boolean; loading?:boolean;error?: string }>(() => ({
+  accounts = createStore<{
+    items: Account[]
+    loaded?: boolean
+    loading?: boolean
+    error?: string
+  }>(() => ({
     items: [],
   }))
   boxes = new Map<string, Mailbox>()
@@ -39,18 +44,20 @@ export class Runtime {
   ) {}
   private history?: HistorySync
   loadAccounts = async () => {
-    this.accounts.setState({loading:true})
+    this.accounts.setState({ loading: true })
     try {
       this.accounts.setState({
         items: (await this.api.get<Account[]>(url.accounts)).sort(
           (a, b) => a.position - b.position,
         ),
-        loaded:true,loading:false,error: undefined,
+        loaded: true,
+        loading: false,
+        error: undefined,
       })
       for (const account of this.accounts.getState().items)
         this.history?.refresh(account.id)
     } catch (e) {
-      this.accounts.setState({ loading:false,error: String(e) })
+      this.accounts.setState({ loading: false, error: String(e) })
     }
   }
   refresh(
@@ -93,9 +100,10 @@ export class Runtime {
           void box.labels().catch(box.error)
           break
         }
-        case 'catalog.changed':{
-          const box=this.mailbox(e.accountId)
-          box.api.invalidate(url.splits(e.accountId));box.api.invalidate(url.snippets(e.accountId))
+        case 'catalog.changed': {
+          const box = this.mailbox(e.accountId)
+          box.api.invalidate(url.splits(e.accountId))
+          box.api.invalidate(url.snippets(e.accountId))
           void box.catalog()
           break
         }
@@ -116,7 +124,7 @@ export class Runtime {
           void this.loadAccounts()
           for (const box of this.boxes.values()) {
             this.refresh(box)
-            if(box.state.catalogReady)void box.catalog()
+            if (box.state.catalogReady) void box.catalog()
             if (box.state.settings) void box.settings().catch(box.error)
             void box.sync().catch(box.error)
             void box.labels().catch(box.error)

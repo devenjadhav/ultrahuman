@@ -12,6 +12,7 @@ import { setImmediate as yieldToLoop } from 'node:timers/promises';
 import { ZodError, z } from 'zod';
 import { Store } from './store.js';
 import { Engine } from './engine.js';
+import { registerCalendar } from './calendar.js';
 import { registerSettings } from './settings.js';
 import { Auth } from './auth.js';
 import { cachePath, Gmail } from './gmail.js';
@@ -114,12 +115,21 @@ export function service(
       .header('X-Content-Type-Options', 'nosniff');
     if (req.method === 'OPTIONS')
       return res
-        .header('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS')
-        .header('Access-Control-Allow-Headers', 'Content-Type')
+        .header(
+          'Access-Control-Allow-Methods',
+          'GET,POST,PUT,PATCH,DELETE,OPTIONS',
+        )
+        .header(
+          'Access-Control-Allow-Headers',
+          'Content-Type,If-Match,If-None-Match',
+        )
         .code(204)
         .send();
+  });
+  app.addHook('preHandler', async (req) => {
     const { account } = req.params as { account?: string };
-    if (account && engine.disconnecting.has(account)) throw new Fault(409,'Account removal in progress');
+    if (account && engine.disconnecting.has(account))
+      throw new Fault(409, 'Account removal in progress');
     if (account && !store.get('accounts', '', account))
       throw new Fault(404, 'Account not found');
   });
@@ -155,7 +165,11 @@ export function service(
       throw new Fault(400, 'Account mismatch');
   };
   app.get('/api/health', async () => ({ ok: true }));
-  app.get('/api/accounts', async () => store.all<Account>('accounts', ''));
+  app.get('/api/accounts', async () =>
+    store
+      .all<Account>('accounts', '')
+      .sort((l, r) => l.position - r.position || l.createdAt - r.createdAt),
+  );
   app.post('/api/accounts/google/start', async () => auth.start());
   app.get('/oauth2/callback', async (req) => {
     const q = z
@@ -165,15 +179,19 @@ export function service(
         error: z.string().optional(),
       })
       .parse(req.query);
-    const attemptId=auth.attemptId(q.state);
+    const attemptId = auth.attemptId(q.state);
     try {
       if (q.error !== undefined || q.code === undefined) auth.deny(q.state);
       const a = await auth.callback(q.state, q.code!);
-      auth.completeAttempt(attemptId,{status:'connected',accountId:a.id});
-      emit({ type: 'accounts.changed',accountId:a.id,attemptId });
+      auth.completeAttempt(attemptId, { status: 'connected', accountId: a.id });
+      emit({ type: 'accounts.changed', accountId: a.id, attemptId });
       engine.wake(a.id);
-    } catch(error) {
-      auth.completeAttempt(attemptId,{status:'error',code:'authorization_failed',message:'Google authorization failed'});
+    } catch (error) {
+      auth.completeAttempt(attemptId, {
+        status: 'error',
+        code: 'authorization_failed',
+        message: 'Google authorization failed',
+      });
       throw error;
     }
     return 'Account connected. You can close this window.';
@@ -188,9 +206,15 @@ export function service(
       q.limit,
     );
   });
-  registerSettings(app,store,engine,auth,emit);
-  app.get<Route>('/api/accounts/google/attempts/:id',async req=>auth.attempt(req.params.id));
-  app.delete<Route>('/api/accounts/google/attempts/:id',async(req,res)=>{auth.cancelAttempt(req.params.id);return res.code(204).send()});
+  registerCalendar(app, store, auth, emit);
+  registerSettings(app, store, engine, auth, emit);
+  app.get<Route>('/api/accounts/google/attempts/:id', async (req) =>
+    auth.attempt(req.params.id),
+  );
+  app.delete<Route>('/api/accounts/google/attempts/:id', async (req, res) => {
+    auth.cancelAttempt(req.params.id);
+    return res.code(204).send();
+  });
   const historyKey = 'searchHistory';
   const history = (a: string) =>
     store.get<import('@ultrahuman/core').SearchHistoryEntry[]>(

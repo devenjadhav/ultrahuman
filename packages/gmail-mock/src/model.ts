@@ -41,6 +41,9 @@ export interface Event {
   labels: string[]
 }
 export interface Box {
+  calendar?: import('./calendar.ts').MockCalendar
+  vacation?: Record<string, unknown>
+  sendAs?: Record<string, unknown>
   user: string
   seq: number
   cursor: number

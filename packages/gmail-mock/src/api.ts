@@ -7,6 +7,7 @@ import {
   type Label,
   type Change,
 } from './model.ts'
+import { calendar } from './calendar.ts'
 import { search, view, fail, required, pager } from './query.ts'
 import { address, names } from './seed/index.ts'
 type Body = Record<string, unknown>
@@ -22,8 +23,13 @@ function strings(v: unknown): string[] {
   return [...new Set(v as string[])]
 }
 export function api(box: Box, clock: () => number) {
-  let vacation:Body={enableAutoReply:false};
-  const sendAs:Body={sendAsEmail:box.user,isPrimary:true,isDefault:true,verificationStatus:'accepted'};
+  box.vacation ??= { enableAutoReply: false }
+  const sendAs: Body = (box.sendAs ??= {
+    sendAsEmail: box.user,
+    isPrimary: true,
+    isDefault: true,
+    verificationStatus: 'accepted',
+  })
   const page = pager()
   const all = () => Object.values(box.messages)
   const get = (id: string) =>
@@ -109,6 +115,8 @@ export function api(box: Box, clock: () => number) {
     return m
   }
   return function route(method: string, u: URL, b: Body): unknown {
+    if (u.pathname.startsWith('/calendar/v3/'))
+      return calendar(box, clock(), method, u, b)
     const p = u.searchParams
     if (
       [
@@ -156,13 +164,16 @@ export function api(box: Box, clock: () => number) {
       return fail(404, 'Unknown resource')
     const [, , resource, id = '', action = '', attachment = ''] = path
     const op = method + ' ' + resource
-    if(resource==='settings' && id==='sendAs'){
-      if(method==='GET'&&!action)return {sendAs:[sendAs]};
-      if(method==='PATCH'&&decodeURIComponent(action)===box.user) {Object.assign(sendAs,b);return sendAs}
+    if (resource === 'settings' && id === 'sendAs') {
+      if (method === 'GET' && !action) return { sendAs: [sendAs] }
+      if (method === 'PATCH' && decodeURIComponent(action) === box.user) {
+        Object.assign(sendAs, b)
+        return sendAs
+      }
     }
-    if(resource==='settings'&&id==='vacation'){
-      if(method==='PUT')vacation={...b};
-      if(method==='PUT'||method==='GET')return vacation;
+    if (resource === 'settings' && id === 'vacation') {
+      if (method === 'PUT') box.vacation = { ...b }
+      if (method === 'PUT' || method === 'GET') return box.vacation
     }
     if (op === 'GET profile' && !id)
       return {

@@ -288,7 +288,7 @@ export interface AccountPreferences {
   notifications?:{email?:boolean;sounds?:boolean;badge?:boolean;calendarLeadSeconds?:60|120|300};
   calendar?:Record<string,string|boolean|number>;
   hasShownCommandNudge?: boolean;
-  reminders?: {hour?:number;minute?:number;days?:number;businessDaysOnly?:boolean;triggerCondition?:'IF_NO_REPLY'|'REGARDLESS'};
+  reminders?: {hour?:number;minute?:number;days?:number;businessDaysOnly?:boolean;defaultRemindersTrigger?:'AI'|'EXTERNAL'|'NONE';triggerCondition?:'IF_NO_REPLY'|'REGARDLESS'};
   recentPicks?: Record<string,UnixMillis>;
   experiments?: Record<string,boolean>;
   toggles?: Record<string,boolean>;
@@ -388,6 +388,7 @@ export interface Snippet {
 export type ServerEvent =
   | { type: 'threads.changed'; accountId: AccountId; threadIds: ThreadId[]; listIds?: ListId[] }
   | { type: 'settings.changed'; accountId:AccountId;revision?:number;collection?:string }
+  | {type:'calendar.changed';accountId:AccountId}
   | { type:'catalog.changed';accountId:AccountId;revision:number;collection:'splits'|'snippets'|'auto-labels' }
   | { type: 'labels.changed'; accountId: AccountId }
   | { type: 'sync.status'; accountId: AccountId; status: SyncStatus }

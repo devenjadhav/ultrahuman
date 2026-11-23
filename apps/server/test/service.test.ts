@@ -853,3 +853,181 @@ it('returns matched display text for local stemmed subject, snippet and contact 
     true,
   );
 });
+
+it('keeps versioned preferences and facade keys consistent through dialog and typed edits', async () => {
+  const url = '/api/test/settings';
+  const read = () => svc.app.inject(url).then((r) => r.json());
+  const patch = (expectedRevision: number, changes: object) =>
+    svc.app.inject({
+      method: 'PATCH',
+      url,
+      payload: { expectedRevision, changes },
+    });
+  expect(await read()).toMatchObject({
+    revision: 0,
+    settings: {
+      reminders: { hour: 8, days: 2, businessDaysOnly: true },
+      notifications: { calendarLeadSeconds: 120 },
+    },
+  });
+  expect(
+    (
+      await patch(0, {
+        text: { time: '11:30', 'Notify me:': '5 mins before events' },
+        flags: { notifications: false },
+        theme: 'origin-auto',
+      })
+    ).json(),
+  ).toMatchObject({
+    revision: 1,
+    settings: {
+      reminders: { hour: 11, minute: 30 },
+      notifications: { calendarLeadSeconds: 300, email: false },
+    },
+  });
+  expect((await patch(0, { theme: 'snow' })).statusCode).toBe(409);
+  expect(
+    (
+      await patch(1, {
+        reminders: { hour: 9, defaultRemindersTrigger: 'EXTERNAL' },
+        notifications: { sounds: false },
+      })
+    ).json(),
+  ).toMatchObject({
+    revision: 2,
+    settings: {
+      text: { time: '09:30' },
+      flags: { sounds: false, notifications: false },
+      theme: 'origin-auto',
+    },
+  });
+  const signatureUrl =
+    '/api/test/signatures/' + encodeURIComponent(account.email);
+  const value = { html: '', includeOnReplies: false, includeSentVia: true };
+  expect(
+    (
+      await svc.app.inject({ method: 'PUT', url: signatureUrl, payload: value })
+    ).json(),
+  ).toEqual(value);
+  expect((await svc.app.inject(signatureUrl)).json()).toEqual(value);
+  expect((await read()).revision).toBe(3);
+});
+it('maintains account ordering and requires an explicit override to remove a busy mailbox', async () => {
+  svc.store.put('accounts', '', 'other', {
+    ...account,
+    id: 'other',
+    position: 1,
+  });
+  expect(
+    (
+      await svc.app.inject({
+        method: 'PUT',
+        url: '/api/accounts/order',
+        payload: { accountIds: ['other', a] },
+      })
+    ).statusCode,
+  ).toBe(200);
+  await svc.app.inject({
+    method: 'PATCH',
+    url: '/api/accounts/other',
+    payload: { displayName: 'Renamed' },
+  });
+  expect(
+    (await svc.app.inject('/api/accounts')).json().map((v: Account) => v.id),
+  ).toEqual(['other', a]);
+  const id = enqueue({ type: 'saveDraft', accountId: a, draft });
+  const block = await svc.app.inject({
+    method: 'DELETE',
+    url: '/api/accounts/test',
+  });
+  expect(block.statusCode).toBe(409);
+  expect(block.json().pendingModifiers).toBe(1);
+  expect(
+    (
+      await svc.app.inject({
+        method: 'DELETE',
+        url: '/api/accounts/test?force=1',
+      })
+    ).statusCode,
+  ).toBe(204);
+  expect((await svc.app.inject('/api/test/settings')).statusCode).toBe(404);
+  expect(svc.engine.getJob(id).status).toBe('failed');
+});
+it('applies split changes to cached mail and respects archive policy revisions', async () => {
+  svc.store.update(a, 'one', [msg('one')]);
+  const base = '/api/test/splits';
+  const split = {
+    id: 'custom',
+    accountId: a,
+    rule: { kind: 'all' },
+    position: 0,
+    name: 'All',
+    hideWhenEmpty: false,
+  };
+  expect(
+    (await svc.app.inject({ method: 'POST', url: base, payload: split }))
+      .statusCode,
+  ).toBe(200);
+  expect(ids('split:custom')).toEqual(['one']);
+  expect(
+    (
+      await svc.app.inject({
+        method: 'PATCH',
+        url: base + '/custom',
+        payload: { enabled: false },
+      })
+    ).statusCode,
+  ).toBe(200);
+  expect(ids('split:custom')).toEqual([]);
+  expect(
+    (
+      await svc.app.inject({
+        method: 'PUT',
+        url: base + '/order',
+        payload: { ids: [] },
+      })
+    ).statusCode,
+  ).toBe(409);
+  expect(
+    (await svc.app.inject({ method: 'DELETE', url: base + '/custom' }))
+      .statusCode,
+  ).toBe(204);
+  const archive = '/api/test/auto-archive';
+  const state = (await svc.app.inject(archive)).json();
+  const write = () =>
+    svc.app.inject({
+      method: 'PUT',
+      url: archive,
+      payload: {
+        expectedRevision: state.revision,
+        policy: { ...state.policy, digest: true },
+      },
+    });
+  expect((await write()).json()).toMatchObject({
+    revision: 1,
+    policy: { digest: true },
+  });
+  expect((await write()).statusCode).toBe(409);
+  replay.mockResolvedValueOnce({
+    label: { id: 'Label_1', name: 'Sport', accountId: a, type: 'user' },
+  });
+  const definition = {
+    name: 'Sport',
+    definition: 'Track races',
+    conditions: [{ type: 'Subject', value: 'race', exclude: false }],
+  };
+  const saved = (
+    await svc.app.inject({
+      method: 'POST',
+      url: '/api/test/auto-labels',
+      payload: definition,
+    })
+  ).json();
+  expect(saved).toMatchObject({ ...definition, providerLabelId: 'Label_1' });
+  const change = await svc.app.inject({
+    method: 'PATCH',
+    url: '/api/test/auto-labels/' + saved.id,
+    payload: { enabled: false },
+  });
+  expect(change.json()).toMatchObject({ ...definition, enabled: false });
+});

@@ -7,6 +7,10 @@ export function googleEndpoints() {
     return url.href;
   };
   return {
+    calendar: endpoint(
+      process.env.GOOGLE_CALENDAR_API_BASE_URL,
+      'https://www.googleapis.com/calendar/v3',
+    ).replace(/\/$/, ''),
     gmail: endpoint(
       process.env.GMAIL_API_BASE_URL,
       'https://gmail.googleapis.com',

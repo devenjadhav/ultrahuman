@@ -30,7 +30,8 @@ function publicJob(job: Job): QueuedModifier {
     next,
     original,
     knownMessages,
-    bulkTotal, digestArchive,
+    bulkTotal,
+    digestArchive,
     wakeAt,
     scheduledAt,
     ...value
@@ -52,31 +53,58 @@ function publicJob(job: Job): QueuedModifier {
   };
 }
 export class Engine {
-  readonly disconnecting=new Set<string>();
-  async disconnect(a:string,force:boolean,removeCredentials:()=>Promise<void>) {
-    if(this.disconnecting.has(a)) throw new Fault(409,'Account removal already in progress');
+  readonly disconnecting = new Set<string>();
+  async disconnect(
+    a: string,
+    force: boolean,
+    removeCredentials: () => Promise<void>,
+  ) {
+    if (this.disconnecting.has(a))
+      throw new Fault(409, 'Account removal already in progress');
     this.disconnecting.add(a);
     try {
-      while (this.syncing.has(a)) await new Promise(r=>setTimeout(r,10));
-      await Promise.allSettled([this.lanes.get(a),this.imports.get(a),...this.downloads.values()]);
-      const pending=this.store.jobs(a);
-      const scheduled=this.store.all<Draft>('drafts',a).filter(d=>d.scheduledSendAt);
-      if (!force && (pending.length || scheduled.length)) throw new Fault(409,'Account has pending work',{pendingModifiers:pending.length,pendingSends:scheduled.length+pending.filter(j=>j.modifier.type==='sendDraft').length});
+      while (this.syncing.has(a)) await new Promise((r) => setTimeout(r, 10));
+      await Promise.allSettled([
+        this.lanes.get(a),
+        this.imports.get(a),
+        ...this.downloads.values(),
+      ]);
+      const pending = this.store.jobs(a);
+      const scheduled = this.store
+        .all<Draft>('drafts', a)
+        .filter((d) => d.scheduledSendAt);
+      if (!force && (pending.length || scheduled.length))
+        throw new Fault(409, 'Account has pending work', {
+          pendingModifiers: pending.length,
+          pendingSends:
+            scheduled.length +
+            pending.filter((j) => j.modifier.type === 'sendDraft').length,
+        });
       await removeCredentials();
-      this.store.db.transaction(()=>{
-        for (const job of pending) this.store.finish(job,'Account disconnected');
-        for(const draft of this.store.all<Draft>('base_drafts',a)) if(draft.scheduledSendAt) {
-          this.store.put('base_drafts',a,draft.id,{...draft,scheduledSendAt:null});
-          this.store.projectDraft(a,draft.id);
-        }
-        this.store.del('accounts','',a);
+      this.store.db.transaction(() => {
+        for (const job of pending)
+          this.store.finish(job, 'Account disconnected');
+        for (const draft of this.store.all<Draft>('base_drafts', a))
+          if (draft.scheduledSendAt) {
+            this.store.put('base_drafts', a, draft.id, {
+              ...draft,
+              scheduledSendAt: null,
+            });
+            this.store.projectDraft(a, draft.id);
+          }
+        this.store.del('accounts', '', a);
       })();
-      this.providers.delete(a);this.status.delete(a);this.due.delete(a);this.failures.delete(a);
-      this.emit({type:'accounts.changed',accountId:a});
-    } finally {this.disconnecting.delete(a)}
+      this.providers.delete(a);
+      this.status.delete(a);
+      this.due.delete(a);
+      this.failures.delete(a);
+      this.emit({ type: 'accounts.changed', accountId: a });
+    } finally {
+      this.disconnecting.delete(a);
+    }
   }
-  providerTask<T>(a:string,action:(provider:MailProvider)=>Promise<T>) {
-    return this.lane(a,()=>action(this.provider(a)));
+  providerTask<T>(a: string, action: (provider: MailProvider) => Promise<T>) {
+    return this.lane(a, () => action(this.provider(a)));
   }
   private providers = new Map<string, MailProvider>();
   private lanes = new Map<string, Promise<unknown>>();
@@ -681,17 +709,54 @@ export class Engine {
   }
   schedule(a: string, now = Date.now()) {
     const s = this.store;
-    const digest=s.get<{due:number;threads:Record<string,string>}>('kv',a,'archiveDigest');
-    if(digest && digest.due<=now) {
-      const jobs=s.db.transaction(()=>{
-        s.del('kv',a,'archiveDigest');
-        const account=s.get<Account>('accounts','',a);
-        if(!account || !s.get<import('@ultrahuman/core').ArchivePolicy>('kv',a,'autoArchive')?.digest)return [];
-        const subject=Object.values(digest.threads).map(text=>'<li>'+text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')+'</li>').join('');
-        const draft:Draft={id:randomUUID(),kind:'new',accountId:a,from:{email:account.email},to:[{email:account.email}],cc:[],bcc:[],attachments:[],updatedAt:now,subject:'Your Auto Archive digest',bodyHtml:'<ul>'+subject+'</ul>'};
-        return [s.enqueue({type:'saveDraft',accountId:a,draft}),s.enqueue({type:'sendDraft',accountId:a,draftId:draft.id})];
+    const digest = s.get<{ due: number; threads: Record<string, string> }>(
+      'kv',
+      a,
+      'archiveDigest',
+    );
+    if (digest && digest.due <= now) {
+      const jobs = s.db.transaction(() => {
+        s.del('kv', a, 'archiveDigest');
+        const account = s.get<Account>('accounts', '', a);
+        if (
+          !account ||
+          !s.get<import('@ultrahuman/core').ArchivePolicy>(
+            'kv',
+            a,
+            'autoArchive',
+          )?.digest
+        )
+          return [];
+        const subject = Object.values(digest.threads)
+          .map(
+            (text) =>
+              '<li>' +
+              text
+                .replaceAll('&', '&amp;')
+                .replaceAll('<', '&lt;')
+                .replaceAll('>', '&gt;') +
+              '</li>',
+          )
+          .join('');
+        const draft: Draft = {
+          id: randomUUID(),
+          kind: 'new',
+          accountId: a,
+          from: { email: account.email },
+          to: [{ email: account.email }],
+          cc: [],
+          bcc: [],
+          attachments: [],
+          updatedAt: now,
+          subject: 'Your Auto Archive digest',
+          bodyHtml: '<ul>' + subject + '</ul>',
+        };
+        return [
+          s.enqueue({ type: 'saveDraft', accountId: a, draft }),
+          s.enqueue({ type: 'sendDraft', accountId: a, draftId: draft.id }),
+        ];
       })();
-      for(const j of jobs)this.event(j);
+      for (const j of jobs) this.event(j);
     }
     // Materialized lists index the small working set of sleeping/scheduled threads.
     const snoozes = s.db

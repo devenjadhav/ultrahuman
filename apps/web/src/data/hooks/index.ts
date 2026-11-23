@@ -60,11 +60,14 @@ export function useLabels(a: string) {
 }
 export function useCatalog(a: string) {
   const b = useMailbox(a)
-  useRequest(useCallback(signal=>b.catalog(signal),[b]),b)
+  useRequest(
+    useCallback((signal) => b.catalog(signal), [b]),
+    b,
+  )
   return {
-    loading:useStore(b.store,s=>s.catalogLoading),
-    ready:useStore(b.store,s=>s.catalogReady),
-    error:useStore(b.store,s=>s.catalogError),
+    loading: useStore(b.store, (s) => s.catalogLoading),
+    ready: useStore(b.store, (s) => s.catalogReady),
+    error: useStore(b.store, (s) => s.catalogError),
     splits: useStore(b.store, (s) => s.splits),
     snippets: useStore(b.store, (s) => s.snippets),
   }

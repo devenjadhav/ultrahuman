@@ -12,7 +12,7 @@ it('matches every renderer URL builder and documented HTTP verb to the live rout
     await svc.app.ready();
     const routes = [
       ...readFileSync(new URL('../API.md', import.meta.url), 'utf8').matchAll(
-        /^\| (GET|POST|DELETE|PATCH|PUT|WS) \| `([^`]+)`/gm,
+        /^\| (GET|POST|DELETE|PATCH|PUT|ALL|WS) \| `([^`]+)`/gm,
       ),
     ];
     const params: Record<string, string> = {
@@ -33,8 +33,14 @@ it('matches every renderer URL builder and documented HTTP verb to the live rout
       contacts: endpoints.contacts('account', 'ada'),
       contact: endpoints.contact('account', params.email!),
       contactThreads: endpoints.contactThreads('account', params.email!),
-      authAttempt:endpoints.authAttempt('id'),alias:endpoints.alias('account',params.email!),signature:endpoints.signature('account',params.email!),
-      autoLabel:endpoints.autoLabel('account','id'),snippet:endpoints.snippet('account','id'),split:endpoints.split('account','id'),
+      gcal: endpoints.gcal('account', ['users', 'me', 'calendarList']),
+      calendar: endpoints.calendar('account', 'id'),
+      authAttempt: endpoints.authAttempt('id'),
+      alias: endpoints.alias('account', params.email!),
+      signature: endpoints.signature('account', params.email!),
+      autoLabel: endpoints.autoLabel('account', 'id'),
+      snippet: endpoints.snippet('account', 'id'),
+      split: endpoints.split('account', 'id'),
       undoBulk: endpoints.undoBulk('account', 'id'),
     };
     const paths = new Set(
@@ -48,17 +54,25 @@ it('matches every renderer URL builder and documented HTTP verb to the live rout
     );
     const documented = new Set<string>();
     for (const [, method, route] of routes) {
-      const path = route!.replace(/:(\w+)/g, (_, name: string) =>
-        encodeURIComponent(params[name]!),
-      );
+      const path = route!
+        .replace('*', 'users/me/calendarList')
+        .replace(/:(\w+)/g, (_, name: string) =>
+          encodeURIComponent(params[name]!),
+        );
       documented.add(path);
-      if (method !== 'WS')
+      const verbs =
+        method === 'ALL'
+          ? ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD']
+          : method === 'WS'
+            ? []
+            : [method];
+      for (const verb of verbs)
         expect(
           svc.app.findRoute({
-            method: method as 'GET' | 'POST' | 'DELETE',
+            method: verb as 'GET' | 'POST' | 'DELETE',
             url: path,
           }),
-          method + ' ' + route,
+          verb + ' ' + route,
         ).toBeTruthy();
     }
     expect(paths).toEqual(documented);

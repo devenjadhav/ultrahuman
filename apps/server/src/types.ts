@@ -49,10 +49,15 @@ export interface ReplayResult {
   message?: { id: string; threadId: string };
 }
 export interface MailProvider {
-  aliases?():Promise<import('@ultrahuman/core').Alias[]>;
-  patchAlias?(email:string,patch:Partial<import('@ultrahuman/core').Alias>):Promise<import('@ultrahuman/core').Alias>;
-  vacation?(settings?:import('@ultrahuman/core').VacationSettings):Promise<import('@ultrahuman/core').VacationSettings>;
-  renameLabel?(id:string,name:string):Promise<Label>;
+  aliases?(): Promise<import('@ultrahuman/core').Alias[]>;
+  patchAlias?(
+    email: string,
+    patch: Partial<import('@ultrahuman/core').Alias>,
+  ): Promise<import('@ultrahuman/core').Alias>;
+  vacation?(
+    settings?: import('@ultrahuman/core').VacationSettings,
+  ): Promise<import('@ultrahuman/core').VacationSettings>;
+  renameLabel?(id: string, name: string): Promise<Label>;
   draftId?(message: Message): Promise<string | undefined>;
   profile(): Promise<string>;
   labels(): Promise<Label[]>;
@@ -72,7 +77,7 @@ export class Fault extends Error {
   constructor(
     public statusCode: number,
     message: string,
-    public details?:Record<string,unknown>,
+    public details?: Record<string, unknown>,
   ) {
     super(message);
   }

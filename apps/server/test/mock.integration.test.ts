@@ -25,12 +25,151 @@ it('connects through OAuth and syncs, modifies and sends against the Gmail HTTP 
     });
     const auth = new URL(start.json().url);
     expect(auth.origin).toBe(mock.baseUrl);
+    const attemptPath =
+      '/api/accounts/google/attempts/' + start.json().attemptId;
+    expect((await svc.app.inject(attemptPath)).json().status).toBe('waiting');
+    expect(auth.searchParams.get('scope')?.split(' ')).toEqual(
+      expect.arrayContaining([
+        'https://www.googleapis.com/auth/calendar',
+        'https://www.googleapis.com/auth/gmail.settings.basic',
+      ]),
+    );
     const callback = await svc.app.inject(
       '/oauth2/callback?code=demo-code&state=' + auth.searchParams.get('state'),
     );
     expect(callback.statusCode).toBe(200);
     const [account] = (await svc.app.inject('/api/accounts')).json<Account[]>();
     const a = account!.id;
+    expect((await svc.app.inject(attemptPath)).json()).toMatchObject({
+      status: 'connected',
+      accountId: a,
+    });
+    const prefix = '/api/' + a;
+    const alias = prefix + '/aliases/' + encodeURIComponent(account!.email);
+    expect((await svc.app.inject(prefix + '/aliases')).json()).toMatchObject([
+      { email: account!.email },
+    ]);
+    expect(
+      (
+        await svc.app.inject({
+          method: 'PATCH',
+          url: alias,
+          payload: { name: 'Demo alias' },
+        })
+      ).json(),
+    ).toMatchObject({ name: 'Demo alias' });
+    const vacation = {
+      enabled: true,
+      firstDay: '2026-05-01',
+      lastDay: '2026-05-04',
+      subject: 'Away',
+      messageText: 'Back on Tuesday',
+      contactsOnly: true,
+      domainOnly: false,
+    };
+    expect(
+      (
+        await svc.app.inject({
+          method: 'PUT',
+          url: prefix + '/out-of-office',
+          payload: vacation,
+        })
+      ).json(),
+    ).toMatchObject(vacation);
+    expect(
+      (await svc.app.inject(prefix + '/out-of-office')).json(),
+    ).toMatchObject(vacation);
+    const gcal = prefix + '/gcal';
+    expect(
+      (await svc.app.inject(gcal + '/users/me/calendarList')).json().items[0],
+    ).toMatchObject({ primary: true });
+    const calendarId = encodeURIComponent(account!.email);
+    const collection = gcal + '/calendars/' + calendarId + '/events';
+    const startTime = '2026-06-03T09:30:00.000Z',
+      endTime = '2026-06-03T10:00:00.000Z';
+    const event = {
+      summary: 'Contract review',
+      start: { dateTime: startTime },
+      end: { dateTime: endTime },
+      attendees: [{ email: account!.email }, { email: 'guest@example.org' }],
+    };
+    const inserted = await svc.app.inject({
+      method: 'POST',
+      url: collection + '?sendUpdates=all',
+      payload: event,
+    });
+    expect(inserted.statusCode).toBe(200);
+    const saved = inserted.json(),
+      resource = collection + '/' + saved.id;
+    expect(
+      (
+        await svc.app.inject(
+          collection +
+            '?' +
+            new URLSearchParams({
+              iCalUID: saved.iCalUID,
+              timeMin: startTime,
+              timeMax: endTime,
+              singleEvents: 'true',
+            }),
+        )
+      ).json().items,
+    ).toEqual([saved]);
+    const busy = await svc.app.inject({
+      method: 'POST',
+      url: gcal + '/freeBusy',
+      payload: {
+        timeMin: startTime,
+        timeMax: endTime,
+        items: [{ id: account!.email }, { id: 'unknown@example.org' }],
+      },
+    });
+    expect(busy.json().calendars).toMatchObject({
+      [account!.email]: { busy: [{ start: startTime, end: endTime }] },
+      'unknown@example.org': { errors: [{ reason: 'notFound' }] },
+    });
+    expect(
+      (
+        await svc.app.inject({
+          method: 'PATCH',
+          url: resource,
+          payload: {
+            attendeesOmitted: true,
+            attendees: [{ email: account!.email, responseStatus: 'accepted' }],
+          },
+        })
+      ).json().attendees,
+    ).toEqual([
+      { email: account!.email, responseStatus: 'accepted' },
+      { email: 'guest@example.org' },
+    ]);
+    expect((await svc.app.inject(resource)).json().summary).toBe(event.summary);
+    const removed = await svc.app.inject({
+      method: 'DELETE',
+      url: resource + '?sendUpdates=all',
+    });
+    expect([removed.statusCode, removed.body]).toEqual([204, '']);
+    expect((await svc.app.inject(resource)).statusCode).toBe(404);
+    expect(
+      (
+        await svc.app.inject({
+          method: 'PATCH',
+          url: prefix + '/calendars/' + calendarId,
+          payload: {
+            show: false,
+            color: '#aabbcc',
+            notifications: { enabledDesktop: false },
+          },
+        })
+      ).json(),
+    ).toMatchObject({
+      show: false,
+      color: '#aabbcc',
+      notifications: { enabledDesktop: false },
+    });
+    expect((await svc.app.inject(prefix + '/calendars')).json()[0].show).toBe(
+      false,
+    );
     while (await svc.engine.syncPage(a)) {}
     const inbox = (
       await svc.app.inject('/api/' + a + '/lists/inbox')

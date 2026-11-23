@@ -6,12 +6,12 @@ The HTTP base is `http://127.0.0.1:7777`. All account path parameters are local 
 | --- | --- | --- | --- |
 | GET | `/api/health` | — | `{ok:true}` |
 | GET | `/api/accounts` | — | `Account[]` |
-| POST | `/api/accounts/google/start` | Empty body | `{url:string}`. Open in the system browser. State expires after ten minutes. |
+| POST | `/api/accounts/google/start` | Empty body | `{url:string,attemptId:string}`. Open in the system browser. State expires after ten minutes. |
 | GET | `/oauth2/callback` | Query `code`, `state` from Google | Plain-text confirmation |
 | GET | `/api/:account/lists/:listId` | Optional `limit` (1–200, default 50) and `cursor` | `ListPage & {unreadCount:number}` |
 | GET | `/api/:account/threads/:id` | Thread ID | `Thread` including ordered `messages`. An offline open can return cached metadata when bodies have never been downloaded. |
-| GET | `/api/:account/settings` | — | `AccountPreferences` with saved fields |
-| POST | `/api/:account/settings` | Partial `AccountPreferences` | Settings after merging specified keys, then WS `settings.changed` |
+| GET | `/api/:account/settings` | — | `{revision,settings:AccountPreferences}` |
+| POST | `/api/:account/settings` | Partial `AccountPreferences` | Flat settings after merging specified keys, then WS `settings.changed` |
 | GET | `/api/:account/search/history` | — | Newest 15 `SearchHistoryEntry[]` |
 | POST | `/api/:account/search/history` | `{value,type,timestamp}` with ISO timestamp and type `query` or `contact` | Updated history, deduplicated by trimmed value and type, newest timestamp wins |
 | POST | `/api/:account/bulk` | `BulkRequest` | `EnqueueResponse` for the selection snapshot |
@@ -40,6 +40,35 @@ The HTTP base is `http://127.0.0.1:7777`. All account path parameters are local 
 | POST | `/api/:account/snippets` | `Snippet`. Omit `accountId` for a shared snippet. | Persisted snippet |
 | GET | `/api/:account/sync` | — | Current `SyncStatus` |
 | POST | `/api/:account/sync` | Empty body | `{ok:true}`, requests an early sync pass |
+| PATCH | `/api/:account/settings` | `{expectedRevision,changes:Partial<AccountPreferences>}` | `{revision,settings}`. Stale revisions return 409 with the current revision |
+| GET | `/api/accounts/google/attempts/:id` | Opaque ID returned by start | `{status,accountId?,code?,message?}`. Status is waiting, connected, expired or error |
+| DELETE | `/api/accounts/google/attempts/:id` | Attempt ID | Expires a waiting attempt |
+| PATCH | `/api/accounts/:account` | Optional `color`, `displayName` | Updated account |
+| PUT | `/api/accounts/order` | `{accountIds:string[]}` | Ordered accounts. Must include each current ID once |
+| DELETE | `/api/accounts/:account` | Optional `force=1` | 204 after sync stops and credentials are removed. Pending scheduled sends or queue work return 409 with counts |
+| GET | `/api/:account/aliases` | — | Provider-confirmed `Alias[]` |
+| PATCH | `/api/:account/aliases/:email` | Optional `isDefault:true`, `name`, `replyTo` | Confirmed alias from Gmail |
+| GET | `/api/:account/signatures/:email` | Account address or confirmed alias | `SignatureSettings` |
+| PUT | `/api/:account/signatures/:email` | `{html,includeOnReplies,includeSentVia}` | Saved settings. Empty HTML clears the signature |
+| PUT | `/api/:account/splits/order` | `{ids:string[]}` with the full split inventory | Ordered splits |
+| PATCH | `/api/:account/splits/:id` | Optional `enabled`, `alsoShowInImportantOther` | Updated split and recomputed memberships |
+| DELETE | `/api/:account/splits/:id` | — | 204, removes split membership |
+| DELETE | `/api/:account/snippets/:id` | — | 204, or 403 for a shared snippet belonging to another account |
+| GET | `/api/:account/split-templates` | — | `{templates,categories,roles}`. Each template includes a rule and a preview |
+| GET | `/api/:account/auto-labels` | — | `AutoLabelDefinition[]` |
+| POST | `/api/:account/auto-labels` | Name, definition, From/To/Subject/Label conditions, optional enabled and alwaysMoveToOther | Definition with stable local and confirmed provider label IDs |
+| PATCH | `/api/:account/auto-labels/:id` | Partial definition | Updated definition, provider-confirmed on rename |
+| DELETE | `/api/:account/auto-labels/:id` | — | 204, removes the automation. Mail retains its provider label |
+| GET | `/api/:account/auto-archive` | — | `{revision,policy:ArchivePolicy}` |
+| PUT | `/api/:account/auto-archive` | `{expectedRevision,policy}` | Updated revision and policy. Stale writes return 409 |
+| GET | `/api/:account/out-of-office` | — | Gmail vacation settings with local date strings |
+| PUT | `/api/:account/out-of-office` | `{enabled,firstDay,lastDay,subject,messageText,contactsOnly,domainOnly}` | Provider-confirmed vacation settings |
+| GET | `/api/:account/calendars` | — | `[{id,name,show,color,notifications:{enabledDesktop}}]` |
+| PATCH | `/api/:account/calendars/:id` | Optional `show`, hex `color`, `notifications:{enabledDesktop}` | Saved calendar. Visibility and color go to Google, desktop delivery preference is per account |
+| ALL | `/api/:account/gcal/*` | Calendar v3 path, original query and optional JSON body | Google status and JSON, empty 204 for successful DELETE |
+| GET | `/api/:account/export` | — | Downloadable mailbox.ndjson containing cached mail, contacts, splits, account-local snippets and settings |
+| GET | `/api/:account/achievements` | — | `{inboxZero,streak,markedDone,sentMessages}` from local recorded activity |
+| GET | `/api/:account/bulk-actions` | — | Same seven-day bulk history as GET bulk |
 | WS | `/events` | Open a WebSocket on the same port | One JSON-encoded `ServerEvent` per frame |
 
 ## Lists and paging
@@ -54,7 +83,7 @@ Use any core `ListId`, including `label:<provider-id>`, `split:<split-id>` and `
 
 The server persists the modifier before replying and emits `threads.changed` for affected IDs. Follow `modifier.status` or poll the queue ID for retries and the terminal result. All core action variants are accepted. Use `modifyLabels` with `remove:["INBOX"]` to archive. Use `sendDraft` with `sendAt` to schedule and save the draft with `scheduledSendAt:null` to unschedule. The client controls its undo-send timer before submitting an immediate send. Server cancellation is available until the first replay attempt.
 
-Event variants are `accounts.changed`, `labels.changed`, `threads.changed`, `sync.status`, `modifier.status`, `bulk.progress` and `notification`. Events are live invalidations. Refresh visible state after reconnecting. Email HTML is untrusted and must be sanitized by the renderer. Browser requests from the local Vite origins on port 5173 are supported. Local command-line clients can omit Origin.
+Event variants are `accounts.changed`, `labels.changed`, `threads.changed`, `sync.status`, `modifier.status`, `bulk.progress` `settings.changed`, `catalog.changed`, `calendar.changed` and `notification`. Events are live invalidations. Refresh visible state after reconnecting. Email HTML is untrusted and must be sanitized by the renderer. Browser requests from the local Vite origins on port 5173 are supported. Local command-line clients can omit Origin.
 
 Errors have shape `{error:string}`. Common statuses include 400 for invalid inputs/cursors, 403 for rejected origins, 404 for missing resources, 409 for action conflicts, 413 for bodies over the limit (8 MiB for JSON, 32 MiB for the binary attachment upload), and 503 for unavailable credentials or provider resources. A permanently rejected asynchronous action reports its error on the queue record. Arrays are bounded: up to 500 thread/message/label IDs or recipients per request and 100 attachments per draft; label names follow Gmail's 225-character limit. An OAuth callback carrying Google's `error` parameter retires its `state` and returns 400.
 
@@ -65,3 +94,13 @@ Snooze defaults to waking on a new external reply. Pass `onlyIfNoReply:false` to
 Draft saves retain `reminderAt`, `reminderIfNoReply` and `abortOnReply`. Conditional scheduled delivery checks the provider thread against its schedule-time baseline and retains an unscheduled draft on reply. Immediate send accepts an optional `undoUntil` epoch (capped at 30 seconds after enqueue). DELETE can cancel until replay starts. A completed label creation exposes `createdLabelId` on the job. Unsubscribe uses a public IPv4 HTTPS one-click endpoint, a deduplicated mailto send, or exposes a confirmation link as `actionUrl` on the completed job. An ambiguous one-click delivery fails for manual review.
 
 List pages expose unread thread count, count completeness/estimate flags for the synced corpus, and optional search partial reason (`pending`, `failed`, `offline`). NDJSON frames are complete replacement pages. A partial terminal page contains available matches. Message text and HTML are each capped at 256 KiB. Attachment upload streams to the private cache with a 32 MiB limit.
+
+## Calendar and authorization
+
+The loopback service forwards GET, HEAD, POST, PUT, PATCH and DELETE under the gcal prefix to the fixed Calendar v3 HTTPS origin. Each resource ID occupies one encoded segment. Query parameters such as pageToken, iCalUID, originalStart, sendUpdates and conferenceDataVersion pass through. The account token is refreshed once on a 401. Conditional requests pass If-Match and If-None-Match. Successful writes emit calendar.changed for the local account. A freeBusy query reads availability.
+
+Enable Gmail, People and Google Calendar in the OAuth project. Existing accounts must reconnect with Google consent to grant the calendar and Gmail settings scopes. Calendar permission is `https://www.googleapis.com/auth/calendar`. The mock serves calendarList, ranged and UID event reads, event insertion, editing, deletion and freeBusy at the same provider paths. [Google Calendar API reference](https://developers.google.com/workspace/calendar/api/v3/reference)
+
+## Settings and account lifecycle
+
+Settings and catalog invalidations carry accountId, collection and revision. A completed Google login emits accounts.changed with accountId and attemptId. Catalog writes invalidate all accounts that can see the changed shared snippet. The creating mailbox owns new shared snippets. Unattributed legacy shared snippets remain readable. Settings and archive policy have separate compare-and-swap revisions. Aliases and vacation writes return provider results. Account removal leaves the cached mailbox in the private data directory under its former local ID. Reconnecting after removal creates a new local account. Export streams the local cache and omits credentials and attachment bytes.
