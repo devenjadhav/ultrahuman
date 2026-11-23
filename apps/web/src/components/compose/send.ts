@@ -18,6 +18,7 @@ function completed(box:Mailbox,id:string) {
 export class DraftSend {
   phase:Phase='editing'
   error=''
+  private attempt=0
   private listeners=new Set<()=>void>()
   private timer?:ReturnType<typeof setTimeout>
   private ticket?:ReturnType<Dispatch>
@@ -25,11 +26,11 @@ export class DraftSend {
   subscribe=(fn:()=>void)=>{this.listeners.add(fn);return ()=>{this.listeners.delete(fn)}}
   snapshot=()=>this.phase
   set(phase:Phase){this.phase=phase;this.listeners.forEach(f=>f())}
-  get canUndo(){return this.phase==='waiting'||(this.phase==='sending'&&!!this.ticket?.canUndo&&Date.now()<this.ticket.expires)}
+  get canUndo(){return this.phase==='saving'||this.phase==='waiting'||(this.phase==='sending'&&!!this.ticket?.canUndo&&Date.now()<this.ticket.expires)}
   undo=async ()=>{
     if(!this.canUndo)return
     clearTimeout(this.timer);this.instant=undefined
-    if(this.phase==='waiting'){this.set('undone');return}
+    if(this.phase==='waiting'||this.phase==='saving'){this.attempt++;this.set('undone');return}
     this.set('undoing')
     if(await this.ticket?.undo())this.set('undone')
     else {this.error='Undo Send failed due to poor internet connectivity…';this.set('failed')}
@@ -37,16 +38,19 @@ export class DraftSend {
   sendNow=()=>{clearTimeout(this.timer);this.instant?.()}
   async start(draft:Draft,box:Mailbox,dispatch:Dispatch,save:(d:Draft)=>void,flush:()=>Promise<void>,after:Modifier[]){
     if(!['editing','undone','failed'].includes(this.phase))return
+    const attempt=++this.attempt
     this.error='';this.ticket=undefined;this.set('saving')
     try{
       save(draft)
       const saved=box.state.drafts[draft.id]
       await flush()
+      if(attempt!==this.attempt)return
       // flush resolves after submission even on failure. Check the specific save.
       const job=Object.values(box.state.queue).find(j=>j.modifier.type==='saveDraft'&&j.modifier.draft===saved)
       if(!job)throw Error('Sorry! Failed to save draft.')
       await completed(box,job.id)
-    }catch{this.error='Sorry! Failed to save draft.';this.set('failed');return}
+    }catch{if(attempt!==this.attempt)return;this.error='Sorry! Failed to save draft.';this.set('failed');return}
+    if(attempt!==this.attempt)return
     const reminder=after.find(m=>m.type==='remind')
     if(reminder && !reminder.threadIds.length){
       // Gmail allocates the thread when it acknowledges the first saveDraft.
@@ -55,15 +59,16 @@ export class DraftSend {
         const threadId=persisted.find(d=>d.id===draft.id)?.threadId
         if(!threadId)throw Error()
         reminder.threadIds=[threadId]
-      }catch{this.error='A thread for this reminder is not available yet. Try again or remove the reminder.';this.set('failed');return}
+      }catch{if(attempt!==this.attempt)return;this.error='A thread for this reminder is not available yet. Try again or remove the reminder.';this.set('failed');return}
     }
+    if(attempt!==this.attempt)return
     const deliver=async ()=>{
       if(this.phase!=='waiting')return
       this.instant=undefined
       if(draft.scheduledSendAt && draft.scheduledSendAt<=Date.now()){this.error='Selected time has passed. Please pick a new time to send.';this.set('failed');return}
-      this.set('sending')
       try{
         this.ticket=dispatch({type:'sendDraft',draftId:draft.id,accountId:draft.accountId,sendAt:draft.scheduledSendAt})
+        this.set('sending')
         const id=await this.ticket.submitted
         if(!id)throw Error()
         await completed(box,id)

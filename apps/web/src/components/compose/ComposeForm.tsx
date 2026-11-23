@@ -1,13 +1,18 @@
-import { useContext, useEffect, useMemo, useRef, useImperativeHandle, type Ref, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useContext, useEffect, useMemo, useRef, useImperativeHandle, type Ref, useState, useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
+import type { Mailbox } from '../../data/store'
 import type { Account, Draft, Message, Modifier, Snippet } from '@ultrahuman/core'
 import { formatSnoozeBadge } from '@ultrahuman/core/dates'
 import { htmlToText } from '@ultrahuman/mail-render'
 import { AccountContext,useAccounts,useCatalog,useDispatchModifier,useDraft,useMailbox } from '../../data/hooks'
 import { endpoints } from '../../data/api/endpoints'
-import { BodyEditor, type BodyApi, keyLabel } from './BodyEditor'
+import { HintButton } from './HintButton'
+import { Overlay } from './Overlay'
+import { BodyEditor, type BodyApi, type BodySelection, keyLabel } from './BodyEditor'
 import { DatePalette,type DateMode } from './DatePalette'
+import { From } from './From'
 import { RecipientList } from './RecipientList'
-import { createDraft,typographicSubject,expandHeader,expandVariables,fields,matchingSnippets,replaceSignature,snippetQuery,splitQuote,type Signatures } from './model'
+import { createDraft,typographicSubject,expandHeader,expandVariables,fields,matchingSnippets,replaceSignature,inlineTrigger,snippetQuery,splitQuote,type Signatures } from './model'
 import { IconAI,IconAttach,IconChevron,IconClose,IconPopIn,IconPopOut,IconSnippets,IconTrash } from './icons'
 import { uploadAttachment,attachmentPreview } from './attachments'
 import { senderFor } from './send'
@@ -16,6 +21,7 @@ import './compose.css'
 
 export interface ComposeCommands {
   focusBody():void
+  insertEmoji():void
   insertImage():void
   attach():void
   send():void
@@ -25,7 +31,7 @@ export interface ComposeCommands {
   discard():void
 }
 export interface ComposeFormProps {
-  commands?:Ref<ComposeCommands>
+  commands?:Ref<ComposeCommands>; popoutMount?:HTMLElement|null
   onDraftIdChange?:(draftId:string)=>void
   draftId:string; kind:Draft['kind']; message?:Message; poppedOut?:boolean
   initiallyPoppedOut?:boolean; onPopChange?:(popped:boolean)=>void; onClose?:(reason:'saved'|'discarded'|'sent')=>void
@@ -34,13 +40,10 @@ export interface ComposeFormProps {
 }
 type LocalDraft=Draft & { reminderAt?:number|null; reminderIfNoReply?:boolean; abortOnReply?:boolean }
 type Dialog=AlertInfo & {action?:string;confirm?:()=>void}
+type View={header:{expanded:boolean;details:boolean};popped:boolean;quote:boolean;caret?:BodySelection}
+const views=new WeakMap<Mailbox,Map<string,View>>()
 let popouts=0
-function HintButton({label,shortcut,description,children,className='',tabIndex,onClick}:{
-  label:string;shortcut?:string;description?:string;children:ReactNode;className?:string;tabIndex:number;onClick:()=>void
-}){
-  return <button type="button" aria-label={label} className={'ComposeHint '+className} tabIndex={tabIndex} onClick={onClick}>{children}
-    <span className="ComposeHint-tooltip" role="tooltip">{label} {shortcut && shortcut.split(' ').map((k,i)=><kbd className="Key" key={i}>{k}</kbd>)}{description&&<small>{description}</small>}</span></button>
-}
+const lastSchedules=new Map<string,{label:string;date:number}>()
 export function ComposeForm(props:ComposeFormProps) {
   const accountId=useContext(AccountContext),account=useAccounts().find(a=>a.id===accountId)
   return account?<DraftSession {...props} key={accountId+'/'+props.draftId} account={account}/>:null
@@ -70,10 +73,15 @@ function DraftController(p:ComposeFormProps & {account:Account;focusSubject:bool
   if(stored)current.current=stored
   else if(!busy && phase==='editing')current.current=seed
   const draft=current.current
-  const [header,setHeader]=useState({expanded:p.kind==='new',details:false}),[localPop,setPop]=useState(p.poppedOut ?? !!p.initiallyPoppedOut)
+  const snapshots=useMemo(()=>{let map=views.get(box);if(!map){map=new Map();views.set(box,map)}return map},[box])
+  const previous=snapshots.get(draftId)
+  const caret=useRef<BodySelection|undefined>(previous?.caret)
+  const [header,setHeader]=useState(previous?.header ?? {expanded:p.kind==='new',details:false}),[localPop,setPop]=useState(p.poppedOut ?? previous?.popped ?? !!p.initiallyPoppedOut)
   const popped=p.poppedOut ?? localPop
   const [closed,setClosed]=useState(false),[closing,setClosing]=useState(false),[dialog,setDialog]=useState<Dialog|null>(null),[date,setDate]=useState<DateMode|null>(null)
-  const [toast,setToast]=useState(''),[ai,setAI]=useState(false),[showQuote,setShowQuote]=useState(false)
+  const [toast,setToast]=useState(''),[ai,setAI]=useState(false),[showQuote,setShowQuote]=useState(previous?.quote ?? false)
+  const [emoji,setEmoji]=useState(false),[dictionary,setDictionary]=useState<Record<string,string[]>>({})
+  useEffect(()=>{if(emoji&&!Object.keys(dictionary).length){let active=true;void import('emojilib').then(m=>{if(active)setDictionary(m.default)});return ()=>{active=false}}},[emoji,dictionary])
   const [query,setQuery]=useState<string|null>(null),[snippetField,setSnippetField]=useState<'body'|'subject'>('body'),[snippetIndex,setSnippetIndex]=useState(0)
   const [drag,setDrag]=useState(false),[reading,setReading]=useState<Record<string,{name:string;percent:number}>>({})
   const readers=useRef(new Set<AbortController>())
@@ -82,20 +90,33 @@ function DraftController(p:ComposeFormProps & {account:Account;focusSubject:bool
   const beforeReplacement=useRef<{value:string;end:number;caret:number}|null>(null)
   const images=useRef<HTMLInputElement>(null)
   useImperativeHandle(p.commands,()=>({
-    focusBody:()=>body.current?.focus(),insertImage:()=>images.current?.click(),attach:()=>picker.current?.click(),send:()=>submit(),sendLater:()=>setDate('schedule'),remindMe:()=>setDate('reminder'),pop:()=>{void togglePop()},discard:confirmDiscard
+    insertEmoji:()=>{setEmoji(true);setQuery('');setSnippetIndex(0);setSnippetField('body');body.current?.focus()},focusBody:()=>body.current?.focus(),insertImage:()=>images.current?.click(),attach:()=>picker.current?.click(),send:()=>submit(),sendLater:()=>setDate('schedule'),remindMe:()=>setDate('reminder'),pop:()=>{void togglePop()},discard:confirmDiscard
   }))
   const split=useMemo(()=>splitQuote(draft.bodyHtml),[draft.bodyHtml])
   const quoteHidden=!showQuote && !!split.quote
   const aliases=[{email:account.email,name:account.displayName},...account.aliases.filter(a=>a.email!==account.email)]
   const snippets=matchingSnippets(p.snippets ?? catalog.snippets,query ?? '')
+  const emojis=emoji?Object.entries(dictionary).filter(([,words])=>words.some(w=>w.includes(query?.toLowerCase() ?? ''))).slice(0,popped?5:8):[]
+  function trigger(found:ReturnType<typeof inlineTrigger>,field:'body'|'subject'){
+    setSnippetField(field);setQuery(found?.query ?? null);setEmoji(found?.emoji ?? false);setSnippetIndex(0)
+  }
+  function insertEmoji(symbol:string){
+    if(snippetField==='subject'){
+      const input=subjectInput.current!,end=input.selectionStart ?? draft.subject.length,found=inlineTrigger(draft.subject.slice(0,end))
+      patch({subject:draft.subject.slice(0,end-(found?found.query.length+1:0))+symbol+draft.subject.slice(end)})
+      input.focus()
+    }else body.current?.insert(symbol,true)
+    setQuery(null);setEmoji(false)
+  }
   function patch(changes:Partial<LocalDraft>){
     const next={...current.current,...changes}
     current.current=next;save(next)
   }
+  useEffect(()=>{if(!closed)snapshots.set(draftId,{header,popped,quote:showQuote,caret:caret.current})},[header,popped,showQuote,closed,snapshots,draftId])
   useEffect(()=>box.store.subscribe((next,prev)=>{
     if(next.error && next.error!==prev.error && !busy && next.drafts[draftId])setToast(next.error)
   }),[box,busy,draftId])
-  function finish(reason:'saved'|'discarded'|'sent'){setClosed(true);p.onClose?.(reason)}
+  function finish(reason:'saved'|'discarded'|'sent'){setClosed(true);snapshots.delete(draftId);p.onClose?.(reason)}
   useEffect(()=>{if(phase==='sent'&&!closed)finish('sent')
     if(phase==='failed')setDialog({title:'Sorry!',text:send.error})
     if(phase==='undone')setToast(draft.scheduledSendAt?'Scheduling undone.':'Sending undone.')
@@ -131,7 +152,7 @@ function DraftController(p:ComposeFormProps & {account:Account;focusSubject:bool
       p.onDetach(clone.id)
     }catch(e){setClosing(false);setToast(e instanceof Error?e.message:'Sorry! Failed to save draft.')}
   }
-  async function togglePop(){await flush();setPop(!popped);p.onPopChange?.(!popped);requestAnimationFrame(()=>body.current?.focus())}
+  async function togglePop(){caret.current=body.current?.selection();if(!current.current.providerDraftId&&!stored)save(current.current);await flush();setPop(!popped);p.onPopChange?.(!popped);requestAnimationFrame(()=>body.current?.focus())}
   async function discard(){
     setClosing(true);await flush()
     const id=await dispatch({type:'discardDraft',accountId:account.id,draftId}).submitted
@@ -167,15 +188,16 @@ function DraftController(p:ComposeFormProps & {account:Account;focusSubject:bool
       patch({...(!d.subject && s.subject?{subject:s.subject}:{}),...Object.fromEntries(fields.filter(k=>s[k]?.length).map(k=>[k,[...d[k],...s[k]!]])),attachments:[...current.current.attachments,...s.attachments ?? []]})}
     setQuery(null)
   }
-  function openSnippets(){setSnippetField('body');setSnippetIndex(0);setQuery('');body.current?.focus()}
+  function openSnippets(){setEmoji(false);setSnippetField('body');setSnippetIndex(0);setQuery('');body.current?.focus()}
   function key(e:KeyboardEvent){
     if(e.defaultPrevented||e.isComposing||busy||closing)return
     if(dialog){if(e.key==='Escape'){e.preventDefault();setDialog(null)}return}
     if(date)return
     const mod=e.ctrlKey||e.metaKey,k=e.key.toLowerCase()
-    if(query!==null && !mod){
-      if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();setSnippetIndex(i=>snippets.length?(i+(e.key==='ArrowDown'?1:-1)+snippets.length)%snippets.length:0);return}
-      if(['Tab','Enter'].includes(e.key)&&snippets[snippetIndex]){e.preventDefault();insertSnippet(snippets[snippetIndex]!);return}
+    if(query!==null && !mod){const count=emoji?emojis.length:snippets.length
+      if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();setSnippetIndex(i=>count?(i+(e.key==='ArrowDown'?1:-1)+count)%count:0);return}
+      if(emoji&&['Tab','Enter'].includes(e.key)&&emojis[snippetIndex]){e.preventDefault();insertEmoji(emojis[snippetIndex]![0]);return}
+      if(!emoji&&['Tab','Enter'].includes(e.key)&&snippets[snippetIndex]){e.preventDefault();insertSnippet(snippets[snippetIndex]!);return}
     }
     if(e.key==='Escape'){e.preventDefault();void escape();return}
     if(ai||!mod)return
@@ -233,8 +255,7 @@ function DraftController(p:ComposeFormProps & {account:Account;focusSubject:bool
           patch({[from]:d[from].filter((_,i)=>!indices.includes(i)),[to]:[...d[to],...d[from].filter((_,i)=>indices.includes(i))]})
           focusField(to)
         }} values={draft[k]} tabIndex={i+1} onChange={v=>patch({[k]:v})}/>)}
-        {header.details&&aliases.length>1&&<label className="From"><span className="From-label">From</span><select data-field="from" className="DropdownSelector-button" tabIndex={4} value={draft.from.email} onChange={e=>{const from=aliases.find(a=>a.email===e.target.value)!
-          patch({from,bodyHtml:replaceSignature(split.body,reply&&p.includeSignatureOnReplies===false?'':p.signatures?.[from.email] ?? account.signatureHtml)+split.quote})}}>{aliases.map(a=><option key={a.email} value={a.email}>{a.name?a.name+' <'+a.email+'>':a.email}</option>)}</select></label>}
+        {header.details&&aliases.length>1&&<From aliases={aliases} value={draft.from} onChange={from=>patch({from,bodyHtml:replaceSignature(split.body,reply&&p.includeSignatureOnReplies===false?'':p.signatures?.[from.email] ?? account.signatureHtml)+split.quote})}/>}
       </>:<button tabIndex={1} className={'ComposeForm-collapsed-header '+(popped?'popped-out':'non-popped-out')+'-draft-header'} onClick={()=>focusField('to')}><span className="ComposeForm-collapsed-header-text"><span className="ComposeForm-draft">Draft</span>{names.length?' to '+names.slice(0,15).join(', ')+(names.length>15?'…':''):''}</span></button>}
     </div></div>
     {!reply?<input ref={subjectInput} className="ComposeForm-subject" data-field="subject" tabIndex={5} aria-label="Subject" placeholder="Subject" value={draft.subject} onChange={e=>{const original=e.target.value,end=e.target.selectionStart ?? original.length
@@ -243,7 +264,7 @@ function DraftController(p:ComposeFormProps & {account:Account;focusSubject:bool
         beforeReplacement.current=replacement?{value:original,end,caret:replacement.caret}:null
         patch({subject:value})
         if(replacement)requestAnimationFrame(()=>subjectInput.current?.setSelectionRange(replacement.caret,replacement.caret))
-        setSnippetField('subject');setQuery(snippetQuery(value.slice(0,e.target.selectionStart ?? value.length)));setSnippetIndex(0)}} onKeyDown={e=>{const old=beforeReplacement.current
+        trigger(inlineTrigger(value.slice(0,e.target.selectionStart ?? value.length)),'subject')}} onKeyDown={e=>{const old=beforeReplacement.current
       if(old && e.key==='Backspace' && old.caret===e.currentTarget.selectionStart && old.caret===e.currentTarget.selectionEnd){
         e.preventDefault();patch({subject:old.value});requestAnimationFrame(()=>subjectInput.current?.setSelectionRange(old.end,old.end))
       }
@@ -251,7 +272,7 @@ function DraftController(p:ComposeFormProps & {account:Account;focusSubject:bool
       if(e.key==='Enter'&&!e.ctrlKey&&!e.metaKey&&!e.nativeEvent.isComposing&&query===null){e.preventDefault();body.current?.focus()}}}/> :
     header.details&&<button className="ComposeForm-subject ComposeForm-subject-in-reply" tabIndex={5} onClick={()=>focusField('subject')}>{draft.subject}</button>}
     <div className="ComposeForm-Scroll"><div className="ComposeForm-Scrolling-Center"><div className="ComposeForm-footerPushDown" onClick={e=>{if(e.target===e.currentTarget)body.current?.focus()}}>
-      <div className="ComposeForm-contentEditableWrapper"><BodyEditor attachmentBase={box.api.base} ref={body} value={quoteHidden?split.body:draft.bodyHtml} attachments={draft.attachments} onChange={html=>patch({bodyHtml:html+(quoteHidden?splitQuote(current.current.bodyHtml).quote:'')})} onKey={key} onFiles={files} onSnippet={q=>{setSnippetField('body');setSnippetIndex(0);setQuery(q)}} onAI={()=>setAI(true)} onError={setToast} placeholder={draft.subject==='Note to self'?'Write a note':'Say hello'} autoFocus={p.autoFocus!==false&&reply}/></div>
+      <div className="ComposeForm-contentEditableWrapper"><BodyEditor initialSelection={caret.current} attachmentBase={box.api.base} ref={body} value={quoteHidden?split.body:draft.bodyHtml} attachments={draft.attachments} onChange={html=>patch({bodyHtml:html+(quoteHidden?splitQuote(current.current.bodyHtml).quote:'')})} onKey={key} onFiles={files} onTrigger={found=>trigger(found,'body')} onAI={()=>setAI(true)} onError={setToast} placeholder={draft.subject==='Note to self'?'Write a note':/Mac|iPhone/.test(navigator.platform)?'Tip: Hit ⌘J for AI':'Tip: Hit Ctrl+J for AI'} autoFocus={p.autoFocus!==false&&reply}/></div>
       {quoteHidden&&<button tabIndex={-1} aria-label="Show quoted content" title="Show quoted content" className="Superhuman-quoting-start short-width" onClick={()=>{setShowQuote(true);body.current?.focus()}} onKeyDown={e=>{if(e.key==='o'){e.preventDefault();setShowQuote(true)}if(e.key==='Backspace'){e.preventDefault();patch({bodyHtml:split.body})}if(e.key==='Escape'){e.stopPropagation();body.current?.focus()}}}><span><i className="Superhuman-quoting-focussable"/></span></button>}
     </div><div className="AttachmentList">{draft.attachments.filter(a=>!a.isInline).map(a=><div className="Attachment" key={a.id}>{a.mimeType.startsWith('image/')&&<div className="Attachment-image"><img src={attachmentPreview(a,box.api.base)} alt=""/></div>}<div className="Attachment-container"><div className="Attachment-name">{a.filename.replace(/\.[^.]+$/,'')}</div><div className="Attachment-bottom-container"><span className="Attachment-fileType">{a.filename.split('.').at(-1)}</span></div><button className="Attachment-remove" aria-label={'Remove '+a.filename} onClick={()=>{patch({attachments:current.current.attachments.filter(item=>item.id!==a.id)});void flush()}}>×</button></div></div>)}
     {Object.entries(reading).map(([id,v])=><div className="Attachment" key={id}>{v.name}<progress value={v.percent} max={100}/></div>)}</div></div></div>
@@ -270,16 +291,18 @@ function DraftController(p:ComposeFormProps & {account:Account;focusSubject:bool
         </div>
       </div>
     </div>
-    {query!==null&&<div className="SnippetSelector-tooltip" role="listbox" aria-label="Use Snippet Inline">{snippets.length?snippets.map((s,i)=><button role="option" aria-selected={i===snippetIndex} className={'SnippetSelectorItem ComposeAssistant'+(i===snippetIndex?' isSelected':'')} key={s.id} onMouseDown={e=>e.preventDefault()} onMouseEnter={()=>setSnippetIndex(i)} onClick={()=>insertSnippet(s)}><span className="SnippetSelectorItem-name">{s.name}</span><span className="SnippetSelectorItem-preview">{htmlToText(s.bodyHtml)}</span><span>Me</span></button>):<span className="SnippetSelectorItem-hint">To create a Snippet, hit ⌘ K → "Snippets"</span>}</div>}
+    {query!==null&&emoji&&<div className="EmojiPicker-tooltip" role="listbox" aria-label="Use Emoji">{emojis.map(([symbol,words],i)=><button role="option" key={symbol} title={words[0]} aria-selected={i===snippetIndex} onMouseDown={e=>e.preventDefault()} onClick={()=>insertEmoji(symbol)}>{symbol}</button>)}</div>}
+    {query!==null&&!emoji&&<div className="SnippetSelector-tooltip" role="listbox" aria-label="Use Snippet Inline">{snippets.length?snippets.map((s,i)=><button role="option" aria-selected={i===snippetIndex} className={'SnippetSelectorItem ComposeAssistant'+(i===snippetIndex?' isSelected':'')} key={s.id} onMouseDown={e=>e.preventDefault()} onMouseEnter={()=>setSnippetIndex(i)} onClick={()=>insertSnippet(s)}><span className="SnippetSelectorItem-name">{s.name}</span><span className="SnippetSelectorItem-preview">{htmlToText(s.bodyHtml)}</span><span>Me</span></button>):<span className="SnippetSelectorItem-hint">To create a Snippet, hit ⌘ K → "Snippets"</span>}</div>}
     {ai&&<div className="AIPrompt"><div className="AIPrompt-border-wrapper AIPrompt-write-mode"><div className="AIPrompt-form"><textarea autoFocus aria-label="Write with AI" placeholder="Write with AI"/><button aria-label="Close" onClick={()=>{setAI(false);body.current?.focus()}}>×</button></div></div></div>}
-    {date&&<DatePalette mode={date} current={dates[date]} showCondition={date==='reminder'||reply} initialOnlyIfNoReply={date==='reminder'?draft.reminderIfNoReply:draft.abortOnReply} onClose={()=>{setDate(null);body.current?.focus()}} onPick={(time,conditional)=>{patch(date==='schedule'?{scheduledSendAt:time,abortOnReply:reply&&conditional}:{reminderAt:time,reminderIfNoReply:conditional});void flush();setDate(null);body.current?.focus()}}/>}
-    {dialog&&<div className="ComposeDialogBackdrop"><div className="ComposeAlert" role="alertdialog" aria-modal="true"><strong>{dialog.title}</strong><p>{dialog.text}</p><div>{dialog.action&&<button onClick={()=>{setDialog(null);dialog.confirm?.()}}>{dialog.action}</button>}<button autoFocus onClick={()=>{setDialog(null);body.current?.focus()}}>{dialog.action?'Cancel':'OK'}</button></div></div></div>}
+    {date&&<DatePalette themeRoot={root.current?.closest('[data-origin-theme]')} previous={lastSchedules.get(account.id)} mode={date} current={dates[date]} showCondition={date==='reminder'||reply} initialOnlyIfNoReply={date==='reminder'?draft.reminderIfNoReply:draft.abortOnReply} onClose={()=>{setDate(null);body.current?.focus()}} onPick={(time,conditional)=>{if(date==='schedule'&&time)lastSchedules.set(account.id,{label:formatSnoozeBadge(time),date:time});patch(date==='schedule'?{scheduledSendAt:time,abortOnReply:reply&&conditional}:{reminderAt:time,reminderIfNoReply:conditional});void flush();setDate(null);body.current?.focus()}}/>}
+    {dialog&&<Overlay themeRoot={root.current?.closest('[data-origin-theme]')} onClose={()=>{setDialog(null);body.current?.focus()}}><div className="ComposeAlert Alert" role="alertdialog" aria-label={dialog.title||dialog.text} aria-modal="true"><strong className="Alert-title">{dialog.title}</strong><p className="Alert-text">{dialog.text}</p><div className="Alert-action-container">{dialog.action&&<button className="Alert-action" onClick={()=>{setDialog(null);dialog.confirm?.()}}>{dialog.action}</button>}<button className="Alert-action isSecondary" autoFocus onClick={()=>{setDialog(null);body.current?.focus()}}>{dialog.action?'Cancel':'OK'}</button></div></div></Overlay>}
   </div></div>
   const pendingText=phase==='undoing'?'Undoing…':phase==='sending'?'Still sending…':draft.scheduledSendAt?'Scheduling…':'Sending…'
-  return <><div hidden={busy||closing} className={popped?'ComposePaneView':reply?'MessagePane-expanded hasComposeForm':'ComposeDraftView MessagePane-expanded'}>
+  const surface=<div hidden={busy||closing} className={popped?'ComposePaneView':reply?'MessagePane-expanded hasComposeForm':'ComposeDraftView MessagePane-expanded'}>
     <div className={popped?'ThreadPane-messages ComposePane-messages':undefined}><div className={popped?'ComposePaneView-compose-form-container':undefined}>{form}</div></div></div>
-    {(busy||toast)&&<div className="NotificationsStack" role="status"><div className="Notification"><div className="Notification-transition-layer"><span className="Notification-text">{busy?pendingText:toast}</span>
+  return <>{popped&&p.popoutMount?createPortal(surface,p.popoutMount):surface}
+    {(busy||toast)&&<div className="NotificationsStack" role="status"><div className="Notification"><div className="Notification-transition-layer"><div className="Notification-content send"><span className="Notification-text">{busy?pendingText:toast}</span>
     {busy&&send.canUndo&&<button className="Notification-action" autoFocus onClick={()=>void send.undo()} onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();void send.undo()}}}>Undo</button>}
-    {phase==='waiting'&&<button className="Notification-action" title="Send message right now" onClick={send.sendNow}>Instant Send</button>}</div></div></div>}</>
+    {phase==='waiting'&&<button className="Notification-action" title="Send message right now" onClick={send.sendNow}>Instant Send</button>}</div></div></div></div>}</>
 }
 

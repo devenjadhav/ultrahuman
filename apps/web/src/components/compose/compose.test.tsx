@@ -107,3 +107,16 @@ it('coalesces edits for 400 ms, flushes the latest edit before send and cancels 
   expect(onClose).toHaveBeenCalledWith('sent');stop()
 })
 
+
+it('keeps the draft editable when flushing the save fails and never dispatches send',async()=>{
+  const {runtime,subject,stop,box,id}=await mount()
+  const post=vi.spyOn(runtime.api,'post').mockRejectedValue(Error('offline'))
+  fireEvent.change(subject,{target:{value:'Keep my changes'}})
+  const to=screen.getByRole('combobox',{name:'To'})
+  fireEvent.change(to,{target:{value:'to@example.org'}});fireEvent.keyDown(to,{key:'Enter'})
+  fireEvent.click(screen.getByRole('button',{name:'Send'}))
+  expect((await screen.findByRole('alertdialog')).textContent).toContain('Failed to save draft.')
+  expect(box.state.drafts[id]?.subject).toBe('Keep my changes')
+  expect(post.mock.calls.map(c=>(c[1] as {type:string}).type)).not.toContain('sendDraft')
+  stop()
+})

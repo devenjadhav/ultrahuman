@@ -54,8 +54,13 @@ export function splitQuote(html:string) {
   quote?.remove()
   return {body:template.innerHTML, quote:quote?.outerHTML ?? ''}
 }
-export function snippetQuery(beforeCaret:string) {
-  return /(?:^|\s);([^;\s]*)$/.exec(beforeCaret)?.[1] ?? null
+export function inlineTrigger(beforeCaret:string) {
+  const match=/(?:^|\s)([;:])([^;:\s]*)$/.exec(beforeCaret)
+  return match?{emoji:match[1]===':',query:match[2]!}:null
+}
+export function snippetQuery(beforeCaret:string){
+  const found=inlineTrigger(beforeCaret)
+  return found&&!found.emoji?found.query:null
 }
 export function matchingSnippets(snippets:Snippet[], query:string) {
   const q=query.toLowerCase()

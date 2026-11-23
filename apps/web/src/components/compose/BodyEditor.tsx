@@ -2,13 +2,28 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 're
 import type Squire from 'squire-rte'
 import squireScript from 'squire-rte/dist/squire.js?raw'
 import type { Attachment } from '@ultrahuman/core'
+import {formatKeysForDisplay} from '@ultrahuman/core/shortcuts'
 import { textToHtml } from '@ultrahuman/mail-render'
-import { inlineHtml, snippetQuery } from './model'
+import { inlineHtml, inlineTrigger } from './model'
 import { applyFormat, colors, formats, formatShortcut, type Format } from './formatting'
 import { attachmentPreview } from './attachments'
 import { IconTrash } from './icons'
 
+export interface BodySelection {start:number[];startOffset:number;end:number[];endOffset:number}
+function bookmark(ed:Squire):BodySelection{
+  const r=ed.getSelection(),root=ed.getRoot()
+  function path(n:Node){const indices:number[]=[];while(n!==root&&n.parentNode){indices.unshift(Array.prototype.indexOf.call(n.parentNode.childNodes,n));n=n.parentNode}return indices}
+  return {start:path(r.startContainer),startOffset:r.startOffset,end:path(r.endContainer),endOffset:r.endOffset}
+}
+function restore(ed:Squire,s:BodySelection){
+  const root=ed.getRoot(),r=root.ownerDocument.createRange()
+  function node(path:number[]){return path.reduce<Node|undefined>((n,i)=>n?.childNodes[i],root)}
+  const start=node(s.start),end=node(s.end)
+  if(!start||!end)return
+  try{r.setStart(start,s.startOffset);r.setEnd(end,s.endOffset);ed.focus().setSelection(r)}catch{ed.moveCursorToStart()}
+}
 export interface BodyApi {
+  selection():BodySelection|undefined
   focus():void
   insert(html:string, replaceTrigger?:boolean):void
   image(attachment:Attachment):void
@@ -17,15 +32,15 @@ export interface BodyApi {
 type Props={
   attachmentBase:string;value:string; attachments:Attachment[]; onChange:(html:string)=>void
   onFiles:(files:File[],inline:boolean)=>void; onKey:(e:KeyboardEvent)=>void
-  onSnippet:(query:string|null)=>void; onAI:()=>void; onError:(message:string)=>void
-  placeholder:string; autoFocus?:boolean
+  onTrigger:(found:ReturnType<typeof inlineTrigger>)=>void; onAI:()=>void; onError:(message:string)=>void
+  initialSelection?:BodySelection;placeholder:string; autoFocus?:boolean
 }
 // Squire reads window.getSelection and uses realm-specific DOM constructors. Load
 // its distribution in the editing document. Only the bundled script gets a nonce.
 function frameSource(base:string){
   const parsed=new URL(base,location.href);const origin=/^https?:$/.test(parsed.protocol)?parsed.origin:''
   const nonce=crypto.randomUUID()
-  return '<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'nonce-'+nonce+'\'; style-src \'unsafe-inline\'; font-src \'self\' data:; img-src data: blob: \'self\' '+origin+'; base-uri \'none\'; form-action \'none\'"><style>html,body{margin:0;background:transparent}body{overflow:hidden}.Squire{outline:none;min-height:20px;font:12px/20px "SuperMailSans Email","Superhuman Adelle Email",SuperMailSans,Arial,sans-serif;overflow-wrap:anywhere;position:relative}.Squire[data-empty="true"]:before{content:attr(placeholder);position:absolute;opacity:.55;pointer-events:none}blockquote{border-left:2px solid #aaa;margin:0 0 0 4px;padding-left:12px}img{max-width:100%;height:auto}a{color:#4a8fe1}@media(max-resolution:1dppx){.Squire{font-size:13px}}</style><div class="Squire" role="textbox" aria-multiline="true" aria-label="Message body"></div><script nonce="'+nonce+'">'+squireScript.replace(/<\/script/gi,'<\\/script')+'</script>'
+  return '<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'nonce-'+nonce+'\'; style-src \'unsafe-inline\'; font-src \'self\' data:; img-src data: blob: \'self\' '+origin+'; base-uri \'none\'; form-action \'none\'"><style>html,body{margin:0;background:transparent}body{overflow:hidden}.Squire{outline:none;min-height:20px;font:12px/20px "SuperMailSans Email","Superhuman Adelle Email",SuperMailSans,Arial,sans-serif;overflow-wrap:anywhere;position:relative}.Squire[data-empty="true"]:focus:before{content:attr(placeholder);position:absolute;opacity:.55;pointer-events:none}blockquote{border-left:2px solid #aaa;margin:0 0 0 4px;padding-left:12px}img{max-width:100%;height:auto}a{color:#4a8fe1}@media(max-resolution:1dppx){.Squire{font-size:13px}}</style><div class="Squire" role="textbox" aria-multiline="true" aria-label="Message body"></div><script nonce="'+nonce+'">'+squireScript.replace(/<\/script/gi,'<\\/script')+'</script>'
 }
 function serialize(ed:Squire) {
   const t=document.createElement('template')
@@ -64,7 +79,7 @@ export const BodyEditor=forwardRef<BodyApi,Props>(function BodyEditor(props,ref)
     const html=serialize(ed)
     if(html!==last.current){last.current=html;latest.current.onChange(html)}
     const range=ed.getSelection()
-    latest.current.onSnippet(range.collapsed && range.startContainer.nodeType===3 ? snippetQuery((range.startContainer.textContent ?? '').slice(0,range.startOffset)) : null)
+    latest.current.onTrigger(range.collapsed && range.startContainer.nodeType===3 ? inlineTrigger((range.startContainer.textContent ?? '').slice(0,range.startOffset)) : null)
     resize()
   }
   function resize(){
@@ -146,18 +161,20 @@ export const BodyEditor=forwardRef<BodyApi,Props>(function BodyEditor(props,ref)
     const size=new ResizeObserver(resize);size.observe(root)
     const outside=(e:PointerEvent)=>{if(!(e.target as Element).closest('.TextFormatter-tooltip')){setMode(null);showSelection(null);setExtra(false)}}
     document.addEventListener('pointerdown',outside)
-    if(latest.current.autoFocus)ed.focus().moveCursorToStart()
+    if(latest.current.initialSelection)restore(ed,latest.current.initialSelection)
+    else if(latest.current.autoFocus)ed.focus().moveCursorToStart()
     dispose.current=()=>{themeWatch.disconnect();size.disconnect();document.removeEventListener('pointerdown',outside);ed.destroy();editor.current=undefined}
   }
   useEffect(()=>()=>dispose.current?.(),[])
   useEffect(()=>{if(editor.current && props.value!==last.current){editor.current.setHTML(props.value);last.current=props.value;resize()}},[props.value])
   useEffect(()=>{editor.current?.getRoot().setAttribute('placeholder',props.placeholder)},[props.placeholder])
   useImperativeHandle(ref,()=>({
+    selection:()=>editor.current?bookmark(editor.current):undefined,
     focus:()=>editor.current?.focus(),
     html:()=>editor.current?serialize(editor.current):latest.current.value,
     insert:(html,replace)=>{const ed=editor.current;if(!ed)return
       ed.focus()
-      if(replace){const r=ed.getSelection(), before=r.startContainer.textContent?.slice(0,r.startOffset) ?? '',q=snippetQuery(before)
+      if(replace){const r=ed.getSelection(), before=r.startContainer.textContent?.slice(0,r.startOffset) ?? '',q=inlineTrigger(before)?.query ?? null
         if(q!==null && r.startContainer.nodeType===3){r.setStart(r.startContainer,r.startOffset-q.length-1);ed.setSelection(r)}}
       ed.insertHTML(html);notify()},
     image:a=>{const ed=editor.current;if(ed&&a.url&&a.contentId){ed.focus().insertImage(attachmentPreview(a,latest.current.attachmentBase),{'data-cid':a.contentId,alt:a.filename,class:'Superhuman-inline-image'});notify()}}
@@ -185,5 +202,6 @@ export const BodyEditor=forwardRef<BodyApi,Props>(function BodyEditor(props,ref)
       key={name} onMouseDown={e=>e.preventDefault()} onClick={()=>run(name)}>{held&&key?key.replace('shift+','⇧').toUpperCase():Icon?<Icon size={16}/>:name==='Text color'?<i className="TextFormatter-color"/>:name==='Font size'?'Aa':'T×'}<span className="FormatterHint" role="tooltip">{name} {key&&keyLabel(key).split(' ').map((k,i)=><kbd className="Key" key={i}>{k}</kbd>)}</span></button>)}<button aria-label="More formatting" onMouseDown={e=>e.preventDefault()} onClick={()=>setExtra(!extra)}>…</button></div>}
     </div>}</>
 })
-export function keyLabel(key:string){return (/Mac|iPhone/.test(navigator.platform)?'⌘ ':'Ctrl ')+key.replace('shift+','shift ').replace(/[a-z]$/,c=>c.toUpperCase())}
-
+export function keyLabel(key:string){
+  return formatKeysForDisplay('mod+'+key).map(chip=>chip==='⇧'||chip==='Shift'?'shift':chip==='Enter'?'enter':chip).join(' ')
+}

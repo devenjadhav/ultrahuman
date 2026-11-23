@@ -1,17 +1,18 @@
+import { Overlay } from './Overlay'
 import { useState } from 'react'
 import { getSendLaterPresets, getSnoozePresets, parseNaturalDate, formatSnoozeBadge } from '@ultrahuman/core/dates'
 export type DateMode='schedule'|'reminder'
-export function DatePalette({mode,current,showCondition=false,initialOnlyIfNoReply=true,onPick,onClose}:{
-  mode:DateMode;current?:number|null;showCondition?:boolean;initialOnlyIfNoReply?:boolean;onPick:(date:number|null,onlyIfNoReply:boolean)=>void;onClose:()=>void
+export function DatePalette({mode,current,showCondition=false,initialOnlyIfNoReply=true,themeRoot,previous,onPick,onClose}:{
+  mode:DateMode;themeRoot?:Element|null;previous?:{label:string;date:number};current?:number|null;showCondition?:boolean;initialOnlyIfNoReply?:boolean;onPick:(date:number|null,onlyIfNoReply:boolean)=>void;onClose:()=>void
 }){
   const [query,setQuery]=useState(''),[index,setIndex]=useState(0),[now]=useState(Date.now)
   const [conditional,setConditional]=useState(initialOnlyIfNoReply)
-  const schedule=mode==='schedule', options=schedule?getSendLaterPresets(now):getSnoozePresets(now,{mode:'remind'})
+  const schedule=mode==='schedule', options=schedule?getSendLaterPresets(now,{lastUsed:previous,scheduledFor:current ?? undefined}):getSnoozePresets(now,{mode:'remind'})
   const rows=options.filter(p=>p.label.toLowerCase().includes(query.toLowerCase())).map(p=>({label:p.label,time:+p.date}))
   const parsed=query.trim()?parseNaturalDate(query,{now}):null
   if(parsed && !rows.some(r=>r.time===+parsed.date))rows.unshift({label:query,time:+parsed.date})
   const title=schedule?'Send later':'Remind me'
-  return <div className="ComposeDialogBackdrop" onMouseDown={e=>{if(e.target===e.currentTarget)onClose()}}>
+  return <Overlay themeRoot={themeRoot} onClose={onClose}>
     <div role="dialog" aria-label={title} aria-modal="true" className="Command ComposeDatePalette" onKeyDown={e=>{
       if((e.ctrlKey||e.metaKey)&&e.shiftKey&&showCondition&&e.key.toLowerCase()===(schedule?'l':'h')){e.preventDefault();setConditional(!conditional);return}
       if(e.target instanceof HTMLSelectElement)return
@@ -23,6 +24,6 @@ export function DatePalette({mode,current,showCondition=false,initialOnlyIfNoRep
       {rows.map((r,i)=><button className={'Command-item'+(i===index?' isSelected':'')} key={r.label} onMouseEnter={()=>setIndex(i)} onClick={()=>onPick(r.time,conditional)}>{r.label}<small>{formatSnoozeBadge(r.time,now).toUpperCase()}</small></button>)}
       {!rows.length&&<div className="Command-item">¯\_(ツ)_/¯</div>}
       {!!current&&<button className="Command-item" onClick={()=>onPick(null,conditional)}>{schedule?'Unschedule':'Remove Reminder'}</button>}
-    </div></div>
+    </div></Overlay>
 }
 

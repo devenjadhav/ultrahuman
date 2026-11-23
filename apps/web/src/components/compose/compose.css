@@ -36,12 +36,6 @@
 .ComposeForm-actionPane-spacer {min-width:8px}
 .Attach-file-input {display:none}
 .ComposeHint {position:relative}
-.ComposeHint-tooltip {position:absolute;visibility:hidden;opacity:0;z-index:5;bottom:100%;left:50%;transform:translateX(-50%);padding:7px 9px;border-radius:4px;font:12px/16px SuperMailSans,Arial,sans-serif;text-align:left;white-space:nowrap;background:var(--origin-color-tooltip-background-default,#333);color:var(--origin-color-tooltip-content-default,white);pointer-events:none;}
-.ComposeHint:is(:hover,:focus-visible) .ComposeHint-tooltip {visibility:visible;opacity:1;transition:opacity .12s .3s}
-.ComposeHint-tooltip small {display:block;opacity:.7;font:inherit}
-.ComposeHint-tooltip kbd {background:#ffffff24;border-radius:3px;padding:1px 3px;font:inherit}
-.ComposeFormButtons .ComposeHint-tooltip {bottom:auto;top:100%;left:auto;right:0;transform:none}
-.ComposeFormButtons .ComposeHint:has(.ComposeHint-tooltip):hover {z-index:2}
 .ComposeFormButtons .ComposeHint {line-height:0}
 .ComposeForm .FileDropZone {pointer-events:none}
 .FileDropZone.FileDropZone-isDragging {display:block;z-index:3}
@@ -93,3 +87,24 @@
 .FormatterHint {position:absolute;bottom:100%;left:50%;transform:translateX(-50%);visibility:hidden;line-height:16px;font:12px/16px SuperMailSans,Arial,sans-serif;white-space:nowrap;background:var(--origin-color-tooltip-background-default,#333);color:var(--origin-color-tooltip-content-default,#fff);padding:6px 8px;border-radius:4px;pointer-events:none}
 .TextFormatter-button:is(:hover,:focus-visible) .FormatterHint {visibility:visible}
 .FormatterHint kbd {padding:1px 3px;background:#ffffff24;border-radius:2px}
+.ComposeOverlayHost * {box-sizing:border-box}
+.ComposeOverlayHost :where(button,input,select){color:inherit;font:inherit;border:0;background:transparent}
+.ComposeOverlayHost button {cursor:pointer}
+.EmojiPicker-tooltip {display:flex;position:absolute;left:0;bottom:54px;z-index:5;border-radius:4px;padding:6px;background:var(--origin-color-background-elevated-default,#fff);box-shadow:var(--origin-elevation-base-low)}
+.EmojiPicker-tooltip button {font-size:20px;padding:3px;border-radius:3px}
+.EmojiPicker-tooltip button[aria-selected=true] {background:var(--origin-color-fill-active-default)}
+.ComposeHintLayer {position:fixed;transform:translate(-50%,-100%);z-index:3002;pointer-events:none}
+.ComposeHintLayer .Tooltip-inner {display:block;padding:6px 7px 3px;background:var(--origin-color-tooltip-background-default,#45494e);color:var(--origin-color-tooltip-content-default,#fff);border-radius:4px;box-shadow:0 2px 4px #0002,0 2px 12px #0001;white-space:nowrap;font:600 12px/20px SuperMailSans,Arial,sans-serif}
+.ComposeHintLayer .KeyCode {display:block}
+.ComposeHintLayer small {display:block;font:inherit;opacity:.75}
+.ComposeHintLayer kbd {padding:1px 3px;background:#ffffff24;border-radius:2px;font:inherit}
+.ComposeAlert.Alert {width:min(340px,95vw);padding:12px 24px 20px 16px;background:var(--origin-color-background-base-default,#fff);color:var(--origin-color-text-base-default,#222);font:14px/20px SuperMailSans,Arial,sans-serif}
+.ComposeAlert .Alert-text {margin:8px 0;overflow-wrap:break-word}
+.ComposeAlert .Alert-action-container {display:flex;flex-direction:row-reverse;align-items:center;height:28px}
+.ComposeAlert .Alert-action {padding:4px 10px;font:600 12px/20px SuperMailSans,Arial,sans-serif}
+.ComposeOverlayHost:has(.Alert) {z-index:3005}
+.Notification-content {display:flex;align-items:center;gap:14px;height:100%}
+.From .DropdownSelector {padding:0 0 4px 6px}
+.From .DropdownSelector-button {padding-top:2px;margin-bottom:2px}
+.ComposeAlert .Alert-action {padding:8px 12px 4px;background:transparent;color:var(--origin-color-text-base-subdued);font-size:14px;font-weight:400}
+.ComposeAlert .Alert-action:is(:focus,:hover) {background:var(--origin-color-button-primary-fill-default,#714cb6);color:var(--origin-color-button-primary-content-default,#fff)}
