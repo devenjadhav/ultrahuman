@@ -17,9 +17,34 @@ import {
   useErrorToast,
   useRuntime,
 } from '../data/hooks'
-import { navigate, closeThread, href, useRoute } from '../data/router'
+import {
+  navigate,
+  closeThread,
+  href,
+  parseRoute,
+  useRoute,
+} from '../data/router'
 import { preferences } from '../data/preferences'
-import { selectTheme } from './appearance'
+import { useRoutedCalendarController, validDay } from '../components/calendar'
+import {
+  routeCalendar,
+  useShellCalendar,
+  calendarTitle,
+} from './adapters/calendar'
+import { InviteCards } from './adapters/InviteCards'
+import {
+  composeFrame,
+  AvailabilityDialog,
+  pasteAvailability,
+} from './adapters/availability'
+import type { CommandArgument } from '../commands/intents'
+import { routeSettings } from './adapters/settings'
+import { openSettings } from '../components/settings/controller'
+import {
+  accountAliases,
+  settings,
+  useSettings,
+} from '../components/settings/store'
 import zeroImage from '../components/thread-list/preview/inbox-zero.jpg'
 import { emptyMessage } from '../components/thread-list/model'
 import { commandPreferences } from '../commands/preferences'
@@ -90,6 +115,24 @@ export function Workspace({
   const reader = useRef<ThreadPaneController | null>(null),
     editor = useRef<ComposeCommands>(null)
   const runtime = useRuntime()
+  const calendarController = useRoutedCalendarController(index)
+  const provider = useShellCalendar(account, runtime.api.base)
+  const [sharing, setSharing] = useState(false)
+  const isCalendar = route.kind === 'calendar'
+  const settingsBackground =
+    route.kind === 'settings' ? history.state?.settingsBackground : undefined
+  const backgroundCalendar =
+    settingsBackground && parseRoute(settingsBackground).kind === 'calendar'
+      ? String(settingsBackground)
+      : undefined
+
+  const background = useRef<{ url: string; state: unknown }>()
+  if (!isCalendar && route.kind !== 'settings')
+    background.current = {
+      url: location.pathname + location.search,
+      state: history.state,
+    }
+
   const [messageId, setMessageId] = useState('')
   const readerRef = useCallback((instance: ThreadPaneController | null) => {
     reader.current = instance
@@ -105,7 +148,7 @@ export function Workspace({
     preferences.setState((s) => ({ ...s, contactsCollapsed: right }))
   function contactIntent(intent: ContactIntent) {
     if (intent.type === 'edit-profile') {
-      navigate({ kind: 'settings', parts: ['profile'] })
+      openSettings('edit-profile')
       return
     }
     if (intent.type === 'instant-intro' && reader.current) {
@@ -137,7 +180,13 @@ export function Workspace({
   } | null>(null)
   const { error, dismiss } = useErrorToast(),
     sync = useSyncStatus()
-  const threadId = route.kind === 'thread' ? route.threadId : undefined
+  const accountSettings = useSettings(account.id)
+  const visible = settings.visibleAccounts(accounts)
+  const showSettings = route.kind === 'settings'
+  const previousRoute = useRef(route)
+  if (!showSettings && !isCalendar) previousRoute.current = route
+  const mailRoute = previousRoute.current
+  const threadId = mailRoute.kind === 'thread' ? mailRoute.threadId : undefined
   const sidebarEmail = threadId
     ? sender?.email
     : search.active
@@ -145,7 +194,7 @@ export function Workspace({
       : null
   const [detached, setDetached] = useState<string | null>(null)
   const draft =
-    route.kind === 'compose' ? route.draftId : (windowDraft ?? detached)
+    mailRoute.kind === 'compose' ? mailRoute.draftId : (windowDraft ?? detached)
   const inlineId =
     threadId && inline?.thread === threadId ? inline.id : undefined
   useEffect(() => {
@@ -173,9 +222,76 @@ export function Workspace({
     navigate({ kind: 'list', accountIndex: index, listId })
   }
   const mail = () => go(preferences.getState().lastLists[account.id] ?? 'inbox')
-  const calendar = () =>
-    navigate({ kind: 'calendar', accountIndex: index, parts: ['week'] })
-  const settings = () => navigate({ kind: 'settings', parts: [] })
+  const calendar = () => calendarController.setView('week')
+  function closeCalendar() {
+    if (!background.current) {
+      mail()
+      return
+    }
+    history.replaceState(background.current.state, '', background.current.url)
+    window.dispatchEvent(new Event('popstate'))
+  }
+  function share() {
+    if (!draft && !inlineId && threadId && !isCalendar)
+      reader.current?.replyAll()
+    setSharing(true)
+  }
+  const shareHandler = useRef(share)
+  shareHandler.current = share
+  function insertAvailability(html: string, text: string) {
+    const frame = composeFrame()
+    if (draft || inlineId) {
+      if (!frame || !pasteAvailability(frame, html, text)) return false
+      if (isCalendar) closeCalendar()
+    } else {
+      const id = crypto.randomUUID()
+      const seeded = createDraft(id, 'new', account)
+      seeded.bodyHtml = html + seeded.bodyHtml
+      runtime.modifiers.dispatchModifier({
+        type: 'saveDraft',
+        accountId: account.id,
+        draft: seeded,
+      })
+      compose(false, id)
+    }
+    return true
+  }
+  function workspaceIntent(id: string, arg?: CommandArgument) {
+    if (id === 'SWITCH_ACCOUNT_N') {
+      const choice = arg?.key
+        ? visible[Number(arg.key.slice(-1)) - 1]
+        : visible.find((a) => a.id === arg?.value)
+      if (choice)
+        navigate({
+          kind: 'list',
+          accountIndex: accounts.findIndex((a) => a.id === choice.id),
+          listId: preferences.getState().lastLists[choice.id] ?? 'inbox',
+        })
+      else if (!arg?.key) openSettings('add-account')
+      return true
+    }
+    if (routeSettings(id, account.id)) return true
+    return routeCalendar(
+      id,
+      arg,
+      calendarController,
+      isCalendar,
+      closeCalendar,
+      share,
+    )
+  }
+  const currentDraft = useStore(box.store, (s) =>
+    draft || inlineId ? s.drafts[(draft || inlineId)!] : undefined,
+  )
+  const currentMessage = box.state.messages[messageId]
+  const selectedThread =
+    box.state.threads[threadId ?? data.ids[box.list(listId).focus] ?? '']
+  const attendees = currentDraft
+    ? [...currentDraft.to, ...currentDraft.cc]
+    : currentMessage
+      ? [currentMessage.from, ...currentMessage.to, ...currentMessage.cc]
+      : []
+
   const open = (id: string) => {
     if (search.active) {
       search.recordResultOpen()
@@ -260,15 +376,30 @@ export function Workspace({
     !data.error &&
     emptyMessage(listId, sync.phase === 'offline', template) ===
       "You've hit Inbox Zero!"
+  const calendarDate = new URLSearchParams(location.search).get('date')
+  const tabCalendar = isCalendar
+    ? calendarTitle(
+        validDay(calendarDate)
+          ? calendarDate
+          : calendarController.snapshot().date,
+        route.parts[0] === 'day',
+        account.email,
+      )
+    : undefined
   useNative(
     account,
-    accounts.length > 1,
+    visible.length > 1,
     listId,
     route.kind,
     (event) => {
       if (event.accountId && event.accountId !== account.id) return
+      if (event.type === 'add-account') {
+        openSettings('add-account')
+        return
+      }
       if (event.type === 'thread') {
-        if (event.threadId !== threadId) open(event.threadId)
+        if (route.kind !== 'thread' || event.threadId !== threadId)
+          open(event.threadId)
         return
       }
       const id = windowDraft ?? crypto.randomUUID()
@@ -285,15 +416,12 @@ export function Workspace({
       if (!windowDraft) compose(false, id)
     },
     zero,
+    tabCalendar,
   )
   useCommands(
     account.id,
     (id, ctx, arg) => {
-      if (
-        (id.startsWith('SET_THEME_') || id === 'TOGGLE_THEME') &&
-        selectTheme(id)
-      )
-        return true
+      if (workspaceIntent(id, arg)) return true
       if (id === 'COMPOSE') {
         compose()
         return true
@@ -342,6 +470,7 @@ export function Workspace({
     },
     (intent) => {
       const { id, threadIds } = intent
+      if (workspaceIntent(id, intent.argument)) return true
       if (id.match(/^(REPLY(_ALL)?|FORWARD)(_POP_OUT)?$/) && threadIds[0])
         reply(
           threadIds[0],
@@ -366,9 +495,6 @@ export function Workspace({
       else if (id === 'ACCEPT_SEARCH_SUGGESTION') search.choose(search.current)
       else if (id === 'CLOSE_SEARCH') search.escape()
       else if (id === 'BACK' && search.active) search.close()
-      else if (id === 'CLOSE_CALENDAR') mail()
-      else if (id === 'CALENDAR_DAY')
-        navigate({ kind: 'calendar', accountIndex: index, parts: ['day'] })
       else if (id === 'CYCLE_RIGHT_PANE_GLOBAL') toggleRight()
       else if (id === 'ACTION_PANE_RIGHT')
         document
@@ -417,6 +543,13 @@ export function Workspace({
   )
   const composeProps = {
     commands: editor,
+    signatures: Object.fromEntries(
+      accountAliases(account).map((alias) => [
+        alias,
+        settings.signatureHtml(account, alias),
+      ]),
+    ),
+    includeSignatureOnReplies: accountSettings.flags.signatureReplies ?? true,
     popoutMount: popHost,
     onPopChange: (value: boolean) => {
       setPop(value)
@@ -438,22 +571,48 @@ export function Workspace({
     />
   )
   const primary =
-    draft || inlineId
-      ? 'compose'
-      : folders
-        ? 'label-switcher'
-        : threadId
-          ? 'thread'
-          : search.active
-            ? 'search'
-            : route.kind === 'calendar'
-              ? 'calendar'
-              : route.kind === 'settings'
-                ? 'dialog'
+    showSettings || sharing
+      ? 'dialog'
+      : isCalendar
+        ? 'calendar'
+        : draft || inlineId
+          ? 'compose'
+          : folders
+            ? 'label-switcher'
+            : threadId
+              ? 'thread'
+              : search.active
+                ? 'search'
                 : 'list'
   const offline = sync.phase === 'offline'
   return (
     <main
+      onKeyDown={(e) => {
+        if (showSettings) e.stopPropagation()
+      }}
+      onLoadCapture={(event) => {
+        const frame = event.target
+        if (
+          !(frame instanceof HTMLIFrameElement) ||
+          !frame.matches('.ComposeForm iframe[title="Message body"]')
+        )
+          return
+        frame.contentDocument?.addEventListener(
+          'keydown',
+          (e) => {
+            if (
+              (e.ctrlKey || e.metaKey) &&
+              e.shiftKey &&
+              e.key.toLowerCase() === 'a'
+            ) {
+              e.preventDefault()
+              e.stopImmediatePropagation()
+              shareHandler.current()
+            }
+          },
+          true,
+        )
+      }}
       className={[
         'MainContainer',
         'Provider-' +
@@ -462,7 +621,7 @@ export function Workspace({
           ],
         folders && 'Left-Pane-visible',
         zero && 'isInboxZero',
-        route.kind === 'calendar' && 'isSeeYourWeekVisible',
+        (isCalendar || backgroundCalendar) && 'isSeeYourWeekVisible',
         route.kind === 'settings' && 'isSettingsVisible',
         offline && 'isStatusBarVisible',
         windowDraft && 'standalone-compose',
@@ -483,125 +642,122 @@ export function Workspace({
           <>
             <Rail
               calendar={route.kind === 'calendar'}
-              mail={mail}
+              mail={isCalendar ? closeCalendar : mail}
               week={calendar}
             />
             <Folders open={folders} select={go} email={account.email} />
           </>
         )}
         <div className="ContentPane layout-ContentPane">
-          {route.kind === 'calendar' ? (
-            <CalendarView />
-          ) : route.kind === 'settings' ? (
-            <SettingsView parts={route.parts} close={mail} />
-          ) : (
-            !windowDraft && (
-              <MailView
-                reader={reader}
-                readerRef={readerRef}
-                request={request}
-                composeVisible={!!draft && !pop}
-                list={{
-                  accountId: account.id,
-                  listId,
-                  onOpenThread: open,
-                  backdropUrl: zeroImage,
+          {!windowDraft && (
+            <MailView
+              reader={reader}
+              readerRef={readerRef}
+              request={request}
+              composeVisible={!!draft && !pop}
+              list={{
+                accountId: account.id,
+                listId,
+                onOpenThread: open,
+                backdropUrl: zeroImage,
+                unreadMode:
+                  accountSettings.flags['Increase Unread Contrast'] ??
                   unreadMode,
-                  onListChange: go,
-                  onSearch: search.focus,
-                  onCompose: () => compose(),
-                  onEscape: () => {
-                    if (search.active) search.focus()
-                  },
-                  onReply: reply,
-                  onFolders: () => setFolders((v) => !v),
-                  onUndoTicket: (ticket, text) => setNotice({ ticket, text }),
-                  onSplitSettings: settings,
-                }}
-                thread={
-                  threadId
-                    ? {
-                        accountId: account.id,
-                        threadId,
-                        sourceList: listId,
-                        onNavigateThread: adjacent,
-                        onComposeIntent: (intent) => {
-                          const id = crypto.randomUUID()
-                          if (intro.current) {
-                            intro.current = false
-                            const message = box.state.messages[intent.messageId]
-                            if (message) {
-                              const seeded = createDraft(
-                                id,
-                                'replyAll',
-                                account,
-                                message,
-                              )
-                              const sender = message.from
-                              const keep = (person: { email: string }) =>
-                                person.email.toLowerCase() !==
-                                sender.email.toLowerCase()
-                              seeded.to = seeded.to.filter(keep)
-                              seeded.cc = seeded.cc.filter(keep)
-                              seeded.bcc = [sender]
-                              seeded.bodyHtml =
-                                textToHtml(
-                                  'Thanks ' +
-                                    (sender.name || sender.email).split(
-                                      ' ',
-                                    )[0] +
-                                    '! (to BCC)',
-                                ) + seeded.bodyHtml
-                              runtime.modifiers.dispatchModifier({
-                                type: 'saveDraft',
-                                accountId: account.id,
-                                draft: seeded,
-                              })
-                            }
-                          }
-                          setInline({ id, thread: intent.threadId })
-                        },
-                        renderInlineCompose: (intent) =>
-                          inlineId && (
-                            <InlineDraft
-                              {...composeProps}
-                              key={inlineId}
-                              intent={intent}
-                              draftId={inlineId}
-                              initiallyPoppedOut={pop}
-                              onClose={() => {
-                                reader.current?.dismissCompose()
-                                setInline(null)
-                                setPop(false)
-                              }}
-                            />
-                          ),
-                        onThreadActionCompleted: (action, ticket) => {
-                          if (
-                            [
-                              'archive',
-                              'trash',
-                              'snooze',
-                              'move',
-                              'spam',
-                              'mute',
-                            ].includes(action)
-                          ) {
-                            setNotice({
-                              ticket,
-                              text:
-                                action === 'archive'
-                                  ? 'Marked Done'
-                                  : 'Conversation updated',
+                onListChange: go,
+                onSearch: search.focus,
+                onCompose: () => compose(),
+                onEscape: () => {
+                  if (search.active) search.focus()
+                },
+                onReply: reply,
+                onFolders: () => setFolders((v) => !v),
+                onUndoTicket: (ticket, text) => setNotice({ ticket, text }),
+                onSplitSettings: () => openSettings('split-inbox'),
+              }}
+              thread={
+                threadId
+                  ? {
+                      accountId: account.id,
+                      threadId,
+                      sourceList: listId,
+                      onNavigateThread: adjacent,
+                      renderNudge: provider && (
+                        <InviteCards provider={provider} threadId={threadId} />
+                      ),
+                      onComposeIntent: (intent) => {
+                        const id = crypto.randomUUID()
+                        if (intro.current) {
+                          intro.current = false
+                          const message = box.state.messages[intent.messageId]
+                          if (message) {
+                            const seeded = createDraft(
+                              id,
+                              'replyAll',
+                              account,
+                              message,
+                            )
+                            const sender = message.from
+                            const keep = (person: { email: string }) =>
+                              person.email.toLowerCase() !==
+                              sender.email.toLowerCase()
+                            seeded.to = seeded.to.filter(keep)
+                            seeded.cc = seeded.cc.filter(keep)
+                            seeded.bcc = [sender]
+                            seeded.bodyHtml =
+                              textToHtml(
+                                'Thanks ' +
+                                  (sender.name || sender.email).split(' ')[0] +
+                                  '! (to BCC)',
+                              ) + seeded.bodyHtml
+                            runtime.modifiers.dispatchModifier({
+                              type: 'saveDraft',
+                              accountId: account.id,
+                              draft: seeded,
                             })
-                            adjacent(1, true)
                           }
-                        },
-                      }
-                    : null
-                }
-              />
-            )
+                        }
+                        setInline({ id, thread: intent.threadId })
+                      },
+                      renderInlineCompose: (intent) =>
+                        inlineId && (
+                          <InlineDraft
+                            {...composeProps}
+                            key={inlineId}
+                            intent={intent}
+                            draftId={inlineId}
+                            initiallyPoppedOut={pop}
+                            onClose={() => {
+                              reader.current?.dismissCompose()
+                              setInline(null)
+                              setPop(false)
+                            }}
+                          />
+                        ),
+                      onThreadActionCompleted: (action, ticket) => {
+                        if (
+                          [
+                            'archive',
+                            'trash',
+                            'snooze',
+                            'move',
+                            'spam',
+                            'mute',
+                          ].includes(action)
+                        ) {
+                          setNotice({
+                            ticket,
+                            text:
+                              action === 'archive'
+                                ? 'Marked Done'
+                                : 'Conversation updated',
+                          })
+                          adjacent(1, true)
+                        }
+                      },
+                    }
+                  : null
+              }
+            />
           )}
           {draft && (
             <div
@@ -616,26 +772,69 @@ export function Workspace({
             </div>
           )}
         </div>
-        {right && !windowDraft && (
-          <aside
-            className="RightPane layout-RightPane"
-            style={paneStyle(width)}
-          >
-            <Resize side="right" />
-            <div className="shell-sidebar">
-              {sidebarEmail && (
-                <ContactPane
-                  accountId={account.id}
-                  email={sidebarEmail}
-                  onIntent={contactIntent}
-                />
-              )}
-            </div>
-            {!zero && <Footer calendar={calendar} settings={settings} />}
-          </aside>
-        )}
+        <aside
+          hidden={!showSettings && (isCalendar || !right || !!windowDraft)}
+          className="RightPane layout-RightPane"
+          style={paneStyle(width)}
+        >
+          <Resize side="right" />
+          <div className="shell-sidebar">
+            {sidebarEmail && (
+              <ContactPane
+                accountId={account.id}
+                email={sidebarEmail}
+                onIntent={contactIntent}
+              />
+            )}
+          </div>
+          <SettingsView
+            account={account}
+            checklist={
+              !threadId &&
+              !showSettings &&
+              !windowDraft &&
+              visible[0]?.id === account.id
+            }
+          />
+          {(!zero || showSettings) && <Footer calendar={calendar} />}
+        </aside>
       </div>
-      {threadId && (
+      {(isCalendar || backgroundCalendar) && provider && (
+        <CalendarView
+          settingsBackground={backgroundCalendar}
+          controller={calendarController}
+          provider={provider}
+          onClose={closeCalendar}
+          onInsert={insertAvailability}
+          instantDraft={
+            selectedThread && {
+              summary: selectedThread.subject,
+              attendees: selectedThread.participants
+                .filter((p) => p.email !== account.email)
+                .map((p) => ({
+                  email: p.email,
+                  displayName: p.name,
+                  responseStatus: 'needsAction' as const,
+                })),
+            }
+          }
+        />
+      )}
+      {sharing && provider && (
+        <AvailabilityDialog
+          provider={provider}
+          emails={[
+            ...new Set(
+              attendees
+                .map((a) => a.email)
+                .filter((email) => email !== account.email),
+            ),
+          ]}
+          onInsert={insertAvailability}
+          close={() => setSharing(false)}
+        />
+      )}
+      {threadId && !isCalendar && (
         <button
           className="shell-contact-toggle"
           aria-expanded={right}
@@ -649,7 +848,7 @@ export function Workspace({
       <div ref={setPopHost} className="shell-popout" />
       {zero && (
         <div className="Footer">
-          <Footer calendar={calendar} settings={settings} />
+          <Footer calendar={calendar} />
         </div>
       )}
       {offline && <MessageBar color="slate">Offline</MessageBar>}

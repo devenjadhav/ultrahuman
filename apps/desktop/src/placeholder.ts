@@ -9,5 +9,5 @@ window.NativeApi.getServerBaseUrl()
   })
 window.NativeApi.onDeepLink((link) => {
   document.querySelector('#route')!.textContent =
-    link.type === 'thread' ? 'Open thread ' + link.threadId : 'Compose to ' + link.to.join(', ')
+    link.type === 'add-account' ? 'Add an email account' : link.type === 'thread' ? 'Open thread ' + link.threadId : 'Compose to ' + link.to.join(', ')
 })

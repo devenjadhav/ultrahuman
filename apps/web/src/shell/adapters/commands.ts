@@ -1,3 +1,5 @@
+import { calendarCommands } from './calendar'
+import { isSettingsCommand } from './settings'
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { catalog, type CommandContext } from '../../commands/catalog'
 import {
@@ -73,6 +75,7 @@ export function useCommands(
   const { register } = useCommandSystem()
   useLayoutEffect(() => {
     const ids = new Set([
+      ...calendarCommands,
       ...Object.keys(listActions),
       ...Object.keys(readerActions),
       ...Object.keys(editorActions),
@@ -90,15 +93,11 @@ export function useCommands(
       'PAGE_DOWN',
     ])
     const disposers = catalog
-      .filter(
-        (c) =>
-          ids.has(c.id) ||
-          c.id.startsWith('SET_THEME_') ||
-          c.id === 'TOGGLE_THEME',
-      )
+      .filter((c) => ids.has(c.id) || isSettingsCommand(c.id))
       .map((c) =>
         register({
           ...c,
+          ...(c.id === 'SWITCH_ACCOUNT_N' ? { picker: undefined } : {}),
           // The live editor owns its date/snippet picker and commits its argument.
           ...(c.picker &&
           c.id in editorActions &&

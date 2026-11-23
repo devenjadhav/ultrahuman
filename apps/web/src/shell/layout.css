@@ -345,3 +345,47 @@ body:has(.LayerTarget-modal > .Command, .LayerTarget-modal > .ShortcutsHelp)
 .isInboxZero > .Footer {
   color: white;
 }
+.RightPane[hidden] {
+  display: none;
+}
+.MainContainer.isSettingsVisible .RightPane {
+  display: flex;
+  z-index: 4;
+}
+.MainContainer.isSettingsVisible .shell-contact-toggle {
+  display: none;
+}
+.isElectronNativeWithoutBackdrop
+  .uh-settings
+  :is(
+    .Settings-backdrop,
+    .LogIn-Wrapper,
+    .AccountSetup,
+    .PracticeInbox,
+    .TutorialSplashScreen-main
+  ) {
+  top: var(--native-tabbar-height, 41px);
+}
+.MainContainer > .SeeYourWeekPage {
+  z-index: 2;
+}
+.shell-availability {
+  max-height: 70vh;
+  overflow: auto;
+}
+.MessagePane-iframe-wrapper:has(.shell-calendar-invite) {
+  display: flex;
+  flex-direction: column;
+}
+.shell-calendar-invite {
+  order: -1;
+}
+.MessagePane-iframe-wrapper:has(.shell-calendar-invite) > .CalendarInvite {
+  display: none;
+}
+.isBrowser .MainContainer > .SeeYourWeekPage {
+  margin-top: 0;
+}
+.shell-availability > .ShareAvailability > h2 {
+  display: none;
+}

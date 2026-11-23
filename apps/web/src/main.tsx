@@ -4,20 +4,26 @@ import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { Client } from './data/api/client'
 import { preferences } from './data/preferences'
-import { Runtime, notify } from './data/runtime'
-import { appearance } from './shell/appearance'
+import { Runtime } from './data/runtime'
+import { settings, notifyWithSettings } from './components/settings'
 import { applyPlatform, initialAccount, nativeApi } from './shell/platform'
 import './shell/layout.css'
 
 applyPlatform()
-applyTheme(appearance(preferences.getState()))
+applyTheme(preferences.getState().theme === 'carbon' ? 'dark' : 'light')
 const root = createRoot(document.getElementById('superhuman')!)
 async function boot() {
   const fake = import.meta.env.VITE_ULTRAHUMAN_FAKE === '1'
+  const token = new URLSearchParams(location.search).get('authorize')
+  if (fake && token) {
+    const { DemoConsent } = await import('./shell/adapters/demo')
+    root.render(<DemoConsent token={token} />)
+    return
+  }
   const native = nativeApi()
   const accountId = await initialAccount()
   const runtime = fake
-    ? (await import('./data/dev/fakeServer')).fakeServer()
+    ? (await import('./shell/adapters/demo')).demoRuntime()
     : new Runtime(
         new Client(
           (await native?.getServerBaseUrl()) ||
@@ -32,7 +38,8 @@ async function boot() {
               new URLSearchParams(location.search).has('compose'))
           )
             return
-          notify(event)
+          if (!settings.snapshot().disconnected.includes(event.accountId))
+            notifyWithSettings(event)
         },
       )
   root.render(

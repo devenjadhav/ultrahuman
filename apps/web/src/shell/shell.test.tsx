@@ -10,6 +10,9 @@ import {
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { useState } from 'react'
 import { Dialog } from '@ultrahuman/ui'
+import { CalendarController } from '../components/calendar/controller'
+import { routeCalendar } from './adapters/calendar'
+import { settings } from '../components/settings/store'
 import { App } from '../App'
 import { Runtime } from '../data/runtime'
 import { Client, ApiError } from '../data/api/client'
@@ -18,6 +21,8 @@ import { preferences } from '../data/preferences'
 import { initialAccount, applyPlatform } from './platform'
 import { listActions, readerActions, editorActions } from './adapters/commands'
 import type { NativeApi } from '../../../desktop/src/native-api'
+import type { Thread } from '@ultrahuman/core'
+import invitation from '../components/calendar/tests/fixtures/google.ics?raw'
 import indexHtml from '../../index.html?raw'
 
 beforeAll(() => {
@@ -42,6 +47,8 @@ beforeAll(() => {
 })
 beforeEach(() => {
   history.replaceState({}, '', '/0/inbox')
+  settings.update('demo', { theme: undefined })
+  settings.reconnect('demo')
   preferences.setState({ theme: 'snow', lastLists: {}, paneWidths: {} })
 })
 afterEach(() => {
@@ -67,7 +74,8 @@ it('applies the platform, critical rem ladder and reactive Origin theme', async 
     )
   }
   render(<App runtime={fakeServer()} live={false} />)
-  act(() => preferences.setState({ theme: 'carbon' }))
+  await screen.findByRole('button', { name: 'Settings' })
+  act(() => settings.update('demo', { theme: 'dark' }))
   expect(document.body.dataset.originMode).toBe('dark')
   expect(document.body.classList.contains('Theme-carbon')).toBe(true)
   expect(document.body.classList.contains('Theme-dark')).toBe(true)
@@ -77,7 +85,7 @@ it('shows login only after a successful empty account response', async () => {
     new Client('http://local.test', async () => Response.json([])),
   )
   render(<App runtime={runtime} live={false} />)
-  expect(screen.getByText('Connecting…')).toBeTruthy()
+  expect(screen.getByText('Loading accounts…')).toBeTruthy()
   expect(await screen.findByText('Sign in with Google')).toBeTruthy()
 })
 it('restores the same list DOM after opening and escaping a conversation', async () => {
@@ -150,6 +158,7 @@ it('reuses the kit modal stack, traps tab and restores focus on nested Escape', 
   expect(document.activeElement).toBe(opener)
 })
 it('binds a native tab, forwards its title and routes notification clicks and resume', async () => {
+  let link: Parameters<NativeApi['onDeepLink']>[0] | undefined
   let click: Parameters<NativeApi['onNotificationClick']>[0] | undefined
   let power: Parameters<NativeApi['onPowerEvent']>[0] | undefined
   const ok = () => vi.fn().mockResolvedValue(undefined)
@@ -158,6 +167,7 @@ it('binds a native tab, forwards its title and routes notification clicks and re
     platform: 'darwin',
     getAccount: vi.fn().mockResolvedValue({ id: 'demo' }),
     setAccount: ok(),
+    setPendingAuthProvider: ok(),
     setBadge: ok(),
     setTabTitle: ok(),
     setTheme: ok(),
@@ -170,7 +180,10 @@ it('binds a native tab, forwards its title and routes notification clicks and re
       click = fn
       return () => {}
     },
-    onDeepLink: () => () => {},
+    onDeepLink: (fn: typeof link) => {
+      link = fn
+      return () => {}
+    },
     onKeyboardShortcuts: () => () => {},
   }
   window.NativeApi = native as unknown as NativeApi
@@ -193,6 +206,7 @@ it('binds a native tab, forwards its title and routes notification clicks and re
     expect(native.setAccount).toHaveBeenCalledWith({
       id: 'demo',
       email: 'alex@example.com',
+      color: '#714cb6',
     }),
   )
   expect(native.setTabTitle).toHaveBeenCalled()
@@ -200,6 +214,11 @@ it('binds a native tab, forwards its title and routes notification clicks and re
   expect(refresh).toHaveBeenCalled()
   act(() => click?.({ id: 'notice', threadId: 't1', accountId: 'demo' }))
   expect(location.pathname).toBe('/0/thread/t1')
+  act(() => link?.({ type: 'add-account', accountId: 'demo' }))
+  expect(
+    await screen.findByRole('dialog', { name: 'Add an email account' }),
+  ).toBeTruthy()
+  expect(history.state.settingsBackground).toBe('/0/thread/t1')
 })
 it('confirms a discard when the service identifies an absent draft', async () => {
   const runtime = fakeServer()
@@ -242,4 +261,131 @@ it('advances the list cursor after archive in the reader and preserves Undo', as
   expect(box.state.threads[first!]!.isInInbox).toBe(false)
   fireEvent.keyDown(window, { key: 'z' })
   await waitFor(() => expect(box.state.threads[first!]!.isInInbox).toBe(true))
+})
+it('keeps the list mounted under settings and returns to login on confirmed local sign-out', async () => {
+  const runtime = fakeServer()
+  render(<App runtime={runtime} live={false} />)
+  const gear = await screen.findByRole('button', {
+    name: 'Settings',
+  })
+  const list = document.querySelector('.ThreadList')
+  fireEvent.click(gear)
+  fireEvent.click(screen.getByRole('button', { name: 'Theme' }))
+  const dialog = screen.getByRole('dialog', { name: 'Theme' })
+  fireEvent.keyDown(dialog, { key: 'Escape' })
+  expect(location.pathname).toBe('/settings')
+  fireEvent.keyDown(window, { key: 'Escape' })
+  await waitFor(() => expect(location.pathname).toBe('/0/inbox'))
+  expect(document.querySelector('.ThreadList')).toBe(list)
+  fireEvent.click(gear)
+  fireEvent.click(screen.getByRole('button', { name: 'Sign Out' }))
+  fireEvent.click(
+    screen
+      .getByRole('dialog', { name: 'Sign Out' })
+      .querySelector('.isPrimary')!,
+  )
+  expect(await screen.findByText('Sign in with Google')).toBeTruthy()
+  expect(runtime.accounts.getState().items[0]?.id).toBe('demo')
+  expect(location.pathname).toBe('/')
+})
+
+it('routes calendar commands through one controller, including the time picker and instant creation', () => {
+  const controller = new CalendarController(
+    'UTC',
+    () => new Date('2026-11-23T12:00:00Z'),
+  )
+  const close = vi.fn(),
+    share = vi.fn()
+  const run = (id: string, at?: number) =>
+    routeCalendar(id, { at }, controller, false, close, share)
+  run('CALENDAR_DAY')
+  run('JUMP_TO_DATE', Date.parse('2026-12-01T03:00Z'))
+  expect(controller.snapshot()).toMatchObject({
+    view: 'day',
+    date: '2026-12-01',
+  })
+  run('CALENDAR_TODAY')
+  expect(controller.snapshot().date).toBe('2026-11-23')
+  run('INSTANT_EVENT')
+  expect(controller.snapshot()).toMatchObject({
+    view: 'week',
+    create: 'instant',
+  })
+  run('SHARE_AVAILABILITY')
+  expect(share).toHaveBeenCalledOnce()
+  routeCalendar('CLOSE_WEEK', undefined, controller, true, close, share)
+  expect(close).toHaveBeenCalledOnce()
+})
+it('opens the chooser in a new native account tab and binds after selection', async () => {
+  const ok = () => vi.fn().mockResolvedValue(undefined)
+  const native = {
+    isNative: true,
+    setAccount: ok(),
+    setPendingAuthProvider: ok(),
+    setBadge: ok(),
+    setTabTitle: ok(),
+    setBackdropState: ok(),
+    setTheme: ok(),
+    onDeepLink: () => () => {},
+    onNotificationClick: () => () => {},
+    onPowerEvent: () => () => {},
+    onKeyboardShortcuts: () => () => {},
+  }
+  window.NativeApi = native as unknown as NativeApi
+  history.replaceState({}, '', '/?addAccount=1')
+  render(<App runtime={fakeServer()} live={false} initialAccountId={null} />)
+  await screen.findByRole('dialog', { name: 'Add an email account' })
+  expect(native.setAccount).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByText('alex@example.com'))
+  await waitFor(() =>
+    expect(native.setAccount).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'demo' }),
+    ),
+  )
+  expect(location.pathname).toBe('/0/inbox')
+})
+
+it('mounts the provider-backed RSVP card on the invitation message', async () => {
+  vi.stubEnv('VITE_ULTRAHUMAN_FAKE', '1')
+  try {
+    const runtime = fakeServer()
+    const request = runtime.api.get.bind(runtime.api)
+    vi.spyOn(runtime.api, 'get').mockImplementation(
+      async <T,>(path: string, signal?: AbortSignal) => {
+        const result = await request<T>(path, signal)
+        if (path === '/api/demo/threads/t3') {
+          const message = (result as Thread).messages![0]!
+          message.attachments = [
+            {
+              id: 'invite',
+              messageId: message.id,
+              mimeType: 'text/calendar',
+              filename: 'invite.ics',
+              size: invitation.length,
+              isInline: false,
+            },
+          ]
+        }
+        return result
+      },
+    )
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async () => new Response(invitation),
+    )
+    history.replaceState({}, '', '/0/thread/t3')
+    render(<App runtime={runtime} live={false} />)
+    const card = await screen.findByRole('article', {
+      name: 'Product design review',
+    })
+    expect(card.closest('.MessagePane')?.getAttribute('data-message-id')).toBe(
+      'm3',
+    )
+    const yes = card.querySelector<HTMLButtonElement>(
+      'button[data-responsestatus=accepted]',
+    )!
+    fireEvent.click(yes)
+    await waitFor(() => expect(yes.getAttribute('aria-pressed')).toBe('true'))
+  } finally {
+    vi.unstubAllEnvs()
+  }
 })
