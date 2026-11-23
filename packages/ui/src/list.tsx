@@ -7,6 +7,8 @@ import {
   useState,
   type KeyboardEvent,
   type ReactNode,
+  type ButtonHTMLAttributes,
+  type RefObject,
 } from 'react'
 import { IconLegacyActionChevronDown } from './icons/IconLegacyActionChevronDown'
 import { createPortal } from 'react-dom'
@@ -32,7 +34,10 @@ export interface ListProps {
   label?: string
 }
 type ListKind =
-  'GenericList' | 'Dropdown' | 'GenericDropdown' | 'DropdownSelector'
+  | 'GenericList'
+  | 'Dropdown'
+  | 'GenericDropdown'
+  | 'DropdownSelector'
 function Options({
   options,
   value,
@@ -43,8 +48,10 @@ function Options({
   kind,
   focus = false,
   selectedValues,
+  commandKeys,
 }: ListProps & {
   kind: ListKind
+  commandKeys?: boolean
   focus?: boolean
   selectedValues?: readonly string[]
 }) {
@@ -69,7 +76,12 @@ function Options({
   }, [active?.value])
   function navigate(e: KeyboardEvent) {
     let next: ListOption | undefined
-    switch (e.key) {
+    const key = commandKeys
+      ? ({ j: 'ArrowDown', k: 'ArrowUp', ArrowLeft: 'Escape', Tab: 'Escape' }[
+          e.key
+        ] ?? e.key)
+      : e.key
+    switch (key) {
       case 'ArrowDown':
         next = enabled[(index + 1) % enabled.length]
         break
@@ -203,6 +215,12 @@ export function GenericList(props: ListProps) {
 }
 
 export interface DropdownProps extends ListProps {
+  triggerRef?: RefObject<HTMLButtonElement>
+  triggerProps?: ButtonHTMLAttributes<HTMLButtonElement> & {
+    'data-field'?: string
+  }
+  openOnFocus?: boolean
+  commandKeys?: boolean
   placeholder?: string
   disabled?: boolean
 }
@@ -215,6 +233,10 @@ export interface GenericDropdownProps extends DropdownProps {
 function Menu({
   kind,
   selectedValues,
+  triggerRef,
+  triggerProps,
+  openOnFocus,
+  commandKeys,
   onClear,
   multiSelectSeparator,
   popoverMode = 'adaptive',
@@ -226,14 +248,18 @@ function Menu({
 }: GenericDropdownProps & { kind: Exclude<ListKind, 'GenericList'> }) {
   const [open, setOpen] = useState(false)
   const container = useRef<HTMLDivElement>(null)
-  const trigger = useRef<HTMLButtonElement>(null)
+  const localTrigger = useRef<HTMLButtonElement>(null)
+  const trigger = triggerRef ?? localTrigger
+  const restoring = useRef(false)
   const popup = useRef<HTMLDivElement>(null)
   const owner = useId()
   const [position, setPosition] = useState({ left: 0, top: 0 })
   const close = () => {
     setOpen(false)
-    onClose?.()
+    restoring.current = true
     trigger.current?.focus()
+    restoring.current = false
+    onClose?.()
   }
   const show = open && !disabled
   useLayoutEffect(() => {
@@ -285,6 +311,7 @@ function Menu({
     <Options
       {...props}
       kind={kind}
+      commandKeys={commandKeys}
       selectedValues={selectedValues}
       focus
       onClose={close}
@@ -319,7 +346,11 @@ function Menu({
       <div className={classic ? 'Dropdown-button-wrapper' : undefined}>
         <button
           type="button"
+          {...triggerProps}
           ref={trigger}
+          onFocus={() => {
+            if (openOnFocus && !restoring.current) setOpen(true)
+          }}
           className={
             classic
               ? 'Dropdown-button'
@@ -332,7 +363,7 @@ function Menu({
           aria-label={props.label}
           aria-haspopup="listbox"
           aria-expanded={show}
-          onClick={() => setOpen((v) => !v)}
+          onClick={() => setOpen((v) => openOnFocus || !v)}
           onKeyDown={(e) => {
             if ((e.key === 'Backspace' || e.key === 'Delete') && onClear) {
               const last = selectedValues?.at(-1) ?? props.value

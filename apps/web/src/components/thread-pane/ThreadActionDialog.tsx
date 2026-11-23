@@ -1,3 +1,4 @@
+import { GenericList } from '@ultrahuman/ui'
 import { useState } from 'react'
 import type { Thread, Message, Label } from '@ultrahuman/core'
 import { getSnoozePresets } from '@ultrahuman/core/dates'
@@ -74,30 +75,37 @@ export function ThreadActionDialog({
   ] as const
   return (
     <Modal
-      title={panel === 'menu' ? 'Thread actions' : panel}
+      title={
+        {
+          menu: 'Thread actions',
+          open: 'Open',
+          unsubscribe: 'Unsubscribe',
+          label: 'Labels',
+          move: 'Move to',
+          remind: 'Remind Me',
+          snooze: 'Snooze',
+        }[panel]
+      }
       close={() => close()}
     >
       <section>
         {panel === 'menu' && (
-          <div className="ThreadPane-action-menu">
-            {menuActions
+          <GenericList
+            label="Thread actions"
+            options={menuActions
               .filter(([, run]) => run !== c.mute || canMute)
-              .map(([label, run]) => (
-                <button
-                  key={label}
-                  onClick={() => {
-                    close()
-                    run()
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
-          </div>
+              .map(([label]) => ({ value: label, label }))}
+            onSelect={(label) => {
+              const action = menuActions.find(([name]) => name === label)
+              if (action) {
+                close()
+                action[1]()
+              }
+            }}
+          />
         )}
         {panel === 'open' && (
           <>
-            <h2>Open</h2>
             <div className="ThreadPane-action-menu">
               {sanitizeEmailHtml(bodyParts(active).visible, {}).links.map(
                 (link, i) => (
@@ -128,7 +136,6 @@ export function ThreadActionDialog({
         )}
         {panel === 'unsubscribe' && (
           <>
-            <h2>Unsubscribe</h2>
             <p>
               {source
                 ? 'Would you like to unsubscribe from ' +
@@ -148,28 +155,29 @@ export function ThreadActionDialog({
         )}
         {(panel === 'label' || panel === 'move') && (
           <>
-            <h2>{panel === 'label' ? 'Labels' : 'Move to'}</h2>
-            <div className="ThreadPane-action-menu">
-              {labels
+            <GenericList
+              label={panel === 'label' ? 'Labels' : 'Move to'}
+              options={labels
                 .filter(
                   (l) =>
                     l.type === 'user' || (panel === 'move' && l.id === 'INBOX'),
                 )
-                .map((l) => {
-                  const has = t.labelIds.includes(l.id)
-                  return (
-                    <button
-                      key={l.id}
-                      onClick={() =>
-                        panel === 'label' ? toggleLabel(l.id, has) : moveTo(l)
-                      }
-                    >
-                      {panel === 'label' && has ? '✓ ' : ''}
-                      {l.name}
-                    </button>
-                  )
-                })}
-            </div>
+                .map((l) => ({
+                  value: l.id,
+                  label: l.name,
+                  content:
+                    (panel === 'label' && t.labelIds.includes(l.id)
+                      ? '✓ '
+                      : '') + l.name,
+                }))}
+              onSelect={(id) => {
+                const label = labels.find((l) => l.id === id)
+                if (label)
+                  panel === 'label'
+                    ? toggleLabel(id, t.labelIds.includes(id))
+                    : moveTo(label)
+              }}
+            />
           </>
         )}
         {(panel === 'snooze' || panel === 'remind') && (
@@ -181,7 +189,6 @@ export function ThreadActionDialog({
               setDate(panel, at, ifNoReply)
             }}
           >
-            <h2>{panel === 'remind' ? 'Remind Me' : 'Snooze'}</h2>
             <label>
               When{' '}
               <input

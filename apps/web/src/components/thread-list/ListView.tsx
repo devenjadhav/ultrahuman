@@ -79,26 +79,27 @@ export function ListDialog({
 }) {
   return (
     <Dialog title={title} onClose={close}>
-    <div className="ThreadList-dialog-content"
-      onKeyDown={(e) => {
-        if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
-        const buttons = Array.from(
-          e.currentTarget.querySelectorAll<HTMLButtonElement>(
-            ':scope > button:not(:disabled)',
-          ),
-        )
-        if (!buttons.length) return
-        e.preventDefault()
-        buttons[
-          (buttons.indexOf(document.activeElement as HTMLButtonElement) +
-            (e.key === 'ArrowUp' ? -1 : 1) +
-            buttons.length) %
-            buttons.length
-        ]?.focus()
-      }}
-    >
-      {children}
-    </div>
+      <div
+        className="ThreadList-dialog-content"
+        onKeyDown={(e) => {
+          if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+          const buttons = Array.from(
+            e.currentTarget.querySelectorAll<HTMLButtonElement>(
+              ':scope > button:not(:disabled)',
+            ),
+          )
+          if (!buttons.length) return
+          e.preventDefault()
+          buttons[
+            (buttons.indexOf(document.activeElement as HTMLButtonElement) +
+              (e.key === 'ArrowUp' ? -1 : 1) +
+              buttons.length) %
+              buttons.length
+          ]?.focus()
+        }}
+      >
+        {children}
+      </div>
     </Dialog>
   )
 }
@@ -705,9 +706,19 @@ function ThreadList(props: ListViewProps) {
         </div>
       )}
       {!props.externalErrorFeedback && errors.error && (
-        <QueuedMessage type="error" duration={0} onClose={errors.dismiss}>{errors.error}</QueuedMessage>
+        <QueuedMessage type="error" duration={0} onClose={errors.dismiss}>
+          {errors.error}
+        </QueuedMessage>
       )}
-      {ticket && <QueuedMessage duration={0} onClose={() => setTicket(null)} onUndo={ticket.value.canUndo ? undo : undefined}>{ticket.description}</QueuedMessage>}
+      {ticket && (
+        <QueuedMessage
+          duration={0}
+          onClose={() => setTicket(null)}
+          onUndo={ticket.value.canUndo ? undo : undefined}
+        >
+          {ticket.description}
+        </QueuedMessage>
+      )}
       {context && box.state.threads[context.id] && (
         <ContextMenu
           {...context}

@@ -1,3 +1,4 @@
+import { Key } from '@ultrahuman/ui'
 import { useState, useRef } from 'react'
 import type { Snippet, SplitInbox, SplitRule } from '@ultrahuman/core'
 import { parse } from '@ultrahuman/core/search'
@@ -597,7 +598,7 @@ export function Snippets({ id, close }: { id: string; close: () => void }) {
             key={s.id}
           >
             <b>{s.name}</b>
-            <kbd>{s.shortcut}</kbd>
+            <Key>{s.shortcut}</Key>
           </button>
         ))}
       <h2>Tips</h2>

@@ -230,7 +230,11 @@ export function SearchBar() {
       >
         <span className="SearchIcon-focus">
           <span className="SearchIcon-icon">
-            {c.active ? <IconClose202179 size={12} /> : <IconLegacyHeaderSearch204703 size={14} />}
+            {c.active ? (
+              <IconClose202179 size={12} />
+            ) : (
+              <IconLegacyHeaderSearch204703 size={14} />
+            )}
           </span>
         </span>
       </button>

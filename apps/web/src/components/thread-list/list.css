@@ -6,7 +6,6 @@
   min-height: 0;
   isolation: isolate;
   color: var(--origin-color-text-base-default);
-  font-family: SuperMailSans, 'Superhuman Adelle', sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 .ThreadListView button {
@@ -176,29 +175,6 @@
   background: var(--origin-color-button-primary-fill-default);
   color: var(--origin-color-button-primary-content-default);
 }
-.ThreadListView .ThreadList-dialog,
-.ThreadList-feedback {
-  color: var(--origin-color-text-base-default);
-  background: var(--origin-color-background-elevated-default);
-  border: 1px solid var(--origin-color-border-base-subdued);
-  box-shadow: 0 8px 32px #0002;
-  border-radius: 12px;
-}
-.ThreadList-dialog {
-  margin: 16vh auto auto;
-  min-width: 260px;
-  max-height: 70vh;
-  padding: 16px;
-  font:
-    14px SuperMailSans,
-    sans-serif;
-}
-.ThreadList-dialog header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 10px;
-}
 .ThreadList-dialog-content > button {
   display: block;
   width: 100%;
@@ -208,18 +184,6 @@
 }
 .ThreadList-dialog-content > button:hover {
   background: var(--origin-color-background-brand-subdued);
-}
-.ThreadList-feedback {
-  position: absolute;
-  bottom: 20px;
-  right: 20px;
-  padding: 10px 14px;
-  z-index: 4;
-  font-size: 13px;
-}
-.ThreadList-feedback button {
-  margin-left: 12px;
-  text-decoration: underline;
 }
 .ThreadListView .ThreadList-spinner {
   border: 1.5px solid var(--origin-color-border-base-subdued);
@@ -353,10 +317,6 @@
   left: 0;
   visibility: hidden;
   pointer-events: none;
-}
-.ThreadList-feedback {
-  left: 20px;
-  right: auto;
 }
 .isInboxZero .ThreadListView .ThreadList-header-actions,
 .isInboxZero .ThreadListView .ThreadListView-hamburger-menu {

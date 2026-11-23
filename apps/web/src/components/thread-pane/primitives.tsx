@@ -16,19 +16,25 @@ export function Tool({
   pressed?: boolean
 }) {
   return (
-    <Tooltip content={<>{label} {keys && <Key>{keys}</Key>}</>}>
-    <button
-      type="button"
-      className="ThreadActions-button"
-      aria-label={label}
-      aria-pressed={pressed}
-      onClick={(e) => {
-        e.stopPropagation()
-        onClick()
-      }}
+    <Tooltip
+      content={
+        <>
+          {label} {keys && <Key>{keys}</Key>}
+        </>
+      }
     >
-      <Icon name={icon} />
-    </button>
+      <button
+        type="button"
+        className="ThreadActions-button"
+        aria-label={label}
+        aria-pressed={pressed}
+        onClick={(e) => {
+          e.stopPropagation()
+          onClick()
+        }}
+      >
+        <Icon name={icon} />
+      </button>
     </Tooltip>
   )
 }
@@ -44,11 +50,40 @@ export function Modal({
   className?: string
 }) {
   if (className === 'AttachmentPreview') {
-    return <AttachmentLightbox title={title} close={close}>{children}</AttachmentLightbox>
+    return (
+      <AttachmentLightbox title={title} close={close}>
+        {children}
+      </AttachmentLightbox>
+    )
   }
-  return <Dialog title={title} onClose={close}><div className="ThreadPane-dialog-content">{children}</div></Dialog>
+  return (
+    <Dialog title={title} onClose={close}>
+      <div className="ThreadPane-dialog-content">{children}</div>
+    </Dialog>
+  )
 }
-function AttachmentLightbox({ title, close, children }: {title: string; close(): void; children: ReactNode}) {
+function AttachmentLightbox({
+  title,
+  close,
+  children,
+}: {
+  title: string
+  close(): void
+  children: ReactNode
+}) {
   const panel = useModalFocus(true, close)
-  return <Overlay onClose={close} darker><div ref={panel} tabIndex={-1} className="AttachmentPreview" role="dialog" aria-modal="true" aria-label={title}>{children}</div></Overlay>
+  return (
+    <Overlay onClose={close} darker>
+      <div
+        ref={panel}
+        tabIndex={-1}
+        className="AttachmentPreview"
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+      >
+        {children}
+      </div>
+    </Overlay>
+  )
 }

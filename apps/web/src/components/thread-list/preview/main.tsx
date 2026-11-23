@@ -1,6 +1,6 @@
 import '@ultrahuman/ui/styles.css'
-import { applyTheme } from '@ultrahuman/ui/theme'
-import { useState, useEffect, useLayoutEffect } from 'react'
+import { ThemeProvider } from '@ultrahuman/ui/theme'
+import { useState, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { useStore } from 'zustand'
 import type { ListId } from '@ultrahuman/core'
@@ -59,7 +59,6 @@ function Preview({ runtime }: { runtime: Runtime }) {
     [query, setQuery] = useState(''),
     [unreadMode, setUnreadMode] = useState(false)
   useEffect(() => runtime.start(false), [])
-  useLayoutEffect(() => applyTheme(theme === 'snow' ? 'light' : 'dark'), [theme])
   function go(id: ListId) {
     setList(id)
     setThread('')
@@ -67,117 +66,129 @@ function Preview({ runtime }: { runtime: Runtime }) {
   }
   if (!account) return <p>Loading conversations</p>
   return (
-    <AccountContext.Provider value={account.id}>
-      {thread ? (
-        <Detail id={thread} accountId={account.id} back={() => setThread('')} />
-      ) : (
-        <ListView
-          accountId={account.id}
-          listId={list}
-          onSpotlight={() =>
-            window.open(
-              new URL('./inbox-zero.jpg', import.meta.url).href,
-              '_blank',
-              'noopener,noreferrer',
-            )
-          }
-          backdropUrl={new URL('./inbox-zero.jpg', import.meta.url).href}
-          unreadMode={unreadMode}
-          localKeys={!dialog}
-          onOpenThread={setThread}
-          onListChange={go}
-          onFolders={() => setDialog('folders')}
-          onCompose={() => setDialog('compose')}
-          onSearch={() => setDialog('search')}
-        />
-      )}
-      {dialog && (
-        <ListDialog
-          title={
-            dialog === 'folders'
-              ? 'Folders'
-              : dialog === 'compose'
-                ? 'Compose'
-                : 'Search'
-          }
-          close={() => setDialog(null)}
-        >
-          {dialog === 'folders' && (
-            <>
-              <div className="Preview-account">
-                <Avatar small fallback={{ initial: {} }} name={account.displayName} email={account.email} />
-                {account.email}
-              </div>
-              {(
-                [
-                  'inbox',
-                  'starred',
-                  'snoozed',
-                  'done',
-                  'drafts',
-                  'sent',
-                  'scheduled',
-                  'reminders',
-                  'spam',
-                  'trash',
-                  'all',
-                  'search:planning',
-                ] as const
-              ).map((id) => (
-                <button key={id} onClick={() => go(id)}>
-                  {listTitle(id)}
+    <ThemeProvider setting={theme === 'snow' ? 'light' : 'dark'}>
+      <AccountContext.Provider value={account.id}>
+        {thread ? (
+          <Detail
+            id={thread}
+            accountId={account.id}
+            back={() => setThread('')}
+          />
+        ) : (
+          <ListView
+            accountId={account.id}
+            listId={list}
+            onSpotlight={() =>
+              window.open(
+                new URL('./inbox-zero.jpg', import.meta.url).href,
+                '_blank',
+                'noopener,noreferrer',
+              )
+            }
+            backdropUrl={new URL('./inbox-zero.jpg', import.meta.url).href}
+            unreadMode={unreadMode}
+            localKeys={!dialog}
+            onOpenThread={setThread}
+            onListChange={go}
+            onFolders={() => setDialog('folders')}
+            onCompose={() => setDialog('compose')}
+            onSearch={() => setDialog('search')}
+          />
+        )}
+        {dialog && (
+          <ListDialog
+            title={
+              dialog === 'folders'
+                ? 'Folders'
+                : dialog === 'compose'
+                  ? 'Compose'
+                  : 'Search'
+            }
+            close={() => setDialog(null)}
+          >
+            {dialog === 'folders' && (
+              <>
+                <div className="Preview-account">
+                  <Avatar
+                    small
+                    fallback={{ initial: {} }}
+                    name={account.displayName}
+                    email={account.email}
+                  />
+                  {account.email}
+                </div>
+                {(
+                  [
+                    'inbox',
+                    'starred',
+                    'snoozed',
+                    'done',
+                    'drafts',
+                    'sent',
+                    'scheduled',
+                    'reminders',
+                    'spam',
+                    'trash',
+                    'all',
+                    'search:planning',
+                  ] as const
+                ).map((id) => (
+                  <button key={id} onClick={() => go(id)}>
+                    {listTitle(id)}
+                  </button>
+                ))}
+                <button
+                  onClick={() => {
+                    location.search =
+                      location.search === '?empty' ? '' : 'empty'
+                  }}
+                >
+                  {location.search === '?empty'
+                    ? 'Return to demo mailbox'
+                    : 'Preview Inbox Zero'}
                 </button>
-              ))}
-              <button
-                onClick={() => {
-                  location.search = location.search === '?empty' ? '' : 'empty'
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={unreadMode}
+                    onChange={(e) => setUnreadMode(e.target.checked)}
+                  />
+                  Increase Unread Contrast
+                </label>
+                <button
+                  onClick={() =>
+                    preferences.setState({
+                      theme: theme === 'snow' ? 'carbon' : 'snow',
+                    })
+                  }
+                >
+                  {theme === 'snow' ? 'Dark' : 'Light'} theme
+                </button>
+              </>
+            )}
+            {dialog === 'search' && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  go(`search:${query}`)
                 }}
               >
-                {location.search === '?empty'
-                  ? 'Return to demo mailbox'
-                  : 'Preview Inbox Zero'}
-              </button>
-              <label>
                 <input
-                  type="checkbox"
-                  checked={unreadMode}
-                  onChange={(e) => setUnreadMode(e.target.checked)}
+                  autoFocus
+                  aria-label="Search mail"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
                 />
-                Increase Unread Contrast
-              </label>
-              <button
-                onClick={() =>
-                  preferences.setState({
-                    theme: theme === 'snow' ? 'carbon' : 'snow',
-                  })
-                }
-              >
-                {theme === 'snow' ? 'Dark' : 'Light'} theme
-              </button>
-            </>
-          )}
-          {dialog === 'search' && (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault()
-                go(`search:${query}`)
-              }}
-            >
-              <input
-                autoFocus
-                aria-label="Search mail"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
-              <button>Search</button>
-            </form>
-          )}
-          {dialog === 'compose' && (
-            <p>The compose editor opens here in the integrated app.</p>
-          )}
-        </ListDialog>
-      )}
-    </AccountContext.Provider>
+                <button>Search</button>
+              </form>
+            )}
+            {dialog === 'compose' && (
+              <p>The compose editor opens here in the integrated app.</p>
+            )}
+          </ListDialog>
+        )}
+      </AccountContext.Provider>
+    </ThemeProvider>
   )
 }
 const root = createRoot(document.getElementById('preview')!)

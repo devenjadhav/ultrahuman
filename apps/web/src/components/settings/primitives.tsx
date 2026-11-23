@@ -1,3 +1,6 @@
+import { useStore } from 'zustand'
+import { preferences } from '../../data/preferences'
+import { appearance } from '../../shell/appearance'
 import type { ReactNode } from 'react'
 import { Dialog as UiDialog, Toggle as UiToggle } from '@ultrahuman/ui'
 export function Dialog({
@@ -13,8 +16,14 @@ export function Dialog({
   className?: string
   light?: boolean
 }) {
+  const theme = useStore(preferences, appearance)
   return (
-    <UiDialog title={title} onClose={close} className={'uh-settings ' + className} data-origin-mode={light ? 'light' : undefined}>
+    <UiDialog
+      title={title}
+      onClose={close}
+      className={'uh-settings ' + className}
+      data-origin-mode={light || theme === 'carbon' ? 'light' : undefined}
+    >
       {children}
     </UiDialog>
   )
@@ -34,7 +43,13 @@ export function Toggle({
 }) {
   return (
     <div className="Footer-row">
-      <UiToggle label={label} checked={checked} title={title} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      <UiToggle
+        label={label}
+        checked={checked}
+        title={title}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.checked)}
+      />
     </div>
   )
 }

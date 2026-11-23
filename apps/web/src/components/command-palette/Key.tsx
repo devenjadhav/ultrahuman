@@ -36,7 +36,10 @@ export function Key({
         : label.toUpperCase()
       : label.toLowerCase())
   return (
-    <UiKey variant={pane ? 'shortcutsPane' : undefined} className={highlight ? 'Key-shortcutsPane-highlighted' : undefined}>
+    <UiKey
+      variant={pane ? 'shortcutsPane' : undefined}
+      className={highlight ? 'Key-shortcutsPane-highlighted' : undefined}
+    >
       {value}
     </UiKey>
   )

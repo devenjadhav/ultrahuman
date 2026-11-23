@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type KeyboardEventHandler,
 } from 'react'
 import { createPortal } from 'react-dom'
 import { layerTarget } from './portal'
@@ -14,6 +15,8 @@ import { IconX } from './icons/IconX'
 import { darkScope } from './theme'
 
 export interface Action {
+  autoFocus?: boolean
+  onKeyDown?: KeyboardEventHandler<HTMLButtonElement>
   label: string
   onClick: () => void
 }
@@ -95,6 +98,8 @@ export function Notification({
                   type="button"
                   className="Notification-action"
                   key={a.label}
+                  autoFocus={a.autoFocus}
+                  onKeyDown={a.onKeyDown}
                   onClick={a.onClick}
                 >
                   {a.label}
@@ -264,7 +269,9 @@ interface ToastHandle {
   update(props: MessageBarProps): void
   remove(): void
 }
-const ToastContext = createContext<((toast: MessageBarProps) => ToastHandle) | undefined>(undefined)
+const ToastContext = createContext<
+  ((toast: MessageBarProps) => ToastHandle) | undefined
+>(undefined)
 
 // A controlled notification shares the queue while its originating surface
 // owns the lifetime (for example, a postponed send with a live Undo ticket).
@@ -278,8 +285,14 @@ export function QueuedMessage(props: MessageBarProps) {
     handle.current = enqueue(latest.current)
     return () => handle.current?.remove()
   }, [enqueue])
-  useLayoutEffect(() => { handle.current?.update(props) }, [props])
-  return enqueue ? null : <MessageBarProvider><QueuedMessage {...props} /></MessageBarProvider>
+  useLayoutEffect(() => {
+    handle.current?.update(props)
+  }, [props])
+  return enqueue ? null : (
+    <MessageBarProvider>
+      <QueuedMessage {...props} />
+    </MessageBarProvider>
+  )
 }
 
 export function useMessageBar() {
@@ -303,7 +316,13 @@ export function MessageBarProvider({
     setQueue((current) => [...current, item])
     return {
       update(props: MessageBarProps) {
-        setQueue((rows) => rows.map((row) => row.id === item.id ? { ...props, id: item.id } : row))
+        setQueue((rows) =>
+          rows.map((row) =>
+            row.id === item.id
+              ? { duration: 8000, ...props, id: item.id }
+              : row,
+          ),
+        )
       },
       remove() {
         setQueue((rows) => rows.filter((row) => row.id !== item.id))

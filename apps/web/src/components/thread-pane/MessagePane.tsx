@@ -118,7 +118,12 @@ export function MessagePane(p: Props) {
           aria-expanded={false}
         >
           <span className="MessagePane-focus-corners" />
-          <Avatar small name={m.from.name} email={m.from.email} fallback={{ initial: {} }} />
+          <Avatar
+            small
+            name={m.from.name}
+            email={m.from.email}
+            fallback={{ initial: {} }}
+          />
           <span className="MessagePane-from">{label}</span>
           {indicator}
           <span className="MessagePane-snippet">{m.snippet}</span>

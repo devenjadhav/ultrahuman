@@ -1368,10 +1368,14 @@ function DraftController(
               setDialog(null)
               body.current?.focus()
             }}
-            actions={dialog.action ? [
-              { label: dialog.action, onClick: () => dialog.confirm?.() },
-              { label: 'Cancel', onClick: () => {} },
-            ] : undefined}
+            actions={
+              dialog.action
+                ? [
+                    { label: dialog.action, onClick: () => dialog.confirm?.() },
+                    { label: 'Cancel', onClick: () => {} },
+                  ]
+                : undefined
+            }
           />
         )}
       </div>
@@ -1423,9 +1427,7 @@ function DraftController(
             <span className="HintTooltip-text">
               Next time, {hint.keys === ';' ? 'just type' : 'hit'}{' '}
               {hint.keys.split(' ').map((k, i) => (
-                <Key key={i}>
-                  {k}
-                </Key>
+                <Key key={i}>{k}</Key>
               ))}{' '}
               {hint.text}
             </span>
@@ -1443,8 +1445,29 @@ function DraftController(
           dismissible={!busy}
           onClose={busy ? undefined : () => setToast('')}
           actions={[
-            ...(busy && send.canUndo ? [{ label: 'Undo', onClick: () => void send.undo() }] : []),
-            ...(phase === 'waiting' ? [{ label: 'Instant Send', onClick: send.sendNow }] : []),
+            ...(busy && send.canUndo
+              ? [
+                  {
+                    label: 'Undo',
+                    autoFocus: true,
+                    onClick: () => void send.undo(),
+                    onKeyDown: (
+                      event: React.KeyboardEvent<HTMLButtonElement>,
+                    ) => {
+                      if (
+                        (event.ctrlKey || event.metaKey) &&
+                        event.key === 'z'
+                      ) {
+                        event.preventDefault()
+                        void send.undo()
+                      }
+                    },
+                  },
+                ]
+              : []),
+            ...(phase === 'waiting'
+              ? [{ label: 'Instant Send', onClick: send.sendNow }]
+              : []),
           ]}
         >
           {busy ? send.error || pendingText : toast}

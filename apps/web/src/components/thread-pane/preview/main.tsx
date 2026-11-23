@@ -1,6 +1,6 @@
 import '@ultrahuman/ui/styles.css'
-import { applyTheme } from '@ultrahuman/ui/theme'
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { ThemeProvider } from '@ultrahuman/ui/theme'
+import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { useStore } from 'zustand'
 import { DataContext } from '../../../data/hooks'
@@ -62,114 +62,121 @@ function Preview() {
       550,
     )
   }
-  useLayoutEffect(() => applyTheme(theme === 'snow' ? 'light' : 'dark'), [theme])
   return (
-    <DataContext.Provider value={runtime}>
-      <main className="ReaderPreview">
-        <nav aria-label="Preview controls">
-          <label>
-            Conversation{' '}
-            <select
-              value={id}
-              onChange={(e) => {
-                select(e.target.value as typeof id)
-                e.currentTarget.blur()
-              }}
-            >
-              {examples.map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.subject}
-                </option>
-              ))}
-            </select>
-          </label>
-          {advanceTicket && (
-            <button
-              onClick={() => {
-                void advanceTicket.undo()
-                setAdvanceTicket(undefined)
-              }}
-            >
-              Undo last action
-            </button>
-          )}
-          <button
-            onClick={() =>
-              preferences.setState({
-                theme: theme === 'snow' ? 'carbon' : 'snow',
-              })
-            }
-          >
-            {theme === 'snow' ? 'Dark' : 'Light'} appearance
-          </button>
-        </nav>
-        {closed ? (
-          <section className="Preview-inbox">
-            {examples.map((e) => (
-              <button key={e.id} onClick={() => select(e.id)}>
-                {e.subject}
+    <ThemeProvider setting={theme === 'snow' ? 'light' : 'dark'}>
+      <DataContext.Provider value={runtime}>
+        <main className="ReaderPreview">
+          <nav aria-label="Preview controls">
+            <label>
+              Conversation{' '}
+              <select
+                value={id}
+                onChange={(e) => {
+                  select(e.target.value as typeof id)
+                  e.currentTarget.blur()
+                }}
+              >
+                {examples.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.subject}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {advanceTicket && (
+              <button
+                onClick={() => {
+                  void advanceTicket.undo()
+                  setAdvanceTicket(undefined)
+                }}
+              >
+                Undo last action
               </button>
-            ))}
-          </section>
-        ) : (
-          <ThreadPane
-            ref={controller}
-            accountId={account.id}
-            threadId={id}
-            standaloneKeys
-            onBack={() => close(true)}
-            onOpenLabel={() => close(true)}
-            onThreadActionCompleted={(action, ticket) => {
-              if (
-                ['archive', 'snooze', 'trash', 'spam', 'mute', 'move'].includes(
-                  action,
-                )
-              ) {
-                select(examples[(current + 1) % examples.length]!.id)
-                setAdvanceTicket(ticket.canUndo ? ticket : undefined)
-              }
-            }}
-            onNavigateThread={(d) =>
-              select(
-                examples[(current + d + examples.length) % examples.length]!.id,
-              )
-            }
-            summary={summaries[id]}
-            onSummarize={summarize}
-            invites={{
-              'invite-0': {
-                subject: 'Coffee and a catch-up',
-                when: 'Friday at 10:00 AM – 10:30 AM',
-                where: 'Studio café',
-                who: ['Maya Lin', 'Alex Morgan'],
-                response,
-              },
-            }}
-            onRsvp={(_, r) => setResponse(r)}
-            renderNudge={
-              id === 'snoozed' ? (
-                <Nudge onFollowUp={() => controller.current?.reply()} />
-              ) : undefined
-            }
-            renderInlineCompose={(intent) => (
-              <div className="Preview-compose">
-                <label>
-                  {intent.kind === 'replyAll'
-                    ? 'Reply all'
-                    : intent.kind === 'reply'
-                      ? 'Reply'
-                      : 'Forward'}
-                  <textarea autoFocus aria-label="Draft body" />
-                </label>
-                <button onClick={() => controller.current?.dismissCompose()}>
-                  Close draft
-                </button>
-              </div>
             )}
-          />
-        )}
-      </main>
-    </DataContext.Provider>
+            <button
+              onClick={() =>
+                preferences.setState({
+                  theme: theme === 'snow' ? 'carbon' : 'snow',
+                })
+              }
+            >
+              {theme === 'snow' ? 'Dark' : 'Light'} appearance
+            </button>
+          </nav>
+          {closed ? (
+            <section className="Preview-inbox">
+              {examples.map((e) => (
+                <button key={e.id} onClick={() => select(e.id)}>
+                  {e.subject}
+                </button>
+              ))}
+            </section>
+          ) : (
+            <ThreadPane
+              ref={controller}
+              accountId={account.id}
+              threadId={id}
+              standaloneKeys
+              onBack={() => close(true)}
+              onOpenLabel={() => close(true)}
+              onThreadActionCompleted={(action, ticket) => {
+                if (
+                  [
+                    'archive',
+                    'snooze',
+                    'trash',
+                    'spam',
+                    'mute',
+                    'move',
+                  ].includes(action)
+                ) {
+                  select(examples[(current + 1) % examples.length]!.id)
+                  setAdvanceTicket(ticket.canUndo ? ticket : undefined)
+                }
+              }}
+              onNavigateThread={(d) =>
+                select(
+                  examples[(current + d + examples.length) % examples.length]!
+                    .id,
+                )
+              }
+              summary={summaries[id]}
+              onSummarize={summarize}
+              invites={{
+                'invite-0': {
+                  subject: 'Coffee and a catch-up',
+                  when: 'Friday at 10:00 AM – 10:30 AM',
+                  where: 'Studio café',
+                  who: ['Maya Lin', 'Alex Morgan'],
+                  response,
+                },
+              }}
+              onRsvp={(_, r) => setResponse(r)}
+              renderNudge={
+                id === 'snoozed' ? (
+                  <Nudge onFollowUp={() => controller.current?.reply()} />
+                ) : undefined
+              }
+              renderInlineCompose={(intent) => (
+                <div className="Preview-compose">
+                  <label>
+                    {intent.kind === 'replyAll'
+                      ? 'Reply all'
+                      : intent.kind === 'reply'
+                        ? 'Reply'
+                        : 'Forward'}
+                    <textarea autoFocus aria-label="Draft body" />
+                  </label>
+                  <button onClick={() => controller.current?.dismissCompose()}>
+                    Close draft
+                  </button>
+                </div>
+              )}
+            />
+          )}
+        </main>
+      </DataContext.Provider>
+    </ThemeProvider>
   )
 }
 createRoot(document.getElementById('root')!).render(<Preview />)

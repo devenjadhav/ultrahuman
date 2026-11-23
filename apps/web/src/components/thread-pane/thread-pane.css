@@ -87,6 +87,8 @@
   min-height: 0;
 }
 .ThreadPane-header-container {
+  flex-direction: column;
+  align-items: center;
   width: 100%;
   z-index: 2;
   display: flex;
@@ -156,36 +158,12 @@
   place-items: center;
   color: var(--origin-color-icon-base-default, #777);
 }
-.ThreadPane-tooltip {
-  position: absolute;
-  z-index: 4;
-  top: calc(100% + 5px);
-  left: 50%;
-  transform: translateX(-50%);
-  background: var(--pane-ink);
-  color: var(--pane-bg);
-  padding: 4px 8px;
-  border-radius: 4px;
-  font-size: 12px;
-  line-height: 16px;
-  white-space: nowrap;
-  pointer-events: none;
-  visibility: hidden;
-}
-.ThreadActions-button:hover .ThreadPane-tooltip,
-.ThreadActions-button:focus-visible .ThreadPane-tooltip {
-  visibility: visible;
-  transition: visibility 0s 150ms;
-}
 .ThreadPaneView kbd {
   border: 1px solid currentColor;
   border-radius: 3px;
   font: inherit;
   padding: 0 3px;
   margin: 0 2px;
-}
-.ThreadPane-tooltip kbd {
-  margin-left: 6px;
 }
 .ThreadPane-header-status,
 .ThreadSummary {
@@ -306,22 +284,14 @@
 }
 .MessagePane-collapsed .Avatar {
   margin-right: 8px;
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
   flex-shrink: 0;
-  border-radius: 50%;
-  font-size: 9px;
-  color: var(--pane-muted);
-  background: var(--pane-fill);
 }
 .MessagePane-snippet {
   flex: 1;
   min-width: 0;
   margin-right: 0.5rem;
 }
-.MessagePane-collapsed svg {
+.MessagePane-collapsed > svg {
   margin-right: 8px;
   color: var(--pane-muted);
 }
@@ -654,7 +624,7 @@
   color: white;
   overflow: hidden;
 }
-.AttachmentPreview::backdrop {
+.Overlay:has(> .AttachmentPreview) .Overlay-backdrop {
   background: rgba(0, 0, 0, 0.9);
 }
 .AttachmentPreview-header {
@@ -901,10 +871,9 @@
   .ReadStatus,
   .CalendarInvite-rsvpButton,
   .MessageBar,
-  .ThreadPane-tooltip,
   .Attachment-download,
   .MessagePane-image-bar,
-  
+  .AttachmentPreview { display: none; }
   .ThreadPaneView,
   .ThreadPane,
   .ThreadPane-container,
@@ -1059,19 +1028,6 @@
 .Theme-dark .SandboxedRender:not(.isDark) {
   background: white;
 }
-.ThreadPane-tooltip {
-  display: none;
-}
-.ThreadActions-button:is(:hover, :focus-visible) .ThreadPane-tooltip {
-  display: block;
-}
-.ThreadActions
-  .ThreadActions-button:nth-last-child(-n + 2)
-  .ThreadPane-tooltip {
-  left: auto;
-  right: 0;
-  transform: none;
-}
 .LinkPreview {
   max-width: 33vw;
   transition: max-width 150ms linear;
@@ -1113,6 +1069,7 @@
 }
 
 .ThreadPane-gradient {
+  width: min(100%, calc(640px + 8rem));
   position: relative;
   z-index: 1;
   height: 8px;

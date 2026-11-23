@@ -1,3 +1,5 @@
+import { calendarSwatch } from './colors'
+import { QueuedMessage } from '@ultrahuman/ui'
 import { hues } from './colors'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
@@ -25,7 +27,7 @@ import {
   type ShareAvailabilityProps,
 } from './availability'
 import { SYWCalendar, minuteOf } from './Grid'
-import { Chevron, Icon } from './icons'
+import { Chevron, Icon } from './CalendarGlyph'
 import { Popup } from './popup'
 import {
   responseOf,
@@ -692,10 +694,7 @@ export function SeeYourWeekPage({
                       <input
                         type="checkbox"
                         style={{
-                          accentColor:
-                            'var(--origin-calendar-color-' +
-                            c.color +
-                            '-swatch)',
+                          accentColor: calendarSwatch(c.color),
                         }}
                         checked={!settings.hidden.includes(c.id)}
                         onChange={() =>
@@ -742,8 +741,7 @@ export function SeeYourWeekPage({
                   aria-label={hue}
                   aria-pressed={palette.color === hue}
                   style={{
-                    backgroundColor:
-                      'var(--origin-calendar-color-' + hue + '-swatch)',
+                    backgroundColor: calendarSwatch(hue),
                   }}
                   onClick={() => {
                     change({
@@ -893,9 +891,9 @@ export function SeeYourWeekPage({
         </Popup>
       )}
       {notice && (
-        <div className="Calendar-feedback" role="status">
+        <QueuedMessage duration={0} onClose={() => setNotice('')}>
           {notice}
-        </div>
+        </QueuedMessage>
       )}
     </div>
   )

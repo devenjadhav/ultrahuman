@@ -36,5 +36,9 @@ export function Icon({ name, size = 16 }: { name: IconName; size?: number }) {
 }
 
 export function CheckBox({ checked }: { checked: boolean }) {
-  return checked ? <IconNonOriginMultiselectCheckmarkChecked /> : <IconNonOriginMultiselectCheckmarkUnchecked />
+  return checked ? (
+    <IconNonOriginMultiselectCheckmarkChecked />
+  ) : (
+    <IconNonOriginMultiselectCheckmarkUnchecked />
+  )
 }

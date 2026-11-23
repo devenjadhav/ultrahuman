@@ -1,3 +1,4 @@
+import { Dropdown } from '@ultrahuman/ui'
 import {
   useEffect,
   useLayoutEffect,
@@ -97,8 +98,6 @@ function PaletteView(props: Props & { contacts: Contact[] }) {
     commandPreferences().lastTime[timeKey]?.onlyIfNoReply ?? true,
   )
   const options = type === 'SEND_LATER' ? [false, true] : [true, false]
-  const [menu, setMenu] = useState(false),
-    [option, setOption] = useState(0)
   const hasDropdown =
     command?.picker === 'time' &&
     type !== 'JUMP_TO_DATE' &&
@@ -254,15 +253,6 @@ function PaletteView(props: Props & { contacts: Contact[] }) {
         ...(hasDropdown ? { onlyIfNoReply: condition } : {}),
       })
   }
-  function showMenu() {
-    setMenu(true)
-    setOption(options.indexOf(condition))
-    dropdown.current?.focus()
-  }
-  function hideMenu() {
-    setMenu(false)
-    input.current?.focus()
-  }
   function keyDown(e: KeyboardEvent) {
     if (e.nativeEvent.isComposing || e.keyCode === 229) return
     const mod = platform === 'mac' ? e.metaKey : e.ctrlKey
@@ -280,14 +270,6 @@ function PaletteView(props: Props & { contacts: Contact[] }) {
       invoke('COPY_PRIVATE_CURRENT_LOCATION_LINK')
     } else if (mod && e.key.toLowerCase() === 'k') {
       if (root) change({ type: 'close' })
-    } else if (menu) {
-      if (esc || ['ArrowLeft', 'Tab'].includes(e.key)) hideMenu()
-      else if (['ArrowUp', 'ArrowDown', 'j', 'k'].includes(e.key))
-        setOption(1 - option)
-      else if (e.key === 'Enter') {
-        setCondition(options[option]!)
-        hideMenu()
-      } else return
     } else if (esc) change({ type: 'escape' })
     else if (
       hasDropdown &&
@@ -303,7 +285,7 @@ function PaletteView(props: Props & { contacts: Contact[] }) {
           input.current?.selectionEnd === state.query.length)) &&
       hasDropdown
     )
-      showMenu()
+      dropdown.current?.click()
     else if (e.key === 'Enter' || e.key === 'Tab') {
       if (!e.repeat) choose(rows[index], mod || e.shiftKey)
     } else if (
@@ -407,7 +389,7 @@ function PaletteView(props: Props & { contacts: Contact[] }) {
         aria-modal="true"
         aria-label={prompt}
         onClick={(e) => {
-          if (!menu && !confirm && !(e.target as Element).closest('.Dropdown'))
+          if (!confirm && !(e.target as Element).closest('.Dropdown'))
             input.current?.focus()
         }}
       >
@@ -448,53 +430,20 @@ function PaletteView(props: Props & { contacts: Contact[] }) {
           <div className="Command-body">
             <div className="Command-input-container">
               {hasDropdown && (
-                <div
-                  className={'Dropdown' + (menu ? ' Dropdown-open' : '')}
-                  onBlur={(e) => {
-                    if (!e.currentTarget.contains(e.relatedTarget))
-                      setMenu(false)
+                <Dropdown
+                  triggerRef={dropdown}
+                  commandKeys
+                  value={String(condition)}
+                  options={options.map((value) => ({
+                    value: String(value),
+                    label: value ? 'if no reply' : 'regardless',
+                  }))}
+                  onClose={() => input.current?.focus()}
+                  onSelect={(value) => {
+                    setCondition(value === 'true')
+                    if (value === 'false') showHintTooltip('REMIND_REGARDLESS')
                   }}
-                >
-                  <div className="Dropdown-button-wrapper">
-                    <button
-                      className="Dropdown-button"
-                      ref={dropdown}
-                      aria-expanded={menu}
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        menu ? hideMenu() : showMenu()
-                      }}
-                    >
-                      {condition ? 'if no reply' : 'regardless'}{' '}
-                      <span className="Dropdown-button-arrow">⌄</span>
-                    </button>
-                  </div>
-                  {menu && (
-                    <div className="Dropdown-menu">
-                      {options.map((condition, i) => (
-                        <button
-                          key={String(condition)}
-                          className={
-                            'Dropdown-menu-item' +
-                            (i === option
-                              ? ' Dropdown-menu-item-highlighted'
-                              : '')
-                          }
-                          onMouseMove={() => setOption(i)}
-                          onClick={() => {
-                            setCondition(condition)
-                            hideMenu()
-                            if (!condition) showHintTooltip('REMIND_REGARDLESS')
-                          }}
-                        >
-                          <span className="Dropdown-menu-item-text">
-                            {condition ? 'if no reply' : 'regardless'}
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                />
               )}
               <div className="Command-input-inner-container">
                 <input

@@ -9,6 +9,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./styles.css": "./src/styles/index.css",
+    "./fonts.css": "./src/styles/fonts.css",
     "./icons": "./src/icons/index.ts",
     "./theme": "./src/theme.tsx",
     "./tokens": "./src/tokens.ts"

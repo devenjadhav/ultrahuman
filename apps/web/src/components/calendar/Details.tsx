@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { when } from './dates'
 import { answers, RSVPButtons, safeUrl } from './Invite'
 import { Description } from './description'
-import { Icon } from './icons'
+import { Icon } from './CalendarGlyph'
 import { Popup } from './popup'
 import {
   responseOf,

@@ -1147,3 +1147,5 @@
   outline: 2px solid var(--origin-color-border-base-active);
   outline-offset: 1px;
 }
+
+.CalendarPopup-mask .Overlay-backdrop { background: transparent; }

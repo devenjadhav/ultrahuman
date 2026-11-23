@@ -1,3 +1,4 @@
+import emailFonts from '@ultrahuman/ui/fonts.css?inline'
 import { useEffect, useMemo, useRef } from 'react'
 import { useStore } from 'zustand'
 import type { Attachment, Message } from '@ultrahuman/core'
@@ -69,7 +70,8 @@ export function EmailFrame({
         if (!content?.body) return
         const style = content.createElement('style')
         style.textContent =
-          'body{font:14px/24px SuperMailSans,Arial,sans-serif}@media(max-resolution:1dppx){body{font-size:15px}}.uh-dark{background:transparent}'
+          emailFonts +
+          'body{font:14px/24px "SuperMailSans Email","Superhuman Adelle Email",sans-serif}@media(max-resolution:1dppx){body{font-size:15px}}.uh-dark{background:transparent}'
         content.head.append(style)
         const stop = observeEmailFrame(frame, (url) => {
           if (url.startsWith('#'))

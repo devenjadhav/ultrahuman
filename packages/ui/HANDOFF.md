@@ -67,7 +67,7 @@ All components below are named exports. Buttons, input fields, text areas, check
 
 ## Reproduction and evidence
 
-- `src/styles/tokens.css` matches the source token file byte for byte. `node scripts/generate-tokens.mjs [tokens.json]` generates typed variable references. The non-Origin token buckets remain available in CSS.
+- `src/styles/tokens.css` preserves the source token declarations. The four classic mail/calendar buckets also match the Snow and Carbon body selectors used by the shell. `node scripts/generate-tokens.mjs [tokens.json]` generates typed variable references. The non-Origin token buckets remain available in CSS.
 - `node scripts/extract-styles.mjs [pretty-css]` selects original primitive selectors with their media queries, support conditions and cascade order, and collects the global keyframes.
 - `node scripts/extract-icons.mjs [pretty-page-js]` parses the bundle as syntax, without running it. It handles createElement and JSX-runtime forms. Each generated TSX has the original view box, decorative accessibility, sizing via `size`, and scoped IDs for gradients and masks. Single-color glyphs inherit currentColor. Multicolor assets retain their paints.
 - [Icon catalog](src/icons/CATALOG.md) lists 711 distinct SVGs and every matching bundle line, including additional legacy and assistant art. The final paragraph lists runtime-driven calls omitted from static extraction. A static component represents the default geometry when its source branches on runtime props. Extraction preserves static SVG attributes and groups. It does not reconstruct arbitrary JavaScript rendering logic.

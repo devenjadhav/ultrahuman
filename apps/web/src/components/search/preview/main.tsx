@@ -1,6 +1,6 @@
 import '@ultrahuman/ui/styles.css'
-import { applyTheme } from '@ultrahuman/ui/theme'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { ThemeProvider } from '@ultrahuman/ui/theme'
+import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { useStore } from 'zustand'
 import {
@@ -93,38 +93,39 @@ function Surface() {
     window.addEventListener('keydown', shortcut)
     return () => window.removeEventListener('keydown', shortcut)
   }, [c])
-  useLayoutEffect(() => applyTheme(theme === 'snow' ? 'light' : 'dark'), [theme])
   return (
-    <>
-      <main>
-        <SearchBar />
-        {c.active && !c.semantic && c.resultQuery && (
-          <Results key={c.resultQuery} q={c.resultQuery} partial={partial} />
-        )}
-      </main>
-      <footer>
-        <label>
-          Theme{' '}
-          <select
-            value={theme}
-            onChange={(e) =>
-              preferences.setState({ theme: e.target.value as typeof theme })
-            }
-          >
-            <option value="snow">Snow</option>
-            <option value="carbon">Carbon</option>
-          </select>
-        </label>
-        <label>
-          <input
-            type="checkbox"
-            checked={partial}
-            onChange={(e) => setPartial(e.target.checked)}
-          />{' '}
-          Simulate partial results
-        </label>
-      </footer>
-    </>
+    <ThemeProvider setting={theme === 'snow' ? 'light' : 'dark'}>
+      <>
+        <main>
+          <SearchBar />
+          {c.active && !c.semantic && c.resultQuery && (
+            <Results key={c.resultQuery} q={c.resultQuery} partial={partial} />
+          )}
+        </main>
+        <footer>
+          <label>
+            Theme{' '}
+            <select
+              value={theme}
+              onChange={(e) =>
+                preferences.setState({ theme: e.target.value as typeof theme })
+              }
+            >
+              <option value="snow">Snow</option>
+              <option value="carbon">Carbon</option>
+            </select>
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={partial}
+              onChange={(e) => setPartial(e.target.checked)}
+            />{' '}
+            Simulate partial results
+          </label>
+        </footer>
+      </>
+    </ThemeProvider>
   )
 }
 function Mailbox() {

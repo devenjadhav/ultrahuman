@@ -1,5 +1,5 @@
 import {
-  IconLogoMailHorizontalColorSecondary,
+  IconLogoMailHorizontalColorPrimaryLight,
   IconMoon,
   IconEnvelope,
   IconGear,
@@ -25,5 +25,13 @@ export function Icon({ name, size = 16 }: { name: IconName; size?: number }) {
 }
 
 export function MailWordmark() {
-  return <span role="img" aria-label="Superhuman Mail"><IconLogoMailHorizontalColorSecondary className="LogIn-brand" width={208} height={32} /></span>
+  return (
+    <span role="img" aria-label="Superhuman Mail">
+      <IconLogoMailHorizontalColorPrimaryLight
+        className="LogIn-brand"
+        width={208}
+        height={32}
+      />
+    </span>
+  )
 }

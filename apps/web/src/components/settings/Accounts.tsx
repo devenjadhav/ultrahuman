@@ -1,3 +1,4 @@
+import { Key } from '@ultrahuman/ui'
 import { useEffect, useRef, useState } from 'react'
 import type { Account } from '@ultrahuman/core'
 import { useAccounts } from '../../data/hooks'
@@ -75,10 +76,10 @@ export function Accounts({ account }: { account: Account }) {
                     >
                       ⠿
                     </button>
-                    <kbd>
+                    <Key>
                       {/Mac/.test(navigator.platform) ? 'control' : 'alt'}{' '}
                       {i + 1}
-                    </kbd>
+                    </Key>
                   </>
                 )}
                 <button

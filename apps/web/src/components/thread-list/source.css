@@ -7687,3 +7687,281 @@ body.griddy .ThreadListHeader:where(.ThreadListView *) {
 .ShareInboxZero-twitter [fill*=red]:where(.ThreadListView *) {
     fill: rgba(0, 0, 0, .9)
 }
+
+/* Classic Carbon screen overrides from the same extracted list selectors. */
+@media screen {
+    .Theme-carbon:where(:not(.Theme-dark)) .SmallAttachmentCard:where(.ThreadListView *) {
+        background: #555b64
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .SmallAttachmentCard:hover:where(.ThreadListView *) {
+        box-shadow: 0 1px 3px 0 rgba(0, 0, 0, .7)
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .SmallAttachmentCard-name:where(.ThreadListView *) {
+        color: hsla(0, 0%, 100%, .7)
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .SmallAttachmentCard-progress-bar-inner:where(.ThreadListView *) {
+        background: #72c0ea
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .SmallAttachmentCard-download-icon [fill*=red]:where(.ThreadListView *) {
+        fill: hsla(0, 0%, 100%, .8)
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .SmallAttachmentCard-download-icon [stroke*=red]:where(.ThreadListView *) {
+        stroke: hsla(0, 0%, 100%, .8)
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .ShowNewMessages-inner:hover:where(.ThreadListView *) {
+        background: #464b53
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .Focus-THREAD_MESSAGES_NEW_MESSAGES .ShowNewMessages-inner:where(.ThreadListView *) {
+        background: #464b53
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .ShowNewMessages-inner:where(.ThreadListView *) {
+        background: #464b53
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .ShowNewMessages-inner:where(.ThreadListView *) {
+        color: #54acdc
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadActions-button [fill*=red]:where(.ThreadListView *) {
+        fill: #fff
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadActions-button [stroke*=red]:where(.ThreadListView *) {
+        stroke: #fff
+    }
+
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadActions-button:hover [fill*=red]:where(.ThreadListView *),
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadActions-button:focus-visible [fill*=red]:where(.ThreadListView *) {
+        fill: #fff
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadLabel-clickable:hover .ThreadLabel:where(.ThreadListView *) {
+        box-shadow: 0 1px 3px 0 rgba(0, 0, 0, .7)
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadLabel:where(.ThreadListView *) {
+        color: #27292d
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .isSelected .ThreadLabel:not(.ThreadLabel-icon-share):where(.ThreadListView *) {
+        background: #fff
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .isSelected .ThreadLabel:not(.ThreadLabel-icon-share):where(.ThreadListView *) {
+        color: rgba(0, 0, 0, .5)
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadLabel-remove-icon svg path:where(.ThreadListView *) {
+        fill: #fff
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadListAttachments.next:where(.ThreadListView *)::after {
+        background: linear-gradient(to right, rgba(255, 255, 255, 0) 0%, rgb(39, 41, 45) 100%)
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .Left-Pane-visible .ThreadListAttachments.next:where(.ThreadListView *)::after {
+        background: linear-gradient(to right, rgba(255, 255, 255, 0) 0%, rgb(39, 41, 45) 100%)
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadListAttachments.previous:where(.ThreadListView *)::before {
+        background: linear-gradient(to right, rgb(39, 41, 45) 0%, rgba(255, 255, 255, 0) 100%)
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .Left-Pane-visible .ThreadListAttachments.previous:where(.ThreadListView *)::before {
+        background: linear-gradient(to right, rgb(39, 41, 45) 0%, rgba(255, 255, 255, 0) 100%)
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .isHighlighted .ThreadListAttachments.next:where(.ThreadListView *)::after {
+        background: linear-gradient(to right, rgba(255, 255, 255, 0) 0%, rgb(70, 75, 83) 80%)
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .isHighlighted .ThreadListAttachments.previous:where(.ThreadListView *)::before {
+        background: linear-gradient(to right, rgb(70, 75, 83) 20%, rgba(255, 255, 255, 0) 100%)
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .isSelected .ThreadListAttachments.next:where(.ThreadListView *)::after {
+        background: linear-gradient(to right, rgba(255, 255, 255, 0) 0%, rgb(84, 172, 220) 100%)
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .isSelected .ThreadListAttachments.previous:where(.ThreadListView *)::before {
+        background: linear-gradient(to right, rgb(84, 172, 220) 0%, rgba(255, 255, 255, 0) 100%)
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadListItem.isSelected:where(.ThreadListView *) {
+        background: rgba(57, 97, 132, .4)
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadList.isUnreadMode .ThreadListItem.isRead:not(.isSelected, .isHighlighted):where(.ThreadListView *) {
+        background: #232427
+    }
+
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadList.isUnreadMode .ThreadListItem.isRead:not(.isSelected) .ThreadListItem-from-label-font:where(.ThreadListView *),
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadList.isUnreadMode .ThreadListItem.isRead:not(.isSelected) .ThreadListItem-subject:where(.ThreadListView *) {
+        color: hsla(0, 0%, 100%, .9)
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadListItem-checkmark [stroke*=red]:where(.ThreadListView *) {
+        stroke: #fff
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadListItem-checkmark.selected [stroke*=red]:where(.ThreadListView *) {
+        stroke: #fff
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadListItem-from-label .ThreadListItem-draft:where(.ThreadListView *) {
+        color: #6ebd77
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .isSelected .ThreadListItem-from-label .ThreadListItem-draft:where(.ThreadListView *) {
+        color: #fff
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .isSelected .ThreadListItem-from-label:where(.ThreadListView *) {
+        color: #fff
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadListItem-from-label-font:where(.ThreadListView *) {
+        color: hsla(0, 0%, 100%, .85)
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadListItem-message-count:where(.ThreadListView *) {
+        color: hsla(0, 0%, 100%, .4)
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .isSelected .ThreadListItem-message-count:where(.ThreadListView *) {
+        color: #fff
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadListItem-subject:where(.ThreadListView *) {
+        color: hsla(0, 0%, 100%, .9)
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .isSelected .ThreadListItem-subject:where(.ThreadListView *) {
+        color: #fff
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadListItem-snippet:where(.ThreadListView *) {
+        color: hsla(0, 0%, 100%, .5)
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .isSelected .ThreadListItem-snippet:where(.ThreadListView *) {
+        color: #fff
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadListItem-bulkStatus:where(.ThreadListView *) {
+        color: #f67b7b
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadListItem-bulkStatus.bulkStatus-account-setup:where(.ThreadListView *) {
+        color: #8892b9
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .isSelected .ThreadListItem-bulkStatus:where(.ThreadListView *) {
+        color: #fff
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadListItem-datetime:where(.ThreadListView *) {
+        color: hsla(0, 0%, 100%, .5)
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .isSelected .ThreadListItem-datetime:where(.ThreadListView *) {
+        color: #fff
+    }
+
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadListItem-datetime-snoozed:where(.ThreadListView *),
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadListItem-datetime-scheduled:where(.ThreadListView *),
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadListItem-offline-draft:where(.ThreadListView *) {
+        color: #ce9ece
+    }
+
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadListItem-failed-draft:where(.ThreadListView *),
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadListItem-reminder-error:where(.ThreadListView *) {
+        color: #ef8e8e
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadListItem .ThreadLabel-icon-share [fill*=red]:where(.ThreadListView *) {
+        fill: hsla(0, 0%, 100%, .3)
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadListItem.isSelected .ThreadLabel-icon-share [fill*=red]:where(.ThreadListView *) {
+        fill: hsla(0, 0%, 100%, .8)
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadListItem-attachmentIcon [fill*=red]:where(.ThreadListView *) {
+        fill: #fff
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .isSelected .ThreadListItem-attachmentIcon [fill*=red]:where(.ThreadListView *) {
+        fill: #fff
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadListItem-calendarIcon [fill*=red]:where(.ThreadListView *) {
+        fill: #fff
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .isSelected .ThreadListItem-calendarIcon [fill*=red]:where(.ThreadListView *) {
+        fill: #fff
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadListHighlight-background:where(.ThreadListView *) {
+        background: #464b53
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadListHighlight-bar:where(.ThreadListView *)::before {
+        background: #aeb1dd
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .isSelected .ThreadListHighlight-bar:where(.ThreadListView *)::before {
+        background: #237aa9
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadListSeparator:where(.ThreadListView *) {
+        color: hsla(0, 0%, 100%, .35)
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadList-spinner [stroke*=red]:where(.ThreadListView *) {
+        stroke: #fff
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadList-status:where(.ThreadListView *) {
+        color: hsla(0, 0%, 100%, .5)
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadList-top-status a:where(.ThreadListView *) {
+        color: #54acdc
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadListHint-content:where(.ThreadListView *) {
+        color: hsla(0, 0%, 100%, .85)
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadListHint-content:where(.ThreadListView *) {
+        background: #464b53
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .Folder-name:where(.ThreadListView *) {
+        color: hsla(0, 0%, 100%, .4)
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .Folder-name:hover:where(.ThreadListView *) {
+        color: hsla(0, 0%, 100%, .6)
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .Folder-name.isSelected:where(.ThreadListView *) {
+        color: hsla(0, 0%, 100%, .85)
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .Folder-count:where(.ThreadListView *) {
+        color: hsla(0, 0%, 100%, .25)
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .isSelected .Folder-count:where(.ThreadListView *) {
+        color: hsla(0, 0%, 100%, .35)
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .Folder-bullet:where(.ThreadListView *) {
+        color: hsla(0, 0%, 100%, .3)
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadListHeader:where(.ThreadListView *) {
+        background: rgba(39, 41, 45, .9)
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadList-split-settings-icon [fill*=red]:where(.ThreadListView *) {
+        fill: #fff
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .isInboxZero .ThreadList-split-settings-icon [fill*=red]:where(.ThreadListView *) {
+        fill: #fff
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadListView-header-gradient {
+        background-image: linear-gradient(0deg, transparent, rgba(0, 0, 0, 0.15))
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadListView-header-gradient {
+        box-shadow: 0 -1px 0 0 rgba(0, 0, 0, .04), 0 -0.5px 0 0 hsla(0, 0%, 100%, .05)
+    }
+
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadListView-compose-icon [fill*=red],
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadListView-compose-icon .origin-icon path {
+        fill: #fff
+    }
+
+    .Theme-carbon:where(:not(.Theme-dark)) .isInboxZero .ThreadListView-compose-icon [fill*=red],
+    .Theme-carbon:where(:not(.Theme-dark)) .isInboxZero .ThreadListView-compose-icon .origin-icon path {
+        fill: #fff
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadListView-hamburger-menu:hover .ThreadListView-hamburger-menu-icon [stroke*=red] {
+        stroke: hsla(0, 0%, 100%, .5)
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .isInboxZero .ThreadListView-hamburger-menu:hover .ThreadListView-hamburger-menu-icon [stroke*=red] {
+        stroke: hsla(0, 0%, 100%, .5)
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadListView-hamburger-menu:focus .ThreadListView-hamburger-menu-icon [fill*=red] {
+        fill: #bec1e4
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadListView-hamburger-menu:focus .ThreadListView-hamburger-menu-icon [stroke*=red] {
+        stroke: #bec1e4
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadListView-hamburger-menu-icon [fill*=red] {
+        fill: #fff
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .isInboxZero .ThreadListView-hamburger-menu-icon [fill*=red] {
+        stroke: #fff
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadListView-hamburger-menu-icon [stroke*=red] {
+        stroke: hsla(0, 0%, 100%, .3)
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .isInboxZero .ThreadListView-hamburger-menu-icon [stroke*=red] {
+        stroke: hsla(0, 0%, 100%, .3)
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadListHeader-checkmark [stroke*=red]:where(.ThreadListView *) {
+        stroke: hsla(0, 0%, 100%, .3)
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadList-folder-tooltip-description~.KeyCode .KeyCode-text:where(.ThreadListView *) {
+        color: inherit
+    }
+    .Theme-carbon:where(:not(.Theme-dark)) .ThreadListView {
+        background: #27292d
+    }
+}

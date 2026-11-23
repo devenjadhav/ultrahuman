@@ -1,7 +1,4 @@
 body {
-  font:
-    14px/1.45 SuperMailSans,
-    sans-serif;
   color: var(--origin-color-text-base-default);
   background: var(--origin-color-background-base-default);
 }

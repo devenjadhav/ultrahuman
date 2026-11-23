@@ -1,3 +1,4 @@
+import { Key } from '@ultrahuman/ui'
 import '../settings/settings.css'
 import { MailWordmark } from '../settings/SettingsGlyph'
 import { useEffect, useRef, useState } from 'react'
@@ -240,8 +241,8 @@ export function AddAccountOverlay({
     <div className="AddAccountOverlay">
       <p className="AddAccountOverlay-description">
         Your Superhuman Mail subscription covers every one of your accounts:
-        work, personal, or otherwise. Hit <kbd>{mac ? 'control' : 'alt'}</kbd>{' '}
-        {!mac && <kbd>shift</kbd>} <kbd>0</kbd> to add one from anywhere.
+        work, personal, or otherwise. Hit <Key>{mac ? 'control' : 'alt'}</Key>{' '}
+        {!mac && <Key>shift</Key>} <Key>0</Key> to add one from anywhere.
       </p>
       <div className="AddAccountOverlay-accountList">
         {list.map((a, i) => (
@@ -261,9 +262,9 @@ export function AddAccountOverlay({
             <b className="AddAccountOverlay-connectedAccount-email">
               {a.email}
             </b>
-            <kbd>
+            <Key>
               {mac ? 'control' : 'alt'} {i + 1}
-            </kbd>
+            </Key>
           </button>
         ))}
       </div>

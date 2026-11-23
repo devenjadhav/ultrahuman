@@ -1,4 +1,4 @@
-import { QueuedMessage } from '@ultrahuman/ui'
+import { QueuedMessage, useTheme } from '@ultrahuman/ui'
 import {
   forwardRef,
   useEffect,
@@ -9,7 +9,6 @@ import {
   useState,
   type ForwardedRef,
 } from 'react'
-import { useStore } from 'zustand'
 import { ThreadActionDialog, type Panel } from './ThreadActionDialog'
 import { findUnsubscribe } from './mail-render.js'
 import type { Label, Message, Modifier, Thread } from '@ultrahuman/core'
@@ -22,7 +21,6 @@ import {
   useThread,
 } from '../../data/hooks'
 import { closeThread, navigate } from '../../data/router'
-import { preferences } from '../../data/preferences'
 import { endpoints } from '../../data/api/endpoints'
 import { ApiError } from '../../data/api/client'
 import { bodyParts, nativeReader, resolveFiles } from './model'
@@ -121,7 +119,8 @@ function Reader(p: ConnectedProps & { thread: Thread; messages: Message[] }) {
     account?.email,
     ...(account?.aliases.map((a) => a.email) ?? []),
   ].flatMap((s) => (s ? [s.toLowerCase()] : []))
-  const dark = useStore(preferences, (s) => s.theme === 'carbon')
+  const { theme } = useTheme()
+  const dark = theme === 'dark' || theme === 'carbon'
   const last = messages[messages.length - 1]!
   const trashMarker = (m: Message) =>
     m.labelIds.includes('TRASH') &&
@@ -702,7 +701,15 @@ function Reader(p: ConnectedProps & { thread: Thread; messages: Message[] }) {
       )}
       <LinkPreview href={hover} />
       {notice && (
-        <QueuedMessage duration={0} onClose={() => setNotice(null)} onUndo={notice.ticket?.canUndo ? () => void notice.ticket?.undo() : undefined}>
+        <QueuedMessage
+          duration={0}
+          onClose={() => setNotice(null)}
+          onUndo={
+            notice.ticket?.canUndo
+              ? () => void notice.ticket?.undo()
+              : undefined
+          }
+        >
           {notice.text}
         </QueuedMessage>
       )}

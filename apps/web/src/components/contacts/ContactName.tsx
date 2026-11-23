@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { useStore } from 'zustand'
+import { Tooltip } from '@ultrahuman/ui'
 import { Icon } from './ContactGlyph'
 import { preferences } from '../../data/preferences'
 
@@ -96,16 +97,12 @@ export function ContactName(p: ContactNameProps) {
       (s as typeof s & { showSenderFullNames?: boolean }).showSenderFullNames,
   )
   const timer = useRef<ReturnType<typeof setTimeout>>()
-  const tooltip = useRef<ReturnType<typeof setTimeout>>()
-  const [open, setOpen] = useState(false)
   const pointer = useRef({ x: 0, y: 0 })
   function clearTimers() {
     clearTimeout(timer.current)
-    clearTimeout(tooltip.current)
   }
   function stop() {
     clearTimers()
-    setOpen(false)
   }
   useEffect(() => {
     stop()
@@ -125,16 +122,10 @@ export function ContactName(p: ContactNameProps) {
       }
     }
     timer.current = setTimeout(check, 100)
-    if (
-      !p.disableTooltips &&
-      p.email.includes('@') &&
-      !/Mobile|iPad/.test(navigator.userAgent)
-    )
-      tooltip.current = setTimeout(() => setOpen(true), 200)
   }
   const partClass = (base: string, text: string) =>
     base + (text.length > 60 ? ' ' + base + '-long' : '')
-  return (
+  const name = (
     <span
       className={'ContactName' + (p.isExternal ? ' ContactName-external' : '')}
       tabIndex={0}
@@ -172,8 +163,20 @@ export function ContactName(p: ContactNameProps) {
           })}
         </bdi>
       )}
-      {open && (
-        <span role="tooltip" className="PeopleTooltip">
+    </span>
+  )
+  if (
+    p.showHover === false ||
+    p.disableTooltips ||
+    !p.email.includes('@') ||
+    /Mobile|iPad/.test(navigator.userAgent)
+  )
+    return name
+  return (
+    <Tooltip
+      delay={200}
+      content={
+        <>
           {p.name}
           {p.name && ' <'}
           <a href={'mailto:' + p.email}>{p.email}</a>
@@ -193,8 +196,10 @@ export function ContactName(p: ContactNameProps) {
               {p.tooltipDetail}
             </span>
           )}
-        </span>
-      )}
-    </span>
+        </>
+      }
+    >
+      {name}
+    </Tooltip>
   )
 }

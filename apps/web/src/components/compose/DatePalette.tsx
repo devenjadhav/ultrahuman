@@ -85,7 +85,7 @@ export function DatePalette({
             setConditional(!conditional)
             return
           }
-          if (e.target instanceof HTMLSelectElement) return
+          if ((e.target as HTMLElement).closest('.Dropdown')) return
           if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
             e.preventDefault()
             setIndex((i) =>
@@ -114,10 +114,16 @@ export function DatePalette({
         </div>
         <div className="Command-input-container">
           {showCondition && (
-            <Dropdown label="Condition" disabled={schedule} options={[
-              { value: 'conditional', label: 'if no reply' },
-              { value: 'always', label: 'regardless' },
-            ]} value={conditional ? 'conditional' : 'always'} onSelect={(value) => setConditional(value === 'conditional')} />
+            <Dropdown
+              label="Condition"
+              disabled={schedule}
+              options={[
+                { value: 'conditional', label: 'if no reply' },
+                { value: 'always', label: 'regardless' },
+              ]}
+              value={conditional ? 'conditional' : 'always'}
+              onSelect={(value) => setConditional(value === 'conditional')}
+            />
           )}
           <input
             className="Command-input"

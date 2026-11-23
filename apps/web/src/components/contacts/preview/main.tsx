@@ -1,7 +1,7 @@
 import '@ultrahuman/ui/styles.css'
-import { applyTheme } from '@ultrahuman/ui/theme'
+import { ThemeProvider } from '@ultrahuman/ui/theme'
 import { createRoot } from 'react-dom/client'
-import { useLayoutEffect, useState } from 'react'
+import { useState } from 'react'
 import type { Contact } from '@ultrahuman/core'
 import { AccountContext, DataContext } from '../../../data/hooks'
 import { Runtime } from '../../../data/runtime'
@@ -108,61 +108,62 @@ function Preview() {
     [dark, setDark] = useState(false),
     [collapsed, setCollapsed] = useState(false),
     [action, setAction] = useState('')
-  useLayoutEffect(() => applyTheme(dark ? 'dark' : 'light'), [dark])
   return (
-    <main
-      style={{
-        display: 'flex',
-        flexWrap: 'wrap',
-        minHeight: '100vh',
-        background: 'var(--origin-color-background-base-default)',
-        color: 'var(--origin-color-text-base-default)',
-        fontFamily: 'Arial,sans-serif',
-      }}
-    >
-      <div style={{ flex: '1 1 280px', padding: '32px', maxWidth: 620 }}>
-        <h1>Contacts</h1>
-        <ContactPicker onSelect={(c) => setEmail(c.email)} />
-        <label>
-          Profile{' '}
-          <select
-            value={email}
-            onChange={(e) => {
-              setEmail(e.target.value)
-              setAction('')
-            }}
-          >
-            {people.map((c) => (
-              <option key={c.email} value={c.email}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <p>
+    <ThemeProvider setting={dark ? 'dark' : 'light'}>
+      <main
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          minHeight: '100vh',
+          background: 'var(--origin-color-background-base-default)',
+          color: 'var(--origin-color-text-base-default)',
+          fontFamily: 'Arial,sans-serif',
+        }}
+      >
+        <div style={{ flex: '1 1 280px', padding: '32px', maxWidth: 620 }}>
+          <h1>Contacts</h1>
+          <ContactPicker onSelect={(c) => setEmail(c.email)} />
           <label>
-            <input
-              type="checkbox"
-              checked={dark}
-              onChange={(e) => setDark(e.target.checked)}
-            />{' '}
-            Dark theme
+            Profile{' '}
+            <select
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value)
+                setAction('')
+              }}
+            >
+              {people.map((c) => (
+                <option key={c.email} value={c.email}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
           </label>
-        </p>
-        <button onClick={() => setCollapsed(!collapsed)}>
-          {collapsed ? 'Expand profile' : 'Collapse profile'}
-        </button>
-        <p role="status">{action}</p>
-      </div>
-      <div style={{ marginLeft: 'auto', height: '100vh' }}>
-        <ContactPane
-          accountId={accountId}
-          email={email}
-          collapsed={collapsed}
-          onIntent={(i) => setAction(i.type + ' · ' + i.email)}
-        />
-      </div>
-    </main>
+          <p>
+            <label>
+              <input
+                type="checkbox"
+                checked={dark}
+                onChange={(e) => setDark(e.target.checked)}
+              />{' '}
+              Dark theme
+            </label>
+          </p>
+          <button onClick={() => setCollapsed(!collapsed)}>
+            {collapsed ? 'Expand profile' : 'Collapse profile'}
+          </button>
+          <p role="status">{action}</p>
+        </div>
+        <div style={{ marginLeft: 'auto', height: '100vh' }}>
+          <ContactPane
+            accountId={accountId}
+            email={email}
+            collapsed={collapsed}
+            onIntent={(i) => setAction(i.type + ' · ' + i.email)}
+          />
+        </div>
+      </main>
+    </ThemeProvider>
   )
 }
 createRoot(document.getElementById('root')!).render(

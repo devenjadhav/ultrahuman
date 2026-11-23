@@ -136,8 +136,16 @@ export function Workspace({
     const { remove } = enqueue({
       children: text,
       duration: Math.max(1, ticket.expires - Date.now()),
-      onUndo: ticket.canUndo ? () => { if (ticket.canUndo && Date.now() <= ticket.expires) void ticket.undo() } : undefined,
-      onClose: () => { if (lastNotice.current?.ticket === ticket) lastNotice.current = undefined },
+      onUndo: ticket.canUndo
+        ? () => {
+            if (ticket.canUndo && Date.now() <= ticket.expires)
+              void ticket.undo()
+          }
+        : undefined,
+      onClose: () => {
+        if (lastNotice.current?.ticket === ticket)
+          lastNotice.current = undefined
+      },
     })
     lastNotice.current = { ticket, remove }
   }
@@ -654,7 +662,11 @@ export function Workspace({
         </div>
       )}
       {offline && <MessageBar color="slate">Offline</MessageBar>}
-      {error && <QueuedMessage type="error" duration={0} onClose={dismiss}>{error}</QueuedMessage>}
+      {error && (
+        <QueuedMessage type="error" duration={0} onClose={dismiss}>
+          {error}
+        </QueuedMessage>
+      )}
     </main>
   )
 }
