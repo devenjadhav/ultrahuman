@@ -723,3 +723,12 @@
         opacity: 1
     }
 }
+
+.SearchBars:focus-within::before { background: var(--origin-color-border-base-active) }
+.SearchBar-input.Editable { margin: 0; padding: 0; outline: none }
+.SearchIcon, .SearchBar-clear { color: var(--origin-color-icon-base-default); background: transparent; border: 0; cursor: pointer }
+.SearchBar-clear { position: absolute; right: -24px; top: 4px }
+.SearchBar *, .AssistedSearch { box-sizing: border-box }
+.SemanticSearch-result { padding: 28px 3.5rem }
+.SemanticSearch-input { display: flex; gap: 12px; align-items: center }
+.SemanticSearch-input input { background: transparent; color: inherit; border: 0; font: inherit }
