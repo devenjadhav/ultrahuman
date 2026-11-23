@@ -1,67 +1,364 @@
-.ThreadListView, .ThreadListView * { box-sizing: border-box }
-.ThreadListView { min-height: 0; isolation:isolate; color:var(--origin-color-text-base-default); font-family: SuperMailSans, "Superhuman Adelle", sans-serif; -webkit-font-smoothing: antialiased }
-.ThreadListView button { font:inherit; color:inherit; border:0; background-color:transparent; cursor:pointer }
-.ThreadListView button:focus-visible { outline:2px solid var(--origin-color-border-base-active); outline-offset:1px }
-.ThreadListView button:where(.Folder-name,.ThreadListItem-checkmark-clickable,.ThreadLabel-clickable,.ThreadActions-button,.ThreadStatus-star) { padding:0 }
-.ThreadListView .ThreadList { min-height:0; overflow-y:auto; scrollbar-width:none; outline:0 }
-.ThreadList-window { position:relative; contain:layout style }
-.ThreadList-window-items { position:absolute; width:100%; left:0; top:0 }
-.ThreadListItem { contain:layout style }
-.ThreadListItem-checkmark, .ThreadActions-icon { display:block }
-.ThreadListItem-subject { overflow:hidden; text-overflow:ellipsis }
-.ThreadListItem-snippet { flex-shrink:1000 }
-.ThreadListItem .ThreadActions, .ThreadList-bulk-actions .ThreadActions { display:inline-flex; align-items:center; margin-left:12px; color:var(--origin-color-icon-base-default) }
-.ThreadListView button.ThreadActions-button:hover { background:var(--origin-color-background-base-accent); color:var(--origin-color-icon-base-hover) }
-.ThreadListItem-metadata { color:var(--origin-color-icon-base-default) }
-.ThreadListItem-doneIcon { color:var(--origin-color-actions-done-default) }
-.ThreadListItem .ThreadStatus-star { position:absolute; left:-17px; width:15px; height:15px; line-height:15px; opacity:0; color:#ffae33; font-size:12px }
-.ThreadListItem .ThreadStatus-starred, .ThreadStatus-star:hover, .ThreadStatus-star:focus-visible { opacity:1 }
-.ThreadStatus-starred::before { display:none }
-.ThreadStatus-unread::before { transform-origin:11px 7.5px; transition:transform 300ms cubic-bezier(.38,.87,.64,1.65) }
-.ThreadStatus-unread.ThreadStatus-exit::before { transform:scale(0); transition-timing-function:cubic-bezier(0,-.87,.74,.05) }
-.ThreadListItem .ThreadLabel-clickable { flex:none }
-.ThreadListItem .ThreadLabel { max-width:100px }
-.ThreadListAttachments-viewport { width:100%; overflow:hidden }
-.SmallAttachmentCard { text-decoration:none; color:inherit; align-items:center; gap:6px; font-size:12px }
-.SmallAttachmentCard > span:last-child { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
-.SmallAttachmentCard-type { font-size:9px; font-weight:bold }
-.ThreadList-search-button { float:right; position:relative; top:34px; right:calc(2rem + 26px); padding:0 }
-.ThreadListView .ThreadList-split-settings-clickable { opacity:0; padding:0; font-size:16px; line-height:24px }
-.ThreadListHeader:hover .ThreadList-split-settings-clickable, .ThreadListView .ThreadList-split-settings-clickable:focus-visible { opacity:.7 }
-.ThreadListView .ThreadList-header-actions, .ThreadListView .ThreadListView-hamburger-menu { color:var(--origin-color-icon-base-default) }
-.ThreadList-header-wrapper { position:relative }
-.ThreadList-bulk-actions { float:right; display:flex; align-items:center; gap:8px; padding:32px 2rem 0 0; font-size:12px }
-.ThreadList-bulk-actions button { font-size:12px }
-.ThreadListView .ShowNewMessages { position:absolute; top:76px; left:50%; transform:translateX(-50%); z-index:2 }
-.ThreadListView .ShowNewMessages-inner { display:block; background:var(--origin-color-button-primary-fill-default); color:var(--origin-color-button-primary-content-default) }
-.ThreadListView .ThreadList-dialog, .ThreadList-feedback { color:var(--origin-color-text-base-default); background:var(--origin-color-background-elevated-default); border:1px solid var(--origin-color-border-base-subdued); box-shadow:0 8px 32px #0002; border-radius:12px }
-.ThreadList-dialog { margin:16vh auto auto; min-width:260px; max-height:70vh; padding:16px; font:14px SuperMailSans,sans-serif }
-.ThreadList-dialog header { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px }
-.ThreadList-dialog > button { display:block; width:100%; padding:6px 10px; text-align:start; border-radius:6px }
-.ThreadList-dialog > button:hover { background:var(--origin-color-background-brand-subdued) }
-.ThreadList-feedback { position:absolute; bottom:20px; right:20px; padding:10px 14px; z-index:4; font-size:13px }
-.ThreadList-feedback button { margin-left:12px; text-decoration:underline }
-.ThreadListView .ThreadList-spinner { border:1.5px solid var(--origin-color-border-base-subdued); border-top-color:var(--origin-color-icon-base-default); border-radius:50%; animation:tl-spin .8s linear infinite }
-@keyframes tl-spin {to {transform:rotate(360deg)}}
-.ThreadListView .Backdrop { position:absolute; inset:0; z-index:-1; background:#404553 center / cover }
-.ThreadListView .Backdrop .shadows { height:100%; background:linear-gradient(to bottom,#0008,rgba(0,0,0,.05) 176px,transparent 216px),linear-gradient(to top,#0009,rgba(0,0,0,.06) 176px,transparent 216px) }
-.ThreadListView .ShareInboxZero-clickable { color:white }
-@media (prefers-reduced-motion:reduce) {
- .ThreadListView *, .ThreadListView *::before { transition-duration:0s !important; animation-duration:0s !important }
+.ThreadListView,
+.ThreadListView * {
+  box-sizing: border-box;
 }
-.ThreadStatus-star::before { content:""; display:block; height:15px; width:1530px; background-image:url(./assets/star.svg); transform:translateX(0); transition:transform 704ms steps(101) }
-.ThreadListItem .ThreadStatus-starred::before { display:block; transform:translateX(-1515px) }
-.ThreadStatus-star:not(.ThreadStatus-starred):hover::before { transform:translateX(-1515px); opacity:.5 }
-.ThreadListItem-transition-in { animation:tl-arrival 400ms cubic-bezier(.525,.0825,.215,1.18) }
-@keyframes tl-arrival { from { transform:translateX(-100%) } to { transform:translateX(0) } }
-.GetMeToZero {max-width:380px}
-.GetMeToZero-row {display:flex;align-items:center;gap:8px;padding-bottom:12px}
-.GetMeToZero footer {display:flex;justify-content:space-between;gap:12px}
-.GetMeToZero footer button {border-radius:6px;padding:8px;background:var(--origin-color-background-brand-subdued)}
-.ThreadListContextMenu { width:240px; padding:6px; z-index:var(--origin-z-index-popover,1010); border-radius:12px; box-shadow:0 4px 24px #0003; color:var(--origin-color-text-base-default); background:var(--origin-color-background-elevated-default); font:13px SuperMailSans,sans-serif }
-.ThreadListContextMenu button { display:flex; align-items:center; justify-content:space-between; width:100%; height:28px; background:transparent; color:inherit; border:0; border-radius:5px; padding:0 8px; font:inherit; cursor:pointer }
-.ThreadListContextMenu button:disabled {opacity:.4;cursor:default}
-.ThreadListContextMenu button:focus-visible,.ThreadListContextMenu button:hover:not(:disabled) {outline:0;background:var(--origin-color-background-brand-subdued)}
-.ThreadListContextMenu kbd {min-width:18px;text-align:center;color:var(--origin-color-text-base-subdued);font:inherit}
-.ThreadListItem.ThreadList-measure {position:absolute;top:0;left:0;visibility:hidden;pointer-events:none}
-.ThreadList-feedback {left:20px;right:auto}
+.ThreadListView {
+  min-height: 0;
+  isolation: isolate;
+  color: var(--origin-color-text-base-default);
+  font-family: SuperMailSans, 'Superhuman Adelle', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.ThreadListView button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  background-color: transparent;
+  cursor: pointer;
+}
+.ThreadListView button:focus-visible {
+  outline: 2px solid var(--origin-color-border-base-active);
+  outline-offset: 1px;
+}
+.ThreadListView
+  button:where(
+    .Folder-name,
+    .ThreadListItem-checkmark-clickable,
+    .ThreadLabel-clickable,
+    .ThreadActions-button,
+    .ThreadStatus-star
+  ) {
+  padding: 0;
+}
+.ThreadListView .ThreadList {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  outline: 0;
+}
+.ThreadList-window {
+  position: relative;
+  contain: layout style;
+}
+.ThreadList-window-items {
+  position: absolute;
+  width: 100%;
+  left: 0;
+  top: 0;
+}
+.ThreadListItem {
+  contain: layout style;
+}
+.ThreadListItem-checkmark,
+.ThreadActions-icon {
+  display: block;
+}
+.ThreadListItem-subject {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ThreadListItem-snippet {
+  flex-shrink: 1000;
+}
+.ThreadListItem .ThreadActions,
+.ThreadList-bulk-actions .ThreadActions {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 12px;
+  color: var(--origin-color-icon-base-default);
+}
+.ThreadListView button.ThreadActions-button:hover {
+  background: var(--origin-color-background-base-accent);
+  color: var(--origin-color-icon-base-hover);
+}
+.ThreadListItem-metadata {
+  color: var(--origin-color-icon-base-default);
+}
+.ThreadListItem-doneIcon {
+  color: var(--origin-color-actions-done-default);
+}
+.ThreadListItem .ThreadStatus-star {
+  position: absolute;
+  left: -17px;
+  width: 15px;
+  height: 15px;
+  line-height: 15px;
+  opacity: 0;
+  color: #ffae33;
+  font-size: 12px;
+}
+.ThreadListItem .ThreadStatus-starred,
+.ThreadStatus-star:hover,
+.ThreadStatus-star:focus-visible {
+  opacity: 1;
+}
+.ThreadStatus-starred::before {
+  display: none;
+}
+.ThreadStatus-unread::before {
+  transform-origin: 11px 7.5px;
+  transition: transform 300ms cubic-bezier(0.38, 0.87, 0.64, 1.65);
+}
+.ThreadStatus-unread.ThreadStatus-exit::before {
+  transform: scale(0);
+  transition-timing-function: cubic-bezier(0, -0.87, 0.74, 0.05);
+}
+.ThreadListItem .ThreadLabel-clickable {
+  flex: none;
+}
+.ThreadListItem .ThreadLabel {
+  max-width: 100px;
+}
+.ThreadListAttachments-viewport {
+  width: 100%;
+  overflow: hidden;
+}
+.SmallAttachmentCard {
+  text-decoration: none;
+  color: inherit;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.SmallAttachmentCard > span:last-child {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.SmallAttachmentCard-type {
+  font-size: 9px;
+  font-weight: bold;
+}
+.ThreadList-search-button {
+  float: right;
+  position: relative;
+  top: 34px;
+  right: calc(2rem + 26px);
+  padding: 0;
+}
+.ThreadListView .ThreadList-split-settings-clickable {
+  opacity: 0;
+  padding: 0;
+  font-size: 16px;
+  line-height: 24px;
+}
+.ThreadListHeader:hover .ThreadList-split-settings-clickable,
+.ThreadListView .ThreadList-split-settings-clickable:focus-visible {
+  opacity: 0.7;
+}
+.ThreadListView .ThreadList-header-actions,
+.ThreadListView .ThreadListView-hamburger-menu {
+  color: var(--origin-color-icon-base-default);
+}
+.ThreadList-header-wrapper {
+  position: relative;
+}
+.ThreadList-bulk-actions {
+  float: right;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 32px 2rem 0 0;
+  font-size: 12px;
+}
+.ThreadList-bulk-actions button {
+  font-size: 12px;
+}
+.ThreadListView .ShowNewMessages {
+  position: absolute;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+}
+.ThreadListView .ShowNewMessages-inner {
+  display: block;
+  background: var(--origin-color-button-primary-fill-default);
+  color: var(--origin-color-button-primary-content-default);
+}
+.ThreadListView .ThreadList-dialog,
+.ThreadList-feedback {
+  color: var(--origin-color-text-base-default);
+  background: var(--origin-color-background-elevated-default);
+  border: 1px solid var(--origin-color-border-base-subdued);
+  box-shadow: 0 8px 32px #0002;
+  border-radius: 12px;
+}
+.ThreadList-dialog {
+  margin: 16vh auto auto;
+  min-width: 260px;
+  max-height: 70vh;
+  padding: 16px;
+  font:
+    14px SuperMailSans,
+    sans-serif;
+}
+.ThreadList-dialog header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.ThreadList-dialog > button {
+  display: block;
+  width: 100%;
+  padding: 6px 10px;
+  text-align: start;
+  border-radius: 6px;
+}
+.ThreadList-dialog > button:hover {
+  background: var(--origin-color-background-brand-subdued);
+}
+.ThreadList-feedback {
+  position: absolute;
+  bottom: 20px;
+  right: 20px;
+  padding: 10px 14px;
+  z-index: 4;
+  font-size: 13px;
+}
+.ThreadList-feedback button {
+  margin-left: 12px;
+  text-decoration: underline;
+}
+.ThreadListView .ThreadList-spinner {
+  border: 1.5px solid var(--origin-color-border-base-subdued);
+  border-top-color: var(--origin-color-icon-base-default);
+  border-radius: 50%;
+  animation: tl-spin 0.8s linear infinite;
+}
+@keyframes tl-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.ThreadListView .Backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: #404553 center / cover;
+}
+.ThreadListView .Backdrop .shadows {
+  height: 100%;
+  background:
+    linear-gradient(
+      to bottom,
+      #0008,
+      rgba(0, 0, 0, 0.05) 176px,
+      transparent 216px
+    ),
+    linear-gradient(to top, #0009, rgba(0, 0, 0, 0.06) 176px, transparent 216px);
+}
+.ThreadListView .ShareInboxZero-clickable {
+  color: white;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ThreadListView *,
+  .ThreadListView *::before {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+  }
+}
+.ThreadStatus-star::before {
+  content: '';
+  display: block;
+  height: 15px;
+  width: 1530px;
+  background-image: url(./assets/star.svg);
+  transform: translateX(0);
+  transition: transform 704ms steps(101);
+}
+.ThreadListItem .ThreadStatus-starred::before {
+  display: block;
+  transform: translateX(-1515px);
+}
+.ThreadStatus-star:not(.ThreadStatus-starred):hover::before {
+  transform: translateX(-1515px);
+  opacity: 0.5;
+}
+.ThreadListItem-transition-in {
+  animation: tl-arrival 400ms cubic-bezier(0.525, 0.0825, 0.215, 1.18);
+}
+@keyframes tl-arrival {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+.GetMeToZero {
+  max-width: 380px;
+}
+.GetMeToZero-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 12px;
+}
+.GetMeToZero footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.GetMeToZero footer button {
+  border-radius: 6px;
+  padding: 8px;
+  background: var(--origin-color-background-brand-subdued);
+}
+.ThreadListContextMenu {
+  width: 240px;
+  padding: 6px;
+  z-index: var(--origin-z-index-popover, 1010);
+  border-radius: 12px;
+  box-shadow: 0 4px 24px #0003;
+  color: var(--origin-color-text-base-default);
+  background: var(--origin-color-background-elevated-default);
+  font:
+    13px SuperMailSans,
+    sans-serif;
+}
+.ThreadListContextMenu button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 28px;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  border-radius: 5px;
+  padding: 0 8px;
+  font: inherit;
+  cursor: pointer;
+}
+.ThreadListContextMenu button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.ThreadListContextMenu button:focus-visible,
+.ThreadListContextMenu button:hover:not(:disabled) {
+  outline: 0;
+  background: var(--origin-color-background-brand-subdued);
+}
+.ThreadListContextMenu kbd {
+  min-width: 18px;
+  text-align: center;
+  color: var(--origin-color-text-base-subdued);
+  font: inherit;
+}
+.ThreadListItem.ThreadList-measure {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.ThreadList-feedback {
+  left: 20px;
+  right: auto;
+}
+.isInboxZero .ThreadListView .ThreadList-header-actions,
+.isInboxZero .ThreadListView .ThreadListView-hamburger-menu {
+  color: var(--origin-color-text-light-default);
+}

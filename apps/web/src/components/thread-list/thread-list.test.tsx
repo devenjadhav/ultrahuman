@@ -1,121 +1,379 @@
 // @vitest-environment jsdom
-import {afterEach,beforeAll,describe,expect,it,vi} from 'vitest'
-import {act,cleanup,fireEvent,render,screen,waitFor} from '@testing-library/react'
-import {useState} from 'react'
-import type {Account,ListId,Thread} from '@ultrahuman/core'
-import {fakeServer} from '../../data/dev/fakeServer'
-import {AccountContext,DataContext} from '../../data/hooks'
-import {ListView} from './ListView'
-import {ThreadListItem} from './ThreadListItem'
-import type {ThreadListController} from './controller'
-import {dateInfo,emptyMessage,fitNames,listEntries,senderNames,senderInfo} from './model'
-import {SplitTabs} from '../split-inbox/SplitTabs'
-const now=+new Date(2026,10,23,9,5)
-const user:Account={id:'demo',displayName:'Alex',email:'alex@example.com',provider:'gmail',aliases:[{email:'alias@example.com'}],createdAt:0,position:0}
-const person={email:'ana@example.org',name:'Ana Lee'}
-const thread:Thread={id:'a',accountId:'demo',lastMessageAt:now,firstMessageAt:now,subject:'Meeting notes',snippet:'Here are the notes.',labelIds:['Work'],unreadCount:1,messageCount:3,hasAttachments:false,hasDrafts:false,isStarred:false,isImportant:false,isInInbox:true,isInSpam:false,isInTrash:false,meta:{},participants:[person]}
-afterEach(()=>{cleanup(); vi.restoreAllMocks()})
-beforeAll(()=>{
-  Object.defineProperty(HTMLElement.prototype,'clientWidth',{configurable:true,get:()=>900})
-  Object.defineProperty(HTMLElement.prototype,'clientHeight',{configurable:true,get:()=>360})
-  Object.defineProperty(HTMLElement.prototype,'scrollTo',{configurable:true,value:()=>{}})
-  vi.stubGlobal('ResizeObserver',class {observe(){} unobserve(){} disconnect(){}})
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
+import { useState } from 'react'
+import type { Account, ListId, Thread } from '@ultrahuman/core'
+import { fakeServer } from '../../data/dev/fakeServer'
+import { AccountContext, DataContext } from '../../data/hooks'
+import { ListView } from './ListView'
+import { ThreadListItem } from './ThreadListItem'
+import {
+  useThreadListController,
+  type ThreadListController,
+} from './controller'
+import {
+  dateInfo,
+  emptyMessage,
+  fitNames,
+  listEntries,
+  senderNames,
+  senderInfo,
+} from './model'
+import { SplitTabs } from '../split-inbox/SplitTabs'
+const now = +new Date(2026, 10, 23, 9, 5)
+const user: Account = {
+  id: 'demo',
+  displayName: 'Alex',
+  email: 'alex@example.com',
+  provider: 'gmail',
+  aliases: [{ email: 'alias@example.com' }],
+  createdAt: 0,
+  position: 0,
+}
+const person = { email: 'ana@example.org', name: 'Ana Lee' }
+const thread: Thread = {
+  id: 'a',
+  accountId: 'demo',
+  lastMessageAt: now,
+  firstMessageAt: now,
+  subject: 'Meeting notes',
+  snippet: 'Here are the notes.',
+  labelIds: ['Work'],
+  unreadCount: 1,
+  messageCount: 3,
+  hasAttachments: false,
+  hasDrafts: false,
+  isStarred: false,
+  isImportant: false,
+  isInInbox: true,
+  isInSpam: false,
+  isInTrash: false,
+  meta: {},
+  participants: [person],
+}
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
 })
-describe('sender column',()=>{
+beforeAll(() => {
+  Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+    configurable: true,
+    get: () => 900,
+  })
+  Object.defineProperty(HTMLElement.prototype, 'clientHeight', {
+    configurable: true,
+    get: () => 360,
+  })
+  Object.defineProperty(HTMLElement.prototype, 'scrollTo', {
+    configurable: true,
+    value: () => {},
+  })
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  )
+})
+describe('sender column', () => {
   it.each([
-    [[person],['Ana Lee']],
-    [[{email:'ana@example.org'}],['ana@example.org']],
-    [[{email:user.email},{email:'ALIAS@example.com'}],['Me']],
-    [[{email:user.email},person],['Ana Lee']],
-    [[person,person,{email:'lee@example.com'}],['Ana','lee']],
-  ] as const)('formats %j', (contacts,expected)=>expect(senderNames([...contacts],user)).toEqual(expected))
-  it('fits middle names starting at the end and preserves a search match',()=>{
-    const names=['Ann','Bill','Chris','Di']
-    expect(fitNames(names,17,s=>s.length)).toBe('Ann .. Chris, Di')
-    expect(fitNames(names,9,s=>s.length,'bill')).toBe('Ann .. Bill, Di')
+    [[person], ['Ana Lee']],
+    [[{ email: 'ana@example.org' }], ['ana@example.org']],
+    [[{ email: user.email }, { email: 'ALIAS@example.com' }], ['Me']],
+    [[{ email: user.email }, person], ['Ana Lee']],
+    [
+      [person, person, { email: 'lee@example.com' }],
+      ['Ana', 'lee'],
+    ],
+  ] as const)('formats %j', (contacts, expected) =>
+    expect(senderNames([...contacts], user)).toEqual(expected),
+  )
+  it('fits middle names starting at the end and preserves a search match', () => {
+    const names = ['Ann', 'Bill', 'Chris', 'Di']
+    expect(fitNames(names, 17, (s) => s.length)).toBe('Ann .. Chris, Di')
+    expect(fitNames(names, 9, (s) => s.length, 'bill')).toBe('Ann .. Bill, Di')
   })
-  it('uses last recipients for drafts and sent recipients in Sent',()=>{
-    const t={...thread,messages:[{to:[{email:'m@x',name:'Morgan Red'}],from:person,isSent:true,isDraft:true}]} as Thread
-    expect(senderInfo(t,'sent',user).names).toEqual(['Morgan Red'])
-    expect(senderInfo({...t,hasDrafts:true},'drafts',user)).toEqual({prefix:'Draft',names:['Morgan Red']})
+  it('uses last recipients for drafts and sent recipients in Sent', () => {
+    const t = {
+      ...thread,
+      messages: [
+        {
+          to: [{ email: 'm@x', name: 'Morgan Red' }],
+          from: person,
+          isSent: true,
+          isDraft: true,
+        },
+      ],
+    } as Thread
+    expect(senderInfo(t, 'sent', user).names).toEqual(['Morgan Red'])
+    expect(senderInfo({ ...t, hasDrafts: true }, 'drafts', user)).toEqual({
+      prefix: 'Draft',
+      names: ['Morgan Red'],
+    })
   })
 })
-it('prioritizes scheduled send over reminder and snooze, then the standard date',()=>{
-  const meta={scheduledSendAt:4e12,reminder:{at:5e12,onlyIfNoReply:true},snoozedUntil:now}
-  expect(dateInfo({...thread,meta},'scheduled',now).text).toBe('Scheduled: Someday')
-  expect(dateInfo({...thread,meta:{...meta,scheduledSendAt:null}},'reminders',now).text).toBe('Remind me: Never')
-  expect(dateInfo({...thread,meta:{snoozedUntil:now}},'snoozed',now).modifier).toBe('snoozed')
-  expect(dateInfo(thread,'inbox',now).text).toBe('9:05 AM')
-  expect(dateInfo({...thread,lastMessageAt:+new Date(2025,2,21)},'sent',now).text).toBe('3/21/2025')
+it('prioritizes scheduled send over reminder and snooze, then the standard date', () => {
+  const meta = {
+    scheduledSendAt: 4e12,
+    reminder: { at: 5e12, onlyIfNoReply: true },
+    snoozedUntil: now,
+  }
+  expect(dateInfo({ ...thread, meta }, 'scheduled', now).text).toBe(
+    'Scheduled: Someday',
+  )
+  expect(
+    dateInfo(
+      { ...thread, meta: { ...meta, scheduledSendAt: null } },
+      'reminders',
+      now,
+    ).text,
+  ).toBe('Remind me: Never')
+  expect(
+    dateInfo({ ...thread, meta: { snoozedUntil: now } }, 'snoozed', now)
+      .modifier,
+  ).toBe('snoozed')
+  expect(dateInfo(thread, 'inbox', now).text).toBe('9:05 AM')
+  expect(
+    dateInfo({ ...thread, lastMessageAt: +new Date(2025, 2, 21) }, 'sent', now)
+      .text,
+  ).toBe('3/21/2025')
 })
-it('segments dated folders, drops leading headings and sizes search attachments',()=>{
-  const rows=[thread,{...thread,id:'b',lastMessageAt:now-86400000,hasAttachments:true}]
-  expect(listEntries(['a','b'],i=>rows[i],'inbox',new Date(now)).map(e=>e.heading??e.id)).toEqual(['a','Yesterday','b'])
-  expect(listEntries(['a','b'],i=>rows[i],'search:notes').map(e=>e.height)).toEqual([36,68])
+it('segments dated folders, drops leading headings and sizes search attachments', () => {
+  const rows = [
+    thread,
+    { ...thread, id: 'b', lastMessageAt: now - 86400000, hasAttachments: true },
+  ]
+  expect(
+    listEntries(['a', 'b'], (i) => rows[i], 'inbox', new Date(now)).map(
+      (e) => e.heading ?? e.id,
+    ),
+  ).toEqual(['a', 'Yesterday', 'b'])
+  expect(
+    listEntries(['a', 'b'], (i) => rows[i], 'search:notes').map(
+      (e) => e.height,
+    ),
+  ).toEqual([36, 68])
 })
 it.each([
- ['inbox',false,undefined,"You've hit Inbox Zero!"],['split:team',false,'respond','Nothing to respond to yet.'],
- ['search:abc',false,undefined,'No conversations found.'],['trash',false,undefined,'No conversations found here.'],
- ['drafts',true,undefined,'This folder is not available offline.'],
-] as const)('empty state %s', (list,offline,template,text)=>expect(emptyMessage(list,offline,template)).toBe(text))
-it.each(['unread','read','selected','highlighted','departing','draft','scheduled'] as const)('row structure – %s',state=>{
-  const r=fakeServer()
-  r.mailbox('demo').ingest([{...thread,unreadCount:state==='read'?0:1,isStarred:state==='selected',hasDrafts:state==='draft',meta:state==='scheduled'?{scheduledSendAt:4e12}:{}}])
-  const {container}=render(<DataContext.Provider value={r}><AccountContext.Provider value="demo">
-    <ThreadListItem id="a" rank={2} account={user} listId="search:notes" labels={[]} c={{} as ThreadListController} selected={state==='selected'} highlighted={state==='highlighted'} departing={state==='departing'} multi={false} unreadMode={false} now={now} senderWidth={180}/>
-  </AccountContext.Provider></DataContext.Provider>)
+  ['inbox', false, undefined, "You've hit Inbox Zero!"],
+  ['split:team', false, 'respond', 'Nothing to respond to yet.'],
+  ['search:abc', false, undefined, 'No conversations found.'],
+  ['trash', false, undefined, 'No conversations found here.'],
+  ['drafts', true, undefined, 'This folder is not available offline.'],
+] as const)('empty state %s', (list, offline, template, text) =>
+  expect(emptyMessage(list, offline, template)).toBe(text),
+)
+it.each([
+  'unread',
+  'read',
+  'selected',
+  'highlighted',
+  'departing',
+  'draft',
+  'scheduled',
+] as const)('row structure – %s', (state) => {
+  const r = fakeServer()
+  r.mailbox('demo').ingest([
+    {
+      ...thread,
+      unreadCount: state === 'read' ? 0 : 1,
+      isStarred: state === 'selected',
+      hasDrafts: state === 'draft',
+      meta: state === 'scheduled' ? { scheduledSendAt: 4e12 } : {},
+    },
+  ])
+  const { container } = render(
+    <DataContext.Provider value={r}>
+      <AccountContext.Provider value="demo">
+        <ThreadListItem
+          id="a"
+          rank={2}
+          account={user}
+          listId="search:notes"
+          labels={[]}
+          c={{} as ThreadListController}
+          selected={state === 'selected'}
+          highlighted={state === 'highlighted'}
+          departing={state === 'departing'}
+          multi={false}
+          unreadMode={false}
+          now={now}
+          senderWidth={180}
+        />
+      </AccountContext.Provider>
+    </DataContext.Provider>,
+  )
   // Keep snapshots independent of timezone and SVG asset revisions.
-  container.querySelectorAll('svg').forEach(svg=>svg.replaceChildren())
+  container.querySelectorAll('svg').forEach((svg) => svg.replaceChildren())
   container.querySelector('.ThreadListItem-datetime')?.removeAttribute('title')
   expect(container.firstElementChild).toMatchSnapshot()
 })
-it('keeps a selected zero-count folder visible and omits large counts',()=>{
-  const change=vi.fn()
-  render(<SplitTabs active="important" folders={[
-    {id:'inbox',name:'Inbox',tip:'',hideWhenEmpty:false,count:1000},
-    {id:'important',name:'Important',tip:'',hideWhenEmpty:true,count:0},
-    {id:'other',name:'Other',tip:'',hideWhenEmpty:true,hidden:true,count:0}
-  ]} onChange={change}/>)
+it('keeps a selected zero-count folder visible and omits large counts', () => {
+  const change = vi.fn()
+  render(
+    <SplitTabs
+      active="important"
+      folders={[
+        {
+          id: 'inbox',
+          name: 'Inbox',
+          tip: '',
+          hideWhenEmpty: false,
+          count: 1000,
+        },
+        {
+          id: 'important',
+          name: 'Important',
+          tip: '',
+          hideWhenEmpty: true,
+          count: 0,
+        },
+        {
+          id: 'other',
+          name: 'Other',
+          tip: '',
+          hideWhenEmpty: true,
+          hidden: true,
+          count: 0,
+        },
+      ]}
+      onChange={change}
+    />,
+  )
   expect(screen.getAllByRole('tab')).toHaveLength(2)
   expect(screen.queryByText('1000')).toBeNull()
-  fireEvent.click(screen.getByRole('tab',{name:/Inbox/}))
+  fireEvent.click(screen.getByRole('tab', { name: /Inbox/ }))
   expect(change).toHaveBeenCalledWith('inbox')
 })
-it('routes keyboard ranges, archive, fallback focus, opening and split wraparound',async()=>{
-  const runtime=fakeServer(), box=runtime.mailbox('demo'), open=vi.fn()
-  const dispatch=vi.spyOn(runtime.modifiers,'dispatchModifier')
-  function TestList(){
-    const [id,go]=useState<ListId>('inbox')
-    return <ListView accountId="demo" listId={id} localKeys onOpenThread={open} onListChange={go}/>
+it('routes keyboard ranges, archive, fallback focus, opening and split wraparound', async () => {
+  const runtime = fakeServer(),
+    box = runtime.mailbox('demo'),
+    open = vi.fn()
+  const dispatch = vi.spyOn(runtime.modifiers, 'dispatchModifier')
+  function TestList() {
+    const [id, go] = useState<ListId>('inbox')
+    return (
+      <ListView
+        accountId="demo"
+        listId={id}
+        localKeys
+        onOpenThread={open}
+        onListChange={go}
+      />
+    )
   }
-  render(<DataContext.Provider value={runtime}><TestList/></DataContext.Provider>)
-  await waitFor(()=>expect(screen.getAllByRole('option').length).toBeGreaterThan(3))
-  function key(key:string,shiftKey=false){fireEvent.keyDown(window,{key,shiftKey})}
-  const ids=box.list('inbox').ids
-  key('j');key('x');key('J',true)
-  expect([...box.list('inbox').selected]).toEqual(ids.slice(1,3))
-  key('K',true)
-  expect([...box.list('inbox').selected]).toEqual(ids.slice(1,2))
+  render(
+    <DataContext.Provider value={runtime}>
+      <TestList />
+    </DataContext.Provider>,
+  )
+  await waitFor(() =>
+    expect(screen.getAllByRole('option').length).toBeGreaterThan(3),
+  )
+  function key(key: string, shiftKey = false) {
+    fireEvent.keyDown(window, { key, shiftKey })
+  }
+  const ids = box.list('inbox').ids
+  key('j')
+  key('x')
+  key('J', true)
+  expect([...box.list('inbox').selected]).toEqual(ids.slice(1, 3))
+  key('K', true)
+  expect([...box.list('inbox').selected]).toEqual(ids.slice(1, 2))
   key('e')
-  expect(dispatch).toHaveBeenCalledWith({accountId:'demo',type:'modifyLabels',threadIds:[ids[1]],add:[],remove:['INBOX']})
+  expect(dispatch).toHaveBeenCalledWith({
+    accountId: 'demo',
+    type: 'modifyLabels',
+    threadIds: [ids[1]],
+    add: [],
+    remove: ['INBOX'],
+  })
   expect(box.list('inbox').ids[box.list('inbox').focus]).toBe(ids[2])
   key('Enter')
   expect(open).toHaveBeenCalledWith(ids[2])
-  key('Tab',true)
-  await waitFor(()=>expect(screen.getByRole('tab',{selected:true}).textContent).toContain('Team'))
+  key('Tab', true)
+  await waitFor(() =>
+    expect(screen.getByRole('tab', { selected: true }).textContent).toContain(
+      'Team',
+    ),
+  )
   key('Tab')
-  await waitFor(()=>expect(screen.getByRole('tab',{selected:true}).textContent).toContain('Inbox'))
-  await act(async()=>{await box.load('inbox','more')})
-  act(()=>box.patch('inbox',{focus:box.list('inbox').ids.length-1}))
-  const before=box.list('inbox')
-  key('#',true)
-  expect(box.list('inbox').ids[box.list('inbox').focus]).toBe(before.ids[before.ids.length-2])
+  await waitFor(() =>
+    expect(screen.getByRole('tab', { selected: true }).textContent).toContain(
+      'Inbox',
+    ),
+  )
+  await act(async () => {
+    await box.load('inbox', 'more')
+  })
+  act(() => box.patch('inbox', { focus: box.list('inbox').ids.length - 1 }))
+  const before = box.list('inbox')
+  key('#', true)
+  expect(box.list('inbox').ids[box.list('inbox').focus]).toBe(
+    before.ids[before.ids.length - 2],
+  )
 })
-it('mounts only the visible window plus overscan in a 5,000-row folder',async()=>{
-  const r=fakeServer(),box=r.mailbox('demo')
-  const rows=Array.from({length:5000},(_,i)=>({...thread,id:'local-'+i,messages:[]}))
-  box.ingest(rows);box.patch('all',{ids:rows.map(t=>t.id),loaded:true,total:5000})
-  render(<DataContext.Provider value={r}><ListView accountId="demo" listId="all"/></DataContext.Provider>)
-  await waitFor(()=>expect(screen.getAllByRole('option').length).toBeGreaterThan(5))
+it('mounts only the visible window plus overscan in a 5,000-row folder', async () => {
+  const r = fakeServer(),
+    box = r.mailbox('demo')
+  const rows = Array.from({ length: 5000 }, (_, i) => ({
+    ...thread,
+    id: 'local-' + i,
+    messages: [],
+  }))
+  box.ingest(rows)
+  box.patch('all', { ids: rows.map((t) => t.id), loaded: true, total: 5000 })
+  render(
+    <DataContext.Provider value={r}>
+      <ListView accountId="demo" listId="all" />
+    </DataContext.Provider>,
+  )
+  await waitFor(() =>
+    expect(screen.getAllByRole('option').length).toBeGreaterThan(5),
+  )
   expect(screen.getAllByRole('option').length).toBeLessThan(25)
+})
+it('publishes one account-scoped controller and resolves select-all across every page', async () => {
+  const runtime = fakeServer(),
+    box = runtime.mailbox('demo')
+  let controller: ThreadListController | undefined
+  function Commands() {
+    controller = useThreadListController('inbox')
+    return null
+  }
+  function Shell({ show }: { show: boolean }) {
+    return (
+      <DataContext.Provider value={runtime}>
+        <AccountContext.Provider value="demo">
+          <Commands />
+          {show && <ListView accountId="demo" listId="inbox" />}
+        </AccountContext.Provider>
+      </DataContext.Provider>
+    )
+  }
+  const root = render(<Shell show />)
+  await waitFor(() =>
+    expect(screen.getAllByRole('option').length).toBeGreaterThan(1),
+  )
+  const count = box.list('inbox').total
+  expect(box.list('inbox').ids.length).toBeLessThan(count)
+  act(() => controller!.focus(3))
+  await act(async () => controller!.selectAllFromHere())
+  expect(box.list('inbox').selected.size).toBe(count - 3)
+  expect(box.list('inbox').selected.has(box.list('inbox').ids[2]!)).toBe(false)
+  await act(async () => controller!.selectAll())
+  expect(box.list('inbox').selected.size).toBe(count)
+  await act(async () => controller!.selectAll())
+  expect(box.list('inbox').selected.size).toBe(0)
+  root.rerender(<Shell show={false} />)
+  expect(controller).toBeUndefined()
 })
