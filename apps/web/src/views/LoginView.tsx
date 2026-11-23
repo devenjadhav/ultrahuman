@@ -7,15 +7,21 @@ export function LoginView() {
   const [error, setError] = useState('')
   async function connect() {
     try {
-      const { url } = await runtime.api.post<{ url: string }>('/api/accounts/google/start', {})
+      const { url } = await runtime.api.post<{ url: string }>(
+        '/api/accounts/google/start',
+        {},
+      )
       if (nativeApi()) await nativeApi()!.openExternal(url)
       else window.location.assign(url)
     } catch (cause) {
       setError(String(cause))
     }
   }
-  return <main className="LogIn-Wrapper shell-page"><h1>Welcome to Ultrahuman</h1>
-    <button onClick={connect}>Sign in with Google</button>
-    {error && <p role="alert">{error}</p>}
-  </main>
+  return (
+    <main className="LogIn-Wrapper shell-page">
+      <h1>Welcome to Ultrahuman</h1>
+      <button onClick={connect}>Sign in with Google</button>
+      {error && <p role="alert">{error}</p>}
+    </main>
+  )
 }

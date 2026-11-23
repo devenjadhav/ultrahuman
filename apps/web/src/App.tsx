@@ -10,62 +10,151 @@ import { href, parseRoute, useRoute } from './data/router'
 import type { Runtime } from './data/runtime'
 import { SearchProvider, useSearchController } from './components/search'
 import { LoginView } from './views/LoginView'
+import { appearance } from './shell/appearance'
 import { Layer } from './shell/adapters/Layers'
 import { Workspace } from './shell/Workspace'
 
-function Mailbox({account,index,windowDraft}: {account:Account;index:number;windowDraft:string|null}) {
-  const route = useRoute(), search = useSearchController()
+function Mailbox({
+  account,
+  index,
+  windowDraft, contactHighlight,
+}: {
+  account: Account
+  index: number
+  windowDraft: string | null
+  contactHighlight:string|null
+}) {
+  const route = useRoute(),
+    search = useSearchController()
   const background = history.state?.background ?? history.state?.composeFrom
-  const origin = (route.kind === 'thread' || route.kind === 'compose') && background ? parseRoute(background) : route
-  const listId:ListId = search.active ? `search:${search.resultQuery}` :
-    origin.kind === 'search' ? `search:${origin.q}` :
-    origin.kind === 'list' && location.pathname !== '/' ? origin.listId : preferences.getState().lastLists[account.id] ?? 'inbox'
-  const [draftId,setDraftId] = useState<string>()
-  const [host,setHost] = useState<HTMLDivElement|null>(null)
-  return <><div className="shell-host" ref={setHost}/>
-    {host && <Layer target="modal"><CommandSystemProvider listId={listId} draftId={draftId}>
-      {createPortal(<Workspace {...{account,index,listId,windowDraft,draftId,setDraftId}}/>,host)}
-    </CommandSystemProvider></Layer>}
-  </>
+  const origin =
+    (route.kind === 'thread' || route.kind === 'compose') && background
+      ? parseRoute(background)
+      : route
+  const listId: ListId = search.active
+    ? `search:${search.resultQuery}`
+    : origin.kind === 'search'
+      ? `search:${origin.q}`
+      : origin.kind === 'list' && location.pathname !== '/'
+        ? origin.listId
+        : (preferences.getState().lastLists[account.id] ?? 'inbox')
+  const [draftId, setDraftId] = useState<string>()
+  const [host, setHost] = useState<HTMLDivElement | null>(null)
+  return (
+    <>
+      <div className="shell-host" ref={setHost} />
+      {host && (
+        <Layer target="modal">
+          <CommandSystemProvider listId={listId} draftId={draftId}>
+            {createPortal(
+              <Workspace
+                {...{
+                  account,
+                  index,
+                  listId,
+                  windowDraft,
+                  contactHighlight,
+                  setDraftId,
+                }}
+              />,
+              host,
+            )}
+          </CommandSystemProvider>
+        </Layer>
+      )}
+    </>
+  )
 }
-function Router({runtime,initialAccountId}: {runtime:Runtime;initialAccountId?:string|null}) {
-  const accounts = useAccounts(), initial = useRef(accounts), route = useRoute()
-  const error = useStore(runtime.accounts,s => s.error)
-  const [bootId,setBootId] = useState(initialAccountId)
+function Router({
+  runtime,
+  initialAccountId,
+}: {
+  runtime: Runtime
+  initialAccountId?: string | null
+}) {
+  const accounts = useAccounts(),
+    initial = useRef(accounts),
+    route = useRoute()
+  const error = useStore(runtime.accounts, (s) => s.error)
+  const [bootId, setBootId] = useState(initialAccountId)
+  const [contactHighlight,setContactHighlight] = useState<string|null>(null)
   const last = useRef(initialAccountId ?? '')
-  const [windowDraft] = useState(() => new URLSearchParams(location.search).get('compose') === '1'
-    ? route.kind === 'compose' ? route.draftId : crypto.randomUUID() : null)
+  const [windowDraft] = useState(() =>
+    new URLSearchParams(location.search).get('compose') === '1'
+      ? route.kind === 'compose'
+        ? route.draftId
+        : crypto.randomUUID()
+      : null,
+  )
   const saved = bootId ?? history.state?.accountId ?? last.current
-  const bound = accounts.findIndex(a => a.id === saved)
-  const index = bootId || !('accountIndex' in route) ? Math.max(0,bound) : route.accountIndex
+  const bound = accounts.findIndex((a) => a.id === saved)
+  const index =
+    bootId || !('accountIndex' in route)
+      ? Math.max(0, bound)
+      : route.accountIndex
   const account = accounts[index]
   useLayoutEffect(() => {
     if (!account) return
     last.current = account.id
     if (bootId && 'accountIndex' in route && route.accountIndex !== index) {
-      history.replaceState({...history.state,accountId:account.id},'',href({...route,accountIndex:index}) + (windowDraft?'?compose=1':''))
+      history.replaceState(
+        { ...history.state, accountId: account.id },
+        '',
+        href({ ...route, accountIndex: index }) +
+          (windowDraft ? '?compose=1' : ''),
+      )
       window.dispatchEvent(new Event('popstate'))
     }
     if (!('accountIndex' in route) && !history.state?.accountId)
-      history.replaceState({...history.state,accountId:account.id},'')
+      history.replaceState({ ...history.state, accountId: account.id }, '')
     setBootId(null)
-  },[account,index,bootId,route,windowDraft])
+  }, [account, index, bootId, route, windowDraft])
   if (!account) {
-    if (error) return <p role="alert">{error} <button onClick={runtime.loadAccounts}>Retry</button></p>
-    if (initial.current === accounts && !accounts.length) return <div className="MainContainer" role="status">Connecting…</div>
+    if (error)
+      return (
+        <p role="alert">
+          {error} <button onClick={runtime.loadAccounts}>Retry</button>
+        </p>
+      )
+    if (initial.current === accounts && !accounts.length)
+      return (
+        <div className="MainContainer" role="status">
+          Connecting…
+        </div>
+      )
     if (accounts.length) return <a href="/0/inbox">Open first mailbox</a>
-    return <LoginView/>
+    return <LoginView />
   }
-  return <AccountContext.Provider key={account.id} value={account.id}>
-    <SearchProvider onFocusResults={() => requestAnimationFrame(() => document.querySelector<HTMLElement>('.ThreadList')?.focus())}>
-      <Mailbox {...{account,index,windowDraft}}/>
-    </SearchProvider>
-  </AccountContext.Provider>
+  return (
+    <AccountContext.Provider key={account.id} value={account.id}>
+      <SearchProvider onContactHighlight={setContactHighlight}
+        onFocusResults={() =>
+          requestAnimationFrame(() =>
+            document.querySelector<HTMLElement>('.ThreadList')?.focus(),
+          )
+        }
+      >
+        <Mailbox {...{ account, index, windowDraft, contactHighlight }} />
+      </SearchProvider>
+    </AccountContext.Provider>
+  )
 }
-export function App({runtime,live,initialAccountId}: {runtime:Runtime;live:boolean;initialAccountId?:string|null}) {
-  const theme = useStore(preferences,s => s.theme)
-  useEffect(() => runtime.start(live),[runtime,live])
-  return <ThemeProvider setting={theme === 'carbon'?'dark':'light'}><DataContext.Provider value={runtime}>
-    <Router {...{runtime,initialAccountId}}/>
-  </DataContext.Provider></ThemeProvider>
+export function App({
+  runtime,
+  live,
+  initialAccountId,
+}: {
+  runtime: Runtime
+  live: boolean
+  initialAccountId?: string | null
+}) {
+  const theme = useStore(preferences, appearance)
+  useEffect(() => runtime.start(live), [runtime, live])
+  return (
+    <ThemeProvider setting={theme}>
+      <DataContext.Provider value={runtime}>
+        <Router {...{ runtime, initialAccountId }} />
+      </DataContext.Provider>
+    </ThemeProvider>
+  )
 }

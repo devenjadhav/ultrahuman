@@ -12,11 +12,17 @@ export function applyPlatform(native = nativeApi()) {
   root.classList.toggle('isBrowser', !desktop)
   root.classList.toggle('isElectronNativeWithoutBackdrop', desktop)
   root.classList.toggle('Platform-mac', /mac|darwin/i.test(platform))
-  root.classList.toggle('Platform-windows', /win/i.test(platform) && platform !== 'darwin')
+  root.classList.toggle(
+    'Platform-windows',
+    /win/i.test(platform) && platform !== 'darwin',
+  )
 }
 
 export async function initialAccount() {
   const query = new URLSearchParams(location.search)
   const native = nativeApi()
-  return (await native?.getAccount?.().catch(() => null))?.id ?? query.get('accountId')
+  return (
+    (await native?.getAccount?.().catch(() => null))?.id ??
+    query.get('accountId')
+  )
 }
