@@ -4,6 +4,52 @@ import { mkdir } from 'node:fs/promises'
 import { createServer } from 'vite'
 import { chromium } from 'playwright-core'
 
+async function checkPaneResize(page, side, min, max) {
+  await page.setViewportSize({ width: 1920, height: 900 })
+  const handle = page.getByRole('separator', {
+    name: 'Resize ' + side + ' pane',
+  })
+  assert.equal(await handle.getAttribute('aria-orientation'), 'vertical')
+  assert.equal(await handle.getAttribute('aria-valuemin'), String(min))
+  assert.equal(await handle.getAttribute('aria-valuemax'), String(max))
+  const paneId = await handle.getAttribute('aria-controls')
+  const waitForWidth = (width) =>
+    page.waitForFunction(
+      ({ paneId, width }) => {
+        const pane = document.getElementById(paneId)
+        const separator = pane.querySelector('[role="separator"]')
+        return (
+          pane.offsetWidth === width &&
+          separator.getAttribute('aria-valuenow') === String(width) &&
+          separator.getAttribute('aria-valuetext') === width + ' pixels'
+        )
+      },
+      { paneId, width },
+    )
+
+  await waitForWidth(max)
+  const smaller = side === 'left' ? 'ArrowLeft' : 'ArrowRight'
+  const larger = side === 'left' ? 'ArrowRight' : 'ArrowLeft'
+  await handle.press(smaller)
+  await waitForWidth(max - 8)
+  await handle.press(larger)
+  await waitForWidth(max)
+  await handle.press(larger)
+  assert.equal(await handle.getAttribute('aria-valuenow'), String(max))
+
+  if (side === 'right') await page.setViewportSize({ width: 960, height: 900 })
+  const box = await handle.boundingBox()
+  const x = box.x + box.width / 2
+  const y = box.y + box.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + (side === 'right' ? 1 : -1) * (max - min + 16), y)
+  await page.mouse.up()
+  await waitForWidth(min)
+  await handle.press(larger)
+  await waitForWidth(min + 8)
+}
+
 const external = process.env.SMOKE_WEB_URL
 process.env.VITE_ULTRAHUMAN_FAKE ??= '1'
 const server = external
@@ -201,6 +247,9 @@ try {
       .getByRole('button', { name: 'Sign Out' })
       .click()
     await page.waitForURL('**/0/inbox')
+    await checkPaneResize(page, 'right', 260, 423)
+    await page.getByRole('button', { name: 'Switch folders' }).click()
+    await checkPaneResize(page, 'left', 300, 416)
   }
   assert.deepEqual(errors, [])
 } finally {
