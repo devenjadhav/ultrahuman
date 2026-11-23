@@ -38,7 +38,7 @@ const textColor = tokens.color.textBaseDefault
 | dark | Theme-dark Theme-carbon | dark |
 | origin-auto | Light / dark class pair | OS |
 
-Every row sets `data-origin-theme="superhuman"`. Tooltips, generic menu popovers and the queued toast stack carry the dark Origin scope, including in light themes. The shell owns `html.isBrowser`, `html.isDesktop`, native zoom and account synchronization. Spec 02 §§2.1, 3.1–3.13, 4.1 and spec 01 §§3.1–3.4 describe the contract. The `@ultrahuman/ui/theme`, `/tokens` and `/icons` entry points can be imported independently.
+Every row sets `data-origin-theme="superhuman"`. Tooltips and queued toasts carry dark Origin attributes. GenericDropdown defaults to the adaptive menu surface specified in 16 §3.8. Set popoverMode="dark" to force dark tokens. The shell owns `html.isBrowser`, `html.isDesktop`, native zoom and account synchronization. Spec 02 §§2.1, 3.1–3.13, 4.1 and spec 01 §§3.1–3.4 describe the contract. The `@ultrahuman/ui/theme`, `/tokens` and `/icons` entry points can be imported independently.
 
 ## Primitive API
 
@@ -46,24 +46,24 @@ All components below are named exports. Buttons, input fields, text areas, check
 
 | Component | API and behavior | Reference |
 |---|---|---|
-| Button, IconButton | Button variants primary, secondary, ghost, destructive, tertiary. Sizes small through xlarge, optional icon and loading state. IconButton takes an accessible label. | Origin button CSS L3332 onward, 02 §3.3 |
-| Key, Keys | Key accepts children, pressed and variant. Keys takes a shortcut string and optional platform. Both use the original Key-inner markup. The sequence label and per-platform key names come from core. | Page JS L205127–205178, 02 §3.11, 06 |
-| Tooltip | Wrap a trigger with content, shortcut, placement and delay. Default hover delay 150ms. Focus and pointer activation, Escape dismissal, viewport pinning and dark token scope. | CSS L17035 onward, 02 §4.1 |
-| Dialog, ConfirmationDialog | Controlled open, title, children, footer, onClose, size and optional portal container. The most recent panel traps focus. Escape closes it and restores focus. Mod+Enter activates its primary action. ConfirmationDialog adds confirmLabel, cancelLabel and onConfirm. | CSS L36606 onward, JS L294053 onward |
-| Overlay | Controlled open, children, darker, onClose and optional container. Backdrop clicks close, children receive ordinary events. 200ms opacity transition and 250ms exit lifetime. | 01 §4, CSS L23229 onward |
-| MessageBar | Inline 32px status row with optional title, color, duration, onClose and onUndo. A zero duration persists. | 01 §3.14, CSS L17358 |
-| MessageBarProvider, useMessageBar | Enqueue the same props with the function returned by the hook. maxVisible controls how many timers can run at once. Countdown pauses on hover or keyboard focus. Undo removes the entry and promotes the next one. | 01 §§3.14, 3.16 and requested queue behavior |
-| Notification | children, type, optional progress, actions and onClose. Render inside NotificationsStack for the app-shell position. | 01 §3.14, CSS L187507 onward |
-| Nudge | Sidebar card with optional title, action and onClose. Actions have label and onClick. | CSS L207840 onward, 12 §2 |
-| Alert | title, body children, actions, wide. May be placed in Overlay. | CSS L141666 onward |
-| GenericList | options, value, onSelect, onClose, title and accessible label. Each option has value, label, optional section, content and disabled. Supports arrows, Home, End, Enter, Space, Escape and type-ahead. | CSS L170357 onward, JS L374227 onward |
-| Dropdown, GenericDropdown, DropdownSelector | Same controlled option model, plus disabled and placeholder. Menus close on selection, outside click, blur or Escape. GenericDropdown supports selectedValues, onClear and multiSelectSeparator. | CSS L143734, L83501, L22875, JS L296561 onward |
-| Input, TextArea, Checkbox, Toggle | Native field props and optional label. Input and Toggle accept four sizes. Checkbox uses the three original medium–xlarge sizes. Toggle exposes role=switch. | Origin text-field, text-area, checkbox and switch CSS |
-| RadioOption, PrimaryOption, SecondaryOption | Native radio props, label and optional description. Group by sharing a name. | CssRadioButton CSS L23432 and option classes in upgrade dialogs |
+| Button, IconButton | Button variants primary, secondary, ghost, destructive, tertiary. Sizes small through xlarge, optional icon and loading state. IconButton takes an accessible label. | 16 §3.9 |
+| Key, Keys | Key accepts children, pressed and variant. Keys takes a shortcut string and optional platform. Both use the original Key-inner markup. The sequence label and per-platform key names come from core. Key also reproduces the original lowercase i and special-key labels. | 16 §§2.8, 3.6 |
+| Tooltip | Wrap a trigger with content, shortcut, placement and delay. Hover intent uses a 7px threshold per 100ms sample. Default leave delay is 150ms. Focus and pointer activation, Escape dismissal, viewport pinning and dark token scope. | 16 §§3.6, 4.5 |
+| Dialog, ConfirmationDialog | Controlled open, title, children, footer, tag, onClose, onEscape, onBackdropClick, size and optional portal container. Supports a two-pane preview, offline chrome, back button and variant="origin". The most recent panel traps focus. Escape closes it and restores focus. Mod+Enter activates its primary action. ConfirmationDialog adds confirmLabel, cancelLabel and onConfirm. | 16 §§2.3, 3.1–3.2, 3.13, 4.1 |
+| Overlay | Controlled open, children, darker, onClose and optional container. Backdrop clicks close, children receive ordinary events. 200ms opacity transition and 250ms exit lifetime. | 16 §§2.1–2.2, 3.13–3.14 |
+| MessageBar | Inline 32px status row with optional title, color, duration, onClose and onUndo. A zero duration persists. | 16 §§3.5, 4.6 |
+| MessageBarProvider, useMessageBar | Enqueue the same props with the function returned by the hook. Queued messages use Notification chrome. Enable undoKeys in mail regions to handle Z or Mod+Z. maxVisible controls how many timers can run at once. Countdown pauses on hover or keyboard focus. Undo removes the entry and promotes the next one. | 16 §§3.4, 4.3 |
+| Notification | children, type, optional progress, actions and onClose. autoHide gives 8s visible plus a 2s fade. Hover cancels the fade and leaving restarts the dwell. The queue supplies the app-shell position. | 16 §§2.5, 3.4, 4.3 |
+| Nudge | Sidebar card with optional title, action and onClose. Actions have label and onClick. | 16 §§3.7, 4.7 |
+| Alert | Modal alertdialog with controlled open, onClose, text, children, actions, tag, image, subtext, scrollable and wide. Arrows cycle actions in visual order, Tab includes data-alert-tab-stop content, Escape honors preventDismiss and esc actions. easyCopy supports Mod+C. | 16 §§2.4, 3.3, 4.2 |
+| GenericList | options, value, onSelect, onClose, title and accessible label. Each option has value, label, optional section, content, hasDivider, className and disabled. Supports arrows, Home, End, Enter, Space, Escape and type-ahead. | 16 §§3.8, 4.9 |
+| Dropdown, GenericDropdown, DropdownSelector | Same controlled option model, plus disabled and placeholder. Menus close on selection, outside click, blur or Escape. GenericDropdown supports selectedValues, onClear and multiSelectSeparator. | 16 §§3.8, 4.8–4.9 |
+| Input, TextArea, Checkbox, Toggle | Native field props and optional label. Classic renders the original Checkbox mark and SliderContainer switch. Origin renders the native CSS checkbox and SVG switch. Input supports appearance="dialog". Input and Origin Toggle accept four sizes. Checkbox uses the three original medium–xlarge sizes. Toggle exposes role=switch. | 16 §§3.10, 4.10 |
+| RadioOption, PrimaryOption, SecondaryOption | RadioOption takes native radio props, label and description. PrimaryOption and SecondaryOption are the UpgradeTierDialog plan cards. They take label, price, badge, children and an optional action. | 16 §§3.10, 3.12 |
 | Avatar | Mail contact avatar. Default 56px silhouette. Small is 20px. Pass src, email/name, fallback.initial, size, isSquare, isComment, memberSince, crmBadgeType, crmProfileLink, responseStatus, or showStatusBadge. Initial configuration accepts width, fontSize, fontOffsetY, backgroundColor and textColor. | 12 §§2.2, 3.9, 4.8 |
 | OriginAvatar | Origin small/medium/large or numeric size, name, src, initials override, square and color. Origin uses the first and last Unicode initials with a seven-hue FNV-1a hash. Mail Avatar uses the first UTF-16 character and the 12-color account palette. | JS L173670–173791, CSS L4240 onward |
-| Spinner, Skeleton | Spinner takes size and accessible label. Skeleton takes width, height and circle. | Origin circular loader and skeleton CSS, 02 §3.13 |
-| Divider, Badge | GenericList divider rule. Origin badge supports blue, red, yellow and transparent. | GenericList and origin-badge CSS |
+| Spinner, Skeleton | Spinner takes size and accessible label. Skeleton takes width, height and circle. | 16 §3.11 |
+| Divider, Badge | GenericList divider rule, used within the list. Origin badge supports blue, red, yellow and transparent. | 16 §3.8 and Origin badge CSS |
 
 ## Reproduction and evidence
 
@@ -76,7 +76,9 @@ All components below are named exports. Buttons, input fields, text areas, check
 ## Integration decisions
 
 - Caller-provided photo URLs keep contact lookup and authentication in the renderer's data layer. Failed photos keep the local fallback.
-- The mail status bar and floating notification are distinct source surfaces. The queue adds the requested timed Undo workflow to the status-bar API. GenericList keyboard navigation and the scoped focus manager are local implementations.
-- The shell can provide the modal portal container. Without one, Overlay portals to the document body. Screenshots use the browser rem scale for each viewport.
+- Inline banners retain MessageBar chrome. The queue uses bottom-left Notification cards with an eight-second default countdown, a configurable visible count and remaining-time pause. Standalone Notification also implements the source restart-on-leave and two-second fade through autoHide. GenericList keyboard navigation and the scoped focus manager are local implementations.
+- The shell can provide the modal portal container. By default it uses LayerTarget-modal under the body. The 15 portal targets follow spec 16 §2.1. Tooltips use LayerTarget-tethered. Dropdowns inside a dialog stay within its focus boundary. Screenshots use the browser rem scale for each viewport.
+- Mail dialogs default to 550px. The small/large convenience widths use the 340px compact / 582px wide surface measurements. Origin modals use their separate 480px and 640px widths. The mail preview grid uses a 400px first column and 1080px maximum width.
+- The UI package supplies chrome and keyboard handling. Feature-specific marketing artwork, native dimming IPC, settings persistence for nudges and the app command dispatcher belong to their owning integrations. With an explicit src the avatar uses a detached image preloader. The spec 12 silhouette color-mix uses an explicit sRGB color space for Chromium.
 - No core additions. The project-level lockfile is outside this branch's package ownership. The integrator should regenerate it with `npm install` after merging workspace manifests.
 - The 23 bundled font files serve 29 original font faces. These are proprietary Superhuman fonts, included for personal local use only. They are not redistributable.

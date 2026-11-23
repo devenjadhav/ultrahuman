@@ -13,7 +13,6 @@
 :is(.Theme-light,.Theme-dark) .GenericList:focus-within .GenericList-content-item[data-active=true],
 :is(.Theme-light,.Theme-dark) .GenericList-content-item[aria-selected=true] { background: var(--origin-color-fill-active-default) }
 .GenericDropdown, .DropdownSelector { position: relative }
-.GenericDropdown-item-row[data-active=true] { background: var(--origin-color-fill-hover-default) }
 .NotificationsStack .MessageBar { pointer-events: auto }
 :is(.Theme-light,.Theme-dark) .Avatar-default-image-body [fill] {
   fill: color-mix(in srgb, var(--origin-color-icon-base-subdued), #fff 50%);

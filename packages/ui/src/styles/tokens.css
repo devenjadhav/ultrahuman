@@ -1451,7 +1451,7 @@ body[data-origin-theme=superhuman]:not(.Theme-legacy-origin) {
     --origin-color-tooltip-background-default: #46494e
 }
 
-/* ===== Legacy label palette + legacy calendar palette, DARK (L8349-9099) ===== */
+/* ===== Legacy label palette + legacy calendar palette, DARK (web_style.page.css L8349-9099) ===== */
 [data-origin-theme=superhuman][data-origin-mode=dark].Theme-legacy-origin.Theme-dark .AutoLabelTemplateDetailDialog.background-default {
     --label-background-color: #b0bdd1;
     --label-foreground-color: rgb(39, 41, 45)
@@ -2303,7 +2303,7 @@ body[data-origin-theme=superhuman]:not(.Theme-legacy-origin) {
     --origin-color-tooltip-background-default: #46494e
 }
 
-/* ===== Legacy label palette + legacy calendar palette, LIGHT (L9209-9956) ===== */
+/* ===== Legacy label palette + legacy calendar palette, LIGHT (web_style.page.css L9209-9955) ===== */
 [data-origin-theme=superhuman][data-origin-mode=light].Theme-legacy-origin.Theme-light .AutoLabelTemplateDetailDialog.background-default {
     --label-background-color: #b0bdd1;
     --label-foreground-color: #fff
@@ -3053,7 +3053,7 @@ body[data-origin-theme=superhuman]:not(.Theme-legacy-origin) {
 }
 
 
-/* ===== Calendar event colors per theme (.Theme-light / .Theme-dark) (L9957-11592) ===== */
+/* ===== Calendar event colors per theme (.Theme-light / .Theme-dark) (web_style.page.css L9957-11592) ===== */
 .Theme-light {
     --origin-calendar-color-red-swatch: var(--origin-calendar-color-red-fill-accepted);
     --origin-calendar-color-red-text-unaccepted-past: var(--origin-mail-color-red-60);
@@ -4712,7 +4712,7 @@ html {
     --ai-conic-gradient: conic-gradient(from var(--angle), var(--origin-blue-30), var(--origin-mulberry-30), var(--origin-purple-40), var(--origin-blue-30))
 }
 
-/* ===== ThreadLabel palette, Superhuman themes (L118257-118432) ===== */
+/* ===== ThreadLabel palette, Superhuman themes (web_style.page.css L118257-118431) ===== */
 .Theme-light .ThreadLabel.background-default {
     --label-background-color: var(--origin-mail-color-cobalt-10)
 }
@@ -4890,7 +4890,7 @@ html {
 }
 
 
-/* ===== ThreadLabel preset palette (L127953-128352) ===== */
+/* ===== ThreadLabel preset palette (web_style.page.css L127953-128351) ===== */
 .Theme-light .ThreadLabel.background-preset0 {
     --label-background-color: var(--origin-mail-color-orange-10)
 }

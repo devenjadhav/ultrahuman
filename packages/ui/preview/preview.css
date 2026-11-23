@@ -63,4 +63,5 @@ iframe {
   font: inherit;
   padding: 4px;
 }
-.Theme-carbon:not(.Theme-dark) .samples > header { color: hsla(0,0%,100%,.9) }
+.Theme-carbon:not(.Theme-dark) .samples { color: hsla(0,0%,100%,.9) }
+.Theme-carbon:not(.Theme-dark) .samples .GenericList { color: initial }
