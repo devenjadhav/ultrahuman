@@ -1,4 +1,4 @@
-import { ActionMenu } from '@ultrahuman/ui'
+import { ActionMenu, Avatar } from '@ultrahuman/ui'
 import { useState } from 'react'
 import { when } from './dates'
 import { answers, RSVPButtons, safeUrl } from './Invite'
@@ -168,17 +168,37 @@ export function EventDetails({
                 )
                 .map((a) => (
                   <div className="EventDetails-row-attendee" key={a.email}>
-                    <span
-                      className="EventDetails-avatar"
+                    <div
+                      className="EventDetails-row-attendee-avatar"
                       aria-label={a.responseStatus}
-                      data-responsestatus={a.responseStatus}
                     >
-                      {(a.displayName ?? a.email).slice(0, 1).toUpperCase()}
-                    </span>
-                    <span title={a.email}>
+                      <Avatar
+                        small
+                        name={a.displayName}
+                        email={a.email}
+                        responseStatus={
+                          a.responseStatus === 'needsAction'
+                            ? undefined
+                            : a.responseStatus
+                        }
+                        fallback={{ initial: { width: 20, fontSize: 12 } }}
+                      />
+                    </div>
+                    <span
+                      className="EventDetails-row-attendee-email"
+                      title={a.email}
+                    >
                       {a.displayName ?? a.email}
-                      {a.optional ? ' (optional)' : ''}
-                      {a.organizer ? ' (organizer)' : ''}
+                      {a.optional && (
+                        <span className="EventDetails-row-attendee-requirement">
+                          (optional)
+                        </span>
+                      )}
+                      {a.organizer && (
+                        <span className="EventDetails-row-attendee-organizer">
+                          (organizer)
+                        </span>
+                      )}
                     </span>
                   </div>
                 )),

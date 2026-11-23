@@ -603,36 +603,23 @@
 }
 .EventDetails-row-attendee {
   display: flex;
-  min-height: 24px;
-  align-items: center;
+  line-height: 24px;
   gap: 10px;
-  margin: 0 0 6px 1px;
+  margin: 0 0 8px 1px;
 }
-.EventDetails-avatar {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: var(--origin-color-background-base-subdued);
-  position: relative;
-  display: grid;
-  place-items: center;
-  font-size: 11px;
+.EventDetails-row-attendee:first-child { margin-top: -4px; }
+.EventDetails-row-attendee:last-child { margin-bottom: -4px; }
+.EventDetails-row-attendee-avatar { margin-top: 2px; }
+.EventDetails-row-attendee-email {
+  flex: 1 1 auto;
+  padding: 4px 0;
+  line-height: 16px;
+  overflow-wrap: anywhere;
 }
-.EventDetails-avatar:after {
-  content: '';
-  position: absolute;
-  bottom: 0;
-  right: -1px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--origin-color-text-base-subdued);
-}
-.EventDetails-avatar[data-responsestatus='accepted']:after {
-  background: var(--origin-calendar-color-green-swatch);
-}
-.EventDetails-avatar[data-responsestatus='declined']:after {
-  background: var(--origin-calendar-color-red-swatch);
+.EventDetails-row-attendee-requirement,
+.EventDetails-row-attendee-organizer {
+  margin-left: 4px;
+  color: var(--origin-color-text-base-subdued);
 }
 .CalendarSurface .EventDetails-join-meeting,
 .CalendarSurface button.CalendarCreateEvent-save {
