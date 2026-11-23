@@ -73,6 +73,26 @@ try {
     await key('r')
     await page.locator('.MessagePane-inlineCompose .ComposeForm').waitFor()
     await page.locator('.ContactPane').waitFor()
+    for (const selector of ['iframe.SandboxedRender', 'iframe.Sandbox']) {
+      await page.waitForFunction(async (selector) => {
+        const frame = document.querySelector(selector)
+        const doc = frame?.contentDocument
+        if (!doc?.body) return false
+        const expected = getComputedStyle(frame)
+          .getPropertyValue('--uh-email-font-family')
+          .trim()
+          .split(',')[0]
+        if (
+          !expected ||
+          !getComputedStyle(doc.body).fontFamily.startsWith(expected)
+        )
+          return false
+        const faces = await doc.fonts.load('14px ' + expected)
+        return (
+          faces.length > 0 && faces.every((face) => face.status === 'loaded')
+        )
+      }, selector)
+    }
     await shot('reply')
     await page.goto(new URL('/0/inbox', page.url()).href)
     await page.locator('.ThreadListItem:visible').first().waitFor()
