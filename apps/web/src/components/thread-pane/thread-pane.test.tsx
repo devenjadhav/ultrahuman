@@ -7,6 +7,7 @@ import {preferences} from '../../data/preferences'
 import {ThreadPane,type ThreadPaneController,type ThreadPaneProps} from './index'
 import {account,fixtureThread,previewRuntime} from './preview/fixtures'
 import {AttachmentCard,formatSize} from './Attachments'
+import {parseInvite} from './calendar'
 import {participants} from './model'
 beforeAll(()=>{
   HTMLDialogElement.prototype.showModal = function(){this.setAttribute('open','')}
@@ -109,6 +110,39 @@ describe('reader interactions',()=>{
     fireEvent.click(screen.getByText('Budget.xlsx'))
     expect(preview).toHaveBeenCalledWith(file)
     expect(screen.getByLabelText('Download Budget.xlsx').getAttribute('download')).toBe('Budget.xlsx')
+  })
+  it('reads a folded invite and sends the selected RSVP against its message',async()=>{
+    const invite=parseInvite(['BEGIN:VCALENDAR','BEGIN:VEVENT','SUMMARY:Coffee with the design',' team','DTSTART:20261127T100000Z','ATTENDEE;CN="Alex Morgan";PARTSTAT=TENTATIVE:mailto:'+account.email,'END:VEVENT','END:VCALENDAR'].join('\r\n'),[account.email])!
+    expect(invite.subject).toBe('Coffee with the designteam')
+    expect(invite.response).toBe('Maybe')
+    const onRsvp=vi.fn()
+    await setup('invite',{invites:{'invite-0':invite},onRsvp})
+    fireEvent.click(screen.getByRole('button',{name:'Yes'}))
+    expect(onRsvp).toHaveBeenCalledWith('invite-0','Yes')
+  })
+  it('resolves cid images through the attachment service with scripts disabled',async()=>{
+    const t=fixtureThread('letter','Illustration')
+    const m=t.messages![0]!
+    m.bodyHtml='<p>Proof</p><img src="cid:cover"><script>broken()</script>'
+    m.attachments=[{id:'a/b',messageId:m.id,contentId:'cover',isInline:true,filename:'proof.png',mimeType:'image/png',size:120}]
+    await setup('letter',{},t)
+    const frame=screen.getByTitle('Message from Ben Ortiz')
+    expect(frame.getAttribute('srcdoc')).toContain('/attachments/letter-0/a%2Fb')
+    expect(frame.getAttribute('srcdoc')).not.toContain('broken()')
+    expect(screen.queryByText('proof.png')).toBeNull()
+  })
+  it('navigates the attachment carousel with arrows and returns to the same thread',async()=>{
+    const t=fixtureThread('letter','Files')
+    const m=t.messages![0]!
+    m.attachments=['first.png','second.png'].map(name=>({id:name,messageId:m.id,isInline:false,filename:name,mimeType:'image/png',size:3200}))
+    const {ref}=await setup('letter',{},t)
+    act(()=>ref.current!.openAttachment())
+    expect(screen.getByText('1 of 2')).toBeTruthy()
+    fireEvent.keyDown(window,{key:'ArrowRight'})
+    expect(screen.getByText('2 of 2')).toBeTruthy()
+    fireEvent.keyDown(window,{key:'Escape'})
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(ref.current!.messageId).toBe(m.id)
   })
   it('reports missing conversations after the detail response',async()=>{
     const runtime=previewRuntime([])

@@ -1,4 +1,5 @@
 import type {Account,Attachment,Label,Message,Thread,Modifier} from '@ultrahuman/core'
+import printSpec from './specifications.pdf?url&no-inline'
 import {Client} from '../../../data/api/client'
 import {Runtime} from '../../../data/runtime'
 import {apply} from '../../../data/local-rules'
@@ -58,6 +59,7 @@ export function previewRuntime(threads:Thread[]) {
     }
     if(path.endsWith('/modifiers') && init?.method==='POST'){
       const modifier:Modifier=JSON.parse(String(init.body))
+      if (modifier.type==='createLabel' && !labels.some(l=>l.name===modifier.name)) labels.push({id:modifier.name,name:modifier.name,type:'user',accountId:account.id})
       for(let i=0;i<threads.length;i++) threads[i]=apply(threads[i]!,modifier) ?? threads[i]!
       const id=crypto.randomUUID()
       setTimeout(()=>runtime.bus.emit({type:'modifier.status',id,status:'done'}),50)
@@ -71,6 +73,6 @@ export function previewRuntime(threads:Thread[]) {
 export function createPreview() {
   const threads=examples.map(e=>fixtureThread(e.id,e.subject))
   const proof=threads[0]!,last=proof.messages!.at(-1)!
-  last.attachments=makeFiles(last.id);last.hasAttachments=proof.hasAttachments=true
+  last.attachments=[...makeFiles(last.id),{id:'specifications',messageId:last.id,filename:'Print specifications.pdf',mimeType:'application/pdf',size:741,isInline:false,url:printSpec}];last.hasAttachments=proof.hasAttachments=true
   return previewRuntime(threads)
 }

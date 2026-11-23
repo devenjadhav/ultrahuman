@@ -1,19 +1,47 @@
-import type { ReactNode } from 'react'
+import {useState,type ReactNode} from 'react'
+import './calendar-images.css'
 import { formatRelative, formatSnoozeBadge } from '@ultrahuman/core/dates'
 import type { Thread } from '@ultrahuman/core'
 export type RSVP = 'Yes'|'Maybe'|'No'
 export interface Invite {
   subject:string; when:string; where?:string; who?:string[]; about?:string
-  imageUrl?:string; status?:string; response?:RSVP
+  imageUrl?:string; videoUrl?:string; status?:string; response?:RSVP
+}
+function inviteImage(invite:Invite) {
+  const rules: [string,RegExp][] = [
+    ['beach',/beach|swim|surf|boat|jet[- ]?ski|scuba|paddling|kayak|sail/i],
+    ['birthday',/birth ?day|b'?day/i],['meeting',/meeting|interview|planning|stand-?up|agenda|all[ -]?hand|on-?boarding/i],
+    ['call',/(?<!video )\bcall\b|phone/i],['coffee',/coff?ee|caf[eé]\b|espresso|starbucks|cappuccino|mocha/i],
+    ['dinner',/dinner|restaurant|cook-off|dining|dine|supper/i],['drinks',/drink|\bbar\b|happy hour|cocktail|whiske?y|bourbon|vodka|tequila|liquor|\bwine\b/i],
+    ['exercise',/exercise|workout|\bgym\b|treadmill|\brun\b/i],['flight',/flight|airport|flying|airplane|\bjet\b/i],
+    ['hike',/hike|hiking/i],['breakfast',/breakfast|brunch/i],['lunch',/lunch|\beat\b|food|meal/i],
+    ['party',/party|rave|rager|celebration|gala/i],['tea',/\b(tea|ocha|matcha)\b/i],
+    ['1on1',/1[ -]?on[ -]?1|1 ?[:/-] ?1|one[ -]?on[ -]?one/i],
+  ]
+  for(const text of [invite.subject,invite.about ?? '']) {
+    const match=rules.find(([,pattern])=>pattern.test(text))
+    if(match) return match[0]
+    if (/<[ -]?>/.test(text)) return invite.who?.length===2?'1on1':'meeting'
+  }
+  return 'default'
 }
 export function CalendarInvite({invite,onRespond}: {invite:Invite;onRespond?:(response:RSVP)=>void}) {
-  return <section className="CalendarInvite" aria-label={invite.subject}>
-    <div className="CalendarInvite-image" style={invite.imageUrl?{backgroundImage:'url('+JSON.stringify(invite.imageUrl)+')'}:undefined}>
+  const [more,setMore]=useState(false)
+  const video=invite.videoUrl && /^https?:\/\//i.test(invite.videoUrl)?invite.videoUrl:undefined
+  return <section className="CalendarInvite"  aria-label={invite.subject}>
+    <div className={'CalendarInvite-image CalendarInvite-image-'+inviteImage(invite)} style={invite.imageUrl?{backgroundImage:'url('+JSON.stringify(invite.imageUrl)+')'}:undefined}>
       <strong className="CalendarInvite-status-update">{invite.status ?? invite.subject}</strong>
     </div>
     <div className="CalendarInvite-rows"><div className="CalendarInvite-row"><b className="CalendarInvite-question">RSVP</b>
-      {(['Yes','Maybe','No'] as const).map(r => <button key={r} className={'CalendarInvite-rsvpButton'+(r===invite.response?' isSelected':'')} disabled={!onRespond} aria-pressed={r===invite.response} onClick={() => onRespond?.(r)}>{r}</button>)}</div>
-      {Object.entries({When:invite.when,Where:invite.where,Who:invite.who && invite.who.slice(0,15).join(', ')+(invite.who.length>15?' and '+(invite.who.length-15)+' more':''),About:invite.about}).map(([label,value]) => value && <div key={label} className="CalendarInvite-row"><b className="CalendarInvite-question">{label}</b><div className="CalendarInvite-property">{value}</div></div>)}
+      {(['Yes','Maybe','No'] as const).map(r => <button key={r} className={'CalendarInvite-rsvpButton'+(r===invite.response?' isSelected':'')} disabled={!onRespond} aria-pressed={r===invite.response} onKeyDown={e=>{
+        const step=['ArrowRight','ArrowDown'].includes(e.key)?1:['ArrowLeft','ArrowUp'].includes(e.key)?-1:0
+        if (!step) return
+        const choices=Array.from(e.currentTarget.parentElement!.querySelectorAll('button'))
+        choices[(choices.indexOf(e.currentTarget)+step+choices.length)%choices.length]?.focus()
+        e.preventDefault();e.stopPropagation()
+      }} onClick={() => onRespond?.(r)}>{r}</button>)}</div>
+      {Object.entries({When:invite.when,Where:invite.where,Who:invite.who && invite.who.slice(0,15).join(', ')+(invite.who.length>15?' and '+(invite.who.length-15)+' more':''),About:invite.about && !more && invite.about.length>300?invite.about.slice(0,300)+"…":invite.about}).map(([label,value]) => value && <div key={label} className="CalendarInvite-row"><b className="CalendarInvite-question">{label}</b><div className="CalendarInvite-property">{value}{label==='About' && invite.about && invite.about.length>300 && <button className="CalendarInvite-showmore" onClick={()=>setMore(!more)}>{more?'show less':'show more'}</button>}</div></div>)}
+    {video && <div className="CalendarInvite-row"><b className="CalendarInvite-question">{/zoom\.us/i.test(video)?'Zoom':/meet\.google/i.test(video)?'Meet':/teams\.microsoft/i.test(video)?'Teams':'Video'}</b><a href={video} rel="noreferrer" target="_blank">{video}</a></div>}
     </div>
   </section>
 }

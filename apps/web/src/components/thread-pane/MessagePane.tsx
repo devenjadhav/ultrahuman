@@ -1,20 +1,23 @@
 import {useMemo, useState, type ReactNode} from 'react'
 import type {Message, Thread} from '@ultrahuman/core'
-import {formatListDate,formatMessageDate} from '@ultrahuman/core/dates'
+import {formatListDate,formatMessageDate,formatRelative} from '@ultrahuman/core/dates'
 import {useMessageBody,useRuntime} from '../../data/hooks'
+import {useCalendarAttachment} from './calendar'
 import {Icon} from './icons'
 import {Tool} from './primitives'
 import {MessageBody} from './MessageBody'
+import {DownloadAll} from './DownloadAll'
+import {sanitizeEmailHtml} from './mail-render.js'
 import {AttachmentCard} from './Attachments'
 import {participants,resolveFiles} from './model'
 import {CalendarInvite, type Invite, type RSVP} from './Cards'
-import type {ComposeKind, PreviewState} from './contracts'
+import type {ComposeKind, PreviewState,MessageStatus} from './contracts'
 
 interface Props {
   message:Message;thread:Thread;own:string[]; expanded:boolean;focused:boolean;details:boolean;quoted:boolean;dark:boolean
   focus():void;toggle():void;toggleDetails():void;toggleQuoted():void;compose(kind:ComposeKind):void;star():void
   onPreview(state:PreviewState):void;onLinkHover(url:string):void
-  invite?:Invite;onRespond?:(r:RSVP)=>void;inline?:ReactNode;status?:{readStatus?:string;via?:string}
+  invite?:Invite;onRespond?:(r:RSVP)=>void;inline?:ReactNode;status?:MessageStatus
 }
 function Details({m}: {m:Message}) {
   return <div className="MessagePane-emailHeader" role="region" aria-label="Message details">
@@ -24,15 +27,19 @@ function Details({m}: {m:Message}) {
 export function MessagePane(p:Props) {
   const m = p.message
   const [original,setOriginal] = useState(false)
+  const [showImages,setShowImages] = useState(false)
   const [more,setMore] = useState(false)
   const group = p.thread.participants.filter(a=>!p.own.includes(a.email.toLowerCase())).length > 1
   const label = participants(m,p.own,p.expanded,group)
+  const self = p.own.includes(m.from.email.toLowerCase()) && !m.cc.length && !m.bcc.length && m.to.length>0 && m.to.every(a=>p.own.includes(a.email.toLowerCase()))
+  const readStatus = p.status?.readStatus ?? (self?"You're reading this right now":undefined)
+  const indicator = readStatus && <span className="ReadStatus" aria-label={readStatus} title={readStatus}>{p.status?.opened===false?'✓':'✓✓'}</span>
   const date = m.date ?? m.internalDate
   const time = <time className="MessagePane-datetime" dateTime={new Date(date).toISOString()} title={formatMessageDate(date)}>{p.details && p.expanded?formatMessageDate(date):formatListDate(date)}</time>
   return <article className="MessagePane" data-message-id={m.id} aria-label={'Message from '+(m.from.name || m.from.email)} onFocus={p.focus} onMouseDown={p.focus}>
     {!p.expanded ? <button className={'MessagePane-collapsed'+(p.focused?' isFocus':'')} onClick={p.toggle} aria-expanded={false}>
       <span className="MessagePane-focus-corners"/><span className="Avatar" aria-hidden>{(m.from.name||m.from.email).trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase()}</span>
-      <span className="MessagePane-from">{label}</span><span className="MessagePane-snippet">{m.snippet}</span>{m.hasAttachments && <Icon name="Paperclip"/>}{time}
+      <span className="MessagePane-from">{label}</span>{indicator}<span className="MessagePane-snippet">{m.snippet}</span>{m.hasAttachments && <Icon name="Paperclip"/>}{time}
     </button> :
     <div className={'MessagePane-expanded'+(p.focused?' isFocus':'')+(p.inline?' hasComposeForm':'')}>
       <span className="MessagePane-focus-corners"/>
@@ -41,7 +48,7 @@ export function MessagePane(p:Props) {
           <span className="MessageParticipantList"><span className="MessageParticipantList-full">{label}</span><span className="MessageParticipantList-condensed">{participants(m,p.own,true,group,true)}</span></span>
           <Icon name={p.details?'CaretSmallUp':'CaretSmallDown'} size={14}/>
         </button>
-        {p.status?.readStatus && <span className="ReadStatus" title={p.status.readStatus}>✓✓</span>}
+        {indicator}
         <div className="MessagePane-action-buttons">
           <Tool label="Reply" keys="R" icon="ArrowReply" onClick={()=>p.compose('reply')}/>
           {group && <Tool label="Reply all" keys="A" icon="ArrowsReplyAll" onClick={()=>p.compose('replyAll')}/>}
@@ -55,21 +62,26 @@ export function MessagePane(p:Props) {
         <button onClick={()=>{p.toggle();setMore(false)}}>Collapse message</button></div>}
       {p.details && <Details m={m}/>}
       {p.status?.via && <span className="MessagePane-via">Sent via {p.status.via}</span>}
-      <ExpandedContent {...p} dark={p.dark && !original}/>
+      <ExpandedContent {...p} dark={p.dark && !original} showImages={showImages} onShowImages={()=>setShowImages(true)}/>
+      {p.thread.messages?.at(-1)?.id===m.id && !!p.status?.openedBy?.length && <div className="MessageFooterHint MessageFooterIndicators">Opened by {p.status.openedBy.join(p.status.openedBy.length===2?' and ':' & ')} {p.status.openedAt && formatRelative(p.status.openedAt)}</div>}
       {p.inline && <div className="MessagePane-inlineCompose"><div className="MessagePane-composeFormSeparator"/>{p.inline}</div>}
     </div>}
   </article>
 }
-function ExpandedContent(p:Props) {
+function ExpandedContent(p:Props & {showImages:boolean;onShowImages():void}) {
   const body = useMessageBody(p.message.id) ?? p.message
   const base = useRuntime().api.base
   const files = useMemo(()=>resolveFiles(body,base),[body.attachments,body.accountId,body.id,base])
-  const invite = !/^fwd:/i.test(body.subject) && p.invite
-  const cards = files.filter(f=>!f.isInline && !(invite && /\.ics$/i.test(f.filename)))
+  const forwarded = /^fwd:/i.test(body.subject)
+  const parsedInvite = useCalendarAttachment(files,p.own,!p.invite && !forwarded)
+  const invite = !forwarded && (p.invite ?? parsedInvite)
+  const unreferenced = useMemo(()=>new Set(sanitizeEmailHtml(body.bodyHtml ?? '',{attachments:files}).unreferencedInlineAttachments.map(f=>f.id)),[body.bodyHtml,files])
+  const cards = files.filter(f=>(!f.isInline || unreferenced.has(f.id)) && !(invite && (/\.ics$/i.test(f.filename) || f.mimeType.startsWith('text/calendar'))))
   return <div className="MessagePane-iframe-wrapper">
     {invite && <CalendarInvite invite={invite} onRespond={p.onRespond}/>}
-    <MessageBody message={body} files={files} dark={p.dark} quoted={p.quoted} onQuote={p.toggleQuoted} onFocus={p.focus}
+    <MessageBody showImages={p.showImages} onShowImages={p.onShowImages} message={body} files={files} dark={p.dark} quoted={p.quoted} onQuote={p.toggleQuoted} onFocus={p.focus}
       onPreview={f=>p.onPreview({files,index:files.indexOf(f)})} onLinkHover={p.onLinkHover}/>
     {cards.length>0 && <div className="AttachmentList">{cards.map((file,index)=><AttachmentCard key={file.id} file={file} onPreview={()=>p.onPreview({files:cards,index})}/>)}</div>}
+    {cards.length>1 && <DownloadAll files={cards} subject={body.subject}/>}
   </div>
 }

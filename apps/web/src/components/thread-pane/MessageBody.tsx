@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useStore } from 'zustand'
 import type { Attachment, Message } from '@ultrahuman/core'
 import { buildEmailDocument, observeEmailFrame, sanitizeEmailHtml } from './mail-render.js'
@@ -9,6 +9,8 @@ interface Props {
   message: Message
   files: Attachment[]
   dark: boolean
+  showImages: boolean
+  onShowImages():void
   quoted: boolean
   onQuote(): void
   onFocus(): void
@@ -35,12 +37,23 @@ export function EmailFrame({html, files, blocked, dark, title, onFocus, onPrevie
       if (url.startsWith('#')) content.getElementById(url.slice(1))?.scrollIntoView()
       else openExternal(url)
     })
+    const wrapper = frame.parentElement!
+    // Measure at the reading column before deciding whether a newsletter needs
+    // a wider card. Observing the parent also catches shell resizes.
     const measure = () => {
+      const column = Math.min(640,wrapper.clientWidth)
+      if (!column) return
+      content.body.style.zoom = '1'
+      frame.style.width = column + 'px'
       const width = content.body.scrollWidth
-      frame.classList.toggle('hasWideEmailContent', width > 802)
+      const wide = width > 802
+      frame.classList.toggle('hasWideEmailContent',wide)
+      if (wide) frame.style.width = width + 'px'
+      else if (width > column && width <= column * 1.25 + 2) content.body.style.zoom = String(column / width)
     }
     const observer = new ResizeObserver(measure)
-    observer.observe(content.body)
+    observer.observe(wrapper)
+    content.addEventListener('load',measure,true)
     measure()
     const focus = () => current.current.onFocus()
     const click = (event: MouseEvent) => {
@@ -64,6 +77,7 @@ export function EmailFrame({html, files, blocked, dark, title, onFocus, onPrevie
     cleanup.current = () => {
       stop()
       observer.disconnect()
+      content.removeEventListener('load',measure,true)
       content.removeEventListener('keydown',key)
       content.removeEventListener('pointerdown',focus)
       content.removeEventListener('click',click)
@@ -74,15 +88,14 @@ export function EmailFrame({html, files, blocked, dark, title, onFocus, onPrevie
 }
 export function MessageBody(props: Props) {
   const {message:m, files, quoted, onQuote, dark} = props
-  const [shown,setShown] = useState(false)
   const allowed = useStore(preferences, s => imageAllowed(s,m.accountId,m.from.email))
   const parts = useMemo(() => bodyParts(m),[m.bodyHtml,m.bodyText])
-  const blocked = !allowed && !shown
+  const blocked = !allowed && !props.showImages
   const hasImages = useMemo(() => sanitizeEmailHtml(parts.visible + parts.quoted,{attachments:files}).blockedUrls.length > 0,[parts,files])
   const frame = {files,blocked,dark,onFocus:props.onFocus,onPreview:props.onPreview,onLinkHover:props.onLinkHover}
   if (m.bodyHtml === undefined && m.bodyText === undefined) return <div className="PlaceholderRender" role="status">Message body unavailable offline.</div>
   return <>
-    {blocked && hasImages && <div className="MessagePane-image-bar">Images are blocked · <button onClick={() => setShown(true)}>Show images</button> / <button onClick={() => allowImages(m.accountId,m.from.email)}>Always show from sender</button></div>}
+    {blocked && hasImages && <div className="MessagePane-image-bar">Images are blocked · <button onClick={props.onShowImages}>Show images</button> / <button onClick={() => allowImages(m.accountId,m.from.email)}>Always show from sender</button></div>}
     <EmailFrame {...frame} title={'Message from ' + (m.from.name || m.from.email)} html={parts.visible}/>
     {parts.quoted && <button className={'Superhuman-quoting-ellipsis' + (quoted?' isOpen':'')} aria-label="Show trimmed content" aria-expanded={quoted} onClick={onQuote}>⋯</button>}
     {parts.quoted && quoted && <EmailFrame {...frame} title="Trimmed content" html={parts.quoted}/>}

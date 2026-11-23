@@ -31,14 +31,14 @@ export function allowImages(account: string, sender: string) {
   preferences.setState(next)
 }
 export function resolveFiles(message: Message, base: string): Attachment[] {
-  return message.attachments.flatMap(file => {
+  return message.attachments.map(file => {
     const fallback = endpoints.attachment(message.accountId, message.id, file.id)
     let url = new URL(fallback, base)
     if (file.url && URL.canParse(file.url,base)) {
       const supplied = new URL(file.url,base)
       if (supplied.protocol === 'blob:' || supplied.origin === url.origin) url = supplied
     }
-    return [{...file, url: url.href}]
+    return {...file, url: url.href}
   })
 }
 export interface NativeReader {

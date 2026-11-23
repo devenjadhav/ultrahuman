@@ -116,7 +116,7 @@
 .AttachmentPreview-controls button{pointer-events:auto;color:white}
 .AttachmentPreview-counter{position:absolute;top:93%;width:100%;text-align:center;font-size:12px;font-weight:bold}
 .CalendarInvite{background:var(--origin-color-fill-base-accent,#fafafa);border-radius:4px;margin-bottom:16px;overflow:hidden}
-.CalendarInvite-image{height:176px;position:relative;background:var(--pane-fill) center/cover}
+.CalendarInvite-image{height:176px;position:relative;background-color:var(--pane-fill);background-position:center;background-size:cover}
 .CalendarInvite-status-update{position:absolute;left:17px;top:16px;background:#fffffff2;color:#222;border:1px solid #0001;border-radius:4px;padding:4px 7px}
 .CalendarInvite-rows{padding:28px 24px 24px}.CalendarInvite-row{display:flex;margin-bottom:16px;align-items:baseline}.CalendarInvite-row:last-child{margin-bottom:0}
 .CalendarInvite-question{min-width:92px}.CalendarInvite-property{padding-left:12px}
@@ -130,3 +130,26 @@
 @container(max-width:860px){.ActionPane-floating{flex:0 0 40px}.ActionPane-floating-back-button{right:0}.ThreadPane-container{max-width:calc(100% - 40px)}}
 @container(max-width:620px){.ThreadPane-header{padding:20px 16px}.ThreadPane-table{margin:0 8px}.MessagePane-expanded,.MessagePane-collapsed{padding-inline:12px}.ActionPane-floating{flex-basis:28px}.ThreadPane-container{max-width:calc(100% - 28px)}.AttachmentList{grid-template-columns:repeat(2,minmax(0,1fr))}.MessagePane-header{flex-wrap:wrap}.MessagePane-header.headerExpanded time{white-space:normal}.MessagePane-action-buttons{margin-right:0}.MessagePane-action-buttons button{width:18px}}
 @media print{.ActionPane-floating,.ThreadActions,.ThreadPane-header-status,.ThreadSummary,.MessagePane-action-buttons,.ReadStatus,.CalendarInvite-rsvpButton,.MessageBar,.ThreadPane-tooltip,.Attachment-download,.MessagePane-image-bar,.ThreadPane-dialog{display:none!important}.ThreadPaneView,.ThreadPane,.ThreadPane-container,.ThreadPane-messages{display:block;height:auto;overflow:visible;max-width:none;transform:none}.MessagePane-expanded{box-shadow:none}.ThreadPaneView{container-type:normal}}
+.ThreadPaneView:has(.hasWideEmailContent) .MessagePane-expanded:has(.hasWideEmailContent){width:max-content}
+.ShowNewMessages{position:absolute;bottom:12px;left:50%;padding:6px 12px;border-radius:16px;background:var(--card-bg);box-shadow:0 2px 8px #0003;font-size:12px;font-weight:600}
+.ActionPane-floating-clickable{width:100%;height:100%;position:relative;display:block}
+.ActionPane-floating-clickable::before{content:'';position:absolute;inset:0;background:linear-gradient(to right,var(--origin-purple-0,#aeb1dd23),transparent);opacity:0;transition:opacity 100ms ease}
+.ActionPane-floating-clickable:hover::before{opacity:1}
+.ActionPane-floating-clickable .ActionPane-floating-back-button{left:2rem;right:auto;top:25px;width:32px;height:32px;display:grid;place-items:center;pointer-events:auto}
+.ActionPane-floating-clickable:hover .ActionPane-floating-back-button{background:var(--card-bg);box-shadow:0 0 6px #aeb1dd66,0 2px 6px #aeb1dd73}
+@container(max-width:864px){.ActionPane-floating-clickable::before{display:none}.ActionPane-floating-clickable .ActionPane-floating-back-button{left:4px}}
+.ThreadPane-messages{scrollbar-width:thin;scrollbar-color:transparent transparent}
+.ThreadPane-messages:hover{scrollbar-color:var(--origin-color-border-base-default,#aaa) transparent}
+.ThreadPane-dialog:not(.AttachmentPreview){width:550px;max-width:calc(100vw - 32px);max-height:calc(100dvh - 72px);padding:20px 32px;background:var(--pane-bg);box-shadow:var(--origin-elevation-base-high,0 4px 16px #1414130f)}
+.ThreadPane-dialog h2{font-size:16px;line-height:20px;font-weight:400}
+.ThreadPane-dialog section>button,.ThreadPane-dialog form>button{padding:8px 12px 4px;font-weight:400}
+.ThreadPane-dialog .isPrimary{background:var(--origin-color-button-primary-fill-default,#714cb6);color:var(--origin-color-button-primary-content-default,white)}
+.ThreadPane-subject.veryLong{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+@media(max-width:800px){.ThreadPane-subject.long{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}}
+.MessageFooterHint{font-size:12px;line-height:24px;font-weight:700;color:var(--origin-color-text-base-accent,#888);padding-bottom:28px;text-align:right}
+@media print{.MessageFooterIndicators{display:none}}
+.downloadLine{display:flex;gap:8px;justify-content:flex-end;color:var(--pane-muted);font-size:12px}
+.downloadAll:hover{text-decoration:underline}
+@media print{.downloadLine{display:none}}
+.CalendarInvite .CalendarInvite-image{background-color:var(--pane-fill);background-position-x:50%;background-size:cover}
+.CalendarInvite-showmore{display:block;font-weight:bold;margin-top:16px}
