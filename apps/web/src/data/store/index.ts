@@ -18,10 +18,10 @@ import { Client, ApiError } from '../api/client'
 import { endpoints as url } from '../api/endpoints'
 export interface ListState {
   ids: string[]
-  matches?:ListPage['matches']
-  viewport?: {start:number;end:number}
-  countComplete?:boolean
-  countEstimated?:boolean
+  matches?: ListPage['matches']
+  viewport?: { start: number; end: number }
+  countComplete?: boolean
+  countEstimated?: boolean
   partial?: boolean
   partialReason?: ListPage['partialReason']
   unreadCount: number
@@ -50,12 +50,12 @@ export const emptyList: ListState = {
   pages: 0,
 }
 export interface ThreadRequestState {
-  loading:boolean
-  error?:{status?:number;message:string}
+  loading: boolean
+  error?: { status?: number; message: string }
 }
 interface Data {
-  settings?:import('@ultrahuman/core').AccountPreferences
-  details:Record<string,ThreadRequestState>
+  settings?: import('@ultrahuman/core').AccountPreferences
+  details: Record<string, ThreadRequestState>
   drafts: Record<string, Draft>
   threads: Record<string, Thread>
   messages: Record<string, Message>
@@ -71,7 +71,7 @@ interface Data {
 type Entry = { modifier: Modifier; ids: Set<string>; result?: boolean }
 export class Mailbox {
   readonly store = createStore<Data>(() => ({
-    details:{},
+    details: {},
     drafts: {},
     threads: {},
     messages: {},
@@ -90,7 +90,7 @@ export class Mailbox {
     Map<string, ReturnType<typeof setTimeout>>
   >()
   private deferredDetails = new Set<string>()
-  private detailReaders = new Map<string,number>()
+  private detailReaders = new Map<string, number>()
   private detailEpoch = new Map<string, number>()
   private generation = new Map<ListId, number>()
   constructor(
@@ -200,7 +200,7 @@ export class Mailbox {
       }
       update()
       for (const id of this.deferredDetails) {
-        if (this.journal.some(j => j.ids.has(id))) continue
+        if (this.journal.some((j) => j.ids.has(id))) continue
         this.deferredDetails.delete(id)
         if (this.base.has(id)) void this.detail(id).catch(this.error)
       }
@@ -299,28 +299,45 @@ export class Mailbox {
       let unreadCount: number | undefined
       let total = 0,
         pages = mode === 'more' ? old.pages : 0
-      const matches = mode === 'more' ? {...old.matches} : {}
+      const matches = mode === 'more' ? { ...old.matches } : {}
       const rows: Thread[] = []
       do {
         const path = l.startsWith('search:')
           ? url.search(this.id, l.slice(7), cursor ?? undefined)
-          : l.startsWith('contact:') ? url.contactThreads(this.id,l.slice(8),cursor ?? undefined) : url.list(this.id, l, cursor ?? undefined)
+          : l.startsWith('contact:')
+            ? url.contactThreads(this.id, l.slice(8), cursor ?? undefined)
+            : url.list(this.id, l, cursor ?? undefined)
         if (mode === 'refresh') this.api.invalidate(path)
-        const page = l.startsWith('search:') ? await this.api.searchPage(path, preview => {
-          if (version !== this.generation.get(l) || signal?.aborted) return
-          if (mode !== 'more' && !old.loaded) {
-            this.ingest(preview.threads)
-            this.patch(l,{ids:preview.threads.map(t=>t.id),total:preview.totalEstimate ?? preview.threads.length,unreadCount:preview.unreadCount ?? 0})
-          }
-          this.patch(l,{partial:true,partialReason:'pending',matches:preview.matches})
-        },signal) : await this.api.get<ListPage>(path, signal)
-        countComplete=page.countComplete
-        countEstimated=page.countEstimated
+        const page = l.startsWith('search:')
+          ? await this.api.searchPage(
+              path,
+              (preview) => {
+                if (version !== this.generation.get(l) || signal?.aborted)
+                  return
+                if (mode !== 'more' && !old.loaded) {
+                  this.ingest(preview.threads)
+                  this.patch(l, {
+                    ids: preview.threads.map((t) => t.id),
+                    total: preview.totalEstimate ?? preview.threads.length,
+                    unreadCount: preview.unreadCount ?? 0,
+                  })
+                }
+                this.patch(l, {
+                  partial: true,
+                  partialReason: 'pending',
+                  matches: preview.matches,
+                })
+              },
+              signal,
+            )
+          : await this.api.get<ListPage>(path, signal)
+        countComplete = page.countComplete
+        countEstimated = page.countEstimated
         partial ||= !!page.partial
         partialReason = page.partialReason ?? partialReason
         if (version !== this.generation.get(l)) return
         unreadCount = page.unreadCount
-        Object.assign(matches,page.matches)
+        Object.assign(matches, page.matches)
         rows.push(...page.threads)
         ids.push(...page.threads.map((t) => t.id))
         cursor = page.nextCursor
@@ -360,7 +377,11 @@ export class Mailbox {
         cursor,
         total,
         pages,
-        matches,partial, partialReason, countComplete,countEstimated,
+        matches,
+        partial,
+        partialReason,
+        countComplete,
+        countEstimated,
         unreadCount:
           unreadCount ??
           ids.filter(
@@ -381,34 +402,44 @@ export class Mailbox {
       if (version === this.generation.get(l))
         this.patch(l, {
           pending: false,
-          ...(this.list(l).partialReason === 'pending' ? {partial:true,partialReason:'offline' as const} : {}),
+          ...(this.list(l).partialReason === 'pending'
+            ? { partial: true, partialReason: 'offline' as const }
+            : {}),
           error: signal?.aborted ? undefined : String(e),
         })
     }
   }
   async detail(id: string, signal?: AbortSignal) {
     const epoch = this.detailEpoch.get(id) ?? 0
-    const key=JSON.stringify([id,epoch])
-    this.detailReaders.set(key,(this.detailReaders.get(key) ?? 0)+1)
-    const setStatus = (status:ThreadRequestState) => {
+    const key = JSON.stringify([id, epoch])
+    this.detailReaders.set(key, (this.detailReaders.get(key) ?? 0) + 1)
+    const setStatus = (status: ThreadRequestState) => {
       if (epoch !== (this.detailEpoch.get(id) ?? 0)) return
-      this.store.setState({details:{...this.state.details,[id]:status}})
+      this.store.setState({ details: { ...this.state.details, [id]: status } })
     }
-    setStatus({loading:true})
+    setStatus({ loading: true })
     try {
-      const t=await this.api.get<Thread>(url.thread(this.id,id),signal)
+      const t = await this.api.get<Thread>(url.thread(this.id, id), signal)
       if (epoch === (this.detailEpoch.get(id) ?? 0)) this.ingest([t])
-      setStatus({loading:false})
+      setStatus({ loading: false })
       return t
-    } catch(error) {
-      if (!signal?.aborted) setStatus({loading:false,error:{status:error instanceof ApiError ? error.status : undefined,message:String(error)}})
+    } catch (error) {
+      if (!signal?.aborted)
+        setStatus({
+          loading: false,
+          error: {
+            status: error instanceof ApiError ? error.status : undefined,
+            message: String(error),
+          },
+        })
       throw error
     } finally {
-      const remaining=this.detailReaders.get(key)!-1
-      if (remaining) this.detailReaders.set(key,remaining)
+      const remaining = this.detailReaders.get(key)! - 1
+      if (remaining) this.detailReaders.set(key, remaining)
       else {
         this.detailReaders.delete(key)
-        if (signal?.aborted && this.state.details[id]?.loading) setStatus({loading:false})
+        if (signal?.aborted && this.state.details[id]?.loading)
+          setStatus({ loading: false })
       }
     }
   }
@@ -417,15 +448,19 @@ export class Mailbox {
     this.api.invalidate(url.thread(this.id, id))
   }
   private settingsVersion = 0
-  async settings(signal?:AbortSignal) {
-    const version=++this.settingsVersion
-    const settings=await this.api.get<import('@ultrahuman/core').AccountPreferences>(url.settings(this.id),signal)
-    if (version===this.settingsVersion) this.store.setState({settings})
+  async settings(signal?: AbortSignal) {
+    const version = ++this.settingsVersion
+    const settings = await this.api.get<
+      import('@ultrahuman/core').AccountPreferences
+    >(url.settings(this.id), signal)
+    if (version === this.settingsVersion) this.store.setState({ settings })
   }
-  async updateSettings(patch:import('@ultrahuman/core').AccountPreferences) {
-    const version=++this.settingsVersion
-    const settings=await this.api.post<import('@ultrahuman/core').AccountPreferences>(url.settings(this.id),patch)
-    if (version===this.settingsVersion) this.store.setState({settings})
+  async updateSettings(patch: import('@ultrahuman/core').AccountPreferences) {
+    const version = ++this.settingsVersion
+    const settings = await this.api.post<
+      import('@ultrahuman/core').AccountPreferences
+    >(url.settings(this.id), patch)
+    if (version === this.settingsVersion) this.store.setState({ settings })
     return settings
   }
   async sync(signal?: AbortSignal) {

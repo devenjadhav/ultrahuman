@@ -28,16 +28,23 @@ export function aggregate(messages: Message[], meta: ThreadMeta): Thread {
   for (const m of messages)
     for (const a of [m.from, ...m.to, ...m.cc])
       if (a.email) people.set(a.email.toLowerCase(), a);
-  const unique = (arr:EmailAddress[]) => [...new Map(arr.filter(p=>p.email).map(p=>[p.email.toLowerCase(),p])).values()];
-  const attachments = messages.flatMap(m=>m.attachments);
+  const unique = (arr: EmailAddress[]) => [
+    ...new Map(
+      arr.filter((p) => p.email).map((p) => [p.email.toLowerCase(), p]),
+    ).values(),
+  ];
+  const attachments = messages.flatMap((m) => m.attachments);
   return {
-    senders:unique(messages.map(m=>m.from)),
-    recipients:unique(messages.flatMap(m=>[...m.to,...m.cc,...m.bcc])),
-    lastReceivedAt:messages.filter(m=>!m.isDraft && !m.isSent).at(-1)?.internalDate,
-    lastSentAt:messages.filter(m=>m.isSent).at(-1)?.internalDate,
-    lastDraftAt:messages.filter(m=>m.isDraft).at(-1)?.internalDate,
+    senders: unique(messages.map((m) => m.from)),
+    recipients: unique(messages.flatMap((m) => [...m.to, ...m.cc, ...m.bcc])),
+    lastReceivedAt: messages.filter((m) => !m.isDraft && !m.isSent).at(-1)
+      ?.internalDate,
+    lastSentAt: messages.filter((m) => m.isSent).at(-1)?.internalDate,
+    lastDraftAt: messages.filter((m) => m.isDraft).at(-1)?.internalDate,
     attachments,
-    hasCalendarInvite:attachments.some(p=>p.mimeType==='text/calendar' || /\.ics$/i.test(p.filename)),
+    hasCalendarInvite: attachments.some(
+      (p) => p.mimeType === 'text/calendar' || /\.ics$/i.test(p.filename),
+    ),
     id: last.threadId,
     accountId: last.accountId,
     historyId: last.historyId,
@@ -93,7 +100,10 @@ export function apply(
 ): Message[] {
   if (m.type === 'deleteForever') return [];
   if (m.type === 'modifyLabels') {
-    if (m.cancelReminder) { meta.reminder = null; meta.snoozedUntil = null; }
+    if (m.cancelReminder) {
+      meta.reminder = null;
+      meta.snoozedUntil = null;
+    }
     if (m.assignSplit !== undefined) meta.assignedSplit = m.assignSplit;
   }
   if (m.type === 'remind' && m.archive) {
@@ -275,7 +285,12 @@ export function membership(
       (s) => s.rule.kind !== 'other' && matches(s.rule, t, ms, false),
     );
     for (const s of splits)
-      if (t.meta.assignedSplit ? s.id === t.meta.assignedSplit : matches(s.rule, t, ms, !claimed)) ids.push(`split:${s.id}`);
+      if (
+        t.meta.assignedSplit
+          ? s.id === t.meta.assignedSplit
+          : matches(s.rule, t, ms, !claimed)
+      )
+        ids.push(`split:${s.id}`);
   }
   if (t.isStarred) ids.push('starred');
   if (t.hasDrafts) ids.push('drafts');

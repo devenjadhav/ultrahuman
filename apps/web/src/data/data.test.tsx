@@ -234,57 +234,91 @@ it('retries transient reads and sends a failed mutation once', async () => {
   expect(f).toHaveBeenCalledTimes(3)
 })
 
-it('keeps detail errors scoped to each reader of the coalesced request', async()=>{
-  const runtime=fakeServer()
-  function wrapper({children}:PropsWithChildren) {return <DataContext.Provider value={runtime}>{children}</DataContext.Provider>}
-  const detail=renderHook(()=>({
-    missing:useThread('demo','not-present',false,true),
-    second:useThread('demo','not-present',false,true),
-    present:useThread('demo','t1',false,true),
-  }),{wrapper})
-  await waitFor(()=>expect(detail.result.current.missing.error?.status).toBe(404))
+it('keeps detail errors scoped to each reader of the coalesced request', async () => {
+  const runtime = fakeServer()
+  function wrapper({ children }: PropsWithChildren) {
+    return (
+      <DataContext.Provider value={runtime}>{children}</DataContext.Provider>
+    )
+  }
+  const detail = renderHook(
+    () => ({
+      missing: useThread('demo', 'not-present', false, true),
+      second: useThread('demo', 'not-present', false, true),
+      present: useThread('demo', 't1', false, true),
+    }),
+    { wrapper },
+  )
+  await waitFor(() =>
+    expect(detail.result.current.missing.error?.status).toBe(404),
+  )
   expect(detail.result.current.second.error?.status).toBe(404)
-  expect(detail.result.current.present).toMatchObject({loading:false,thread:{id:'t1'}})
+  expect(detail.result.current.present).toMatchObject({
+    loading: false,
+    thread: { id: 't1' },
+  })
 })
 
-it('publishes partial search state and replaces preview rows with the merged page',async()=>{
-  const runtime=fakeServer(),box=runtime.mailbox('demo')
+it('publishes partial search state and replaces preview rows with the merged page', async () => {
+  const runtime = fakeServer(),
+    box = runtime.mailbox('demo')
   await box.load('inbox')
-  const threads=Object.values(box.state.threads).slice(0,2)
-  let finish!:()=>void
-  const pause=new Promise<void>(resolve=>{finish=resolve})
-  vi.spyOn(box.api,'searchPage').mockImplementation(async(path,preview)=>{
+  const threads = Object.values(box.state.threads).slice(0, 2)
+  let finish!: () => void
+  const pause = new Promise<void>((resolve) => {
+    finish = resolve
+  })
+  vi.spyOn(box.api, 'searchPage').mockImplementation(async (path, preview) => {
     expect(path).toContain('remote=1')
-    const page={accountId:'demo',listId:'search:race' as const,threads}
-    preview({...page,threads:threads.slice(0,1),partial:true,partialReason:'pending'})
+    const page = { accountId: 'demo', listId: 'search:race' as const, threads }
+    preview({
+      ...page,
+      threads: threads.slice(0, 1),
+      partial: true,
+      partialReason: 'pending',
+    })
     await pause
     return page
   })
-  const request=box.load('search:race')
-  expect(box.list('search:race')).toMatchObject({partialReason:'pending',ids:[threads[0]!.id]})
+  const request = box.load('search:race')
+  expect(box.list('search:race')).toMatchObject({
+    partialReason: 'pending',
+    ids: [threads[0]!.id],
+  })
   finish()
   await request
-  expect(box.list('search:race')).toMatchObject({partial:false,ids:threads.map(t=>t.id)})
+  expect(box.list('search:race')).toMatchObject({
+    partial: false,
+    ids: threads.map((t) => t.id),
+  })
 })
 
-it('reconciles offline history on reconnect without losing a newer local commit',async()=>{
-  const {HistorySync}=await import('./history')
-  const {preferences}=await import('./preferences')
-  const entry={value:'coffee',type:'query' as const,timestamp:'2026-01-01T00:00:00.000Z'}
-  preferences.setState({searchHistory:{a:[entry]}})
-  let online=false
-  const client=new Client('http://local',async(_url,init)=>{
+it('reconciles offline history on reconnect without losing a newer local commit', async () => {
+  const { HistorySync } = await import('./history')
+  const { preferences } = await import('./preferences')
+  const entry = {
+    value: 'coffee',
+    type: 'query' as const,
+    timestamp: '2026-01-01T00:00:00.000Z',
+  }
+  preferences.setState({ searchHistory: { a: [entry] } })
+  let online = false
+  const client = new Client('http://local', async (_url, init) => {
     if (!online) throw new Error('offline')
-    return Response.json(init?.method==='POST'?[entry]:[])
+    return Response.json(init?.method === 'POST' ? [entry] : [])
   })
-  const sync=new HistorySync(client)
+  const sync = new HistorySync(client)
   try {
-    const post=vi.spyOn(client,'post')
+    const post = vi.spyOn(client, 'post')
     sync.refresh('a')
-    await new Promise(resolve=>setTimeout(resolve,5))
+    await new Promise((resolve) => setTimeout(resolve, 5))
     expect(preferences.getState().searchHistory.a).toEqual([entry])
-    online=true
+    online = true
     sync.refresh('a')
-    await waitFor(()=>expect(post).toHaveBeenCalledWith('/api/a/search/history',entry))
-  } finally {sync.stop()}
+    await waitFor(() =>
+      expect(post).toHaveBeenCalledWith('/api/a/search/history', entry),
+    )
+  } finally {
+    sync.stop()
+  }
 })

@@ -93,7 +93,8 @@ export function useList(a: string, l: ListId) {
       getThreadAt: (i: number) => b.state.threads[b.list(l).ids[i] ?? ''],
       loadMore: () => b.load(l, 'more', owner.current?.signal),
       refresh: () => b.load(l, 'refresh', owner.current?.signal),
-      setViewport: (start:number,end:number) => b.patch(l,{viewport:{start,end}}),
+      setViewport: (start: number, end: number) =>
+        b.patch(l, { viewport: { start, end } }),
       setAnchor: (anchor: number) => b.patch(l, { anchor }),
       onRangeEnd: (i: number) => {
         if (i >= b.list(l).ids.length - 5)
@@ -107,19 +108,41 @@ export function useList(a: string, l: ListId) {
 export function useThreadRow(id: string, accountId?: string) {
   return useStore(useMailbox(accountId).store, (s) => s.threads[id])
 }
-export function useThread(a:string,id:string,markRead?:boolean): ReturnType<typeof useThreadRow>
-export function useThread(a:string,id:string,markRead:boolean|undefined,withStatus:true): {
-  thread: ReturnType<typeof useThreadRow>; loading:boolean; error?: {status?:number; message:string}
+export function useThread(
+  a: string,
+  id: string,
+  markRead?: boolean,
+): ReturnType<typeof useThreadRow>
+export function useThread(
+  a: string,
+  id: string,
+  markRead: boolean | undefined,
+  withStatus: true,
+): {
+  thread: ReturnType<typeof useThreadRow>
+  loading: boolean
+  error?: { status?: number; message: string }
 }
-export function useThread(a: string, id: string, markRead:boolean = true, withStatus:boolean = false): ReturnType<typeof useThreadRow> | {thread:ReturnType<typeof useThreadRow>;loading:boolean;error?:{status?:number;message:string}} {
+export function useThread(
+  a: string,
+  id: string,
+  markRead: boolean = true,
+  withStatus: boolean = false,
+):
+  | ReturnType<typeof useThreadRow>
+  | {
+      thread: ReturnType<typeof useThreadRow>
+      loading: boolean
+      error?: { status?: number; message: string }
+    } {
   const b = useMailbox(a),
     runtime = useRuntime()
-  const state=useStore(b.store,s=>s.details[id])
+  const state = useStore(b.store, (s) => s.details[id])
   useEffect(() => {
     const c = new AbortController()
-    void b.detail(id,c.signal).catch(()=>{})
+    void b.detail(id, c.signal).catch(() => {})
     return () => c.abort()
-  },[b,id])
+  }, [b, id])
   const t = useThreadRow(id, a)
   useEffect(() => {
     if (markRead && t?.messages && t.unreadCount)
@@ -130,7 +153,9 @@ export function useThread(a: string, id: string, markRead:boolean = true, withSt
         read: true,
       })
   }, [markRead, id, a, !!t?.messages, runtime])
-  return withStatus ? {thread:t,loading:state?.loading ?? true,error:state?.error} : t
+  return withStatus
+    ? { thread: t, loading: state?.loading ?? true, error: state?.error }
+    : t
 }
 export function useMessageBody(id: string) {
   const b = useMailbox(),
@@ -219,26 +244,58 @@ function useDebounce(value: string) {
 export function useSearch(q: string) {
   return useList(useMailbox().id, `search:${useDebounce(q)}`)
 }
-export function useContactProfile(email:string, accountId?:string) {
+export function useContactProfile(email: string, accountId?: string) {
   const box = useMailbox(accountId)
   const address = email.trim().toLowerCase()
-  const list = useList(box.id,`contact:${address}`)
-  const [result,setResult] = useState<{box:Mailbox;address:string;profile?:import('@ultrahuman/core').ContactProfile;error?:string}>()
+  const list = useList(box.id, `contact:${address}`)
+  const [result, setResult] = useState<{
+    box: Mailbox
+    address: string
+    profile?: import('@ultrahuman/core').ContactProfile
+    error?: string
+  }>()
   useEffect(() => {
     const c = new AbortController()
-    void box.api.get<import('@ultrahuman/core').ContactProfile>(url.contact(box.id,address),c.signal).then(profile=>{
-      if (!c.signal.aborted) setResult({box,address,profile})
-    },e=>{
-      if (!c.signal.aborted) setResult({box,address,error:e.status===404 ? undefined : String(e)})
-    })
+    void box.api
+      .get<import('@ultrahuman/core').ContactProfile>(
+        url.contact(box.id, address),
+        c.signal,
+      )
+      .then(
+        (profile) => {
+          if (!c.signal.aborted) setResult({ box, address, profile })
+        },
+        (e) => {
+          if (!c.signal.aborted)
+            setResult({
+              box,
+              address,
+              error: e.status === 404 ? undefined : String(e),
+            })
+        },
+      )
     return () => c.abort()
-  },[box,address])
-  const current=result?.box===box && result.address===address ? result : undefined
-  const threads=useStore(box.store,s=>s.threads)
-  const recentThreads=list.ids.flatMap(id=>threads[id] ? [threads[id]!] : [])
-  return { profile:current?.profile,contact:current?.profile?.contact,recentThreads,threadCount:list.total,
-    lastInteractionAt:current?.profile?.contact.lastInteractionAt ?? recentThreads[0]?.lastMessageAt,
-    loading:!current,mailLoading:list.pending,error:current?.error ?? list.error,loadMore:list.loadMore,nextCursor:list.cursor }
+  }, [box, address])
+  const current =
+    result?.box === box && result.address === address ? result : undefined
+  const threads = useStore(box.store, (s) => s.threads)
+  const recentThreads = list.ids.flatMap((id) =>
+    threads[id] ? [threads[id]!] : [],
+  )
+  return {
+    profile: current?.profile,
+    contact: current?.profile?.contact,
+    recentThreads,
+    threadCount: list.total,
+    lastInteractionAt:
+      current?.profile?.contact.lastInteractionAt ??
+      recentThreads[0]?.lastMessageAt,
+    loading: !current,
+    mailLoading: list.pending,
+    error: current?.error ?? list.error,
+    loadMore: list.loadMore,
+    nextCursor: list.cursor,
+  }
 }
 export function useContactsAutocomplete(q: string) {
   const b = useMailbox(),
@@ -265,15 +322,28 @@ export function useContactsAutocomplete(q: string) {
   )
   return result
 }
-export function useAccountPreferences(accountId?:string) {
-  const box=useMailbox(accountId)
-  useRequest(useCallback(signal=>box.settings(signal),[box]),box)
-  const settings=useStore(box.store,s=>s.settings)
-  return {settings,update:useCallback((patch:import('@ultrahuman/core').AccountPreferences)=>box.updateSettings(patch),[box])}
+export function useAccountPreferences(accountId?: string) {
+  const box = useMailbox(accountId)
+  useRequest(
+    useCallback((signal) => box.settings(signal), [box]),
+    box,
+  )
+  const settings = useStore(box.store, (s) => s.settings)
+  return {
+    settings,
+    update: useCallback(
+      (patch: import('@ultrahuman/core').AccountPreferences) =>
+        box.updateSettings(patch),
+      [box],
+    ),
+  }
 }
 export function useSyncStatus() {
   const box = useMailbox()
-  useRequest(useCallback(signal => box.sync(signal), [box]), box)
+  useRequest(
+    useCallback((signal) => box.sync(signal), [box]),
+    box,
+  )
   return useStore(box.store, (s) => s.sync)
 }
 export function useUnreadCounts() {

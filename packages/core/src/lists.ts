@@ -75,8 +75,13 @@ export function applyModifierLocally(t: Thread, m: Modifier): Thread | null {
     case 'deleteForever':
       return null
     case 'remind':
-      meta.reminder = m.at === null ? null : {at:m.at,onlyIfNoReply:m.onlyIfNoReply}
-      if (m.archive) {remove=['INBOX'];meta.snoozedUntil=m.at;meta.snoozeOnlyIfNoReply=m.onlyIfNoReply}
+      meta.reminder =
+        m.at === null ? null : { at: m.at, onlyIfNoReply: m.onlyIfNoReply }
+      if (m.archive) {
+        remove = ['INBOX']
+        meta.snoozedUntil = m.at
+        meta.snoozeOnlyIfNoReply = m.onlyIfNoReply
+      }
       break
     case 'snooze':
       meta.snoozeOnlyIfNoReply = m.onlyIfNoReply ?? true
@@ -95,8 +100,12 @@ export function applyModifierLocally(t: Thread, m: Modifier): Thread | null {
       add = ['INBOX']
       break
     case 'modifyLabels':
-      if (m.cancelReminder) {meta.reminder=null; meta.snoozedUntil=null}
-      if (m.assignSplit !== undefined) meta.splitId=meta.assignedSplit=m.assignSplit
+      if (m.cancelReminder) {
+        meta.reminder = null
+        meta.snoozedUntil = null
+      }
+      if (m.assignSplit !== undefined)
+        meta.splitId = meta.assignedSplit = m.assignSplit
     case 'modifyMessageLabels':
       add = m.add
       remove = m.remove

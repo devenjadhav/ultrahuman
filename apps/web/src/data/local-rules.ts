@@ -58,8 +58,12 @@ export function apply(t: Thread, m: Modifier): Thread | undefined {
       case 'deleteForever':
         return undefined
       case 'modifyLabels':
-        if (m.cancelReminder) {meta.reminder=null;meta.snoozedUntil=null}
-        if (m.assignSplit !== undefined) meta.splitId=meta.assignedSplit=m.assignSplit
+        if (m.cancelReminder) {
+          meta.reminder = null
+          meta.snoozedUntil = null
+        }
+        if (m.assignSplit !== undefined)
+          meta.splitId = meta.assignedSplit = m.assignSplit
         add = m.add
         remove = m.remove
         break
@@ -83,7 +87,11 @@ export function apply(t: Thread, m: Modifier): Thread | undefined {
         ;(m.until ? remove : add).push('INBOX')
         break
       case 'remind':
-        if (m.archive) {remove.push('INBOX'); meta.snoozedUntil=m.at; meta.snoozeOnlyIfNoReply=m.onlyIfNoReply}
+        if (m.archive) {
+          remove.push('INBOX')
+          meta.snoozedUntil = m.at
+          meta.snoozeOnlyIfNoReply = m.onlyIfNoReply
+        }
         meta.reminder = m.at
           ? { at: m.at, onlyIfNoReply: m.onlyIfNoReply }
           : null
@@ -98,8 +106,13 @@ export function apply(t: Thread, m: Modifier): Thread | undefined {
       )
   }
   const has = (id: string) => ids.includes(id)
-  if (m.type === 'trash' || (m.type === 'modifyLabels' && m.add.includes('INBOX'))) meta.snoozedUntil = null
-  meta.isDone = meta.snoozedUntil == null && !has('INBOX') && !has('SPAM') && !has('TRASH')
+  if (
+    m.type === 'trash' ||
+    (m.type === 'modifyLabels' && m.add.includes('INBOX'))
+  )
+    meta.snoozedUntil = null
+  meta.isDone =
+    meta.snoozedUntil == null && !has('INBOX') && !has('SPAM') && !has('TRASH')
   return {
     ...t,
     labelIds: ids,

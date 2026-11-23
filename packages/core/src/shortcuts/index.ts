@@ -5,12 +5,7 @@ function currentPlatform(): Platform {
   return /win/i.test(name) ? 'windows' : 'linux'
 }
 export type Scope =
-  | 'global'
-  | 'list'
-  | 'thread'
-  | 'compose'
-  | 'dialog'
-  | 'palette'
+  'global' | 'list' | 'thread' | 'compose' | 'dialog' | 'palette'
 const priority: Record<Scope, number> = {
   global: 0,
   list: 1,
@@ -42,7 +37,15 @@ function keyName(key: string) {
 }
 function chord(parts: string[], platform: Platform) {
   const keys = parts.map((k) =>
-    k === 'ctralt' ? (platform === 'mac' ? 'ctrl' : 'alt') : k === 'mod' ? (platform === 'mac' ? 'meta' : 'ctrl') : keyName(k),
+    k === 'ctralt'
+      ? platform === 'mac'
+        ? 'ctrl'
+        : 'alt'
+      : k === 'mod'
+        ? platform === 'mac'
+          ? 'meta'
+          : 'ctrl'
+        : keyName(k),
   )
   const plain = keys.filter((k) => !modifiers.includes(k))
   if (plain.length !== 1) throw new Error('Expected one key per chord')
@@ -125,12 +128,21 @@ export function formatKeysForDisplay(
     escape: 'Esc',
     ctralt: platform === 'mac' ? '⌃' : 'Alt',
   }
-  if (style === 'keycap') Object.assign(display, {
-    meta:platform==='mac'?'⌘':'ctrl', ctrl:platform==='mac'?'control':'ctrl',
-    alt:platform==='mac'?'option':'alt',ctralt:platform==='mac'?'control':'alt',shift:'shift',
-    tab:'tab',enter:'enter',escape:'esc',backspace:platform==='mac'?'delete':'backspace',
-    delete:platform==='mac'?'forward delete':'delete',space:'space',i:'i',
-  })
+  if (style === 'keycap')
+    Object.assign(display, {
+      meta: platform === 'mac' ? '⌘' : 'ctrl',
+      ctrl: platform === 'mac' ? 'control' : 'ctrl',
+      alt: platform === 'mac' ? 'option' : 'alt',
+      ctralt: platform === 'mac' ? 'control' : 'alt',
+      shift: 'shift',
+      tab: 'tab',
+      enter: 'enter',
+      escape: 'esc',
+      backspace: platform === 'mac' ? 'delete' : 'backspace',
+      delete: platform === 'mac' ? 'forward delete' : 'delete',
+      space: 'space',
+      i: 'i',
+    })
   return combo
     .trim()
     .split(/\s+/)

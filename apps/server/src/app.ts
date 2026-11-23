@@ -142,7 +142,7 @@ export function service(
       account: string;
       id: string;
       listId: string;
-      email:string;
+      email: string;
       messageId: string;
       attachmentId: string;
     };
@@ -178,56 +178,102 @@ export function service(
       q.limit,
     );
   });
-  const settings = (a:string) => store.get<import('@ultrahuman/core').AccountPreferences>('kv',a,'settings') ?? {};
-  app.get<Route>('/api/:account/settings',async req=>settings(req.params.account));
-  app.post<Route>('/api/:account/settings',async req=>{
-    const a=req.params.account;
-    const patch=schema.preferences.parse(req.body);
-    const old=settings(a);
-    const next={...old,...patch};
-    if (patch.reminders) next.reminders={...old.reminders,...patch.reminders};
-    if (patch.recentPicks) next.recentPicks={...old.recentPicks,...patch.recentPicks};
-    if (patch.experiments) next.experiments={...old.experiments,...patch.experiments};
-    if (patch.toggles) next.toggles={...old.toggles,...patch.toggles};
-    store.put('kv',a,'settings',next);
-    emit({type:'settings.changed',accountId:a});
+  const settings = (a: string) =>
+    store.get<import('@ultrahuman/core').AccountPreferences>(
+      'kv',
+      a,
+      'settings',
+    ) ?? {};
+  app.get<Route>('/api/:account/settings', async (req) =>
+    settings(req.params.account),
+  );
+  app.post<Route>('/api/:account/settings', async (req) => {
+    const a = req.params.account;
+    const patch = schema.preferences.parse(req.body);
+    const old = settings(a);
+    const next = { ...old, ...patch };
+    if (patch.reminders)
+      next.reminders = { ...old.reminders, ...patch.reminders };
+    if (patch.recentPicks)
+      next.recentPicks = { ...old.recentPicks, ...patch.recentPicks };
+    if (patch.experiments)
+      next.experiments = { ...old.experiments, ...patch.experiments };
+    if (patch.toggles) next.toggles = { ...old.toggles, ...patch.toggles };
+    store.put('kv', a, 'settings', next);
+    emit({ type: 'settings.changed', accountId: a });
     return next;
   });
   const historyKey = 'searchHistory';
-  const history = (a: string) => store.get<import('@ultrahuman/core').SearchHistoryEntry[]>('kv', a, historyKey) ?? [];
-  app.get<Route>('/api/:account/search/history', async req => history(req.params.account));
-  app.post<Route>('/api/:account/search/history', async req => {
-    const entry = z.object({ value: z.string().trim().min(1).max(2048), type: z.enum(['query','contact']), timestamp: z.iso.datetime({offset: true}) }).parse(req.body);
+  const history = (a: string) =>
+    store.get<import('@ultrahuman/core').SearchHistoryEntry[]>(
+      'kv',
+      a,
+      historyKey,
+    ) ?? [];
+  app.get<Route>('/api/:account/search/history', async (req) =>
+    history(req.params.account),
+  );
+  app.post<Route>('/api/:account/search/history', async (req) => {
+    const entry = z
+      .object({
+        value: z.string().trim().min(1).max(2048),
+        type: z.enum(['query', 'contact']),
+        timestamp: z.iso.datetime({ offset: true }),
+      })
+      .parse(req.body);
     entry.timestamp = new Date(entry.timestamp).toISOString();
     const a = req.params.account;
-    const entries = [...history(a), entry].sort((l,r) => r.timestamp.localeCompare(l.timestamp));
+    const entries = [...history(a), entry].sort((l, r) =>
+      r.timestamp.localeCompare(l.timestamp),
+    );
     const seen = new Set<string>();
-    const next = entries.filter(e => {
-      const key = JSON.stringify([e.type,e.value]);
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    }).slice(0,15);
-    store.put('kv',a,historyKey,next);
+    const next = entries
+      .filter((e) => {
+        const key = JSON.stringify([e.type, e.value]);
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
+      .slice(0, 15);
+    store.put('kv', a, historyKey, next);
     return next;
   });
-  app.get<Route>('/api/:account/bulk', async req => engine.bulkHistory(req.params.account));
-  app.post<Route>('/api/:account/bulk/:id/undo', async req => engine.undoBulk(req.params.account,req.params.id));
-  const rules = (a:string) => store.get<import('@ultrahuman/core').SenderRule[]>('kv',a,'senderRules') ?? [];
-  app.get<Route>('/api/:account/sender-rules',async req => rules(req.params.account));
-  app.post<Route>('/api/:account/sender-rules',async req => {
+  app.get<Route>('/api/:account/bulk', async (req) =>
+    engine.bulkHistory(req.params.account),
+  );
+  app.post<Route>('/api/:account/bulk/:id/undo', async (req) =>
+    engine.undoBulk(req.params.account, req.params.id),
+  );
+  const rules = (a: string) =>
+    store.get<import('@ultrahuman/core').SenderRule[]>(
+      'kv',
+      a,
+      'senderRules',
+    ) ?? [];
+  app.get<Route>('/api/:account/sender-rules', async (req) =>
+    rules(req.params.account),
+  );
+  app.post<Route>('/api/:account/sender-rules', async (req) => {
     const rule = schema.senderRule.parse(req.body);
     const a = req.params.account;
-    const next=rules(a).filter(x=>x.kind!==rule.kind || x.value!==rule.value);
-    if (rule.add.length || rule.remove.length || rule.assignSplit!==undefined) next.push(rule);
-    store.put('kv',a,'senderRules',next);
+    const next = rules(a).filter(
+      (x) => x.kind !== rule.kind || x.value !== rule.value,
+    );
+    if (rule.add.length || rule.remove.length || rule.assignSplit !== undefined)
+      next.push(rule);
+    store.put('kv', a, 'senderRules', next);
     return next;
   });
-  app.post<Route>('/api/:account/bulk', async req => {
+  app.post<Route>('/api/:account/bulk', async (req) => {
     const a = req.params.account;
-    const {target, modifier} = schema.bulk.parse(req.body);
-    const action = schema.modifier.parse({...modifier, accountId:a, threadIds:['placeholder']});
-    if (!('threadIds' in action)) throw new Fault(400, 'Expected a thread modifier');
+    const { target, modifier } = schema.bulk.parse(req.body);
+    const action = schema.modifier.parse({
+      ...modifier,
+      accountId: a,
+      threadIds: ['placeholder'],
+    });
+    if (!('threadIds' in action))
+      throw new Fault(400, 'Expected a thread modifier');
     return engine.bulk(a, target, action);
   });
   app.get<Route>('/api/:account/search', async (req, res) => {
@@ -236,11 +282,31 @@ export function service(
     if (q.remote === '1' && req.headers.accept === 'application/x-ndjson') {
       const local = store.page(account, `search:${q.q}`, q.cursor, q.limit);
       async function* pages() {
-        yield JSON.stringify({...local, countComplete:false,countEstimated:true,partial: true, partialReason: 'pending'}) + '\n';
+        yield (
+          JSON.stringify({
+            ...local,
+            countComplete: false,
+            countEstimated: true,
+            partial: true,
+            partialReason: 'pending',
+          }) + '\n'
+        );
         try {
-          yield JSON.stringify(await engine.search(account, q.q, q.cursor, q.limit)) + '\n';
+          yield (
+            JSON.stringify(
+              await engine.search(account, q.q, q.cursor, q.limit),
+            ) + '\n'
+          );
         } catch {
-          yield JSON.stringify({...local, countComplete:false,countEstimated:true,partial: true, partialReason: 'failed'}) + '\n';
+          yield (
+            JSON.stringify({
+              ...local,
+              countComplete: false,
+              countEstimated: true,
+              partial: true,
+              partialReason: 'failed',
+            }) + '\n'
+          );
         }
       }
       return res.type('application/x-ndjson').send(Readable.from(pages()));
@@ -272,49 +338,64 @@ export function service(
       return res.type(a.mimeType).send(createReadStream(path));
     },
   );
-  app.addContentTypeParser(
-    'application/octet-stream',
-    (_req, stream, cb) => cb(null, stream),
+  app.addContentTypeParser('application/octet-stream', (_req, stream, cb) =>
+    cb(null, stream),
   );
-  app.post<Route>('/api/:account/attachments', { bodyLimit: uploadLimit }, async (req) => {
-    const { account } = req.params;
-    const q = z
-      .object({
-        filename: z.string().min(1),
-        mimeType: z
-          .string()
-          .regex(/^[\w.+-]+\/[\w.+-]+$/)
-          .default('application/octet-stream'),
-        contentId: z.string().optional(),
-      })
-      .parse(req.query);
-    if (!(req.body instanceof Readable))
-      throw new Fault(415, 'Send binary attachment bytes');
-    const id = randomUUID(),
-      messageId = 'upload';
-    const path = cachePath(cache, account, messageId, id);
-    if (Number(req.headers['content-length']) > uploadLimit) throw new Fault(413,'Attachment too large');
-    let size = 0;
-    try {
-      await pipeline(Readable.from(req.body.iterator({destroyOnReturn:false})), new Transform({transform(chunk, _encoding, cb) {
-        size += chunk.length;
-        cb(size > uploadLimit ? new Fault(413, 'Attachment too large') : null, chunk);
-      }}), createWriteStream(path, {mode: 0o600, flags:'wx'}));
-    } catch (error) {
-      await rm(path, {force:true});
-      throw error;
-    }
-    const a: Attachment = {
-      ...q,
-      id,
-      messageId,
-      size,
-      isInline: !!q.contentId,
-      url: '/api/' + account + '/attachments/upload/' + id,
-    };
-    store.put('kv', account, 'upload:' + id, a);
-    return a;
-  });
+  app.post<Route>(
+    '/api/:account/attachments',
+    { bodyLimit: uploadLimit },
+    async (req) => {
+      const { account } = req.params;
+      const q = z
+        .object({
+          filename: z.string().min(1),
+          mimeType: z
+            .string()
+            .regex(/^[\w.+-]+\/[\w.+-]+$/)
+            .default('application/octet-stream'),
+          contentId: z.string().optional(),
+        })
+        .parse(req.query);
+      if (!(req.body instanceof Readable))
+        throw new Fault(415, 'Send binary attachment bytes');
+      const id = randomUUID(),
+        messageId = 'upload';
+      const path = cachePath(cache, account, messageId, id);
+      if (Number(req.headers['content-length']) > uploadLimit)
+        throw new Fault(413, 'Attachment too large');
+      let size = 0;
+      try {
+        await pipeline(
+          Readable.from(req.body.iterator({ destroyOnReturn: false })),
+          new Transform({
+            transform(chunk, _encoding, cb) {
+              size += chunk.length;
+              cb(
+                size > uploadLimit
+                  ? new Fault(413, 'Attachment too large')
+                  : null,
+                chunk,
+              );
+            },
+          }),
+          createWriteStream(path, { mode: 0o600, flags: 'wx' }),
+        );
+      } catch (error) {
+        await rm(path, { force: true });
+        throw error;
+      }
+      const a: Attachment = {
+        ...q,
+        id,
+        messageId,
+        size,
+        isInline: !!q.contentId,
+        url: '/api/' + account + '/attachments/upload/' + id,
+      };
+      store.put('kv', account, 'upload:' + id, a);
+      return a;
+    },
+  );
   app.post<Route>('/api/:account/modifiers', async (req) => {
     const m = schema.modifier.parse(req.body);
     checked(req.params.account, m);
@@ -355,11 +436,17 @@ export function service(
       ...name,
     });
   });
-  app.get<Route>('/api/:account/contacts/:email', async req =>
-    store.profile(req.params.account,req.params.email.trim().toLowerCase()));
-  app.get<Route>('/api/:account/contacts/:email/threads', async req => {
-    const q = schema.paging.parse({limit:5,...req.query as object});
-    return store.page(req.params.account,`contact:${req.params.email.trim().toLowerCase()}`,q.cursor,q.limit);
+  app.get<Route>('/api/:account/contacts/:email', async (req) =>
+    store.profile(req.params.account, req.params.email.trim().toLowerCase()),
+  );
+  app.get<Route>('/api/:account/contacts/:email/threads', async (req) => {
+    const q = schema.paging.parse({ limit: 5, ...(req.query as object) });
+    return store.page(
+      req.params.account,
+      `contact:${req.params.email.trim().toLowerCase()}`,
+      q.cursor,
+      q.limit,
+    );
   });
   app.get<Route>('/api/:account/contacts', async (req) =>
     store.contacts(req.params.account, schema.paging.parse(req.query).q),

@@ -557,138 +557,289 @@ it('publishes committed thread changes over the loopback WebSocket', async () =>
 });
 
 it('streams the local search preview before the terminal provider result', async () => {
-  svc.store.update(a,'race',[msg('race')]);
-  list.mockRejectedValueOnce(new Fault(403,'permission denied')).mockRejectedValueOnce(new TypeError('network unavailable'));
-  const url='/api/test/search?remote=1&q=race';
-  const stream = await svc.app.inject({url,headers:{accept:'application/x-ndjson'}});
+  svc.store.update(a, 'race', [msg('race')]);
+  list
+    .mockRejectedValueOnce(new Fault(403, 'permission denied'))
+    .mockRejectedValueOnce(new TypeError('network unavailable'));
+  const url = '/api/test/search?remote=1&q=race';
+  const stream = await svc.app.inject({
+    url,
+    headers: { accept: 'application/x-ndjson' },
+  });
   expect(stream.statusCode).toBe(200);
-  expect(stream.payload.trim().split('\n').map(line=>JSON.parse(line))).toMatchObject([
-    {partial:true,partialReason:'pending',threads:[{id:'race'}]},
-    {partial:true,partialReason:'failed',threads:[{id:'race'}]},
+  expect(
+    stream.payload
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line)),
+  ).toMatchObject([
+    { partial: true, partialReason: 'pending', threads: [{ id: 'race' }] },
+    { partial: true, partialReason: 'failed', threads: [{ id: 'race' }] },
   ]);
   expect((await svc.app.inject(url)).json().partialReason).toBe('offline');
 });
 
-it('deduplicates account history by type and value and retains the newest fifteen',async()=>{
-  const url='/api/test/search/history';
-  for (let i=1;i<=16;i++) {
-    await svc.app.inject({method:'POST',url,payload:{type:'query',value:'q'+i,timestamp:new Date(i*1000).toISOString()}});
+it('deduplicates account history by type and value and retains the newest fifteen', async () => {
+  const url = '/api/test/search/history';
+  for (let i = 1; i <= 16; i++) {
+    await svc.app.inject({
+      method: 'POST',
+      url,
+      payload: {
+        type: 'query',
+        value: 'q' + i,
+        timestamp: new Date(i * 1000).toISOString(),
+      },
+    });
   }
-  const res=await svc.app.inject({method:'POST',url,payload:{type:'query',value:'q10',timestamp:new Date(20000).toISOString()}});
+  const res = await svc.app.inject({
+    method: 'POST',
+    url,
+    payload: {
+      type: 'query',
+      value: 'q10',
+      timestamp: new Date(20000).toISOString(),
+    },
+  });
   expect(res.json()).toHaveLength(15);
   expect(res.json()[0].value).toBe('q10');
   expect((await svc.app.inject(url)).json()).toEqual(res.json());
-  svc.store.put('accounts','','second',{...account,id:'second'});
-  expect((await svc.app.inject('/api/second/search/history')).json()).toEqual([]);
+  svc.store.put('accounts', '', 'second', { ...account, id: 'second' });
+  expect((await svc.app.inject('/api/second/search/history')).json()).toEqual(
+    [],
+  );
 });
 
-it('pages exact contact matches across To/Cc/Bcc, separates missing profiles from missing mail',async()=>{
-  const email='A+tag@example.org', url='/api/test/contacts/'+encodeURIComponent(email);
-  const contact={email};
-  svc.store.update(a,'b',[{...msg('b'),cc:[contact],bcc:[contact]}]);
-  svc.store.update(a,'a',[{...msg('a'),to:[contact]}]);
-  svc.store.update(a,'draft',[{...msg('draft',['DRAFT']),bcc:[contact]}]);
+it('pages exact contact matches across To/Cc/Bcc, separates missing profiles from missing mail', async () => {
+  const email = 'A+tag@example.org',
+    url = '/api/test/contacts/' + encodeURIComponent(email);
+  const contact = { email };
+  svc.store.update(a, 'b', [{ ...msg('b'), cc: [contact], bcc: [contact] }]);
+  svc.store.update(a, 'a', [{ ...msg('a'), to: [contact] }]);
+  svc.store.update(a, 'draft', [
+    { ...msg('draft', ['DRAFT']), bcc: [contact] },
+  ]);
   expect((await svc.app.inject(url)).statusCode).toBe(404);
-  svc.store.contact(a,email);
-  const page=(await svc.app.inject(url+'/threads?limit=1')).json();
-  expect(page).toMatchObject({totalEstimate:2,threads:[{id:'b'}]});
-  expect((await svc.app.inject(url+'/threads?limit=1&cursor='+page.nextCursor)).json().threads[0].id).toBe('a');
-  expect((await svc.app.inject(url)).json()).toMatchObject({contact:{email:email.toLowerCase()},insights:{threadCount:2}});
+  svc.store.contact(a, email);
+  const page = (await svc.app.inject(url + '/threads?limit=1')).json();
+  expect(page).toMatchObject({ totalEstimate: 2, threads: [{ id: 'b' }] });
+  expect(
+    (
+      await svc.app.inject(url + '/threads?limit=1&cursor=' + page.nextCursor)
+    ).json().threads[0].id,
+  ).toBe('a');
+  expect((await svc.app.inject(url)).json()).toMatchObject({
+    contact: { email: email.toLowerCase() },
+    insights: { threadCount: 2 },
+  });
 });
 
-it('snapshots bulk selection including its cutoff and exceptions, and reports replay progress',async()=>{
-  for (const id of ['x','y','z']) svc.store.update(a,id,[msg(id)]);
-  const emit=vi.spyOn(svc.engine,'emit');
-  const response=await svc.app.inject({method:'POST',url:'/api/test/bulk',payload:{
-    target:{listId:'inbox',cutoff:{lastMessageAt:5,id:'y'},exclude:['x'],include:['z']},
-    modifier:{type:'modifyLabels',add:[],remove:['INBOX']},
-  }});
+it('snapshots bulk selection including its cutoff and exceptions, and reports replay progress', async () => {
+  for (const id of ['x', 'y', 'z']) svc.store.update(a, id, [msg(id)]);
+  const emit = vi.spyOn(svc.engine, 'emit');
+  const response = await svc.app.inject({
+    method: 'POST',
+    url: '/api/test/bulk',
+    payload: {
+      target: {
+        listId: 'inbox',
+        cutoff: { lastMessageAt: 5, id: 'y' },
+        exclude: ['x'],
+        include: ['z'],
+      },
+      modifier: { type: 'modifyLabels', add: [], remove: ['INBOX'] },
+    },
+  });
   expect(response.statusCode).toBe(200);
   expect(ids('inbox')).toEqual(['x']);
   await svc.engine.replayOne(a);
-  expect(emit.mock.calls.map(([e])=>e).filter(e=>e.type==='bulk.progress').map(e=>e.completed)).toEqual([0,1,2]);
+  expect(
+    emit.mock.calls
+      .map(([e]) => e)
+      .filter((e) => e.type === 'bulk.progress')
+      .map((e) => e.completed),
+  ).toEqual([0, 1, 2]);
 });
 
-it('enforces reply triggers and mute on incoming mail, including an atomic archived reminder', async()=>{
-  svc.store.put('labels',a,'mute',{id:'mute',name:'[Ultrahuman]/Muted',type:'user',accountId:a});
-  for (const id of ['wake','keep','mute']) svc.store.update(a,id,[msg(id,id==='mute'?['mute']:['INBOX'])]);
-  enqueue({type:'remind',accountId:a,threadIds:['wake'],at:99999,onlyIfNoReply:true,archive:true});
-  enqueue({type:'snooze',accountId:a,threadIds:['keep'],until:99999,onlyIfNoReply:false});
-  while(await svc.engine.replayOne(a)) {}
-  for (const id of ['wake','keep','mute']) svc.store.update(a,id,[...svc.store.messages(a,id),msg(id+'reply',['INBOX'],6,id)]);
+it('enforces reply triggers and mute on incoming mail, including an atomic archived reminder', async () => {
+  svc.store.put('labels', a, 'mute', {
+    id: 'mute',
+    name: '[Ultrahuman]/Muted',
+    type: 'user',
+    accountId: a,
+  });
+  for (const id of ['wake', 'keep', 'mute'])
+    svc.store.update(a, id, [msg(id, id === 'mute' ? ['mute'] : ['INBOX'])]);
+  enqueue({
+    type: 'remind',
+    accountId: a,
+    threadIds: ['wake'],
+    at: 99999,
+    onlyIfNoReply: true,
+    archive: true,
+  });
+  enqueue({
+    type: 'snooze',
+    accountId: a,
+    threadIds: ['keep'],
+    until: 99999,
+    onlyIfNoReply: false,
+  });
+  while (await svc.engine.replayOne(a)) {}
+  for (const id of ['wake', 'keep', 'mute'])
+    svc.store.update(a, id, [
+      ...svc.store.messages(a, id),
+      msg(id + 'reply', ['INBOX'], 6, id),
+    ]);
   expect(ids('inbox')).toEqual(['wake']);
   expect(ids('snoozed')).toEqual(['keep']);
-  while(await svc.engine.replayOne(a)) {}
-  expect(svc.store.page(a,'inbox').threads[0]?.meta.reminder).toBeNull();
-  expect(svc.store.messages(a,'mute').some(m=>m.labelIds.includes('INBOX'))).toBe(false);
+  while (await svc.engine.replayOne(a)) {}
+  expect(svc.store.page(a, 'inbox').threads[0]?.meta.reminder).toBeNull();
+  expect(
+    svc.store.messages(a, 'mute').some((m) => m.labelIds.includes('INBOX')),
+  ).toBe(false);
 });
 
-it('rechecks the provider before delivering a conditional draft and preserves the editor copy',async()=>{
-  const original=msg('initial',[],100,'x');
-  svc.store.update(a,'x',[original]);
-  enqueue({type:'saveDraft',accountId:a,draft:{...draft,threadId:'x',scheduledSendAt:200,abortOnReply:true,reminderAt:300,reminderIfNoReply:false}});
+it('rechecks the provider before delivering a conditional draft and preserves the editor copy', async () => {
+  const original = msg('initial', [], 100, 'x');
+  svc.store.update(a, 'x', [original]);
+  enqueue({
+    type: 'saveDraft',
+    accountId: a,
+    draft: {
+      ...draft,
+      threadId: 'x',
+      scheduledSendAt: 200,
+      abortOnReply: true,
+      reminderAt: 300,
+      reminderIfNoReply: false,
+    },
+  });
   await svc.engine.replayOne(a);
-  remote.set('x',[original,msg('late',[],99,'x')]);
-  svc.engine.schedule(a,201);
+  remote.set('x', [original, msg('late', [], 99, 'x')]);
+  svc.engine.schedule(a, 201);
   await svc.engine.replayOne(a);
-  expect(replay.mock.calls.map(([m])=>m.type)).toEqual(['saveDraft']);
-  expect(svc.store.get<Draft>('drafts',a,draft.id)).toMatchObject({scheduledSendAt:null,reminderAt:300});
+  expect(replay.mock.calls.map(([m]) => m.type)).toEqual(['saveDraft']);
+  expect(svc.store.get<Draft>('drafts', a, draft.id)).toMatchObject({
+    scheduledSendAt: null,
+    reminderAt: 300,
+  });
 });
 
-it('restarts invalid history pagination from its watermark and retires a permanently failed wake',async()=>{
-  svc.store.put('sync',a,'checkpoint',{start:'20',initial:false,page:'expired',done:20,labelsAt:Date.now()});
-  history.mockRejectedValueOnce(new Fault(400,'Bad cursor'));
+it('restarts invalid history pagination from its watermark and retires a permanently failed wake', async () => {
+  svc.store.put('sync', a, 'checkpoint', {
+    start: '20',
+    initial: false,
+    page: 'expired',
+    done: 20,
+    labelsAt: Date.now(),
+  });
+  history.mockRejectedValueOnce(new Fault(400, 'Bad cursor'));
   await svc.engine.syncPage(a);
   await svc.engine.syncPage(a);
-  expect(history).toHaveBeenLastCalledWith('20',undefined);
-  svc.store.update(a,'x',[msg('x')]);
-  enqueue({type:'snooze',accountId:a,threadIds:['x'],until:5});
+  expect(history).toHaveBeenLastCalledWith('20', undefined);
+  svc.store.update(a, 'x', [msg('x')]);
+  enqueue({ type: 'snooze', accountId: a, threadIds: ['x'], until: 5 });
   await svc.engine.replayOne(a);
-  svc.engine.schedule(a,6);
-  replay.mockRejectedValueOnce(new Fault(404,'Gone'));
+  svc.engine.schedule(a, 6);
+  replay.mockRejectedValueOnce(new Fault(404, 'Gone'));
   await svc.engine.replayOne(a);
   expect(ids('snoozed')).toEqual([]);
 });
 
-it('bounds combined multipart text and retains RFC 8058 headers',()=>{
-  const body = {data:Buffer.alloc(200000,97).toString('base64url')};
-  const message=normalize(a,{id:'m',threadId:'t',internalDate:'1',payload:{
-    headers:[{name:'List-Unsubscribe-Post',value:'List-Unsubscribe=One-Click'}],
-    parts:[{mimeType:'text/plain',body},{mimeType:'text/plain',body}],
-  }},()=>{});
-  expect(Buffer.byteLength(message.bodyText!)).toBe(256*1024);
+it('bounds combined multipart text and retains RFC 8058 headers', () => {
+  const body = { data: Buffer.alloc(200000, 97).toString('base64url') };
+  const message = normalize(
+    a,
+    {
+      id: 'm',
+      threadId: 't',
+      internalDate: '1',
+      payload: {
+        headers: [
+          {
+            name: 'List-Unsubscribe-Post',
+            value: 'List-Unsubscribe=One-Click',
+          },
+        ],
+        parts: [
+          { mimeType: 'text/plain', body },
+          { mimeType: 'text/plain', body },
+        ],
+      },
+    },
+    () => {},
+  );
+  expect(Buffer.byteLength(message.bodyText!)).toBe(256 * 1024);
   expect(message.listUnsubscribePost).toBe('List-Unsubscribe=One-Click');
 });
 
-it('restores only the originally archived messages during the seven-day bulk undo window',async()=>{
-  svc.store.update(a,'x',[msg('was-inbox',['INBOX'],1,'x'),msg('old',[],2,'x')]);
-  const action=await svc.engine.bulk(a,{listId:'inbox'},{type:'modifyLabels',accountId:a,threadIds:[],add:[],remove:['INBOX']});
+it('restores only the originally archived messages during the seven-day bulk undo window', async () => {
+  svc.store.update(a, 'x', [
+    msg('was-inbox', ['INBOX'], 1, 'x'),
+    msg('old', [], 2, 'x'),
+  ]);
+  const action = await svc.engine.bulk(
+    a,
+    { listId: 'inbox' },
+    {
+      type: 'modifyLabels',
+      accountId: a,
+      threadIds: [],
+      add: [],
+      remove: ['INBOX'],
+    },
+  );
   await svc.engine.replayOne(a);
-  expect(svc.engine.bulkHistory(a)[0]).toMatchObject({canUndo:true,completed:1});
-  const undo=svc.engine.undoBulk(a,action.id);
-  expect(svc.engine.undoBulk(a,action.id)).toEqual(undo);
+  expect(svc.engine.bulkHistory(a)[0]).toMatchObject({
+    canUndo: true,
+    completed: 1,
+  });
+  const undo = svc.engine.undoBulk(a, action.id);
+  expect(svc.engine.undoBulk(a, action.id)).toEqual(undo);
   await svc.engine.replayOne(a);
-  expect(svc.store.messages(a,'x').map(m=>m.labelIds)).toEqual([['INBOX'],[]]);
+  expect(svc.store.messages(a, 'x').map((m) => m.labelIds)).toEqual([
+    ['INBOX'],
+    [],
+  ]);
 });
 
-it('keeps an observed reply cancellation across subsequent deletion of the reply',async()=>{
-  const orig=msg('initial',[],1,'x');
-  svc.store.update(a,'x',[orig]);
-  enqueue({type:'saveDraft',accountId:a,draft:{...draft,threadId:'x',scheduledSendAt:200,abortOnReply:true}});
+it('keeps an observed reply cancellation across subsequent deletion of the reply', async () => {
+  const orig = msg('initial', [], 1, 'x');
+  svc.store.update(a, 'x', [orig]);
+  enqueue({
+    type: 'saveDraft',
+    accountId: a,
+    draft: {
+      ...draft,
+      threadId: 'x',
+      scheduledSendAt: 200,
+      abortOnReply: true,
+    },
+  });
   await svc.engine.replayOne(a);
-  svc.engine.schedule(a,201);
-  svc.store.update(a,'x',[orig,msg('reply',[],2,'x')]);
-  svc.store.update(a,'x',[orig]);
-  remote.set('x',[orig]);
+  svc.engine.schedule(a, 201);
+  svc.store.update(a, 'x', [orig, msg('reply', [], 2, 'x')]);
+  svc.store.update(a, 'x', [orig]);
+  remote.set('x', [orig]);
   await svc.engine.replayOne(a);
-  expect(replay.mock.calls.map(([m])=>m.type)).toEqual(['saveDraft']);
-  expect(svc.store.get<Draft>('drafts',a,draft.id)?.scheduledSendAt).toBeNull();
+  expect(replay.mock.calls.map(([m]) => m.type)).toEqual(['saveDraft']);
+  expect(
+    svc.store.get<Draft>('drafts', a, draft.id)?.scheduledSendAt,
+  ).toBeNull();
 });
 
-it('streams a binary upload and round-trips its exact bytes',async()=>{
-  const bytes=Buffer.alloc(1024*1024+7,0xcd);
-  const upload=await svc.app.inject({method:'POST',url:'/api/test/attachments?filename=notes.bin',headers:{'content-type':'application/octet-stream'},payload:bytes});
+it('streams a binary upload and round-trips its exact bytes', async () => {
+  const bytes = Buffer.alloc(1024 * 1024 + 7, 0xcd);
+  const upload = await svc.app.inject({
+    method: 'POST',
+    url: '/api/test/attachments?filename=notes.bin',
+    headers: { 'content-type': 'application/octet-stream' },
+    payload: bytes,
+  });
   expect(upload.statusCode).toBe(200);
   expect(upload.json().size).toBe(bytes.length);
-  expect((await svc.app.inject(upload.json().url)).rawPayload.equals(bytes)).toBe(true);
+  expect(
+    (await svc.app.inject(upload.json().url)).rawPayload.equals(bytes),
+  ).toBe(true);
 });

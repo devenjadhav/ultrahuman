@@ -52,7 +52,12 @@ function inverses(m: Modifier, box: Mailbox): Modifier[] {
     const base = { accountId: m.accountId, threadIds: [id] }
     if (m.type === 'snooze')
       return [
-        { ...base, type: 'snooze', until: t.meta.snoozedUntil ?? null, onlyIfNoReply:t.meta.snoozeOnlyIfNoReply },
+        {
+          ...base,
+          type: 'snooze',
+          until: t.meta.snoozedUntil ?? null,
+          onlyIfNoReply: t.meta.snoozeOnlyIfNoReply,
+        },
         ...(!t.isInInbox
           ? [
               {
@@ -72,7 +77,16 @@ function inverses(m: Modifier, box: Mailbox): Modifier[] {
           at: t.meta.reminder?.at ?? null,
           onlyIfNoReply: t.meta.reminder?.onlyIfNoReply ?? false,
         },
-        ...(m.archive && t.isInInbox ? [{...base,type:'modifyLabels' as const,add:['INBOX'],remove:[]}] : []),
+        ...(m.archive && t.isInInbox
+          ? [
+              {
+                ...base,
+                type: 'modifyLabels' as const,
+                add: ['INBOX'],
+                remove: [],
+              },
+            ]
+          : []),
       ]
     const next = apply(t, m)
     if (!next) return []
@@ -120,7 +134,12 @@ function applyResource(box: Mailbox, m: Modifier) {
     old = box.state.drafts[id],
     drafts = { ...box.state.drafts }
   if (m.type === 'saveDraft') drafts[id] = m.draft
-  else if (m.type === 'sendDraft' && m.sendAt && old) drafts[id] = {...old,scheduledSendAt:m.sendAt,abortOnReply:m.abortOnReply ?? old.abortOnReply}
+  else if (m.type === 'sendDraft' && m.sendAt && old)
+    drafts[id] = {
+      ...old,
+      scheduledSendAt: m.sendAt,
+      abortOnReply: m.abortOnReply ?? old.abortOnReply,
+    }
   else delete drafts[id]
   box.store.setState({ drafts })
   return (ok: boolean) => {
@@ -132,7 +151,7 @@ function applyResource(box: Mailbox, m: Modifier) {
   }
 }
 export class Modifiers {
-  lastUndo?: {expires:number;undo:()=>Promise<boolean>}
+  lastUndo?: { expires: number; undo: () => Promise<boolean> }
   private pending = new Map<
     string,
     { box: Mailbox; finish: (ok: boolean) => void }
@@ -157,20 +176,29 @@ export class Modifiers {
     if (e.status === 'done' || e.status === 'failed') {
       p.finish(e.status === 'done')
       this.pending.delete(e.id)
-      if (e.status === 'failed' && e.error !== 'Cancelled') p.box.error(e.error ?? 'Modifier failed')
+      if (e.status === 'failed' && e.error !== 'Cancelled')
+        p.box.error(e.error ?? 'Modifier failed')
     }
   }
-  cancel(accountId:string,id:string) {
-    return this.mailbox(accountId).api.delete<import('@ultrahuman/core').QueueCancellationResult>(endpoints.status(id))
+  cancel(accountId: string, id: string) {
+    return this.mailbox(accountId).api.delete<
+      import('@ultrahuman/core').QueueCancellationResult
+    >(endpoints.status(id))
   }
-  bulkHistory(accountId:string) {
-    return this.mailbox(accountId).api.get<import('@ultrahuman/core').BulkHistoryEntry[]>(endpoints.bulk(accountId))
+  bulkHistory(accountId: string) {
+    return this.mailbox(accountId).api.get<
+      import('@ultrahuman/core').BulkHistoryEntry[]
+    >(endpoints.bulk(accountId))
   }
-  undoBulk(accountId:string,id:string) {
-    return this.mailbox(accountId).api.post<import('@ultrahuman/core').EnqueueResponse>(endpoints.undoBulk(accountId,id),{})
+  undoBulk(accountId: string, id: string) {
+    return this.mailbox(accountId).api.post<
+      import('@ultrahuman/core').EnqueueResponse
+    >(endpoints.undoBulk(accountId, id), {})
   }
-  bulk(accountId:string,request:import('@ultrahuman/core').BulkRequest) {
-    return this.mailbox(accountId).api.post<import('@ultrahuman/core').EnqueueResponse>(endpoints.bulk(accountId),request)
+  bulk(accountId: string, request: import('@ultrahuman/core').BulkRequest) {
+    return this.mailbox(accountId).api.post<
+      import('@ultrahuman/core').EnqueueResponse
+    >(endpoints.bulk(accountId), request)
   }
   recover() {
     for (const [id, { box }] of this.pending)
@@ -192,7 +220,10 @@ export class Modifiers {
       inverse = inverses(modifier, box),
       settle = box.begin(modifier),
       resource = applyResource(box, modifier),
-      expires = modifier.type === 'sendDraft' && modifier.undoUntil ? Math.min(modifier.undoUntil,Date.now()+30000) : Date.now() + 8000
+      expires =
+        modifier.type === 'sendDraft' && modifier.undoUntil
+          ? Math.min(modifier.undoUntil, Date.now() + 30000)
+          : Date.now() + 8000
     let undone = false,
       failed = false
     const finish = (ok: boolean) => {
@@ -201,7 +232,10 @@ export class Modifiers {
       settle(ok)
     }
     const submitted = box.api
-      .post<import('@ultrahuman/core').EnqueueResponse>(endpoints.modifiers(box.id), modifier)
+      .post<import('@ultrahuman/core').EnqueueResponse>(
+        endpoints.modifiers(box.id),
+        modifier,
+      )
       .then(({ id }) => {
         box.store.setState({
           queue: {
@@ -228,25 +262,39 @@ export class Modifiers {
         box.error(e)
         return undefined
       })
-    const cancellableSend = modifier.type === 'sendDraft' && !!modifier.undoUntil
+    const cancellableSend =
+      modifier.type === 'sendDraft' && !!modifier.undoUntil
     const ticket = {
       submitted,
       expires,
       canUndo: inverse.length > 0 || cancellableSend,
       undo: async () => {
-        if (undone || Date.now() > expires || (!inverse.length && !cancellableSend)) return false
+        if (
+          undone ||
+          Date.now() > expires ||
+          (!inverse.length && !cancellableSend)
+        )
+          return false
         undone = true
         const id = await submitted
         if (!id || failed) return false
         if (box.state.queue[id]?.status !== 'done') {
           try {
-            const result=await this.cancel(box.id,id)
+            const result = await this.cancel(box.id, id)
             if (result.cancelled) {
-              this.status({type:'modifier.status',id,status:result.status,error:result.lastError})
+              this.status({
+                type: 'modifier.status',
+                id,
+                status: result.status,
+                error: result.lastError,
+              })
               return true
             }
           } catch (e) {
-            if (!(e instanceof ApiError && e.status===409)) {box.error(e);return false}
+            if (!(e instanceof ApiError && e.status === 409)) {
+              box.error(e)
+              return false
+            }
           }
         }
         if (cancellableSend) return false
@@ -255,7 +303,7 @@ export class Modifiers {
         return true
       },
     }
-    if (ticket.canUndo) this.lastUndo=ticket
+    if (ticket.canUndo) this.lastUndo = ticket
     return ticket
   }
 }

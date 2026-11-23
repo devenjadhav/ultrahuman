@@ -25,9 +25,31 @@ interface Checkpoint {
   lastSyncedAt?: number;
 }
 function publicJob(job: Job): QueuedModifier {
-  const { targets, next, original, knownMessages, bulkTotal, wakeAt, scheduledAt, ...value } = job;
-  return { ...value, modifier: original ?? value.modifier,
-    ...(bulkTotal === undefined ? {} : {progress:{total:bulkTotal,completed:job.status==='done'?bulkTotal:bulkTotal-job.targets.length}}) };
+  const {
+    targets,
+    next,
+    original,
+    knownMessages,
+    bulkTotal,
+    wakeAt,
+    scheduledAt,
+    ...value
+  } = job;
+  return {
+    ...value,
+    modifier: original ?? value.modifier,
+    ...(bulkTotal === undefined
+      ? {}
+      : {
+          progress: {
+            total: bulkTotal,
+            completed:
+              job.status === 'done'
+                ? bulkTotal
+                : bulkTotal - job.targets.length,
+          },
+        }),
+  };
 }
 export class Engine {
   private providers = new Map<string, MailProvider>();
@@ -86,7 +108,14 @@ export class Engine {
   }
   private event(j: Job) {
     if (j.bulkTotal !== undefined)
-      this.emit({type:'bulk.progress',accountId:j.modifier.accountId,id:j.id,total:j.bulkTotal,completed:j.status === 'done' ? j.bulkTotal : j.bulkTotal-j.targets.length});
+      this.emit({
+        type: 'bulk.progress',
+        accountId: j.modifier.accountId,
+        id: j.id,
+        total: j.bulkTotal,
+        completed:
+          j.status === 'done' ? j.bulkTotal : j.bulkTotal - j.targets.length,
+      });
     if (j.modifier.type === 'createLabel')
       this.emit({ type: 'labels.changed', accountId: j.modifier.accountId });
     this.changed(j.modifier.accountId, j.targets);
@@ -105,69 +134,140 @@ export class Engine {
     this.event(j);
     return { id: j.id };
   }
-  async bulk(a: string, target: import('@ultrahuman/core').BulkSelectionTarget, modifier: Extract<Modifier,{threadIds:string[]}>) {
+  async bulk(
+    a: string,
+    target: import('@ultrahuman/core').BulkSelectionTarget,
+    modifier: Extract<Modifier, { threadIds: string[] }>,
+  ) {
     const ids = new Set<string>();
     const excluded = new Set(target.exclude);
     let cursor: string | undefined;
     do {
       const page = target.listId.startsWith('search:')
-        ? await this.search(a,target.listId.slice(7),cursor,200)
-        : this.store.page(a,target.listId,cursor,200);
-      if (page.partial) throw new Fault(503,'Bulk search incomplete');
+        ? await this.search(a, target.listId.slice(7), cursor, 200)
+        : this.store.page(a, target.listId, cursor, 200);
+      if (page.partial) throw new Fault(503, 'Bulk search incomplete');
       for (const t of page.threads) {
         const c = target.cutoff;
-        if (c && (t.lastMessageAt > c.lastMessageAt || (t.lastMessageAt === c.lastMessageAt && t.id > c.id))) continue;
-        if ((target.keepUnread && t.unreadCount) || (target.keepStarred && t.isStarred)) continue;
+        if (
+          c &&
+          (t.lastMessageAt > c.lastMessageAt ||
+            (t.lastMessageAt === c.lastMessageAt && t.id > c.id))
+        )
+          continue;
+        if (
+          (target.keepUnread && t.unreadCount) ||
+          (target.keepStarred && t.isStarred)
+        )
+          continue;
         if (!excluded.has(t.id)) ids.add(t.id);
       }
       cursor = page.nextCursor ?? undefined;
-    } while(cursor);
+    } while (cursor);
     for (const id of target.include ?? []) ids.add(id);
     const j = this.store.db.transaction(() => {
-      const archive = modifier.type === 'modifyLabels' && !modifier.add.length && modifier.remove.length===1 && modifier.remove[0]==='INBOX' && !modifier.cancelReminder && modifier.assignSplit===undefined;
-      const undoMessages = archive ? [...ids].flatMap(id=>
-        this.store.messages(a,id).filter(m=>m.labelIds.includes('INBOX')).map(m=>m.id)) : [];
-      const job = this.store.enqueue({...modifier, threadIds:[...ids]});
+      const archive =
+        modifier.type === 'modifyLabels' &&
+        !modifier.add.length &&
+        modifier.remove.length === 1 &&
+        modifier.remove[0] === 'INBOX' &&
+        !modifier.cancelReminder &&
+        modifier.assignSplit === undefined;
+      const undoMessages = archive
+        ? [...ids].flatMap((id) =>
+            this.store
+              .messages(a, id)
+              .filter((m) => m.labelIds.includes('INBOX'))
+              .map((m) => m.id),
+          )
+        : [];
+      const job = this.store.enqueue({ ...modifier, threadIds: [...ids] });
       job.bulkTotal = ids.size;
       if (!ids.size) job.status = 'done';
       this.store.write(job);
-      this.store.db.prepare('DELETE FROM bulk_history WHERE expires<=?').run(Date.now());
-      this.store.db.prepare('INSERT INTO bulk_history VALUES(?,?,?,?,NULL)').run(a,job.id,Date.now()+7*86400000,JSON.stringify(undoMessages));
+      this.store.db
+        .prepare('DELETE FROM bulk_history WHERE expires<=?')
+        .run(Date.now());
+      this.store.db
+        .prepare('INSERT INTO bulk_history VALUES(?,?,?,?,NULL)')
+        .run(
+          a,
+          job.id,
+          Date.now() + 7 * 86400000,
+          JSON.stringify(undoMessages),
+        );
       return job;
     })();
     this.event(j);
-    return {id:j.id};
+    return { id: j.id };
   }
-  bulkHistory(a:string):import('@ultrahuman/core').BulkHistoryEntry[] {
-    const rows = this.store.db.prepare('SELECT id,expires,json_array_length(messages) count,undo FROM bulk_history WHERE account=? AND expires>? ORDER BY expires DESC,rowid DESC').all(a,Date.now()) as {id:string;expires:number;count:number;undo:string|null}[];
-    return rows.map(row=>{
-      const job=this.getJob(row.id);
-      return {id:job.id,createdAt:job.createdAt,expiresAt:row.expires,status:job.status,...job.progress!,canUndo:job.status==='done' && row.count>0 && !row.undo,undoJobId:row.undo ?? undefined};
+  bulkHistory(a: string): import('@ultrahuman/core').BulkHistoryEntry[] {
+    const rows = this.store.db
+      .prepare(
+        'SELECT id,expires,json_array_length(messages) count,undo FROM bulk_history WHERE account=? AND expires>? ORDER BY expires DESC,rowid DESC',
+      )
+      .all(a, Date.now()) as {
+      id: string;
+      expires: number;
+      count: number;
+      undo: string | null;
+    }[];
+    return rows.map((row) => {
+      const job = this.getJob(row.id);
+      return {
+        id: job.id,
+        createdAt: job.createdAt,
+        expiresAt: row.expires,
+        status: job.status,
+        ...job.progress!,
+        canUndo: job.status === 'done' && row.count > 0 && !row.undo,
+        undoJobId: row.undo ?? undefined,
+      };
     });
   }
-  undoBulk(a:string,id:string) {
-    const job=this.store.db.transaction(()=>{
-      const row=this.store.db.prepare('SELECT messages,undo FROM bulk_history WHERE account=? AND id=? AND expires>?').get(a,id,Date.now()) as {messages:string;undo:string|null}|undefined;
-      if (!row) throw new Fault(404,'Bulk action unavailable');
+  undoBulk(a: string, id: string) {
+    const job = this.store.db.transaction(() => {
+      const row = this.store.db
+        .prepare(
+          'SELECT messages,undo FROM bulk_history WHERE account=? AND id=? AND expires>?',
+        )
+        .get(a, id, Date.now()) as
+        { messages: string; undo: string | null } | undefined;
+      if (!row) throw new Fault(404, 'Bulk action unavailable');
       if (row.undo) return this.store.job(row.undo)!;
-      const snapshot=JSON.parse(row.messages) as string[];
-      if (!snapshot.length || this.getJob(id).status!=='done') throw new Fault(409,'Bulk action cannot be undone');
-      const messageIds=snapshot.filter(mid=>{
-        const m=this.store.message(a,mid);
-        return m && !m.labelIds.some(l=>['INBOX','SPAM','TRASH'].includes(l));
+      const snapshot = JSON.parse(row.messages) as string[];
+      if (!snapshot.length || this.getJob(id).status !== 'done')
+        throw new Fault(409, 'Bulk action cannot be undone');
+      const messageIds = snapshot.filter((mid) => {
+        const m = this.store.message(a, mid);
+        return (
+          m && !m.labelIds.some((l) => ['INBOX', 'SPAM', 'TRASH'].includes(l))
+        );
       });
-      const j=this.store.enqueue({type:'modifyMessageLabels',accountId:a,messageIds,add:['INBOX'],remove:[]});
-      if (!messageIds.length) {j.status='done';this.store.write(j)}
-      this.store.db.prepare('UPDATE bulk_history SET undo=? WHERE account=? AND id=?').run(j.id,a,id);
+      const j = this.store.enqueue({
+        type: 'modifyMessageLabels',
+        accountId: a,
+        messageIds,
+        add: ['INBOX'],
+        remove: [],
+      });
+      if (!messageIds.length) {
+        j.status = 'done';
+        this.store.write(j);
+      }
+      this.store.db
+        .prepare('UPDATE bulk_history SET undo=? WHERE account=? AND id=?')
+        .run(j.id, a, id);
       return j;
     })();
     this.event(job);
-    return {id:job.id};
+    return { id: job.id };
   }
   cancel(id: string) {
     const j = this.store.job(id);
     if (!j) throw new Fault(404, 'Modifier not found');
-    if (j.status==='failed' && j.lastError==='Cancelled') return {...publicJob(j),cancelled:true as const};
+    if (j.status === 'failed' && j.lastError === 'Cancelled')
+      return { ...publicJob(j), cancelled: true as const };
     if (j.status !== 'pending' || j.attempts)
       throw new Fault(409, 'Modifier replay already started');
     this.store.finish(j, 'Cancelled');
@@ -215,25 +315,51 @@ export class Engine {
         key: j.id,
         retry: j.attempts > 1,
         beginOneClick: () => {
-          if (this.store.get('kv',a,'oneClick:'+j.id)) throw new Fault(409,'Prior one-click delivery unconfirmed');
-          this.store.put('kv',a,'oneClick:'+j.id,true);
+          if (this.store.get('kv', a, 'oneClick:' + j.id))
+            throw new Fault(409, 'Prior one-click delivery unconfirmed');
+          this.store.put('kv', a, 'oneClick:' + j.id, true);
         },
         draft,
         parent,
         attachment: (mid: string, id: string) => this.attachment(a, mid, id),
       };
       const p = this.provider(a);
-      if (m.type === 'sendDraft' && !m.sendAt && j.scheduledAt && this.store.get('kv',a,'abortedSchedule:'+m.draftId) === j.scheduledAt)
-        throw new Fault(409,'Scheduled delivery cancelled after reply');
-      if (m.type === 'sendDraft' && !m.sendAt && draft?.scheduledSendAt && draft.abortOnReply && draft.threadId) {
+      if (
+        m.type === 'sendDraft' &&
+        !m.sendAt &&
+        j.scheduledAt &&
+        this.store.get('kv', a, 'abortedSchedule:' + m.draftId) ===
+          j.scheduledAt
+      )
+        throw new Fault(409, 'Scheduled delivery cancelled after reply');
+      if (
+        m.type === 'sendDraft' &&
+        !m.sendAt &&
+        draft?.scheduledSendAt &&
+        draft.abortOnReply &&
+        draft.threadId
+      ) {
         const tid = draft.threadId;
         const remote = await p.threads([tid]);
-        if (!remote.has(tid)) throw new Fault(404,'Conditional delivery thread unavailable');
-        const baseline = this.store.get<Record<string,string[]>>('kv',a,'sendBaseline:'+draft.id)?.[tid] ?? draft.updatedAt;
-        if ((remote.get(tid) ?? []).some(msg => this.store.isReply(a,msg,baseline))) {
+        if (!remote.has(tid))
+          throw new Fault(404, 'Conditional delivery thread unavailable');
+        const baseline =
+          this.store.get<Record<string, string[]>>(
+            'kv',
+            a,
+            'sendBaseline:' + draft.id,
+          )?.[tid] ?? draft.updatedAt;
+        if (
+          (remote.get(tid) ?? []).some((msg) =>
+            this.store.isReply(a, msg, baseline),
+          )
+        ) {
           this.store.db.transaction(() => {
-            this.store.put('base_drafts',a,draft.id,{...draft,scheduledSendAt:null});
-            this.store.finish(j,'Scheduled delivery cancelled after reply');
+            this.store.put('base_drafts', a, draft.id, {
+              ...draft,
+              scheduledSendAt: null,
+            });
+            this.store.finish(j, 'Scheduled delivery cancelled after reply');
           })();
           this.event(j);
           return true;
@@ -273,7 +399,13 @@ export class Engine {
             if (tid) this.store.project(a, tid);
           })();
           if (j.bulkTotal !== undefined)
-            this.emit({type:'bulk.progress',accountId:a,id:j.id,total:j.bulkTotal,completed:j.bulkTotal-j.targets.length});
+            this.emit({
+              type: 'bulk.progress',
+              accountId: a,
+              id: j.id,
+              total: j.bulkTotal,
+              completed: j.bulkTotal - j.targets.length,
+            });
           if (tid) this.changed(a, [tid]);
         }
       }
@@ -297,11 +429,22 @@ export class Engine {
             j,
             e instanceof Fault ? e.message : 'Provider rejected modifier',
           );
-          if (m.type === 'sendDraft' && !m.sendAt && !(e instanceof Fault && e.message==='Scheduled delivery cancelled after reply'))
-            {
-              this.store.put('kv', a, 'sendFailed:' + m.draftId, j.lastError ?? true);
-              this.store.refresh(j);
-            }
+          if (
+            m.type === 'sendDraft' &&
+            !m.sendAt &&
+            !(
+              e instanceof Fault &&
+              e.message === 'Scheduled delivery cancelled after reply'
+            )
+          ) {
+            this.store.put(
+              'kv',
+              a,
+              'sendFailed:' + m.draftId,
+              j.lastError ?? true,
+            );
+            this.store.refresh(j);
+          }
         })();
     }
     this.event(j);
@@ -468,7 +611,14 @@ export class Engine {
           state.exhausted = !batch.next;
         } catch (e) {
           if (e instanceof Fault && e.statusCode === 400) throw e;
-          return { ...result, partial: true, countComplete:false, countEstimated:true, partialReason: e instanceof Fault ? 'failed' as const : 'offline' as const };
+          return {
+            ...result,
+            partial: true,
+            countComplete: false,
+            countEstimated: true,
+            partialReason:
+              e instanceof Fault ? ('failed' as const) : ('offline' as const),
+          };
         }
         result = page();
       }
@@ -553,7 +703,11 @@ export class Engine {
     for (const row of scheduled) {
       const d = JSON.parse(row.json) as Draft;
       if (!s.get('kv', a, 'sendFailed:' + d.id)) {
-        const job = s.enqueue({ type:'sendDraft', accountId:a, draftId:d.id });
+        const job = s.enqueue({
+          type: 'sendDraft',
+          accountId: a,
+          draftId: d.id,
+        });
         this.event(job);
       }
     }

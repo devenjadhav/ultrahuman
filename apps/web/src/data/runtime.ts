@@ -46,7 +46,8 @@ export class Runtime {
         ),
         error: undefined,
       })
-      for (const account of this.accounts.getState().items) this.history?.refresh(account.id)
+      for (const account of this.accounts.getState().items)
+        this.history?.refresh(account.id)
     } catch (e) {
       this.accounts.setState({ error: String(e) })
     }
@@ -92,7 +93,7 @@ export class Runtime {
           break
         }
         case 'settings.changed': {
-          const box=this.mailbox(e.accountId)
+          const box = this.mailbox(e.accountId)
           box.api.invalidate(url.settings(e.accountId))
           void box.settings().catch(box.error)
           break

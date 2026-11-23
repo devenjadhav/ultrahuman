@@ -127,7 +127,10 @@ export function normalize(
       )?.[1];
       const remaining = 256 * 1024 - Buffer.byteLength(m[key] ?? '');
       if (!remaining) return;
-      const data = Buffer.from(body.data.slice(0, 4 * Math.ceil(remaining / 3)), 'base64url');
+      const data = Buffer.from(
+        body.data.slice(0, 4 * Math.ceil(remaining / 3)),
+        'base64url',
+      );
       let text: string;
       try {
         text = new TextDecoder(charset ?? 'utf-8').decode(data);
@@ -135,7 +138,8 @@ export function normalize(
         text = data.toString();
       }
       const bounded = Buffer.from(text).subarray(0, remaining);
-      m[key] = (m[key] ?? '') + new TextDecoder().decode(bounded, {stream: true});
+      m[key] =
+        (m[key] ?? '') + new TextDecoder().decode(bounded, { stream: true });
     }
     p.parts?.forEach(visit);
   }

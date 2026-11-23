@@ -137,8 +137,8 @@ export function fakeServer() {
       },
     })
   }
-  let settings:import('@ultrahuman/core').AccountPreferences={}
-  let history:import('@ultrahuman/core').SearchHistoryEntry[]=[]
+  let settings: import('@ultrahuman/core').AccountPreferences = {}
+  let history: import('@ultrahuman/core').SearchHistoryEntry[] = []
   const fetcher: typeof fetch = async (input, init) => {
     init?.signal?.throwIfAborted()
     const u = new URL(String(input)),
@@ -147,19 +147,32 @@ export function fakeServer() {
       q = u.searchParams.get('q') ?? ''
     const json = (v: unknown) => Response.json(v),
       missing = () => new Response('Missing resource', { status: 404 })
-    if (p === url.sync(a)) return json({phase:'idle',lastSyncedAt:now})
+    if (p === url.sync(a)) return json({ phase: 'idle', lastSyncedAt: now })
     if (p === url.history(a)) {
-      if(init?.method==='POST') {
-        const entry=JSON.parse(String(init.body)) as typeof history[number]
-        history=[...history,entry].sort((a,b)=>b.timestamp.localeCompare(a.timestamp))
-          .filter((e,i,all)=>all.findIndex(o=>o.value===e.value && o.type===e.type)===i).slice(0,15)
+      if (init?.method === 'POST') {
+        const entry = JSON.parse(String(init.body)) as (typeof history)[number]
+        history = [...history, entry]
+          .sort((a, b) => b.timestamp.localeCompare(a.timestamp))
+          .filter(
+            (e, i, all) =>
+              all.findIndex((o) => o.value === e.value && o.type === e.type) ===
+              i,
+          )
+          .slice(0, 15)
       }
       return json(history)
     }
     if (p === url.settings(a)) {
-      if(init?.method==='POST') {
-        const patch=JSON.parse(String(init.body)) as typeof settings
-        settings={...settings,...patch,reminders:{...settings.reminders,...patch.reminders},toggles:{...settings.toggles,...patch.toggles},experiments:{...settings.experiments,...patch.experiments},recentPicks:{...settings.recentPicks,...patch.recentPicks}}
+      if (init?.method === 'POST') {
+        const patch = JSON.parse(String(init.body)) as typeof settings
+        settings = {
+          ...settings,
+          ...patch,
+          reminders: { ...settings.reminders, ...patch.reminders },
+          toggles: { ...settings.toggles, ...patch.toggles },
+          experiments: { ...settings.experiments, ...patch.experiments },
+          recentPicks: { ...settings.recentPicks, ...patch.recentPicks },
+        }
       }
       return json(settings)
     }
@@ -232,8 +245,8 @@ export function fakeServer() {
         unreadCount: rows.filter((t) => t.unreadCount > 0).length,
       })
     }
-    if (p === url.status(last) && init?.method==='DELETE')
-      return new Response('Modifier replay already started',{status:409})
+    if (p === url.status(last) && init?.method === 'DELETE')
+      return new Response('Modifier replay already started', { status: 409 })
     if (p === url.status(last))
       return queue.has(last) ? json(queue.get(last)) : missing()
     if (p === url.modifiers(a) && init?.method === 'POST') {

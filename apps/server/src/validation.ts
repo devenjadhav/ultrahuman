@@ -46,7 +46,7 @@ export const modifier: z.ZodType<Modifier> = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('modifyLabels'),
     cancelReminder: z.boolean().optional(),
-    assignSplit:id.nullish(),
+    assignSplit: id.nullish(),
     accountId,
     threadIds: ids,
     ...labels,
@@ -80,7 +80,7 @@ export const modifier: z.ZodType<Modifier> = z.discriminatedUnion('type', [
     accountId,
     draftId: id,
     sendAt: time.nullish(),
-    undoUntil:time.optional(),
+    undoUntil: time.optional(),
     abortOnReply: z.boolean().optional(),
   }),
   z.object({ type: z.literal('saveDraft'), accountId, draft }),
@@ -172,17 +172,43 @@ export const listId = z.union([
   z.templateLiteral(['search:', z.string()]),
 ]);
 export const preferences = z.strictObject({
-  hasShownCommandNudge:z.boolean().optional(),unifiedInbox:z.boolean().optional(),
-  recentPicks:z.record(id,time).optional(),
-  reminders:z.strictObject({hour:z.number().int().min(0).max(23).optional(),minute:z.number().int().min(0).max(59).optional(),days:z.number().int().min(1).max(3650).optional(),businessDaysOnly:z.boolean().optional(),triggerCondition:z.enum(['IF_NO_REPLY','REGARDLESS']).optional()}).optional(),
-  experiments:z.record(id,z.boolean()).optional(),toggles:z.record(id,z.boolean()).optional(),
+  hasShownCommandNudge: z.boolean().optional(),
+  unifiedInbox: z.boolean().optional(),
+  recentPicks: z.record(id, time).optional(),
+  reminders: z
+    .strictObject({
+      hour: z.number().int().min(0).max(23).optional(),
+      minute: z.number().int().min(0).max(59).optional(),
+      days: z.number().int().min(1).max(3650).optional(),
+      businessDaysOnly: z.boolean().optional(),
+      triggerCondition: z.enum(['IF_NO_REPLY', 'REGARDLESS']).optional(),
+    })
+    .optional(),
+  experiments: z.record(id, z.boolean()).optional(),
+  toggles: z.record(id, z.boolean()).optional(),
 });
-export const senderRule=z.object({
-  kind:z.enum(['address','domain']),value:z.string().trim().toLowerCase().min(1).max(254),...labels,assignSplit:id.nullish(),
-}).refine(r=>r.kind==='address'?z.email().safeParse(r.value).success:/^[a-z0-9.-]+$/.test(r.value));
+export const senderRule = z
+  .object({
+    kind: z.enum(['address', 'domain']),
+    value: z.string().trim().toLowerCase().min(1).max(254),
+    ...labels,
+    assignSplit: id.nullish(),
+  })
+  .refine((r) =>
+    r.kind === 'address'
+      ? z.email().safeParse(r.value).success
+      : /^[a-z0-9.-]+$/.test(r.value),
+  );
 export const bulk = z.object({
-  target: z.object({listId, keepUnread:z.boolean().optional(), keepStarred:z.boolean().optional(), cutoff: z.object({lastMessageAt:time,id}).optional(), include:z.array(id).max(500).optional(), exclude:z.array(id).max(500).optional()}),
-  modifier: z.looseObject({type: z.string()}),
+  target: z.object({
+    listId,
+    keepUnread: z.boolean().optional(),
+    keepStarred: z.boolean().optional(),
+    cutoff: z.object({ lastMessageAt: time, id }).optional(),
+    include: z.array(id).max(500).optional(),
+    exclude: z.array(id).max(500).optional(),
+  }),
+  modifier: z.looseObject({ type: z.string() }),
 });
 export const paging = z.object({
   limit: z.coerce.number().int().min(1).max(200).default(50),

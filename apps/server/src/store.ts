@@ -51,7 +51,7 @@ export type Job = QueuedModifier & {
   next: number;
   original?: Modifier;
   wakeAt?: number;
-  scheduledAt?:number;
+  scheduledAt?: number;
   bulkTotal?: number;
   knownMessages?: Record<string, string[]>;
 };
@@ -105,8 +105,10 @@ export class Store {
         CREATE INDEX IF NOT EXISTS by_email ON interactions(account,email);
       `);
       if (!this.db.prepare('SELECT 1 FROM migrations WHERE version=2').get()) {
-        const threads = this.db.prepare('SELECT account,id FROM threads').all() as {account:string;id:string}[];
-        for (const {account,id} of threads) this.project(account,id);
+        const threads = this.db
+          .prepare('SELECT account,id FROM threads')
+          .all() as { account: string; id: string }[];
+        for (const { account, id } of threads) this.project(account, id);
         this.db.prepare('INSERT INTO migrations VALUES(2,unixepoch())').run();
       }
       this.db.exec(
@@ -196,22 +198,42 @@ export class Store {
         JSON.stringify(counts),
         Number(c.likelyNonPerson),
       );
-    this.put('kv',a,'contactUpdated:'+email,Date.now());
+    this.put('kv', a, 'contactUpdated:' + email, Date.now());
     return c;
   }
-  profile(a:string,email:string):import('@ultrahuman/core').ContactProfile {
-    const contact = unpack<Contact>(this.db.prepare('SELECT json FROM contacts WHERE account=? AND id=?').get(a,email));
-    if (!contact) throw new Fault(404,'Contact not found');
-    const first = this.db.prepare(`SELECT min(m.timestamp) FROM list_ids l
+  profile(a: string, email: string): import('@ultrahuman/core').ContactProfile {
+    const contact = unpack<Contact>(
+      this.db
+        .prepare('SELECT json FROM contacts WHERE account=? AND id=?')
+        .get(a, email),
+    );
+    if (!contact) throw new Fault(404, 'Contact not found');
+    const first = this.db
+      .prepare(
+        `SELECT min(m.timestamp) FROM list_ids l
       JOIN messages m ON m.account=l.account AND m.thread_id=l.thread_id
       WHERE l.account=? AND l.list=? AND NOT json_extract(m.json,'$.isDraft') AND
         (lower(json_extract(m.json,'$.from.email'))=? OR EXISTS (
           SELECT 1 FROM (SELECT value FROM json_each(m.json,'$.to') UNION ALL
                          SELECT value FROM json_each(m.json,'$.cc') UNION ALL
                          SELECT value FROM json_each(m.json,'$.bcc')) WHERE lower(json_extract(value,'$.email'))=?))
-    `).pluck().get(a,'contact:'+email,email,email) as number|null;
-    const page = this.page(a,`contact:${email}`,undefined,5);
-    return {contact, insights:{firstSeenAt:first ?? undefined,threadCount:page.totalEstimate ?? 0,topThreads:page.threads},updatedAt:this.get<number>('kv',a,'contactUpdated:'+email) ?? contact.lastInteractionAt ?? 0};
+    `,
+      )
+      .pluck()
+      .get(a, 'contact:' + email, email, email) as number | null;
+    const page = this.page(a, `contact:${email}`, undefined, 5);
+    return {
+      contact,
+      insights: {
+        firstSeenAt: first ?? undefined,
+        threadCount: page.totalEstimate ?? 0,
+        topThreads: page.threads,
+      },
+      updatedAt:
+        this.get<number>('kv', a, 'contactUpdated:' + email) ??
+        contact.lastInteractionAt ??
+        0,
+    };
   }
   contacts(a: string, q: string) {
     return this.db
@@ -245,13 +267,17 @@ export class Store {
       )
     );
   }
-  private unscheduleOnReply(a:string,d:Draft) {
+  private unscheduleOnReply(a: string, d: Draft) {
     if (!d.threadId || !d.abortOnReply || !d.scheduledSendAt) return;
-    const baseline=this.get<Record<string,string[]>>('kv',a,'sendBaseline:'+d.id)?.[d.threadId] ?? d.updatedAt;
-    if (!this.messages(a,d.threadId).some(m=>this.isReply(a,m,baseline))) return;
-    this.put('kv',a,'abortedSchedule:'+d.id,d.scheduledSendAt);
-    this.put('base_drafts',a,d.id,{...d,scheduledSendAt:null});
-    this.projectDraft(a,d.id);
+    const baseline =
+      this.get<Record<string, string[]>>('kv', a, 'sendBaseline:' + d.id)?.[
+        d.threadId
+      ] ?? d.updatedAt;
+    if (!this.messages(a, d.threadId).some((m) => this.isReply(a, m, baseline)))
+      return;
+    this.put('kv', a, 'abortedSchedule:' + d.id, d.scheduledSendAt);
+    this.put('base_drafts', a, d.id, { ...d, scheduledSendAt: null });
+    this.projectDraft(a, d.id);
   }
   update(a: string, id: string, incoming: Message[], full = false) {
     this.db.transaction(() => {
@@ -297,9 +323,12 @@ export class Store {
           if (this.isReply(a, m, [])) {
             arrival = true;
             senders.add(m.from.email.toLowerCase());
-            if (meta?.snoozedUntil != null && meta.snoozeOnlyIfNoReply !== false) {
+            if (
+              meta?.snoozedUntil != null &&
+              meta.snoozeOnlyIfNoReply !== false
+            ) {
               meta.snoozedUntil = null;
-              this.put('thread_meta',a,id,meta);
+              this.put('thread_meta', a, id, meta);
               wake = true;
             }
           }
@@ -347,19 +376,57 @@ export class Store {
         }
       }
       if (arrival) {
-        const scheduled=this.db.prepare("SELECT json FROM base_drafts WHERE account=? AND json_extract(json,'$.threadId')=? AND json_extract(json,'$.abortOnReply') AND json_extract(json,'$.scheduledSendAt') IS NOT NULL").all(a,id);
-        for (const row of scheduled) this.unscheduleOnReply(a,unpack<Draft>(row)!);
-        for (const rule of this.get<import('@ultrahuman/core').SenderRule[]>('kv',a,'senderRules') ?? []) {
-          const matches = [...senders].some(email=>rule.kind==='address'?email===rule.value:email.endsWith('@'+rule.value));
-          if (matches) this.enqueue({type:'modifyLabels',accountId:a,threadIds:[id],add:rule.add,remove:rule.remove,assignSplit:rule.assignSplit});
+        const scheduled = this.db
+          .prepare(
+            "SELECT json FROM base_drafts WHERE account=? AND json_extract(json,'$.threadId')=? AND json_extract(json,'$.abortOnReply') AND json_extract(json,'$.scheduledSendAt') IS NOT NULL",
+          )
+          .all(a, id);
+        for (const row of scheduled)
+          this.unscheduleOnReply(a, unpack<Draft>(row)!);
+        for (const rule of this.get<import('@ultrahuman/core').SenderRule[]>(
+          'kv',
+          a,
+          'senderRules',
+        ) ?? []) {
+          const matches = [...senders].some((email) =>
+            rule.kind === 'address'
+              ? email === rule.value
+              : email.endsWith('@' + rule.value),
+          );
+          if (matches)
+            this.enqueue({
+              type: 'modifyLabels',
+              accountId: a,
+              threadIds: [id],
+              add: rule.add,
+              remove: rule.remove,
+              assignSplit: rule.assignSplit,
+            });
         }
-        const labels = new Set(incoming.flatMap(m => m.labelIds));
-        const muted = this.labels(a).some(l => ['[Ultrahuman]/Muted','[Superhuman]/Muted'].includes(l.name) && labels.has(l.id));
-        const asleep = this.get<ThreadMeta>('thread_meta',a,id)?.snoozedUntil != null;
+        const labels = new Set(incoming.flatMap((m) => m.labelIds));
+        const muted = this.labels(a).some(
+          (l) =>
+            ['[Ultrahuman]/Muted', '[Superhuman]/Muted'].includes(l.name) &&
+            labels.has(l.id),
+        );
+        const asleep =
+          this.get<ThreadMeta>('thread_meta', a, id)?.snoozedUntil != null;
         if ((muted || asleep) && labels.has('INBOX'))
-          this.enqueue({type:'modifyLabels',accountId:a,threadIds:[id],add:[],remove:['INBOX']});
+          this.enqueue({
+            type: 'modifyLabels',
+            accountId: a,
+            threadIds: [id],
+            add: [],
+            remove: ['INBOX'],
+          });
         else if (!muted && wake && !labels.has('INBOX'))
-          this.enqueue({type:'modifyLabels',accountId:a,threadIds:[id],add:['INBOX'],remove:[]});
+          this.enqueue({
+            type: 'modifyLabels',
+            accountId: a,
+            threadIds: [id],
+            add: ['INBOX'],
+            remove: [],
+          });
       }
       this.project(a, id);
     })();
@@ -410,12 +477,23 @@ export class Store {
     for (const j of this.jobs(a))
       if (j.targets.includes(id)) {
         ms = apply(ms, meta, j.modifier);
-        const action=j.modifier
-        if ((action.type === 'remind' || action.type === 'snooze') && action.onlyIfNoReply !== false &&
-            ms.some(msg=>this.isReply(a,msg,j.knownMessages?.[id] ?? j.createdAt))) {
-          if (action.type==='remind') meta.reminder=null;
-          if (action.type==='snooze' || action.archive)
-            ms=apply(ms,meta,{type:'modifyLabels',accountId:a,threadIds:[id],add:['INBOX'],remove:[]});
+        const action = j.modifier;
+        if (
+          (action.type === 'remind' || action.type === 'snooze') &&
+          action.onlyIfNoReply !== false &&
+          ms.some((msg) =>
+            this.isReply(a, msg, j.knownMessages?.[id] ?? j.createdAt),
+          )
+        ) {
+          if (action.type === 'remind') meta.reminder = null;
+          if (action.type === 'snooze' || action.archive)
+            ms = apply(ms, meta, {
+              type: 'modifyLabels',
+              accountId: a,
+              threadIds: [id],
+              add: ['INBOX'],
+              remove: [],
+            });
         }
       }
     const drafts = this.db
@@ -426,9 +504,13 @@ export class Store {
     for (const row of drafts) {
       const d = unpack<Draft>(row)!;
       if (d.scheduledSendAt) meta.scheduledSendAt = d.scheduledSendAt;
-      const failed = this.get<string|boolean>('kv',a,'sendFailed:'+d.id);
-      if (failed) meta.sendError = typeof failed === 'string' ? failed : 'Delivery failed';
-      const saving = this.jobs(a).find(j => j.modifier.type === 'saveDraft' && j.modifier.draft.id === d.id);
+      const failed = this.get<string | boolean>('kv', a, 'sendFailed:' + d.id);
+      if (failed)
+        meta.sendError =
+          typeof failed === 'string' ? failed : 'Delivery failed';
+      const saving = this.jobs(a).find(
+        (j) => j.modifier.type === 'saveDraft' && j.modifier.draft.id === d.id,
+      );
       if (saving) meta.draftStatus = saving.lastError ? 'offline' : 'pending';
       ms.push(draftMessage(d));
     }
@@ -443,7 +525,13 @@ export class Store {
     );
     const t = aggregate(ms, meta);
     const lists = membership(t, ms, this.all<SplitInbox>('splits', a));
-    const addresses = new Set(ms.filter(m=>!m.isDraft).flatMap(m=>[m.from,...m.to,...m.cc,...m.bcc]).map(p=>p.email.trim().toLowerCase()).filter(Boolean));
+    const addresses = new Set(
+      ms
+        .filter((m) => !m.isDraft)
+        .flatMap((m) => [m.from, ...m.to, ...m.cc, ...m.bcc])
+        .map((p) => p.email.trim().toLowerCase())
+        .filter(Boolean),
+    );
     for (const address of addresses) lists.push(`contact:${address}`);
     t.meta.splitId =
       lists.find((l) => l.startsWith('split:'))?.slice(6) ?? null;
@@ -540,7 +628,11 @@ export class Store {
       if ('draftId' in m && m.draftId === id)
         d =
           m.type === 'sendDraft' && m.sendAt && d
-            ? { ...d, abortOnReply: m.abortOnReply ?? d.abortOnReply, scheduledSendAt: m.sendAt }
+            ? {
+                ...d,
+                abortOnReply: m.abortOnReply ?? d.abortOnReply,
+                scheduledSendAt: m.sendAt,
+              }
             : undefined;
     }
     if (d) this.put('drafts', a, id, d);
@@ -624,12 +716,23 @@ export class Store {
         modifier: m,
         createdAt: Date.now(),
         attempts: 0,
-        scheduledAt: m.type==='sendDraft' && !m.sendAt ? old?.scheduledSendAt ?? undefined : undefined,
+        scheduledAt:
+          m.type === 'sendDraft' && !m.sendAt
+            ? (old?.scheduledSendAt ?? undefined)
+            : undefined,
         status: 'pending',
-        next: m.type === 'sendDraft' && m.undoUntil ? Math.min(m.undoUntil,Date.now()+30000) : 0,
+        next:
+          m.type === 'sendDraft' && m.undoUntil
+            ? Math.min(m.undoUntil, Date.now() + 30000)
+            : 0,
         targets: [...new Set(targets)],
       };
-      if ((m.type === 'remind' && m.onlyIfNoReply) || m.type === 'snooze' || (m.type === 'sendDraft' && m.sendAt) || (m.type === 'saveDraft' && m.draft.scheduledSendAt))
+      if (
+        (m.type === 'remind' && m.onlyIfNoReply) ||
+        m.type === 'snooze' ||
+        (m.type === 'sendDraft' && m.sendAt) ||
+        (m.type === 'saveDraft' && m.draft.scheduledSendAt)
+      )
         job.knownMessages = Object.fromEntries(
           job.targets.map((id) => [
             id,
@@ -645,7 +748,8 @@ export class Store {
         tail.modifier.draft.id === m.draft.id;
       const sameFlags =
         tail?.modifier.type === m.type &&
-        ['markRead', 'star', 'remind', 'snooze'].includes(m.type) && !(tail.modifier.type === 'remind' && tail.modifier.archive) &&
+        ['markRead', 'star', 'remind', 'snooze'].includes(m.type) &&
+        !(tail.modifier.type === 'remind' && tail.modifier.archive) &&
         JSON.stringify(tail.targets) === JSON.stringify(job.targets);
       if (
         tail?.status === 'pending' &&
@@ -674,10 +778,15 @@ export class Store {
       this.write(j);
       if (error && j.wakeAt !== undefined) {
         for (const id of j.targets) {
-          const meta = this.get<ThreadMeta>('thread_meta',a,id);
+          const meta = this.get<ThreadMeta>('thread_meta', a, id);
           if (meta?.snoozedUntil === j.wakeAt) {
-            if (error === 'Cancelled') this.del('kv',a,'wakeAttempt:'+id);
-            else this.put('thread_meta',a,id,{...meta,snoozedUntil:null,reminderError:error});
+            if (error === 'Cancelled') this.del('kv', a, 'wakeAttempt:' + id);
+            else
+              this.put('thread_meta', a, id, {
+                ...meta,
+                snoozedUntil: null,
+                reminderError: error,
+              });
           }
         }
       }
@@ -685,13 +794,20 @@ export class Store {
       if (result.actionUrl) j.actionUrl = result.actionUrl;
       this.write(j);
       if (!error) {
-        if ((m.type === 'saveDraft' && m.draft.scheduledSendAt) || (m.type === 'sendDraft' && m.sendAt)) {
+        if (
+          (m.type === 'saveDraft' && m.draft.scheduledSendAt) ||
+          (m.type === 'sendDraft' && m.sendAt)
+        ) {
           const did = m.type === 'saveDraft' ? m.draft.id : m.draftId;
-          const old = this.get<Draft>('base_drafts',a,did);
-          const at = m.type === 'saveDraft' ? m.draft.scheduledSendAt : m.sendAt;
-          if (old?.scheduledSendAt !== at || !this.get('kv',a,'sendBaseline:'+did)) {
-            this.del('kv',a,'abortedSchedule:'+did);
-            this.put('kv',a,'sendBaseline:'+did,j.knownMessages ?? {});
+          const old = this.get<Draft>('base_drafts', a, did);
+          const at =
+            m.type === 'saveDraft' ? m.draft.scheduledSendAt : m.sendAt;
+          if (
+            old?.scheduledSendAt !== at ||
+            !this.get('kv', a, 'sendBaseline:' + did)
+          ) {
+            this.del('kv', a, 'abortedSchedule:' + did);
+            this.put('kv', a, 'sendBaseline:' + did, j.knownMessages ?? {});
           }
         }
         if (m.type === 'saveDraft') {
@@ -717,16 +833,22 @@ export class Store {
           if (m.type === 'sendDraft' && m.sendAt && d)
             this.put('base_drafts', a, d.id, {
               ...d,
-              abortOnReply: m.abortOnReply ?? d.abortOnReply, scheduledSendAt: m.sendAt,
+              abortOnReply: m.abortOnReply ?? d.abortOnReply,
+              scheduledSendAt: m.sendAt,
             });
           else {
             this.del('base_drafts', a, m.draftId);
             this.unlinkDraft(a, m.draftId);
           }
         }
-        const did = m.type==='saveDraft' ? m.draft.id : m.type==='sendDraft' && m.sendAt ? m.draftId : undefined;
-        const saved = did && this.get<Draft>('base_drafts',a,did);
-        if (saved) this.unscheduleOnReply(a,saved);
+        const did =
+          m.type === 'saveDraft'
+            ? m.draft.id
+            : m.type === 'sendDraft' && m.sendAt
+              ? m.draftId
+              : undefined;
+        const saved = did && this.get<Draft>('base_drafts', a, did);
+        if (saved) this.unscheduleOnReply(a, saved);
         if (result.label) {
           const label = result.label;
           this.put('labels', a, label.id, label);
@@ -760,9 +882,25 @@ export class Store {
           }
           this.put('thread_meta', a, id, meta);
           this.update(a, id, changed);
-          if (((m.type === 'snooze' && m.until !== null && m.onlyIfNoReply !== false) || (m.type === 'remind' && m.archive && m.at !== null && m.onlyIfNoReply)) &&
-              changed.some(msg => this.isReply(a,msg,j.knownMessages?.[id] ?? j.createdAt)))
-            this.enqueue({type:'modifyLabels',accountId:a,threadIds:[id],add:['INBOX'],remove:[]});
+          if (
+            ((m.type === 'snooze' &&
+              m.until !== null &&
+              m.onlyIfNoReply !== false) ||
+              (m.type === 'remind' &&
+                m.archive &&
+                m.at !== null &&
+                m.onlyIfNoReply)) &&
+            changed.some((msg) =>
+              this.isReply(a, msg, j.knownMessages?.[id] ?? j.createdAt),
+            )
+          )
+            this.enqueue({
+              type: 'modifyLabels',
+              accountId: a,
+              threadIds: [id],
+              add: ['INBOX'],
+              remove: [],
+            });
         }
       }
       this.refresh(j);
@@ -870,17 +1008,44 @@ export class Store {
     let matches: ListPage['matches'];
     if (list.startsWith('search:') && threads.length) {
       const terms = searchTerms(list.slice(7))
-        .filter(t=>!t.negative && (!t.field || t.field==='subject'))
-        .map(t=>(t.field ? 'subject:' : '')+'"'+t.value.replaceAll('"','""')+'"');
+        .filter((t) => !t.negative && (!t.field || t.field === 'subject'))
+        .map(
+          (t) =>
+            (t.field ? 'subject:' : '') +
+            '"' +
+            t.value.replaceAll('"', '""') +
+            '"',
+        );
       if (terms.length) {
         const mark = randomUUID();
-        const rows = this.db.prepare(`
+        const rows = this.db
+          .prepare(
+            `
           SELECT t.id,highlight(thread_search,0,?,?) subject,snippet(thread_search,1,?,?,'…',24) snippet
           FROM thread_search JOIN threads t ON t.rowid=thread_search.rowid
           WHERE thread_search MATCH ? AND t.account=? AND t.id IN (SELECT value FROM json_each(?))
-        `).all(mark,mark,mark,mark,terms.join(' OR '),a,JSON.stringify(threads.map(t=>t.id))) as {id:string;subject:string;snippet:string}[];
-        const runs = (s:string) => s.split(mark).map((text,i)=>({text,matched:i%2===1})).filter(r=>r.text);
-        matches = Object.fromEntries(rows.map(r=>[r.id,{subject:runs(r.subject),snippet:runs(r.snippet)}]));
+        `,
+          )
+          .all(
+            mark,
+            mark,
+            mark,
+            mark,
+            terms.join(' OR '),
+            a,
+            JSON.stringify(threads.map((t) => t.id)),
+          ) as { id: string; subject: string; snippet: string }[];
+        const runs = (s: string) =>
+          s
+            .split(mark)
+            .map((text, i) => ({ text, matched: i % 2 === 1 }))
+            .filter((r) => r.text);
+        matches = Object.fromEntries(
+          rows.map((r) => [
+            r.id,
+            { subject: runs(r.subject), snippet: runs(r.snippet) },
+          ]),
+        );
       }
     }
     return {
@@ -889,8 +1054,12 @@ export class Store {
       threads,
       matches,
       ...totals,
-      countComplete: this.get<{initial:boolean}>('sync',a,'checkpoint')?.initial === false,
-      countEstimated: this.get<{initial:boolean}>('sync',a,'checkpoint')?.initial !== false,
+      countComplete:
+        this.get<{ initial: boolean }>('sync', a, 'checkpoint')?.initial ===
+        false,
+      countEstimated:
+        this.get<{ initial: boolean }>('sync', a, 'checkpoint')?.initial !==
+        false,
       nextCursor: more
         ? Buffer.from(
             JSON.stringify([a, list, last!.lastMessageAt, last!.id]),

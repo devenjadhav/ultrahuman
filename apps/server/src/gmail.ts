@@ -202,12 +202,19 @@ export class Gmail implements MailProvider {
     ) {
       const id = part.body.attachmentId,
         path = cachePath(this.cache, this.account.id, messageId, id);
-      const readPrefix = async (file:string) => {
-        const handle = await open(file,'r');
+      const readPrefix = async (file: string) => {
+        const handle = await open(file, 'r');
         try {
-          const {buffer,bytesRead} = await handle.read(Buffer.alloc(256*1024),0,256*1024,0);
-          return buffer.subarray(0,bytesRead);
-        } finally { await handle.close(); }
+          const { buffer, bytesRead } = await handle.read(
+            Buffer.alloc(256 * 1024),
+            0,
+            256 * 1024,
+            0,
+          );
+          return buffer.subarray(0, bytesRead);
+        } finally {
+          await handle.close();
+        }
       };
       let data: Buffer;
       try {
@@ -408,9 +415,13 @@ export class Gmail implements MailProvider {
       }>(
         '/drafts?' +
           query({
-            q: message.rfc822MessageId && /^<?[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+>?$/.test(message.rfc822MessageId)
-              ? 'rfc822msgid:' + message.rfc822MessageId
-              : undefined,
+            q:
+              message.rfc822MessageId &&
+              /^<?[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+>?$/.test(
+                message.rfc822MessageId,
+              )
+                ? 'rfc822msgid:' + message.rfc822MessageId
+                : undefined,
             pageToken: page,
             maxResults: '500',
           }),
@@ -421,7 +432,11 @@ export class Gmail implements MailProvider {
     } while (page);
   }
   async replay(m: Modifier, ctx: ReplayContext): Promise<ReplayResult> {
-    if ((m.type === 'remind' && !m.archive) || (m.type === 'sendDraft' && m.sendAt)) return {};
+    if (
+      (m.type === 'remind' && !m.archive) ||
+      (m.type === 'sendDraft' && m.sendAt)
+    )
+      return {};
     if (m.type === 'createLabel') {
       const existing = (await this.labels()).find((l) => l.name === m.name);
       if (existing) return { label: existing };
@@ -487,11 +502,26 @@ export class Gmail implements MailProvider {
       return { providerDraftId: saved.id, message: saved.message };
     }
     if (m.type === 'unsubscribe') {
-      if (ctx.retry && (await this.list(undefined, 'in:sent rfc822msgid:' + messageId(ctx.key))).ids.length)
+      if (
+        ctx.retry &&
+        (
+          await this.list(
+            undefined,
+            'in:sent rfc822msgid:' + messageId(ctx.key),
+          )
+        ).ids.length
+      )
         return {};
       const msg = ctx.parent;
-      const headerUrl = /<(https?:\/\/[^<>\s]+)>/i.exec(msg?.listUnsubscribe ?? '')?.[1];
-      if (headerUrl?.toLowerCase().startsWith('https://') && /^list-unsubscribe=one-click$/i.test(msg?.listUnsubscribePost?.trim() ?? '')) {
+      const headerUrl = /<(https?:\/\/[^<>\s]+)>/i.exec(
+        msg?.listUnsubscribe ?? '',
+      )?.[1];
+      if (
+        headerUrl?.toLowerCase().startsWith('https://') &&
+        /^list-unsubscribe=one-click$/i.test(
+          msg?.listUnsubscribePost?.trim() ?? '',
+        )
+      ) {
         await oneClick(new URL(headerUrl), () => ctx.beginOneClick?.());
         return {};
       }
@@ -499,11 +529,20 @@ export class Gmail implements MailProvider {
         ctx.parent?.listUnsubscribe ?? '',
       )?.[1];
       if (!mailto) {
-        const anchor = msg?.bodyHtml?.matchAll(/<a\b[^>]*?\shref\s*=\s*(["'])(https?:\/\/[^"'<>]+)\1[^>]*>([\s\S]*?)<\/a>/gi);
-        const bodyLink = Array.from(anchor ?? []).find(match => /unsubscribe|manage\s+preferences/i.test(match[3]!.replace(/<[^>]*>/g,'')))?.[2]?.replaceAll('&amp;','&');
+        const anchor = msg?.bodyHtml?.matchAll(
+          /<a\b[^>]*?\shref\s*=\s*(["'])(https?:\/\/[^"'<>]+)\1[^>]*>([\s\S]*?)<\/a>/gi,
+        );
+        const bodyLink = Array.from(anchor ?? [])
+          .find((match) =>
+            /unsubscribe|manage\s+preferences/i.test(
+              match[3]!.replace(/<[^>]*>/g, ''),
+            ),
+          )?.[2]
+          ?.replaceAll('&amp;', '&');
         const actionUrl = headerUrl ?? bodyLink;
-        if (actionUrl && URL.canParse(actionUrl)) return {actionUrl:new URL(actionUrl).href};
-        throw new Fault(422,'No unsubscribe target');
+        if (actionUrl && URL.canParse(actionUrl))
+          return { actionUrl: new URL(actionUrl).href };
+        throw new Fault(422, 'No unsubscribe target');
       }
       const url = new URL('mailto:' + mailto);
       const d: Draft = {
@@ -524,7 +563,8 @@ export class Gmail implements MailProvider {
       });
       return {};
     }
-    if (m.type === 'modifyLabels' && !m.add.length && !m.remove.length) return {};
+    if (m.type === 'modifyLabels' && !m.add.length && !m.remove.length)
+      return {};
     const message = 'messageIds' in m,
       ids = message ? m.messageIds : m.threadIds,
       [addLabelIds, removeLabelIds] = labelChange(m);
