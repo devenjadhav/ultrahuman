@@ -9,6 +9,10 @@
 - `Gmail.draftId()` interpolates the raw Message-ID header into a Gmail `q=` (perf only).
 
 ## packages/mail-render
+- Add an input size cap (a few MB) at the sync/host layer: parse5 is quadratic on nesting depth (20k divs → 2.2 s) and attribute count (40k attrs → 3.3 s).
+- Light-DOM class passthrough: sender `class` survives; hosts must render in a shadow root or iframe (default). Consider prefixing classes `email-`.
+- `splitQuotedHtml` returns raw markup; consider a sanitizing wrapper. cid images in `buildReplyQuote` become placeholders — proper fix is re-attaching parts.
+- Hosts must never add `allow-popups` to the body iframe sandbox (bypasses link confirmation).
 - Compare renderer output against spec 04 once the thread pane lands; measure pixel parity across providers.
 
 ## apps/desktop
