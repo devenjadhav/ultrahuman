@@ -12,6 +12,7 @@ import { setImmediate as yieldToLoop } from 'node:timers/promises';
 import { ZodError, z } from 'zod';
 import { Store } from './store.js';
 import { Engine } from './engine.js';
+import { registerSettings } from './settings.js';
 import { Auth } from './auth.js';
 import { cachePath, Gmail } from './gmail.js';
 import {
@@ -113,11 +114,12 @@ export function service(
       .header('X-Content-Type-Options', 'nosniff');
     if (req.method === 'OPTIONS')
       return res
-        .header('Access-Control-Allow-Methods', 'GET,POST,DELETE,OPTIONS')
+        .header('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS')
         .header('Access-Control-Allow-Headers', 'Content-Type')
         .code(204)
         .send();
     const { account } = req.params as { account?: string };
+    if (account && engine.disconnecting.has(account)) throw new Fault(409,'Account removal in progress');
     if (account && !store.get('accounts', '', account))
       throw new Fault(404, 'Account not found');
   });
@@ -129,6 +131,7 @@ export function service(
         'Request failed',
       );
     res.code(code).send({
+      ...(e instanceof Fault ? e.details : {}),
       error:
         e instanceof Fault
           ? e.message
@@ -162,10 +165,17 @@ export function service(
         error: z.string().optional(),
       })
       .parse(req.query);
-    if (q.error !== undefined || q.code === undefined) auth.deny(q.state);
-    const a = await auth.callback(q.state, q.code!);
-    emit({ type: 'accounts.changed' });
-    engine.wake(a.id);
+    const attemptId=auth.attemptId(q.state);
+    try {
+      if (q.error !== undefined || q.code === undefined) auth.deny(q.state);
+      const a = await auth.callback(q.state, q.code!);
+      auth.completeAttempt(attemptId,{status:'connected',accountId:a.id});
+      emit({ type: 'accounts.changed',accountId:a.id,attemptId });
+      engine.wake(a.id);
+    } catch(error) {
+      auth.completeAttempt(attemptId,{status:'error',code:'authorization_failed',message:'Google authorization failed'});
+      throw error;
+    }
     return 'Account connected. You can close this window.';
   });
   app.get<Route>('/api/:account/lists/:listId', async (req) => {
@@ -178,31 +188,9 @@ export function service(
       q.limit,
     );
   });
-  const settings = (a: string) =>
-    store.get<import('@ultrahuman/core').AccountPreferences>(
-      'kv',
-      a,
-      'settings',
-    ) ?? {};
-  app.get<Route>('/api/:account/settings', async (req) =>
-    settings(req.params.account),
-  );
-  app.post<Route>('/api/:account/settings', async (req) => {
-    const a = req.params.account;
-    const patch = schema.preferences.parse(req.body);
-    const old = settings(a);
-    const next = { ...old, ...patch };
-    if (patch.reminders)
-      next.reminders = { ...old.reminders, ...patch.reminders };
-    if (patch.recentPicks)
-      next.recentPicks = { ...old.recentPicks, ...patch.recentPicks };
-    if (patch.experiments)
-      next.experiments = { ...old.experiments, ...patch.experiments };
-    if (patch.toggles) next.toggles = { ...old.toggles, ...patch.toggles };
-    store.put('kv', a, 'settings', next);
-    emit({ type: 'settings.changed', accountId: a });
-    return next;
-  });
+  registerSettings(app,store,engine,auth,emit);
+  app.get<Route>('/api/accounts/google/attempts/:id',async req=>auth.attempt(req.params.id));
+  app.delete<Route>('/api/accounts/google/attempts/:id',async(req,res)=>{auth.cancelAttempt(req.params.id);return res.code(204).send()});
   const historyKey = 'searchHistory';
   const history = (a: string) =>
     store.get<import('@ultrahuman/core').SearchHistoryEntry[]>(
@@ -472,37 +460,11 @@ export function service(
     ...store.all<Snippet>('snippets', ''),
     ...store.all<Snippet>('snippets', req.params.account),
   ]);
-  app.post<Route>('/api/:account/snippets', async (req) => {
-    const v = schema.snippet.parse(req.body);
-    checked(req.params.account, v);
-    store.put('snippets', v.accountId ?? '', v.id, v);
-    return v;
-  });
   app.get<Route>('/api/:account/splits', async (req) =>
     store
       .all<SplitInbox>('splits', req.params.account)
       .sort((a, b) => a.position - b.position),
   );
-  app.post<Route>('/api/:account/splits', async (req) => {
-    const v = schema.split.parse(req.body);
-    checked(req.params.account, v);
-    store.put('splits', v.accountId, v.id, v);
-    const ids = store.db
-      .prepare('SELECT id FROM threads WHERE account=?')
-      .pluck()
-      .all(v.accountId) as string[];
-    // Each thread's membership is independent; re-project in short transactions and
-    // yield between them so a large mailbox does not stall the event loop (better-sqlite3 is synchronous).
-    const reproject = store.db.transaction((chunk: string[]) => {
-      for (const id of chunk) store.project(v.accountId, id);
-    });
-    for (let i = 0; i < ids.length; i += 200) {
-      reproject(ids.slice(i, i + 200));
-      await yieldToLoop();
-    }
-    emit({ type: 'threads.changed', accountId: v.accountId, threadIds: ids });
-    return v;
-  });
   app.get<Route>(
     '/api/:account/sync',
     async (req) => engine.status.get(req.params.account) ?? { phase: 'idle' },

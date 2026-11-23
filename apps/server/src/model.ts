@@ -290,6 +290,7 @@ export function membership(
   ids.push('all');
   if (t.isInInbox && t.meta.snoozedUntil == null) {
     ids.push('inbox', t.isImportant ? 'important' : 'other');
+    splits=splits.filter(s=>s.enabled!==false);
     const claimed = splits.some(
       (s) => s.rule.kind !== 'other' && matches(s.rule, t, ms, false),
     );
@@ -300,6 +301,10 @@ export function membership(
           : matches(s.rule, t, ms, !claimed)
       )
         ids.push(`split:${s.id}`);
+  }
+  if (splits.some(s=>s.alsoShowInImportantOther===false && ids.includes(`split:${s.id}`))) {
+    const index=ids.indexOf(t.isImportant?'important':'other');
+    if(index>=0)ids.splice(index,1);
   }
   if (t.isStarred) ids.push('starred');
   if (t.hasDrafts) ids.push('drafts');

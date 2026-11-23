@@ -23,6 +23,7 @@ export interface Account {
   provider: Provider;
   email: string;
   displayName: string;
+  color?: string;
   avatarUrl?: string;
   aliases: Alias[];
   /** Order of tabs in the desktop shell */
@@ -256,7 +257,36 @@ export type Modifier =
   | { type: 'createLabel'; accountId: AccountId; name: string; color?: Label['color'] }
   | { type: 'unsubscribe'; accountId: AccountId; threadId: ThreadId; messageId: MessageId };
 
+export type ThemePreference = 'auto'|'origin-auto'|'snow'|'carbon'|'light'|'dark';
+export interface LabelCondition {type:'From'|'To'|'Subject'|'Label';value:string;exclude:boolean}
+export interface AutoLabelDefinition {
+  id:string; providerLabelId:string; name:string;definition:string;conditions:LabelCondition[];enabled:boolean;alwaysMoveToOther:boolean;
+}
+export interface ArchivePolicy {
+  digest:boolean; enabled:Record<string,boolean>; actions:Record<string,'inbox'|'archive'>; labels:string[]; always:string[];never:string[];
+}
+export interface VacationSettings {enabled:boolean; firstDay:string|null;lastDay:string|null;subject:string;messageText:string;contactsOnly:boolean;domainOnly:boolean}
+export interface SignatureSettings {html:string;includeOnReplies:boolean;includeSentVia:boolean}
+export interface SettingsDocument {revision:number;settings:AccountPreferences}
+export interface AuthorizationAttempt {status:'waiting'|'connected'|'error'|'expired';accountId?:string;code?:string;message?:string}
 export interface AccountPreferences {
+  theme?:ThemePreference;
+  color?:string;
+  defaultAlias?:string;
+  signatures?:Record<string,string>;
+  flags?:Record<string,boolean>;
+  text?:Record<string,string>;
+  removedSplits?:string[];
+  removedSnippets?:string[];
+  splitOrder?:string[];
+  completed?:string[];
+  hiddenChecklist?:number;
+  openedChecklist?:number;
+  setupComplete?:boolean;
+  archive?:ArchivePolicy;
+  autoLabels?:{name:string;definition:string;conditions?:LabelCondition[]}[];
+  notifications?:{email?:boolean;sounds?:boolean;badge?:boolean;calendarLeadSeconds?:60|120|300};
+  calendar?:Record<string,string|boolean|number>;
   hasShownCommandNudge?: boolean;
   reminders?: {hour?:number;minute?:number;days?:number;businessDaysOnly?:boolean;triggerCondition?:'IF_NO_REPLY'|'REGARDLESS'};
   recentPicks?: Record<string,UnixMillis>;
@@ -323,6 +353,8 @@ export interface SplitInbox {
   name: string;
   position: number;
   hideWhenEmpty: boolean;
+  enabled?:boolean;
+  alsoShowInImportantOther?:boolean;
   rule: SplitRule;
   /** Built-in templates: Important, Other, Team, VIP, Calendar, Newsletters, Notifications, ... */
   template?: string;
@@ -355,13 +387,14 @@ export interface Snippet {
 /** Server → client realtime events over WebSocket */
 export type ServerEvent =
   | { type: 'threads.changed'; accountId: AccountId; threadIds: ThreadId[]; listIds?: ListId[] }
-  | { type: 'settings.changed'; accountId:AccountId }
+  | { type: 'settings.changed'; accountId:AccountId;revision?:number;collection?:string }
+  | { type:'catalog.changed';accountId:AccountId;revision:number;collection:'splits'|'snippets'|'auto-labels' }
   | { type: 'labels.changed'; accountId: AccountId }
   | { type: 'sync.status'; accountId: AccountId; status: SyncStatus }
   | { type: 'modifier.status'; id: string; status: QueuedModifier['status']; error?: string }
   | { type: 'notification'; accountId: AccountId; threadId: ThreadId; messageId: MessageId; title: string; body: string }
   | { type: 'bulk.progress'; accountId: AccountId; id: string; completed: number; total: number }
-  | { type: 'accounts.changed' };
+  | { type: 'accounts.changed';accountId?:AccountId;attemptId?:string };
 
 export interface SyncStatus {
   phase: 'idle' | 'initial' | 'incremental' | 'error' | 'offline';

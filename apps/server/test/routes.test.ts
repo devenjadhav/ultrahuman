@@ -12,7 +12,7 @@ it('matches every renderer URL builder and documented HTTP verb to the live rout
     await svc.app.ready();
     const routes = [
       ...readFileSync(new URL('../API.md', import.meta.url), 'utf8').matchAll(
-        /^\| (GET|POST|DELETE|WS) \| `([^`]+)`/gm,
+        /^\| (GET|POST|DELETE|PATCH|PUT|WS) \| `([^`]+)`/gm,
       ),
     ];
     const params: Record<string, string> = {
@@ -33,6 +33,8 @@ it('matches every renderer URL builder and documented HTTP verb to the live rout
       contacts: endpoints.contacts('account', 'ada'),
       contact: endpoints.contact('account', params.email!),
       contactThreads: endpoints.contactThreads('account', params.email!),
+      authAttempt:endpoints.authAttempt('id'),alias:endpoints.alias('account',params.email!),signature:endpoints.signature('account',params.email!),
+      autoLabel:endpoints.autoLabel('account','id'),snippet:endpoints.snippet('account','id'),split:endpoints.split('account','id'),
       undoBulk: endpoints.undoBulk('account', 'id'),
     };
     const paths = new Set(

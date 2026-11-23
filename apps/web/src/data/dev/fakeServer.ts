@@ -137,6 +137,7 @@ export function fakeServer() {
       },
     })
   }
+  let revision=0
   let settings: import('@ultrahuman/core').AccountPreferences = {}
   let history: import('@ultrahuman/core').SearchHistoryEntry[] = []
   const fetcher: typeof fetch = async (input, init) => {
@@ -163,6 +164,11 @@ export function fakeServer() {
       return json(history)
     }
     if (p === url.settings(a)) {
+      if(init?.method==='PATCH') {
+        const patch=JSON.parse(String(init.body))
+        if(revision!==patch.expectedRevision)return new Response('Revision changed',{status:409})
+        settings={...settings,...patch.changes};revision++
+      }
       if (init?.method === 'POST') {
         const patch = JSON.parse(String(init.body)) as typeof settings
         settings = {
@@ -174,7 +180,7 @@ export function fakeServer() {
           recentPicks: { ...settings.recentPicks, ...patch.recentPicks },
         }
       }
-      return json(settings)
+      return json(init?.method==='POST'?settings:{revision,settings})
     }
     if (p === url.accounts) return json([account])
     if (p === url.labels(a))

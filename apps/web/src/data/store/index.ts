@@ -56,6 +56,10 @@ export interface ThreadRequestState {
   error?: { status?: number; message: string }
 }
 interface Data {
+  catalogLoading:boolean
+  catalogReady:boolean
+  catalogError?:string
+  settingsRevision?:number
   settings?: import('@ultrahuman/core').AccountPreferences
   details: Record<string, ThreadRequestState>
   drafts: Record<string, Draft>
@@ -73,6 +77,7 @@ interface Data {
 type Entry = { modifier: Modifier; ids: Set<string>; result?: boolean }
 export class Mailbox {
   readonly store = createStore<Data>(() => ({
+    catalogLoading:false,catalogReady:false,
     details: {},
     drafts: {},
     threads: {},
@@ -475,21 +480,28 @@ export class Mailbox {
     this.detailEpoch.set(id, (this.detailEpoch.get(id) ?? 0) + 1)
     this.api.invalidate(url.thread(this.id, id))
   }
-  private settingsVersion = 0
-  async settings(signal?: AbortSignal) {
-    const version = ++this.settingsVersion
-    const settings = await this.api.get<
-      import('@ultrahuman/core').AccountPreferences
-    >(url.settings(this.id), signal)
-    if (version === this.settingsVersion) this.store.setState({ settings })
+  private catalogVersion=0
+  async catalog(signal?:AbortSignal) {
+    const version=++this.catalogVersion
+    this.store.setState({catalogLoading:true,catalogError:undefined})
+    try {
+      const [splits,snippets]=await Promise.all([this.api.get<SplitInbox[]>(url.splits(this.id),signal),this.api.get<Snippet[]>(url.snippets(this.id),signal)])
+      if(version===this.catalogVersion)this.store.setState({splits,snippets,catalogReady:true,catalogLoading:false})
+    } catch(e) {
+      if(version===this.catalogVersion)this.store.setState({catalogLoading:false,catalogError:signal?.aborted?undefined:String(e)})
+    }
   }
-  async updateSettings(patch: import('@ultrahuman/core').AccountPreferences) {
-    const version = ++this.settingsVersion
-    const settings = await this.api.post<
-      import('@ultrahuman/core').AccountPreferences
-    >(url.settings(this.id), patch)
-    if (version === this.settingsVersion) this.store.setState({ settings })
-    return settings
+  private acceptSettings(doc:import('@ultrahuman/core').SettingsDocument) {
+    if((this.state.settingsRevision ?? -1)<=doc.revision)this.store.setState({settingsRevision:doc.revision,settings:doc.settings})
+  }
+  async settings(signal?:AbortSignal) {
+    this.acceptSettings(await this.api.get<import('@ultrahuman/core').SettingsDocument>(url.settings(this.id),signal))
+  }
+  async updateSettings(changes:import('@ultrahuman/core').AccountPreferences,expectedRevision=this.state.settingsRevision) {
+    if(expectedRevision===undefined){await this.settings();expectedRevision=this.state.settingsRevision}
+    const doc=await this.api.patch<import('@ultrahuman/core').SettingsDocument>(url.settings(this.id),{changes,expectedRevision})
+    this.acceptSettings(doc)
+    return doc.settings
   }
   async sync(signal?: AbortSignal) {
     const previous = this.state.sync

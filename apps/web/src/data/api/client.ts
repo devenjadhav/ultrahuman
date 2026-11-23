@@ -102,6 +102,8 @@ export class Client {
       request.send(file)
     })
   }
+  put<T>(path:string,body:unknown) {return this.request<T>(path,'PUT',undefined,body)}
+  patch<T>(path:string,body:unknown) {return this.request<T>(path,'PATCH',undefined,body)}
   delete<T>(path: string) {
     return this.request<T>(path, 'DELETE')
   }

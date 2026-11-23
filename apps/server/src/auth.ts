@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, writeFile,rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Account } from './types.js';
 import { Fault } from './types.js';
@@ -10,6 +10,7 @@ const scopes = [
   ...[
     'userinfo.email',
     'userinfo.profile',
+    'gmail.settings.basic',
     'contacts.readonly',
     'contacts.other.readonly',
   ].map((s) => 'https://www.googleapis.com/auth/' + s),
@@ -24,6 +25,27 @@ export class Auth {
   private urls = googleEndpoints();
   private connecting: Promise<unknown> = Promise.resolve();
   private states = new Map<string, { verifier: string; expires: number }>();
+  private attempts=new Map<string,{state:string;expires:number;value:import('@ultrahuman/core').AuthorizationAttempt}>();
+  attempt(id:string) {
+    const item=this.attempts.get(id);
+    if (!item) throw new Fault(404,'Authorization attempt not found');
+    if (item.value.status==='waiting' && item.expires<Date.now()) item.value={status:'expired'};
+    return item.value;
+  }
+  attemptId(state:string) {return [...this.attempts].find(([,item])=>item.state===state)?.[0]}
+  completeAttempt(id:string|undefined,value:import('@ultrahuman/core').AuthorizationAttempt) {
+    const item=id && this.attempts.get(id);
+    if(item && item.value.status==='waiting')item.value=value;
+  }
+  cancelAttempt(id:string) {
+    const value=this.attempt(id),item=this.attempts.get(id)!;
+    if (value.status!=='waiting' || !this.states.delete(item.state)) throw new Fault(409,'Authorization attempt already settled');
+    item.value={status:'expired'};
+  }
+  async removeToken(id:string) {
+    await this.refreshing.get(id)?.catch(()=>{});
+    await rm(this.path(id),{force:true});
+  }
   private refreshing = new Map<string, Promise<string>>();
   constructor(
     readonly dir: string,
@@ -58,7 +80,10 @@ export class Auth {
       code_challenge_method: 'S256',
       code_challenge: createHash('sha256').update(verifier).digest('base64url'),
     });
-    return { url: this.urls.authorize + '?' + params };
+    const attemptId=randomUUID();
+    while(this.attempts.size>=32) this.attempts.delete(this.attempts.keys().next().value!);
+    this.attempts.set(attemptId,{state,expires:Date.now()+600000,value:{status:'waiting'}});
+    return {attemptId, url: this.urls.authorize + '?' + params };
   }
   private async exchange(params: Record<string, string>) {
     const response = await fetch(this.urls.token, {

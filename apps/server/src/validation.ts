@@ -134,6 +134,7 @@ export const split = z.object({
   name: id,
   position: z.number().int(),
   hideWhenEmpty: z.boolean(),
+  enabled:z.boolean().optional(),alsoShowInImportantOther:z.boolean().optional(),
   rule,
   template: z.string().optional(),
 });
@@ -172,7 +173,20 @@ export const listId = z.union([
   z.templateLiteral(['split:', id]),
   z.templateLiteral(['search:', z.string()]),
 ]);
+const strings = z.array(id).max(500);
+export const color=z.enum(['thistle','orchid','bubblegum','sea','water','shell','woods','grass','leaf','wine','blush','honey']);
+export const conditions=z.array(z.strictObject({type:z.enum(['From','To','Subject','Label']),value:id,exclude:z.boolean()})).max(100);
+export const autoLabel=z.strictObject({name:labelName,definition:z.string().max(8192).default(''),conditions:conditions.default([]),enabled:z.boolean().optional(),alwaysMoveToOther:z.boolean().optional()});
+export const archivePolicy=z.strictObject({digest:z.boolean(),enabled:z.record(id,z.boolean()),actions:z.record(id,z.enum(['inbox','archive'])),labels:strings,always:strings,never:strings});
 export const preferences = z.strictObject({
+  color:color.optional(),theme:z.enum(['auto','origin-auto','snow','carbon','light','dark']).optional(),
+  defaultAlias:z.email().optional(),signatures:z.record(z.email(),z.string().max(65536)).optional(),
+  flags:z.record(id,z.boolean()).optional(),text:z.record(id,z.string().max(65536)).optional(),
+  removedSplits:strings.optional(),removedSnippets:strings.optional(),splitOrder:strings.optional(),completed:strings.optional(),
+  hiddenChecklist:time.optional(),openedChecklist:time.optional(),setupComplete:z.boolean().optional(),
+  notifications:z.strictObject({email:z.boolean().optional(),sounds:z.boolean().optional(),badge:z.boolean().optional(),calendarLeadSeconds:z.union([z.literal(60),z.literal(120),z.literal(300)]).optional()}).optional(),
+  calendar:z.record(id,z.union([z.string(),z.number(),z.boolean()])).optional(),
+  archive:archivePolicy.optional(),autoLabels:z.array(autoLabel).max(100).optional(),
   hasShownCommandNudge: z.boolean().optional(),
   unifiedInbox: z.boolean().optional(),
   recentPicks: z.record(id, time).optional(),

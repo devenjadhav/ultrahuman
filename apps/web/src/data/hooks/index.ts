@@ -60,20 +60,11 @@ export function useLabels(a: string) {
 }
 export function useCatalog(a: string) {
   const b = useMailbox(a)
-  useRequest(
-    useCallback(
-      async (signal) => {
-        const [splits, snippets] = await Promise.all([
-          b.api.get<SplitInbox[]>(url.splits(a), signal),
-          b.api.get<Snippet[]>(url.snippets(a), signal),
-        ])
-        b.store.setState({ splits, snippets })
-      },
-      [a, b],
-    ),
-    b,
-  )
+  useRequest(useCallback(signal=>b.catalog(signal),[b]),b)
   return {
+    loading:useStore(b.store,s=>s.catalogLoading),
+    ready:useStore(b.store,s=>s.catalogReady),
+    error:useStore(b.store,s=>s.catalogError),
     splits: useStore(b.store, (s) => s.splits),
     snippets: useStore(b.store, (s) => s.snippets),
   }

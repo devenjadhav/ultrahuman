@@ -46,6 +46,8 @@ export function cachePath(dir: string, a: string, m: string, id: string) {
 }
 export const transient = (status: number) =>
   status === 429 || status === 408 || status >= 500;
+type GoogleAlias={sendAsEmail:string;displayName?:string;replyToAddress?:string;isDefault?:boolean;isPrimary?:boolean;verificationStatus?:string};
+const alias=(a:GoogleAlias):import('@ultrahuman/core').Alias=>({email:a.sendAsEmail,name:a.displayName,replyTo:a.replyToAddress,isDefault:a.isDefault,isPrimary:a.isPrimary});
 type GoogleLabel = {
   id: string;
   name: string;
@@ -142,6 +144,34 @@ export class Gmail implements MailProvider {
     );
     const text = await res.text();
     return (text ? JSON.parse(text) : undefined) as T;
+  }
+  async aliases() {
+    const result=await this.get<{sendAs?:GoogleAlias[]}>('/settings/sendAs');
+    return (result.sendAs ?? []).filter(a=>a.isPrimary || a.verificationStatus==='accepted').map(alias);
+  }
+  async patchAlias(email:string,patch:Partial<import('@ultrahuman/core').Alias>) {
+    const owned=(await this.aliases()).find(a=>a.email.toLowerCase()===email.toLowerCase());
+    if (!owned) throw new Fault(404,'Alias not found');
+    return alias(await this.mutate<GoogleAlias>('/settings/sendAs/'+encodeURIComponent(owned.email),'PATCH',{
+      displayName:patch.name,replyToAddress:patch.replyTo,isDefault:patch.isDefault
+    }));
+  }
+  async vacation(value?:import('@ultrahuman/core').VacationSettings) {
+    const millis=(day:string,end=false)=>{
+      const d=new Date(day+'T00:00:00'); if(end)d.setDate(d.getDate()+1);
+      return String(+d);
+    };
+    if(value) await this.mutate('/settings/vacation','PUT',{enableAutoReply:value.enabled,responseSubject:value.subject,responseBodyPlainText:value.messageText,restrictToContacts:value.contactsOnly,restrictToDomain:value.domainOnly,startTime:value.firstDay?millis(value.firstDay):undefined,endTime:value.lastDay?millis(value.lastDay,true):undefined});
+    const v=await this.get<{enableAutoReply?:boolean;responseSubject?:string;responseBodyPlainText?:string;restrictToContacts?:boolean;restrictToDomain?:boolean;startTime?:string;endTime?:string}>('/settings/vacation');
+    const day=(time?:string,end=false)=>{
+      if(!time)return null;
+      const date=new Date(Number(time)-(end?1:0));
+      return [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
+    };
+    return {enabled:!!v.enableAutoReply,subject:v.responseSubject??'',messageText:v.responseBodyPlainText??'',contactsOnly:!!v.restrictToContacts,domainOnly:!!v.restrictToDomain,firstDay:day(v.startTime),lastDay:day(v.endTime,true)};
+  }
+  async renameLabel(id:string,name:string) {
+    return this.label(await this.mutate<GoogleLabel>('/labels/'+encodeURIComponent(id),'PATCH',{name}));
   }
   async profile() {
     return (await this.get<{ historyId: string }>('/profile')).historyId;

@@ -292,7 +292,7 @@ export class Modifiers {
         undone = true
         const id = await submitted
         if (!id || failed) return false
-        if (box.state.queue[id]?.status !== 'done') {
+        if (cancellableSend && box.state.queue[id]?.status !== 'done') {
           try {
             const result = await this.cancel(box.id, id)
             if (result.cancelled) {

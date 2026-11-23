@@ -22,6 +22,8 @@ function strings(v: unknown): string[] {
   return [...new Set(v as string[])]
 }
 export function api(box: Box, clock: () => number) {
+  let vacation:Body={enableAutoReply:false};
+  const sendAs:Body={sendAsEmail:box.user,isPrimary:true,isDefault:true,verificationStatus:'accepted'};
   const page = pager()
   const all = () => Object.values(box.messages)
   const get = (id: string) =>
@@ -154,6 +156,14 @@ export function api(box: Box, clock: () => number) {
       return fail(404, 'Unknown resource')
     const [, , resource, id = '', action = '', attachment = ''] = path
     const op = method + ' ' + resource
+    if(resource==='settings' && id==='sendAs'){
+      if(method==='GET'&&!action)return {sendAs:[sendAs]};
+      if(method==='PATCH'&&decodeURIComponent(action)===box.user) {Object.assign(sendAs,b);return sendAs}
+    }
+    if(resource==='settings'&&id==='vacation'){
+      if(method==='PUT')vacation={...b};
+      if(method==='PUT'||method==='GET')return vacation;
+    }
     if (op === 'GET profile' && !id)
       return {
         emailAddress: box.user,

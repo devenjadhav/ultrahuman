@@ -1,3 +1,4 @@
+import {arrivalActions} from './automation.js';
 import Database from 'better-sqlite3';
 import { randomUUID } from 'node:crypto';
 import type {
@@ -55,6 +56,7 @@ export type Job = QueuedModifier & {
   wakeAt?: number;
   scheduledAt?: number;
   bulkTotal?: number;
+  digestArchive?:boolean;
   knownMessages?: Record<string, string[]>;
 };
 const unpack = <T>(row: unknown): T | undefined =>
@@ -434,6 +436,11 @@ export class Store {
               remove: rule.remove,
               assignSplit: rule.assignSplit,
             });
+        }
+        const {add,remove,digest}=arrivalActions(incoming.filter(m=>!old.has(m.id)&&this.isReply(a,m,[])),this.labels(a),this.get('kv',a,'autoLabels')??[],this.get('kv',a,'autoArchive'));
+        if(add.length || remove.length){
+          const action=this.enqueue({type:'modifyLabels',accountId:a,threadIds:[id],add,remove});
+          if(digest){action.digestArchive=true;this.write(action)}
         }
         const labels = new Set(incoming.flatMap((m) => m.labelIds));
         const muted = this.labels(a).some(
@@ -902,7 +909,16 @@ export class Store {
         }
         for (const id of j.targets) {
           const meta = this.get<ThreadMeta>('thread_meta', a, id) ?? {};
-          const changed = apply(this.messages(a, id), meta, m);
+          const previous=this.messages(a,id);
+          if(m.type==='modifyLabels' && m.remove.includes('INBOX') && previous.some(v=>v.labelIds.includes('INBOX'))) {
+            this.put('kv',a,'markedDone',(this.get<number>('kv',a,'markedDone')??0)+1);
+            if(j.digestArchive) {
+              const due=new Date(); due.setHours(17,0,0,0);if(+due<=Date.now())due.setDate(due.getDate()+1);
+              const digest=this.get<{due:number;threads:Record<string,string>}>('kv',a,'archiveDigest')??{due:+due,threads:{}};
+              this.put('kv',a,'archiveDigest',{...digest,threads:{...digest.threads,[id]:previous.at(-1)?.subject??''}});
+            }
+          }
+          const changed = apply(previous, meta, m);
           if (m.type === 'remind') {
             const baseline = j.knownMessages?.[id] ?? j.createdAt;
             this.put('kv', a, 'armed:' + id, baseline);
@@ -938,6 +954,12 @@ export class Store {
       }
       this.refresh(j);
     })();
+  }
+  recordInboxZero(a:string) {
+    const cp=this.get<{initial:boolean;lastSyncedAt?:number}>('sync',a,'checkpoint');
+    if (!cp?.lastSyncedAt || cp.initial || this.db.prepare("SELECT 1 FROM list_ids WHERE account=? AND list='inbox' LIMIT 1").get(a))return;
+    const day=new Date().toISOString().slice(0,10),days=this.get<string[]>('kv',a,'inboxZeroDays')??[];
+    if(!days.includes(day))this.put('kv',a,'inboxZeroDays',[...days,day]);
   }
   page(
     a: string,
