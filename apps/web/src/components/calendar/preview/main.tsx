@@ -16,7 +16,7 @@ import { validDay } from '../controller'
 import { Popup } from '../popup'
 import '@ultrahuman/ui/styles.css'
 import { ThemeProvider } from '@ultrahuman/ui'
-import { appearance, setAppearance } from '../../../shell/appearance'
+import { appearance, setAppearance } from '../../settings/theme'
 import './preview.css'
 const runtime = fakeServer(),
   today = dayOf(new Date(), browserZone)

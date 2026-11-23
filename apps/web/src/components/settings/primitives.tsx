@@ -1,6 +1,6 @@
 import { useStore } from 'zustand'
 import { preferences } from '../../data/preferences'
-import { appearance } from '../../shell/appearance'
+import { appearance } from './theme'
 import type { ReactNode } from 'react'
 import { Dialog as UiDialog, Toggle as UiToggle } from '@ultrahuman/ui'
 export function Dialog({

@@ -597,7 +597,15 @@ export function Workspace({
   return (
     <main
       onKeyDown={(e) => {
-        if (showSettings) e.stopPropagation()
+        // Settings swallow mailbox keys. Kit dialogs rely on their
+        // document-level listener (Escape, Tab trap, mod+Enter), and
+        // Focus.dialogKey already keeps dialog keys from the window
+        // dispatcher, so let those through.
+        if (
+          showSettings &&
+          !(e.target as Element).closest('[role=dialog],[role=alertdialog]')
+        )
+          e.stopPropagation()
       }}
       onLoadCapture={(event) => {
         const frame = event.target
