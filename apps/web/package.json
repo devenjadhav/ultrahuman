@@ -17,6 +17,7 @@
     "@ultrahuman/mail-render": "*",
     "@ultrahuman/ui": "*",
     "emojilib": "^4.0.3",
+    "fflate": "^0.8.2",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "squire-rte": "^2.4.11",
