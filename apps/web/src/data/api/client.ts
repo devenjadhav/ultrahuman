@@ -1,0 +1,31 @@
+export class ApiError extends Error {
+ constructor(public status:number,message:string){super(message)}
+}
+type Flight={promise:Promise<unknown>;controller:AbortController;users:number}
+export class Client {
+ private flights=new Map<string,Flight>()
+ constructor(readonly base:string, private fetcher:typeof fetch=fetch,readonly timeout=8000){}
+ private async request<T>(path:string,method:string,signal?:AbortSignal,body?:unknown):Promise<T>{
+ for(let attempt=0;;attempt++){
+ const timed=AbortSignal.timeout(this.timeout)
+ try{
+ const response=await this.fetcher(new URL(path,this.base),{method,signal:signal?AbortSignal.any([signal,timed]):timed,...(body===undefined?{}:{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})})
+ if(!response.ok)throw new ApiError(response.status,await response.text()||response.statusText)
+ return response.status===204?undefined:await response.json()
+ }catch(error){if(signal?.aborted||method!=='GET'||attempt>=2||(error instanceof ApiError && error.status<500)||error instanceof SyntaxError)throw error}
+ }}
+ post<T>(path:string,body:unknown){return this.request<T>(path,'POST',undefined,body)}
+ get<T>(path:string,signal?:AbortSignal):Promise<T>{
+ if(signal?.aborted)return Promise.reject(signal.reason)
+ let flight=this.flights.get(path)
+ if(!flight){const controller=new AbortController();flight={controller,users:0,promise:this.request(path,'GET',controller.signal)};this.flights.set(path,flight)}
+ const f=flight;f.users++
+ return new Promise((resolve,reject)=>{
+ let done=false
+ const release=()=>{if(done)return;done=true;signal?.removeEventListener('abort',abort)
+ if(--f.users===0){if(this.flights.get(path)===f)this.flights.delete(path);f.controller.abort()}}
+ const abort=()=>{release();reject(signal?.reason)}
+ signal?.addEventListener('abort',abort,{once:true})
+ f.promise.then(value=>{release();resolve(value as T)},error=>{release();reject(error)})
+ })
+ }}
