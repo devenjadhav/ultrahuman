@@ -1,75 +1,918 @@
 @scope (.uh-settings) {
- :scope {font:12px/20px SuperMailSans,Arial,sans-serif;color:var(--origin-color-text-base-default)}
- *,*::before,*::after {box-sizing:border-box}
- button,input,textarea,select {font:inherit;color:inherit}
- button {background:none;border:0;cursor:pointer;padding:4px 8px;border-radius:var(--origin-radius-button-small,6px)}
- button:hover:not(:disabled){background:var(--origin-color-background-brand-subdued)}
- button:disabled{opacity:.5;cursor:default}
- :focus-visible{outline:2px solid var(--origin-color-border-base-active);outline-offset:2px}
- h1,h2,p{margin:0} h1 {font:400 16px/20px inherit;font-size:16px;font-weight:400} h2{font-size:13px;line-height:20px;font-weight:600;margin:18px 0 4px} p{margin:8px 0 16px}
- .Footer-settings-menu{position:absolute;inset:0 0 72px;display:flex;flex-direction:column;background:var(--origin-color-background-base-subdued);color:var(--origin-color-text-base-subdued);line-height:16px;overflow:hidden;outline:0}
- .Footer-settings-title{padding:36px 2rem 16px;color:var(--origin-color-text-base-default);font-size:16px;line-height:20px}
- .Footer-expanded{padding:0 2rem;overflow:auto;scrollbar-width:thin;min-height:0}
- .Footer-sectionHeader-label{display:flex;align-items:center;gap:8px;font:bold 12px/16px SuperMailSans,Arial,sans-serif;margin:20px 0 8px;color:var(--origin-color-text-base-default)}
- .Footer-sectionHeader-label svg{width:12px}.Footer-section{margin:4px 0}
- .Footer-row{display:flex;align-items:center;gap:8px;text-align:left;width:100%;padding:0 0 8px;font:inherit;line-height:16px}
- .Footer-section .Footer-row:last-child{padding-bottom:0}.Footer-row:hover:not(:disabled){color:var(--origin-color-text-base-default);background:none}
- .Footer-label{flex:1;display:flex;align-items:center;gap:6px}.Footer-label small{font:600 10px/14px SuperMailSans,sans-serif;background:var(--origin-color-background-brand-subdued);color:var(--origin-color-text-brand-default);padding:0 4px;border-radius:3px}
- .Footer-signOut{margin:20px 0;padding:8px 0}.Footer-settings-clickable{padding:6px;display:flex}
- .switch{position:relative;width:30px;height:16px;flex:none}.slider{position:absolute;inset:0;border-radius:16px;background:var(--origin-color-background-neutral-default);transition:background .4s}
- .slider:before{content:"";position:absolute;width:12px;height:12px;bottom:2px;left:2px;border-radius:50%;background:var(--origin-color-fill-base-default);transition:transform .1s}
- .checked .slider{background:var(--origin-color-fill-activated-accent)}.checked .slider:before{transform:translateX(14px)}
- .Settings-backdrop{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;background:rgba(0,0,0,.32)}
- .Dialog{position:relative;width:min(550px,calc(100vw - 32px));max-height:calc(100% - 72px);overflow:auto;padding:20px 32px;background:var(--origin-color-background-base-default,#fff);color:var(--origin-color-text-base-default);border-radius:var(--origin-radius-large,16px);box-shadow:0 2px 0 rgba(0,0,0,.1);outline:none}
- .Dialog-header{margin:0 28px 20px 0;font:400 16px/20px SuperMailSans,Arial,sans-serif}
- .Dialog-close{position:absolute;right:20px;top:12px;padding:8px 12px;font-size:20px;color:var(--origin-color-text-base-subdued)}
- .Dialog-footer{margin:18px 0 4px}.link,.AddAccountOverlay-provider-link{color:var(--origin-color-link-text-primary);padding:0}.link:hover,.AddAccountOverlay-provider-link:hover{text-decoration:underline}
- .Dialog-action-container,.AccountSetup-button-container{display:flex;align-items:center;gap:8px;justify-content:flex-end;margin:32px 0 7px}
- .Dialog-action-container button,.isPrimary{font-size:14px;padding:6px 12px}.isPrimary,.isPrimary:hover:not(:disabled){background:var(--origin-color-button-primary-fill-default);color:var(--origin-color-button-primary-content-default)}
- label:not(.ThemePicker-Label){display:block;margin:12px 0 6px}
- input:not([type=checkbox],[type=radio]),textarea,select,.Signature-settings{display:block;border:1px solid var(--origin-color-border-base-default);border-radius:var(--origin-radius-button-small,6px);background:var(--origin-color-background-base-default);padding:8px 10px;line-height:20px;margin:4px 0 10px;width:100%} textarea{min-height:88px;resize:vertical}.Signature-settings{min-height:90px;white-space:pre-wrap}
- fieldset{border:0;padding:0;margin:0} hr{border:0;border-top:1px solid var(--origin-color-border-base-subdued)} [role=alert]{color:var(--origin-color-text-critical-default)}
- .ThemePicker{display:flex;gap:16px;margin:16px 0}.ThemePicker-column{width:100%;display:flex;flex-direction:column;gap:4px}.ThemePicker-column h2{font:400 12px/16px SuperMailSans,Arial,sans-serif;margin:0 0 4px}
- .ThemePicker-Label{display:flex;align-items:center;gap:8px;cursor:pointer;padding:7px 12px;border:1px solid var(--origin-color-border-base-subdued);border-radius:var(--origin-radius-button-small,8px);color:var(--origin-color-text-base-subdued);line-height:16px}
- .ThemePicker-Label.classic{border-radius:2px}.ThemePicker-Label:hover{border-color:var(--origin-neutral-60)}.ThemePicker-Label:has(input:checked){font-weight:600;border-color:var(--origin-color-border-base-active);color:var(--origin-color-background-brand-default);background:var(--origin-color-background-brand-subdued)}
- .ThemePicker-Label:has(:focus-visible){outline:2px solid var(--origin-color-border-base-active)}.ThemePicker-Label input{position:absolute;opacity:0;width:0;height:0}
- .ThemePicker-Label i{display:grid;place-items:center;width:24px;height:24px;margin:-4px 0 -4px -4px;color:#fff;border-radius:6px;background:linear-gradient(198deg,#8dcaf2 -33.4%,#9e7be0 45.59%,#da7cb4 89.22%)}
- i.ThemePicker-classic-icon{border-radius:2px;background:linear-gradient(223deg,#aeb1dd 19.5%,#1cafff 183.69%)}
- .AccountSettings-row,.AddAccountOverlay-connectedAccount,.Settings-listrow{display:flex;align-items:center;width:100%;gap:12px;padding:8px 0;text-align:left}
- .AccountSettings-row .name,.grow,.Settings-listrow>span:first-child{flex:1}.AccountSettings-row{height:32px;margin:0 0 12px}.account-icon{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;color:white}
- .AccountSettings-signOut{opacity:0;color:var(--origin-color-text-base-subdued)}.AccountSettings-row:is(:hover,:focus-within) .AccountSettings-signOut{opacity:1}
- .AccountSettings-swatch,.accountColorTooltip button{width:14px;height:14px;border-radius:2px;padding:0}.accountColorTooltip{display:grid;grid-template-columns:repeat(6,14px);gap:5px;justify-content:end;padding:6px}
- .AddAccountOverlay-providers,.Settings-inline{display:flex;align-items:center;gap:16px}.AddAccountOverlay-accountList{margin-bottom:24px}.AddAccountOverlay-connectedAccount{justify-content:space-between}.AddAccountOverlay-description{margin-bottom:24px;color:var(--origin-color-text-base-subdued)}
- .Settings-inline input{width:auto;display:inline}.Settings-listrow{border-bottom:1px solid var(--origin-color-border-base-subdued);justify-content:space-between}
- kbd,.snippet-variables button{background:var(--origin-color-background-base-subdued);border:1px solid var(--origin-color-border-base-subdued);font:inherit;padding:1px 4px;border-radius:3px}
- .Settings-listrow .grow{text-align:left}.Settings-listrow small{display:block;color:var(--origin-color-text-base-subdued)}
- .snippet-variables{display:flex;gap:4px;flex-wrap:wrap}
- .SplitInboxTemplateLibrary-dialog{width:min(1080px,calc(100% - 96px));padding:32px}.SplitInboxTemplateLibrary-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
- .SplitInboxTemplateLibrary-item{text-align:left;padding:8px;border:1px solid var(--origin-color-border-base-subdued)}.SplitInboxTemplateLibrary-item strong{display:block;margin-top:12px}
- .SplitInboxTemplatePreview{height:104px;padding:12px 0 0 12px;border-radius:6px;overflow:hidden}.SplitInboxTemplatePreview>div{height:100%;background:var(--origin-color-background-elevated-default);padding:12px 20px;border-top-left-radius:6px}.SplitInboxTemplatePreview span{display:flex;gap:12px;margin:8px 0}.SplitInboxTemplatePreview i{width:30%;height:6px;background:var(--origin-color-border-base-default);border-radius:3px}.SplitInboxTemplatePreview i+i{width:56%}
- .Dialog-personalization{width:min(758px,95vw);min-height:440px}.Personalization-settings-layout{display:flex;gap:20px}.Personalization-settings-layout nav{width:180px}.Personalization-settings-layout section{flex:1}.Personalization-settings-layout nav button{display:block;width:100%;text-align:left}.Personalization-settings-layout [aria-current=true]{background:var(--origin-color-background-brand-subdued)}
- .achievements{display:flex;gap:32px}.achievements strong{font-size:24px}
- .LogIn-Wrapper,.AccountSetup,.TutorialSplashScreen-main,.PracticeInbox{position:fixed;inset:0;z-index:1000;background:var(--origin-color-background-base-default);color:var(--origin-color-text-base-default)}
- .LogIn-Wrapper{background:radial-gradient(25.08% 35.11% at 50% 62.67%,rgba(0,0,0,.9),transparent),linear-gradient(#0003,#0003),url('../onboarding/assets/login.jpg') center max(-10vmin,50%)/cover}
- .LogIn{height:100%;display:grid;place-items:center;color:white}.LogIn-inner{width:min(360px,90vw);text-align:center}.LogIn-brand{font-size:21px;line-height:32px}.LogIn-prompt{font:32px/40px SuperMailSerif,Georgia,serif;max-width:310px;margin:24px auto 32px;text-wrap:pretty}.LogIn-button{display:block;width:100%;font:bold 14px/24px SuperMailSans,Arial,sans-serif;background:var(--origin-neutral-10,#fff);color:var(--origin-neutral-100,#171717);border:1px solid var(--origin-color-border-base-subdued);border-radius:var(--origin-radius-button-large,12px);padding:10px 8px 6px;margin:12px 0}
- .AccountSetup{display:flex;background-image:url('../onboarding/assets/setup.png');background-position:center;background-size:cover}.AccountSetup-pane{width:50%;padding:0 42px}.AccountSetup-pane.left{background:var(--origin-color-background-base-subdued)}.AccountSetup-content-container{max-width:514px;margin:64px 0 60px auto;height:calc(100% - 124px);display:flex;flex-direction:column}.AccountSetup-content{flex:1;overflow-y:auto}.AccountSetup-content h1{font-size:21px;line-height:28px}.AccountSetupSection-subcopy{font-size:16px;line-height:24px}.AccountSetup-button-container{padding-top:17px;border-top:1px solid var(--origin-color-border-base-default)}
- .AccountSetup-pane.right{display:grid;place-items:center}.AccountSetup-pane .SplitInboxTemplatePreview{width:90%;height:210px;padding:20px}.SplitOnboardingRow{padding:14px 20px;border-radius:6px;margin:8px 0;background:var(--origin-color-background-elevated-default);box-shadow:0 2px 8px #0002;display:flex;justify-content:space-between}.SplitOnboardingRow .Footer-row{padding:0}
- .TutorialSplashScreen-main{display:flex;align-items:center;justify-content:center;gap:6vw;padding:32px}.TutorialSplashScreen-main section{max-width:330px}.TutorialSplashScreen-main h1{font:40px/44px SuperMailSerif,Georgia,serif}.TutorialSplashScreen-main p{font-size:16px;line-height:24px}.PracticeInbox{padding:56px 12vw}.TutorialOverlayBar{position:absolute;bottom:0;left:0;right:0;height:170px;display:flex;align-items:center;justify-content:center;gap:48px;background:var(--origin-color-background-brand-subdued)}.TutorialOverlayBar-keystroke{border:1px solid currentColor}.TutorialOverlayBar-keystroke.error{color:var(--origin-color-text-critical-default)}
- .GettingStartedChecklist-card{background:var(--origin-color-background-elevated-default);box-shadow:0 1px 8px #0001;border-radius:4px;max-width:360px}.GettingStartedChecklist-card header{padding:16px 12px 8px}.GettingStartedChecklist-card h2{margin:0}.GettingStartedChecklist-card p{margin:4px 0 16px}.GettingStartedChecklist-card progress{width:100%;height:4px;accent-color:var(--origin-color-icon-brand-default)}.GettingStartedChecklist-card>button{display:block;width:100%;text-align:left;padding:12px}.Checklist-more{float:right}
- .Dialog-mobile-download{width:min(728px,94vw);padding:0}.Dialog-mobile-download .Dialog-header{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.Dialog-mobile-download .Dialog-close{z-index:1}
- .MobileDownloadDialog{display:flex;min-height:460px}.MobileDownloadDialog section{flex:1;padding:32px}.MobileDownloadDialog h2{font:300 32px/40px SuperMailSans,sans-serif;letter-spacing:-1px}.MobileDownloadDialog ul{padding-left:20px}.MobileDownloadDialog section img{display:block;width:136px;margin:20px 0}.MobileDownloadDialog aside{width:42%;position:relative;background:url('../onboarding/assets/mobile-bg.png') right bottom/cover}.MobileDownloadDialog aside img{position:absolute;right:0;bottom:0;width:92%}
- @media(max-width:1147px){.SplitInboxTemplateLibrary-grid{grid-template-columns:repeat(2,1fr)}}
- @media(max-width:719px){.SplitInboxTemplateLibrary-grid{grid-template-columns:1fr}.AccountSetup-pane.left{width:100%;padding:0 24px}.AccountSetup-pane.right,.MobileDownloadDialog aside{display:none}.Settings-backdrop .Dialog{max-height:92vh}.TutorialSplashScreen-main{flex-direction:column}}
+  :scope {
+    font:
+      12px/20px SuperMailSans,
+      Arial,
+      sans-serif;
+    color: var(--origin-color-text-base-default);
+  }
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+    color: inherit;
+  }
+  button {
+    background: none;
+    border: 0;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: var(--origin-radius-button-small, 6px);
+  }
+  button:hover:not(:disabled) {
+    background: var(--origin-color-background-brand-subdued);
+  }
+  button:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  :focus-visible {
+    outline: 2px solid var(--origin-color-border-base-active);
+    outline-offset: 2px;
+  }
+  h1,
+  h2,
+  p {
+    margin: 0;
+  }
+  h1 {
+    line-height: 20px;
+    font-size: 16px;
+    font-weight: 400;
+  }
+  h2 {
+    font-size: 13px;
+    line-height: 20px;
+    font-weight: 600;
+    margin: 18px 0 4px;
+  }
+  p {
+    margin: 8px 0 16px;
+  }
+  .Footer-settings-menu {
+    position: absolute;
+    inset: 0 0 72px;
+    display: flex;
+    flex-direction: column;
+    background: var(--origin-color-background-base-subdued);
+    color: var(--origin-color-text-base-subdued);
+    line-height: 16px;
+    overflow: hidden;
+    outline: 0;
+  }
+  .Footer-settings-title {
+    padding: 36px 2rem 16px;
+    color: var(--origin-color-text-base-default);
+    font-size: 16px;
+    line-height: 20px;
+  }
+  .Footer-expanded {
+    padding: 0 2rem;
+    overflow: auto;
+    scrollbar-width: thin;
+    min-height: 0;
+  }
+  .Footer-sectionHeader-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font:
+      bold 12px/16px SuperMailSans,
+      Arial,
+      sans-serif;
+    margin: 20px 0 8px;
+    color: var(--origin-color-text-base-default);
+  }
+  .Footer-sectionHeader-label svg {
+    width: 12px;
+  }
+  .Footer-section {
+    margin: 4px 0;
+  }
+  .Footer-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    text-align: left;
+    width: 100%;
+    padding: 0 0 8px;
+    font: inherit;
+    line-height: 16px;
+  }
+  .Footer-section .Footer-row:last-child {
+    padding-bottom: 0;
+  }
+  .Footer-row:hover:not(:disabled) {
+    color: var(--origin-color-text-base-default);
+    background: none;
+  }
+  .Footer-label {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .Footer-label small {
+    font:
+      600 10px/14px SuperMailSans,
+      sans-serif;
+    background: var(--origin-color-background-brand-subdued);
+    color: var(--origin-color-text-brand-default);
+    padding: 0 4px;
+    border-radius: 3px;
+  }
+  .Footer-signOut {
+    margin: 20px 0;
+    padding: 8px 0;
+  }
+  .Footer-settings-clickable {
+    padding: 6px;
+    display: flex;
+  }
+  .switch {
+    position: relative;
+    width: 30px;
+    height: 16px;
+    flex: none;
+  }
+  .slider {
+    position: absolute;
+    inset: 0;
+    border-radius: 16px;
+    background: var(--origin-color-background-neutral-default);
+    transition: background 0.4s;
+  }
+  .slider:before {
+    content: '';
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    bottom: 2px;
+    left: 2px;
+    border-radius: 50%;
+    background: var(--origin-color-fill-base-default);
+    transition: transform 0.1s;
+  }
+  .checked .slider {
+    background: var(--origin-color-fill-activated-accent);
+  }
+  .checked .slider:before {
+    transform: translateX(14px);
+  }
+  .Settings-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: grid;
+    place-items: center;
+    background: rgba(0, 0, 0, 0.32);
+  }
+  .Dialog {
+    position: relative;
+    width: min(550px, calc(100vw - 32px));
+    max-height: calc(100% - 72px);
+    overflow: auto;
+    padding: 20px 32px;
+    background: var(--origin-color-background-base-default, #fff);
+    color: var(--origin-color-text-base-default);
+    border-radius: var(--origin-radius-large, 16px);
+    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.1);
+    outline: none;
+  }
+  .Dialog-header {
+    margin: 0 28px 20px 0;
+    font:
+      400 16px/20px SuperMailSans,
+      Arial,
+      sans-serif;
+  }
+  .Dialog-close {
+    position: absolute;
+    right: 20px;
+    top: 12px;
+    padding: 8px 12px;
+    font-size: 20px;
+    color: var(--origin-color-text-base-subdued);
+  }
+  .Dialog-footer {
+    margin: 18px 0 4px;
+  }
+  .link,
+  .AddAccountOverlay-provider-link {
+    color: var(--origin-color-link-text-primary);
+    padding: 0;
+  }
+  .link:hover,
+  .AddAccountOverlay-provider-link:hover {
+    text-decoration: underline;
+  }
+  .Dialog-action-container,
+  .AccountSetup-button-container {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    justify-content: flex-end;
+    margin: 32px 0 7px;
+  }
+  .Dialog-action-container button,
+  .isPrimary {
+    font-size: 14px;
+    padding: 6px 12px;
+  }
+  .isPrimary,
+  .isPrimary:hover:not(:disabled) {
+    background: var(--origin-color-button-primary-fill-default);
+    color: var(--origin-color-button-primary-content-default);
+  }
+  label:not(.ThemePicker-Label) {
+    display: block;
+    margin: 12px 0 6px;
+  }
+  input:not([type='checkbox'], [type='radio']),
+  textarea,
+  select,
+  .Signature-settings {
+    display: block;
+    border: 1px solid var(--origin-color-border-base-default);
+    border-radius: var(--origin-radius-button-small, 6px);
+    background: var(--origin-color-background-base-default);
+    padding: 8px 10px;
+    line-height: 20px;
+    margin: 4px 0 10px;
+    width: 100%;
+  }
+  textarea {
+    min-height: 88px;
+    resize: vertical;
+  }
+  .Signature-settings {
+    min-height: 90px;
+    white-space: pre-wrap;
+  }
+  fieldset {
+    border: 0;
+    padding: 0;
+    margin: 0;
+  }
+  hr {
+    border: 0;
+    border-top: 1px solid var(--origin-color-border-base-subdued);
+  }
+  [role='alert'] {
+    color: var(--origin-color-text-critical-default);
+  }
+  .ThemePicker:not(.Dialog) {
+    display: flex;
+    gap: 16px;
+    margin: 16px 0;
+  }
+  .ThemePicker-column {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .ThemePicker-column h2 {
+    font:
+      400 12px/16px SuperMailSans,
+      Arial,
+      sans-serif;
+    margin: 0 0 4px;
+  }
+  .ThemePicker-Label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    padding: 7px 12px;
+    border: 1px solid var(--origin-color-border-base-subdued);
+    border-radius: var(--origin-radius-button-small, 8px);
+    color: var(--origin-color-text-base-subdued);
+    line-height: 16px;
+  }
+  .ThemePicker-Label.classic {
+    border-radius: 2px;
+  }
+  .ThemePicker-Label:hover {
+    border-color: var(--origin-neutral-60);
+  }
+  .ThemePicker-Label:has(input:checked) {
+    font-weight: 600;
+    border-color: var(--origin-color-border-base-active);
+    color: var(--origin-color-background-brand-default);
+    background: var(--origin-color-background-brand-subdued);
+  }
+  .ThemePicker-Label:has(:focus-visible) {
+    outline: 2px solid var(--origin-color-border-base-active);
+  }
+  .ThemePicker-Label input {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+  }
+  .ThemePicker-Label i {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    margin: -4px 0 -4px -4px;
+    color: #fff;
+    border-radius: 6px;
+    background: linear-gradient(
+      198deg,
+      #8dcaf2 -33.4%,
+      #9e7be0 45.59%,
+      #da7cb4 89.22%
+    );
+  }
+  i.ThemePicker-classic-icon {
+    border-radius: 2px;
+    background: linear-gradient(223deg, #aeb1dd 19.5%, #1cafff 183.69%);
+  }
+  .AccountSettings-row,
+  .AddAccountOverlay-connectedAccount,
+  .Settings-listrow {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    gap: 12px;
+    padding: 8px 0;
+    text-align: left;
+  }
+  .AccountSettings-row .name,
+  .grow,
+  .Settings-listrow > span:first-child {
+    flex: 1;
+  }
+  .AccountSettings-row {
+    height: 32px;
+    margin: 0 0 12px;
+  }
+  .account-icon {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    color: white;
+  }
+  .AccountSettings-signOut {
+    opacity: 0;
+    color: var(--origin-color-text-base-subdued);
+  }
+  .AccountSettings-row:is(:hover, :focus-within) .AccountSettings-signOut {
+    opacity: 1;
+  }
+  .AccountSettings-swatch,
+  .accountColorTooltip button {
+    width: 14px;
+    height: 14px;
+    border-radius: 2px;
+    padding: 0;
+  }
+  .accountColorTooltip {
+    display: grid;
+    grid-template-columns: repeat(6, 14px);
+    gap: 5px;
+    justify-content: end;
+    padding: 6px;
+  }
+  .AddAccountOverlay-providers,
+  .Settings-inline {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .AddAccountOverlay-accountList {
+    margin-bottom: 24px;
+  }
+  .AddAccountOverlay-connectedAccount {
+    justify-content: space-between;
+  }
+  .AddAccountOverlay-description {
+    margin-bottom: 24px;
+    color: var(--origin-color-text-base-subdued);
+  }
+  .Settings-inline input {
+    width: auto;
+    display: inline;
+  }
+  .Settings-listrow {
+    border-bottom: 1px solid var(--origin-color-border-base-subdued);
+    justify-content: space-between;
+  }
+  kbd,
+  .snippet-variables button {
+    background: var(--origin-color-background-base-subdued);
+    border: 1px solid var(--origin-color-border-base-subdued);
+    font: inherit;
+    padding: 1px 4px;
+    border-radius: 3px;
+  }
+  .Settings-listrow .grow {
+    text-align: left;
+  }
+  .Settings-listrow small {
+    display: block;
+    color: var(--origin-color-text-base-subdued);
+  }
+  .snippet-variables {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .SplitInboxTemplateLibrary-dialog {
+    width: min(1080px, calc(100% - 96px));
+    padding: 32px;
+  }
+  .SplitInboxTemplateLibrary-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .SplitInboxTemplateLibrary-item {
+    text-align: left;
+    padding: 8px;
+    border: 1px solid var(--origin-color-border-base-subdued);
+  }
+  .SplitInboxTemplateLibrary-item strong {
+    display: block;
+    margin-top: 12px;
+  }
+  .SplitInboxTemplatePreview {
+    height: 104px;
+    padding: 12px 0 0 12px;
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .SplitInboxTemplatePreview > div {
+    height: 100%;
+    background: var(--origin-color-background-elevated-default);
+    padding: 12px 20px;
+    border-top-left-radius: 6px;
+  }
+  .SplitInboxTemplatePreview span {
+    display: flex;
+    gap: 12px;
+    margin: 8px 0;
+  }
+  .SplitInboxTemplatePreview i {
+    width: 30%;
+    height: 6px;
+    background: var(--origin-color-border-base-default);
+    border-radius: 3px;
+  }
+  .SplitInboxTemplatePreview i + i {
+    width: 56%;
+  }
+  .Dialog-personalization {
+    width: min(758px, 95vw);
+    min-height: 440px;
+  }
+  .Personalization-settings-layout {
+    display: flex;
+    gap: 20px;
+  }
+  .Personalization-settings-layout nav {
+    width: 180px;
+  }
+  .Personalization-settings-layout section {
+    flex: 1;
+  }
+  .Personalization-settings-layout nav button {
+    display: block;
+    width: 100%;
+    text-align: left;
+  }
+  .Personalization-settings-layout [aria-current='true'] {
+    background: var(--origin-color-background-brand-subdued);
+  }
+  .achievements {
+    display: flex;
+    gap: 32px;
+  }
+  .achievements strong {
+    font-size: 24px;
+  }
+  .LogIn-Wrapper,
+  .AccountSetup,
+  .TutorialSplashScreen-main,
+  .PracticeInbox {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    background: var(--origin-color-background-base-default);
+    color: var(--origin-color-text-base-default);
+  }
+  .LogIn-Wrapper {
+    background:
+      radial-gradient(
+        25.08% 35.11% at 50% 62.67%,
+        rgba(0, 0, 0, 0.9),
+        transparent
+      ),
+      linear-gradient(#0003, #0003),
+      url('../onboarding/assets/login.jpg') center max(-10vmin, 50%) / cover;
+  }
+  .LogIn {
+    height: 100%;
+    display: grid;
+    place-items: center;
+    color: white;
+  }
+  .LogIn-inner {
+    width: min(360px, 90vw);
+    text-align: center;
+  }
+  .LogIn-brand {
+    font-size: 21px;
+    line-height: 32px;
+  }
+  .LogIn-prompt {
+    font:
+      32px/40px SuperMailSerif,
+      Georgia,
+      serif;
+    max-width: 310px;
+    margin: 24px auto 32px;
+    text-wrap: pretty;
+  }
+  .LogIn-button {
+    display: block;
+    width: 100%;
+    font:
+      bold 14px/24px SuperMailSans,
+      Arial,
+      sans-serif;
+    background: var(--origin-neutral-10, #fff);
+    color: var(--origin-neutral-100, #171717);
+    border: 1px solid var(--origin-color-border-base-subdued);
+    border-radius: var(--origin-radius-button-large, 12px);
+    padding: 10px 8px 6px;
+    margin: 12px 0;
+  }
+  .AccountSetup {
+    display: flex;
+    background-image: url('../onboarding/assets/setup.png');
+    background-position: center;
+    background-size: cover;
+  }
+  .AccountSetup-pane {
+    width: 50%;
+    padding: 0 42px;
+  }
+  .AccountSetup-pane.left {
+    background: var(--origin-color-background-base-subdued);
+  }
+  .AccountSetup-content-container {
+    max-width: 514px;
+    margin: 64px 0 60px auto;
+    height: calc(100% - 124px);
+    display: flex;
+    flex-direction: column;
+  }
+  .AccountSetup-content {
+    flex: 1;
+    overflow-y: auto;
+  }
+  .AccountSetup-content h1 {
+    font-size: 21px;
+    line-height: 28px;
+  }
+  .AccountSetupSection-subcopy {
+    font-size: 16px;
+    line-height: 24px;
+  }
+  .AccountSetup-button-container {
+    padding-top: 17px;
+    border-top: 1px solid var(--origin-color-border-base-default);
+  }
+  .AccountSetup-pane.right {
+    display: grid;
+    place-items: center;
+  }
+  .AccountSetup-pane .SplitInboxTemplatePreview {
+    width: 90%;
+    height: 210px;
+    padding: 20px;
+  }
+  .SplitOnboardingRow {
+    padding: 14px 20px;
+    border-radius: 6px;
+    margin: 8px 0;
+    background: var(--origin-color-background-elevated-default);
+    box-shadow: 0 2px 8px #0002;
+    display: flex;
+    justify-content: space-between;
+  }
+  .SplitOnboardingRow .Footer-row {
+    padding: 0;
+  }
+  .TutorialSplashScreen-main {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6vw;
+    padding: 32px;
+  }
+  .TutorialSplashScreen-main section {
+    max-width: 330px;
+  }
+  .TutorialSplashScreen-main h1 {
+    font:
+      40px/44px SuperMailSerif,
+      Georgia,
+      serif;
+  }
+  .TutorialSplashScreen-main p {
+    font-size: 16px;
+    line-height: 24px;
+  }
+  .PracticeInbox {
+    padding: 56px 12vw;
+  }
+  .TutorialOverlayBar {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 170px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 48px;
+    background: var(--origin-color-background-brand-subdued);
+  }
+  .TutorialOverlayBar-keystroke {
+    border: 1px solid currentColor;
+  }
+  .TutorialOverlayBar-keystroke.error {
+    color: var(--origin-color-text-critical-default);
+  }
+  .GettingStartedChecklist-card {
+    background: var(--origin-color-background-elevated-default);
+    box-shadow: 0 1px 8px #0001;
+    border-radius: 4px;
+    max-width: 360px;
+  }
+  .GettingStartedChecklist-card header {
+    padding: 16px 12px 8px;
+  }
+  .GettingStartedChecklist-card h2 {
+    margin: 0;
+  }
+  .GettingStartedChecklist-card p {
+    margin: 4px 0 16px;
+  }
+  .GettingStartedChecklist-card progress {
+    width: 100%;
+    height: 4px;
+    accent-color: var(--origin-color-icon-brand-default);
+  }
+  .GettingStartedChecklist-card > button {
+    display: block;
+    width: 100%;
+    text-align: left;
+    padding: 12px;
+  }
+  .Checklist-more {
+    float: right;
+  }
+  .Dialog-mobile-download {
+    width: min(728px, 94vw);
+    padding: 0;
+  }
+  .Dialog-mobile-download .Dialog-header {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .Dialog-mobile-download .Dialog-close {
+    z-index: 1;
+  }
+  .MobileDownloadDialog {
+    display: flex;
+    min-height: 460px;
+  }
+  .MobileDownloadDialog section {
+    flex: 1;
+    padding: 32px;
+  }
+  .MobileDownloadDialog h2 {
+    font:
+      300 32px/40px SuperMailSans,
+      sans-serif;
+    letter-spacing: -1px;
+  }
+  .MobileDownloadDialog ul {
+    padding-left: 20px;
+  }
+  .MobileDownloadDialog section img {
+    display: block;
+    width: 136px;
+    margin: 20px 0;
+  }
+  .MobileDownloadDialog aside {
+    width: 42%;
+    position: relative;
+    background: url('../onboarding/assets/mobile-bg.png') right bottom/cover;
+  }
+  .MobileDownloadDialog aside img {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 92%;
+  }
+  @media (max-width: 1147px) {
+    .SplitInboxTemplateLibrary-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+  @media (max-width: 719px) {
+    .SplitInboxTemplateLibrary-grid {
+      grid-template-columns: 1fr;
+    }
+    .AccountSetup-pane.left {
+      width: 100%;
+      padding: 0 24px;
+    }
+    .AccountSetup-pane.right,
+    .MobileDownloadDialog aside {
+      display: none;
+    }
+    .Settings-backdrop .Dialog {
+      max-height: 92vh;
+    }
+    .TutorialSplashScreen-main {
+      flex-direction: column;
+    }
+  }
 }
-.Theme-carbon:not(.Theme-dark) .uh-settings .Dialog,.Theme-snow:not(.Theme-light) .uh-settings .Dialog{--origin-color-background-base-default:#f5f5f5;--origin-color-text-base-default:#242424;--origin-color-text-base-subdued:#666;color-scheme:light;border-radius:4px}
-body:is(.Theme-carbon:not(.Theme-dark),.Theme-snow:not(.Theme-light)) .uh-settings .LogIn-Wrapper{background:center/cover url('../onboarding/assets/classic.jpg')}
-body:is(.Theme-carbon:not(.Theme-dark),.Theme-snow:not(.Theme-light)) .uh-settings .LogIn-form{background:#fafafa;color:#242424;padding:24px 37px;border-radius:4px}
-@scope (.uh-settings){
- .AutoArchiveTabs{display:flex;align-items:center;gap:18px;margin:16px 0;border-bottom:1px solid var(--origin-color-border-base-default)}.AutoArchiveTabs button{border-radius:0;padding:0 0 6px}.AutoArchiveTabs button[aria-pressed=true]{border-bottom:3px solid var(--origin-color-border-selected-active)}
- .AutoArchiveGroup{border:1px solid var(--origin-color-border-base-subdued);margin:12px 0;border-radius:6px;overflow:hidden}.AutoArchiveGroup header{background:var(--origin-color-background-base-subdued);padding:6px 10px;display:flex;align-items:center;gap:6px}.AutoArchiveGroup header button{flex:1;text-align:left;font-weight:600}.AutoArchiveGroup p{padding:8px 12px}.Archive-chip:not(.ThemePicker-Label){display:flex;align-items:center;justify-content:space-between;margin:6px 12px}.Archive-chip select{width:auto;margin:0;padding:3px}
+.Theme-carbon:not(.Theme-dark) .uh-settings .Dialog,
+.Theme-snow:not(.Theme-light) .uh-settings .Dialog {
+  --origin-color-background-base-default: #f5f5f5;
+  --origin-color-text-base-default: #242424;
+  --origin-color-text-base-subdued: #666;
+  color-scheme: light;
+  border-radius: 4px;
 }
-.uh-settings a.Footer-row{color:inherit;text-decoration:none;cursor:pointer}.uh-settings .AddAccountOverlay-connectedAccount-email{flex:1;text-align:left}.uh-settings .ThemePicker-Label input{pointer-events:none}.uh-settings .LogIn-brand{max-width:100%}
-.uh-settings .SplitInboxSettings-header-row{display:flex;align-items:flex-start;gap:20px;margin-bottom:20px}.uh-settings .SplitInboxSettings-header-row p{flex:1;margin:0}.uh-settings details{margin:12px 0}.uh-settings summary{cursor:pointer}
-@media (resolution:1dppx){.uh-settings .Footer-label,.uh-settings .Footer-sectionHeader-label,.uh-settings .Footer-signOut,.uh-settings .Dialog{font-size:13px}}
-.uh-settings .LogIn-back{position:absolute;top:24px;left:32px;width:40px;height:40px;border-radius:50%;color:#333;background:white;box-shadow:0 2px 6px #0002}
-.uh-settings .AutoLabel-library{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.uh-settings .AutoLabel-library button{padding:10px}.uh-settings .AutoLabel-chip{background:var(--origin-color-background-brand-subdued);color:var(--origin-color-text-brand-default);border-radius:4px;padding:2px 6px;font-weight:600;flex:none!important}.uh-settings .AutoLabelSearchGroup-row{display:flex;align-items:center;gap:8px}.uh-settings .AutoLabelSearchGroup-row label{flex:1}
+body:is(.Theme-carbon:not(.Theme-dark), .Theme-snow:not(.Theme-light))
+  .uh-settings
+  .LogIn-Wrapper {
+  background: center/cover url('../onboarding/assets/classic.jpg');
+}
+body:is(.Theme-carbon:not(.Theme-dark), .Theme-snow:not(.Theme-light))
+  .uh-settings
+  .LogIn-form {
+  background: #fafafa;
+  color: #242424;
+  padding: 24px 37px;
+  border-radius: 4px;
+}
+@scope (.uh-settings) {
+  .AutoArchiveTabs {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    margin: 16px 0;
+    border-bottom: 1px solid var(--origin-color-border-base-default);
+  }
+  .AutoArchiveTabs button {
+    border-radius: 0;
+    padding: 0 0 6px;
+  }
+  .AutoArchiveTabs button[aria-pressed='true'] {
+    border-bottom: 3px solid var(--origin-color-border-selected-active);
+  }
+  .AutoArchiveGroup {
+    border: 1px solid var(--origin-color-border-base-subdued);
+    margin: 12px 0;
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .AutoArchiveGroup header {
+    background: var(--origin-color-background-base-subdued);
+    padding: 6px 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .AutoArchiveGroup header button {
+    flex: 1;
+    text-align: left;
+    font-weight: 600;
+  }
+  .AutoArchiveGroup p {
+    padding: 8px 12px;
+  }
+  .Archive-chip:not(.ThemePicker-Label) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 6px 12px;
+  }
+  .Archive-chip select {
+    width: auto;
+    margin: 0;
+    padding: 3px;
+  }
+}
+.uh-settings a.Footer-row {
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.uh-settings .AddAccountOverlay-connectedAccount-email {
+  flex: 1;
+  text-align: left;
+}
+.uh-settings .ThemePicker-Label input {
+  pointer-events: none;
+}
+.uh-settings .LogIn-brand {
+  max-width: 100%;
+}
+.uh-settings .SplitInboxSettings-header-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+  margin-bottom: 20px;
+}
+.uh-settings .SplitInboxSettings-header-row p {
+  flex: 1;
+  margin: 0;
+}
+.uh-settings details {
+  margin: 12px 0;
+}
+.uh-settings summary {
+  cursor: pointer;
+}
+@media (resolution: 1dppx) {
+  .uh-settings .Footer-label,
+  .uh-settings .Footer-sectionHeader-label,
+  .uh-settings .Footer-signOut,
+  .uh-settings .Dialog {
+    font-size: 13px;
+  }
+}
+.uh-settings .LogIn-back {
+  position: absolute;
+  top: 24px;
+  left: 32px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: #333;
+  background: white;
+  box-shadow: 0 2px 6px #0002;
+}
+.uh-settings .AutoLabel-library {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.uh-settings .AutoLabel-library button {
+  padding: 10px;
+}
+.uh-settings .AutoLabel-chip {
+  background: var(--origin-color-background-brand-subdued);
+  color: var(--origin-color-text-brand-default);
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-weight: 600;
+  flex: none !important;
+}
+.uh-settings .AutoLabelSearchGroup-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.uh-settings .AutoLabelSearchGroup-row label {
+  flex: 1;
+}
+
+.uh-settings .Footer-settings-clickable {
+  position: relative;
+}
+.uh-settings .Footer-settings-badge {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: linear-gradient(288deg, #b5aeff, #e6a0fe);
+}
+.uh-settings .Dialog-shortcuts kbd + kbd {
+  margin-left: 4px;
+}
