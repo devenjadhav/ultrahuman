@@ -1,2 +1,6 @@
 import type { NativeApi } from './native-api'
-declare global { interface Window { NativeApi: NativeApi } }
+declare global {
+  interface Window {
+    NativeApi: NativeApi
+  }
+}

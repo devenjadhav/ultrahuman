@@ -1,48 +1,265 @@
-:root { --native-tabbar-height:41px; --border:rgba(0,0,0,.1); --text:rgba(0,0,0,.4); --active:rgba(0,0,0,.85) }
-* { box-sizing:border-box; font-family:".SFNSText-Regular",BlinkMacSystemFont,"Helvetica Neue","Segoe UI",Arial,sans-serif; font-size:16px; margin:0; padding:0 }
-html,body,.App { height:100%; overflow:hidden }
-.dark,.carbon,.zero { --border:rgba(255,255,255,.1); --text:rgba(255,255,255,.4); --active:rgba(255,255,255,.85) }
-.TabBar { -webkit-app-region:drag; height:40px; position:relative; border-bottom:1px solid var(--border); transition:border-color 150ms ease }
-.zero .TabBar { border-color:transparent }
-.Tabs { display:flex; margin:1px 75px 0; user-select:none }
-.Tabs-Windows { margin-left:129px; margin-right:129px }
-.Tabs-item { cursor:pointer; -webkit-app-region:no-drag; position:relative; padding:0 1em; font-size:.8em; height:24px; line-height:22px; margin:7px 0 8px 8px; overflow:hidden; word-break:break-all; text-align:center; border-radius:4px; border:1px solid var(--border); color:var(--text); background:transparent; transition:border-color 150ms,color 150ms,opacity 50ms }
-.Tabs-tab { flex:1 1 100%; min-width:0 }
-.Tabs-item:hover,.Tabs-tab-active { color:var(--active) }
-.Tabs-tab-active { min-width:125px }
-.Tabs-tab-blurred { opacity:.8 }
-.Tabs-tab-title { font:inherit; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
-.Tabs-item:hover .Tabs-tab-title { mask-image:linear-gradient(to left, transparent 6px, black 26px) }
-.Tabs-tab-icons-2:hover .Tabs-tab-title { mask-image:linear-gradient(to left, transparent 25px, black 45px) }
-.Account-color-indicator { display:inline-block; width:8px; height:8px; border-radius:2px; margin-right:6px; opacity:.45 }
-.Tabs-tab-active .Account-color-indicator { opacity:.9 }
-.Tabs-tab button { position:absolute; top:3px; right:3px; width:16px; height:16px; font-size:13px; line-height:16px; background:transparent; color:inherit; opacity:0; border:0; border-radius:4px; cursor:pointer }
-.Tabs-tab:hover button,.Tabs-tab button:focus-visible { opacity:1 }
-.Tabs-tab button:hover,.Tabs-add:hover { background:var(--border) }
-.Tabs-tab .close + .copy { right:22px }
-.Tabs-add { flex:0 0 24px; width:24px; margin-left:0; margin-right:8px; border-color:transparent; padding:0 }
-.Tabs-add svg { width:8px; height:8px; fill:currentColor }
-.MenuButton { -webkit-app-region:no-drag; position:absolute; top:3px; left:8px; color:var(--active); background:none; border:0; padding:6px }
-.Mac-WindowControls,.Windows-WindowControls { position:absolute; display:flex; z-index:1 }
-.Mac-WindowControls { left:12px; top:13px; gap:8px }
-.Mac-WindowControls button,.Windows-WindowControls button { -webkit-app-region:no-drag; border:none; cursor:default }
-.Mac-WindowControls button { border-radius:50%; width:12px; height:12px; line-height:12px; font-weight:bold; font-size:11px; color:transparent; box-shadow:inset 0 0 0 1px rgba(0,0,0,.09) }
-.Mac-WindowControls button:nth-child(1) { background:#ff5f57 }
-.Mac-WindowControls button:nth-child(2) { background:#febc2e }
-.Mac-WindowControls button:nth-child(3) { background:#28c840 }
-.Mac-WindowControls.windowIsBlurred button { background:#bbb }
-.Mac-WindowControls:hover button { color:rgba(0,0,0,.6) }
-.Mac-WindowControls[hidden] { display:none }
-.Windows-WindowControls { right:0; top:0 }
-.Windows-WindowControls button { width:43px; height:32px; color:var(--active); background:transparent }
-.Windows-WindowControls button:hover { background:var(--border) }
-.Windows-WindowControls button:last-child:hover { color:white; background:#e81123 }
-.FindInPage { display:none }
-.FindInPage.isVisible { display:flex; align-items:center; flex:0 0 240px; width:240px; padding:0 6px }
-.FindInPage:focus-within { border-color:#aeb1dd }
-.FindInPage-input,.FindInPage-count,.FindInPage button { font-size:13px; color:var(--active); line-height:22px; background:transparent; border:0 }
-.FindInPage-input { flex:1; min-width:0; outline:none }
-.FindInPage-count { opacity:.65 }
-.FindInPage button { margin-left:6px; cursor:pointer }
-.light { --border:#dedbd5; --active:#141413; --text:rgba(20,20,19,.6) }
-.dark { --border:#474543; --active:white; --text:rgba(255,255,255,.6) }
+:root {
+  --native-tabbar-height: 41px;
+  --border: rgba(0, 0, 0, 0.1);
+  --text: rgba(0, 0, 0, 0.4);
+  --active: rgba(0, 0, 0, 0.85);
+}
+* {
+  box-sizing: border-box;
+  font-family: '.SFNSText-Regular', BlinkMacSystemFont, 'Helvetica Neue', 'Segoe UI', Arial, sans-serif;
+  font-size: 16px;
+  margin: 0;
+  padding: 0;
+}
+html,
+body,
+.App {
+  height: 100%;
+  overflow: hidden;
+}
+.dark,
+.carbon,
+.zero {
+  --border: rgba(255, 255, 255, 0.1);
+  --text: rgba(255, 255, 255, 0.4);
+  --active: rgba(255, 255, 255, 0.85);
+}
+.TabBar {
+  -webkit-app-region: drag;
+  height: 40px;
+  position: relative;
+  border-bottom: 1px solid var(--border);
+  transition: border-color 150ms ease;
+}
+.zero .TabBar {
+  border-color: transparent;
+}
+.Tabs {
+  display: flex;
+  margin: 1px 75px 0;
+  user-select: none;
+}
+.Tabs-Windows {
+  margin-left: 129px;
+  margin-right: 129px;
+}
+.Tabs-item {
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  position: relative;
+  padding: 0 1em;
+  font-size: 0.8em;
+  height: 24px;
+  line-height: 22px;
+  margin: 7px 0 8px 8px;
+  overflow: hidden;
+  word-break: break-all;
+  text-align: center;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  color: var(--text);
+  background: transparent;
+  transition:
+    border-color 150ms,
+    color 150ms,
+    opacity 50ms;
+}
+.Tabs-tab {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+.Tabs-item:hover,
+.Tabs-tab-active {
+  color: var(--active);
+}
+.Tabs-tab-active {
+  min-width: 125px;
+}
+.Tabs-tab-blurred {
+  opacity: 0.8;
+}
+.Tabs-tab-title {
+  font: inherit;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.Tabs-item:hover .Tabs-tab-title {
+  mask-image: linear-gradient(to left, transparent 6px, black 26px);
+}
+.Tabs-tab-icons-2:hover .Tabs-tab-title {
+  mask-image: linear-gradient(to left, transparent 25px, black 45px);
+}
+.Account-color-indicator {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  margin-right: 6px;
+  opacity: 0.45;
+}
+.Tabs-tab-active .Account-color-indicator {
+  opacity: 0.9;
+}
+.Tabs-tab button {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 16px;
+  height: 16px;
+  font-size: 13px;
+  line-height: 16px;
+  background: transparent;
+  color: inherit;
+  opacity: 0;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.Tabs-tab:hover button,
+.Tabs-tab button:focus-visible {
+  opacity: 1;
+}
+.Tabs-tab button:hover,
+.Tabs-add:hover {
+  background: var(--border);
+}
+.Tabs-tab .close + .copy {
+  right: 22px;
+}
+.Tabs-add {
+  flex: 0 0 24px;
+  width: 24px;
+  margin-left: 0;
+  margin-right: 8px;
+  border-color: transparent;
+  padding: 0;
+}
+.Tabs-add svg {
+  width: 8px;
+  height: 8px;
+  fill: currentColor;
+}
+.MenuButton {
+  -webkit-app-region: no-drag;
+  position: absolute;
+  top: 3px;
+  left: 8px;
+  color: var(--active);
+  background: none;
+  border: 0;
+  padding: 6px;
+}
+.Mac-WindowControls,
+.Windows-WindowControls {
+  position: absolute;
+  display: flex;
+  z-index: 1;
+}
+.Mac-WindowControls {
+  left: 12px;
+  top: 14px;
+  gap: 8px;
+}
+.Mac-WindowControls button,
+.Windows-WindowControls button {
+  -webkit-app-region: no-drag;
+  border: none;
+  cursor: default;
+}
+.Mac-WindowControls button {
+  border-radius: 50%;
+  width: 12px;
+  height: 12px;
+  line-height: 12px;
+  font-weight: bold;
+  font-size: 11px;
+  color: transparent;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.09);
+}
+.Mac-WindowControls button:nth-child(1) {
+  background: #ff5f57;
+}
+.Mac-WindowControls button:nth-child(2) {
+  background: #febc2e;
+}
+.Mac-WindowControls button:nth-child(3) {
+  background: #28c840;
+}
+.Mac-WindowControls.windowIsBlurred button {
+  background: #bbb;
+}
+.Mac-WindowControls:hover button {
+  color: rgba(0, 0, 0, 0.6);
+}
+.Mac-WindowControls[hidden] {
+  display: none;
+}
+.Windows-WindowControls {
+  right: 0;
+  top: 0;
+}
+.Windows-WindowControls button {
+  width: 40px;
+  height: 40px;
+  color: var(--active);
+  background: transparent;
+}
+.Windows-WindowControls button:hover {
+  background: var(--border);
+}
+.Windows-WindowControls button:last-child:hover {
+  color: white;
+  background: #f67b7b;
+}
+.FindInPage {
+  display: none;
+}
+.FindInPage.isVisible {
+  display: flex;
+  align-items: center;
+  flex: 0 0 240px;
+  width: 240px;
+  padding: 0 6px;
+}
+.FindInPage:focus-within {
+  border-color: #aeb1dd;
+}
+.FindInPage-input,
+.FindInPage-count,
+.FindInPage button {
+  font-size: 13px;
+  color: var(--active);
+  line-height: 22px;
+  background: transparent;
+  border: 0;
+}
+.FindInPage-input {
+  flex: 1;
+  min-width: 0;
+  outline: none;
+}
+.FindInPage-count {
+  opacity: 0.65;
+}
+.FindInPage button {
+  margin-left: 6px;
+  cursor: pointer;
+}
+.light {
+  --border: #dedbd5;
+  --active: #141413;
+  --text: rgba(20, 20, 19, 0.6);
+}
+.dark {
+  --border: #474543;
+  --active: white;
+  --text: rgba(255, 255, 255, 0.6);
+}
+
+.MenuButton {
+  left: 0;
+  top: 0;
+  width: 40px;
+  height: 40px;
+}

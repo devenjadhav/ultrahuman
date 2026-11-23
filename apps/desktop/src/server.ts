@@ -5,7 +5,10 @@ import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
 export type Status = 'stopped' | 'checking' | 'starting' | 'external' | 'ready' | 'backoff'
-interface Child { exited: boolean; stop(): Promise<void> }
+interface Child {
+  exited: boolean
+  stop(): Promise<void>
+}
 interface Dependencies {
   probe(): Promise<'healthy' | 'occupied' | 'free'>
   launch(): Child
@@ -19,9 +22,15 @@ export class ServerLifecycle {
   start() {
     if (this.running) return
     this.controller = new AbortController()
-    this.running = this.run(this.controller.signal).finally(() => { this.running = undefined; this.status = 'stopped' })
+    this.running = this.run(this.controller.signal).finally(() => {
+      this.running = undefined
+      this.status = 'stopped'
+    })
   }
-  async stop() { this.controller?.abort(); await this.running }
+  async stop() {
+    this.controller?.abort()
+    await this.running
+  }
   async waitReady() {
     for (let i = 0; i < 100; i++) {
       if (this.status === 'ready' || this.status === 'external') return
@@ -52,12 +61,15 @@ export class ServerLifecycle {
           let healthyPolls = 0
           while (!signal.aborted && !child?.exited) {
             await this.io.pause(1000, signal)
-            if (await this.io.probe() !== 'healthy') break
+            if ((await this.io.probe()) !== 'healthy') break
             if (++healthyPolls >= 10) retry = 500
           }
         }
-      } catch (err) { if (!signal.aborted) console.warn('Sync service:', err) }
-      finally { await child?.stop() }
+      } catch (err) {
+        if (!signal.aborted) console.warn('Sync service:', err)
+      } finally {
+        await child?.stop()
+      }
       if (!signal.aborted) {
         this.status = 'backoff'
         await this.io.pause(retry, signal).catch(() => {})
@@ -76,18 +88,23 @@ export function serverAt(port: number, dir: string, packaged: boolean) {
         await res.body?.cancel()
         return res.ok ? 'healthy' : 'occupied'
       } catch {
-        return new Promise(resolve => {
+        return new Promise((resolve) => {
           const socket = net.connect(port, '127.0.0.1')
-          const finish = (value: 'occupied' | 'free') => { socket.destroy(); resolve(value) }
+          const finish = (value: 'occupied' | 'free') => {
+            socket.destroy()
+            resolve(value)
+          }
           socket.once('connect', () => finish('occupied')).setTimeout(500, () => finish('occupied'))
-          socket.once('error', (err: NodeJS.ErrnoException) => finish(err.code === 'ECONNREFUSED' ? 'free' : 'occupied'))
+          socket.once('error', (err: NodeJS.ErrnoException) =>
+            finish(err.code === 'ECONNREFUSED' ? 'free' : 'occupied'),
+          )
         })
       }
     },
     pause: (ms, signal) => delay(ms, undefined, { signal }),
     launch() {
       const built = path.join(dir, 'dist', 'index.js')
-      const runtime = path.join(dir,'bin',process.platform === 'win32' ? 'node.exe' : 'node')
+      const runtime = path.join(dir, 'bin', process.platform === 'win32' ? 'node.exe' : 'node')
       const node = process.env.ULTRAHUMAN_NODE ?? (packaged && existsSync(runtime) ? runtime : 'node')
       const compiled = existsSync(built)
       if (!compiled && packaged) throw new Error('Missing sync service at ' + built)
@@ -95,27 +112,47 @@ export function serverAt(port: number, dir: string, packaged: boolean) {
       const npm = process.env.npm_execpath
       const bin = compiled || npm ? node : 'npm'
       const args = compiled ? [built] : [...(npm ? [npm] : []), 'run', 'dev', '-w', '@ultrahuman/server']
-      const proc = spawn(bin, args, { cwd: dir, env: { ...process.env, ULTRAHUMAN_PORT: String(port), PORT: String(port) },
-        stdio: 'inherit', detached: process.platform !== 'win32', windowsHide: true })
+      const proc = spawn(bin, args, {
+        cwd: dir,
+        env: { ...process.env, ULTRAHUMAN_PORT: String(port), PORT: String(port) },
+        stdio: 'inherit',
+        detached: process.platform !== 'win32',
+        windowsHide: true,
+      })
       let exited = false
-      const done = new Promise<void>(resolve => {
-        const finish = () => { exited = true; resolve() }
+      const done = new Promise<void>((resolve) => {
+        const finish = () => {
+          exited = true
+          resolve()
+        }
         proc.once('error', finish).once('exit', finish)
       })
-      return { get exited() { return exited }, async stop() {
-        if (!proc.pid) return
-        if (process.platform === 'win32') {
-          if (!exited) await new Promise<void>(resolve => {
-            spawn('taskkill', ['/pid', String(proc.pid), '/t', '/f'], { windowsHide: true }).once('close', () => resolve()).once('error', () => resolve())
-          })
-        } else {
-          const kill = (sig: NodeJS.Signals) => { try { process.kill(-proc.pid!, sig) } catch {} }
-          kill('SIGTERM')
-          await Promise.race([done, delay(1200)])
-          kill('SIGKILL')
-        }
-      } }
-    }
+      return {
+        get exited() {
+          return exited
+        },
+        async stop() {
+          if (!proc.pid) return
+          if (process.platform === 'win32') {
+            if (!exited)
+              await new Promise<void>((resolve) => {
+                spawn('taskkill', ['/pid', String(proc.pid), '/t', '/f'], { windowsHide: true })
+                  .once('close', () => resolve())
+                  .once('error', () => resolve())
+              })
+          } else {
+            const kill = (sig: NodeJS.Signals) => {
+              try {
+                process.kill(-proc.pid!, sig)
+              } catch {}
+            }
+            kill('SIGTERM')
+            await Promise.race([done, delay(1200)])
+            kill('SIGKILL')
+          }
+        },
+      }
+    },
   })
   return { base, lifecycle }
 }
