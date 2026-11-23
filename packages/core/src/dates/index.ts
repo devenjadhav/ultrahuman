@@ -70,7 +70,7 @@ export function parseNaturalDate(input: string, settings: DateSettings & {now?: 
     const first=at(delta,h,0)
     return result(+first>+now?first:at(delta+(s==='eow'?7:1),h,0),'preset')
   }
-  const presets:Record<string,number>={'tomorrow':1,tmrw:1,'this weekend':until(6),'next weekend':until(6),'next week':until(1)}
+  const presets:Record<string,number>={'tomorrow':1,tmrw:1,'this weekend':until(6),'next weekend':until(6),'next week':until(settings.weekStartsOn??1)}
   if (Object.hasOwn(presets,s)) return result(at(presets[s]!,time[0],time[1]),'preset')
   if (s==='next month'||s==='next quarter') {
     wall.setUTCMonth(s==='next month'?wall.getUTCMonth()+1:3*(1+Math.floor(wall.getUTCMonth()/3)),1)
@@ -101,20 +101,44 @@ export interface Preset {id:string;label:string;date:Date;keyHint:string}
 function preset(label:string,date:Date,index:number):Preset {
   return {id:label.toLowerCase().replaceAll(' ','-'),label,date,keyHint:String(index+1)}
 }
-export function getSnoozePresets(now:Instant,settings:DateSettings={}) {
-  const weekend=civil(now,settings.timeZone).getUTCDay()%6===0?'next weekend':'this weekend'
-  return ['tomorrow','next week',weekend,'someday','never'].map((label,i)=>preset(label,
-    label==='someday'?new Date(4e12):label==='never'?new Date(5e12):parseNaturalDate(label,{...settings,now})!.date,i))
+export interface PresetSettings extends DateSettings {
+  mode?: 'snooze'|'remind'
+  reminderDays?: number
+  businessDaysOnly?: boolean
+  lastUsed?: {label:string;date:Instant}
+  scheduledFor?: Instant
 }
-export function getSendLaterPresets(now:Instant,settings:DateSettings={}) {
+function includePrevious(rows:Preset[],now:Instant,s:PresetSettings,send=false){
+  const previous=s.lastUsed
+  if(!previous||+previous.date<=+now||send&&(rows.some(p=>p.label===previous.label)||+previous.date===Number(s.scheduledFor)))return rows
+  return [preset('last used',new Date(previous.date),0),...rows].map((p,i)=>({...p,keyHint:String(i+1)}))
+}
+export function getSnoozePresets(now:Instant,settings:PresetSettings={}) {
+  const weekend=civil(now,settings.timeZone).getUTCDay()%6===0?'next weekend':'this weekend'
+  if (settings.mode==='remind'){
+    const n=settings.reminderDays??2
+    if(!Number.isInteger(n)||n<1||n>3650)throw new RangeError('Invalid reminder days')
+    const wall=civil(now,settings.timeZone)
+    for(let left=n;left>0;){
+      wall.setUTCDate(wall.getUTCDate()+1)
+      if(!settings.businessDaysOnly || wall.getUTCDay()%6!==0)left--
+    }
+    wall.setUTCHours(settings.defaults?.morningHour??8,settings.defaults?.morningMinute??0,0,0)
+    const label='in '+n+' '+(settings.businessDaysOnly?'weekday':'day')+(n===1?'':'s')
+    return includePrevious([preset(label,resolveWall(wall,settings.timeZone),0),...['tomorrow','on Monday',weekend].map((l,i)=>preset(l,parseNaturalDate(l==='on Monday'?'monday':l,{...settings,now})!.date,i+1))],now,settings)
+  }
+  return includePrevious(['tomorrow','next week',weekend,'someday','never'].map((label,i)=>preset(label,
+    label==='someday'?new Date(4e12):label==='never'?new Date(5e12):parseNaturalDate(label,{...settings,now})!.date,i)),now,settings)
+}
+export function getSendLaterPresets(now:Instant,settings:PresetSettings={}) {
   const local=civil(now,settings.timeZone), today=local.getUTCHours()<4
   const labels=[today?'this morning':'tomorrow morning',today?'this afternoon':'tomorrow afternoon']
   if(local.getUTCDay()!==0) labels.push('Monday morning')
-  return labels.map((label,i)=> {
+  return includePrevious(labels.map((label,i)=> {
     const wall=new Date(local)
     const delta=i===2?(8-local.getUTCDay())%7||7:Number(!today)
     wall.setUTCDate(wall.getUTCDate()+delta); wall.setUTCHours(i===1?13:8,0,0,0)
     return preset(label,resolveWall(wall,settings.timeZone),i)
-  })
+  }),now,settings,true)
 }
 export * from './format.js'

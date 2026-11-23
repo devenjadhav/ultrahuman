@@ -5,22 +5,23 @@ export function labelDisplayName(label:string|Pick<Label,'id'|'name'>){
   const id=typeof label==='string'?label:label.id
   return isSystemLabel(id)?names[id]:typeof label==='string'?id:label.name
 }
-export function labelIdsToListMembership(labelIds:readonly string[],meta:ThreadMeta={}):ListId[]{
+export function labelIdsToListMembership(labelIds:readonly string[],meta:ThreadMeta={},now=Date.now()):ListId[]{
   const labels=new Set(labelIds)
-  if(labels.has('TRASH'))return ['trash']
-  if(labels.has('SPAM'))return ['spam']
-  const lists:ListId[]=['all']
+  const lists:ListId[]=[...labels].map<ListId>(id=>`label:${id}`)
+  if(labels.has('TRASH'))lists.push('trash')
+  if(labels.has('SPAM'))lists.push('spam')
+  if(labels.has('TRASH')||labels.has('SPAM'))return lists
+  lists.push('all')
   if(meta.snoozedUntil!=null)lists.push('snoozed')
   else if(labels.has('INBOX')){
     lists.push('inbox',labels.has('IMPORTANT')?'important':'other')
     if(meta.splitId)lists.push(`split:${meta.splitId}`)
-  }else if(meta.isDone??!labels.has('DRAFT'))lists.push('done')
-  if(meta.reminder)lists.push('reminders')
+  }else if(meta.isDone??true)lists.push('done')
+  if(meta.reminder && meta.reminder.at<=now)lists.push('reminders')
   if(meta.scheduledSendAt!=null)lists.push('scheduled')
   if(labels.has('STARRED'))lists.push('starred')
   if(labels.has('DRAFT'))lists.push('drafts')
   if(labels.has('SENT'))lists.push('sent')
-  for(const id of labels)if(!isSystemLabel(id)||id.startsWith('CATEGORY_'))lists.push(`label:${id}`)
   return lists
 }
 function change(ids:string[],add:string[],remove:string[]){const set=new Set(ids);for(const id of remove)set.delete(id);for(const id of add)set.add(id);return [...set]}

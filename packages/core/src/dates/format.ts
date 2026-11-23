@@ -6,12 +6,19 @@ function dayNumber(d:Instant,s:DateSettings) { return Math.floor(+civil(d,s.time
 const time={hour:'numeric',minute:'2-digit'} as const
 export function formatListDate(date:Instant, now:Instant=Date.now(), s:DateSettings={}) {
   const age=dayNumber(now,s)-dayNumber(date,s)
-  return format(date,s,age===0?time:age>0&&age<7?{weekday:'short'}:
-    civil(date,s.timeZone).getUTCFullYear()===civil(now,s.timeZone).getUTCFullYear()?{month:'short',day:'numeric'}:
-    {month:'numeric',day:'numeric',year:'2-digit'})
+  if (+date===4e12 || +date===5e12) return +date===4e12?'Someday':'Never'
+  if(age===0)return format(date,s,time)
+  const wall=civil(date,s.timeZone), month=wall.getUTCMonth()+1, day=wall.getUTCDate(), year=wall.getUTCFullYear()
+  const us=(s.locale??'en-US')==='en-US'
+  if(year===civil(now,s.timeZone).getUTCFullYear()){
+    const name=format(date,{...s,locale:'en-US'},{month:'short'}).toUpperCase()
+    return us?name+' '+day:day+' '+name
+  }
+  return [us?month:day,us?day:month,year].join('/')
+
 }
 export function formatMessageDate(date:Instant,s:DateSettings={}) {
-  return format(date,s,{weekday:'long',year:'numeric',month:'long',day:'numeric',...time})
+  return format(date,s,{weekday:'long',year:'numeric',month:'long',day:'numeric',timeZoneName:'short',...time})
 }
 export function formatSnoozeBadge(date:Instant,now:Instant=Date.now(),s:DateSettings={}) {
   const delta=dayNumber(date,s)-dayNumber(now,s)

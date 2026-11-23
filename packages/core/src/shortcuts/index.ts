@@ -5,11 +5,12 @@ const modifiers=['ctrl','alt','meta','shift']
 const aliases:Record<string,string>={command:'meta',cmd:'meta',control:'ctrl',option:'alt',esc:'escape',return:'enter',arrowup:'up',arrowdown:'down',arrowleft:'left',arrowright:'right',' ':'space',del:'delete'}
 const shifted='~!@#$%^&*()_+{}|:"<>?'
 const unshifted='`1234567890-=[]\\;\',./'
-function keyName(key:string) { return aliases[key.toLowerCase()]??key.toLowerCase() }
+function keyName(key:string) { const k=key.toLowerCase();return Object.hasOwn(aliases,k)?aliases[k]!:k }
 function chord(parts:string[],platform:Platform) {
   const keys=parts.map(k=>k==='mod'?platform==='mac'?'meta':'ctrl':keyName(k))
   const plain=keys.filter(k=>!modifiers.includes(k))
   if(plain.length!==1) throw new Error('Expected one key per chord')
+  if(!plain[0])throw new Error('Empty shortcut')
   const index=shifted.indexOf(plain[0]!)
   if(index>=0 && plain[0]) {keys.push('shift');plain[0]=unshifted[index]!}
   return [...modifiers.filter(k=>keys.includes(k)),...plain].join('+')
@@ -20,7 +21,10 @@ export function parseCombo(combo:string,platform:Platform='mac') {
 export function normalizeKeyEvent(e:KeyboardEvent):string|null {
   if(e.isComposing||e.keyCode===229||['Dead','Process','Compose'].includes(e.key)||e.getModifierState?.('AltGraph')) return null
   let key=e.key
-  if(!key||key==='Unidentified') key=e.code.replace(/^Key|^Digit|^Numpad/,'')
+  if(!key||key==='Unidentified'){
+    const codes:Record<string,string>={Slash:'/',Comma:',',Period:'.',Minus:'-',Equal:'=',Backquote:'`',Quote:"'",Semicolon:';',BracketLeft:'[',BracketRight:']',Backslash:'\\',NumpadAdd:'+',NumpadSubtract:'-',NumpadDecimal:'.',NumpadDivide:'/',NumpadMultiply:'*'}
+    key=codes[e.code]??e.code.replace(/^Key|^Digit|^Numpad/,'')
+  }
   if(!key || modifiers.includes(keyName(key))) return null
   const flags=[e.ctrlKey&&'ctrl',e.altKey&&'alt',e.metaKey&&'meta',e.shiftKey&&'shift'].filter((v):v is string=>!!v)
   return chord([...flags,key],'mac')
