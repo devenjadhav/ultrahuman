@@ -6,6 +6,7 @@ import {
   useState,
 } from 'react'
 import { useStore } from 'zustand'
+import { MessageBar, Notification } from '@ultrahuman/ui'
 import type { Account, ListId } from '@ultrahuman/core'
 import {
   useAccounts,
@@ -77,7 +78,8 @@ export function Workspace({
   index,
   listId,
   windowDraft,
-  setDraftId, contactHighlight,
+  setDraftId,
+  contactHighlight,
 }: WorkspaceProps) {
   const route = useRoute(),
     box = useMailbox(),
@@ -136,7 +138,11 @@ export function Workspace({
   const { error, dismiss } = useErrorToast(),
     sync = useSyncStatus()
   const threadId = route.kind === 'thread' ? route.threadId : undefined
-  const sidebarEmail = threadId ? sender?.email : search.active ? contactHighlight : null
+  const sidebarEmail = threadId
+    ? sender?.email
+    : search.active
+      ? contactHighlight
+      : null
   const [detached, setDetached] = useState<string | null>(null)
   const draft =
     route.kind === 'compose' ? route.draftId : (windowDraft ?? detached)
@@ -236,15 +242,24 @@ export function Workspace({
     setNotice(null)
     return true
   }
-  const unreadMode = useStore(preferences, () => commandPreferences().toggles[account.id + "/INCREASE_UNREAD_CONTRAST"])
-  const template = useStore(box.store,s => s.splits.find(split => "split:" + split.id === listId)?.template)
+  const unreadMode = useStore(
+    preferences,
+    () =>
+      commandPreferences().toggles[account.id + '/INCREASE_UNREAD_CONTRAST'],
+  )
+  const template = useStore(
+    box.store,
+    (s) => s.splits.find((split) => 'split:' + split.id === listId)?.template,
+  )
   const zero =
     !threadId &&
     !draft &&
     route.kind === 'list' &&
     data.loaded &&
     !data.ids.length &&
-    !data.error && emptyMessage(listId, sync.phase === 'offline', template) === "You've hit Inbox Zero!"
+    !data.error &&
+    emptyMessage(listId, sync.phase === 'offline', template) ===
+      "You've hit Inbox Zero!"
   useNative(
     account,
     accounts.length > 1,
@@ -262,7 +277,11 @@ export function Workspace({
         seeded[field] = event[field].map((email) => ({ email }))
       seeded.subject = event.subject
       seeded.bodyHtml = textToHtml(event.body) + seeded.bodyHtml
-      box.store.setState((s) => ({ drafts: { ...s.drafts, [id]: seeded } }))
+      runtime.modifiers.dispatchModifier({
+        type: 'saveDraft',
+        accountId: account.id,
+        draft: seeded,
+      })
       if (!windowDraft) compose(false, id)
     },
     zero,
@@ -451,7 +470,13 @@ export function Workspace({
         .filter(Boolean)
         .join(' ')}
     >
-      <div aria-hidden="true" className="Backdrop shell-backdrop" style={zero?{backgroundImage:`url(${zeroImage})`}:undefined}><div className="shadows"/></div>
+      <div
+        aria-hidden="true"
+        className="Backdrop shell-backdrop"
+        style={zero ? { backgroundImage: `url(${zeroImage})` } : undefined}
+      >
+        <div className="shadows" />
+      </div>
       <Focus primary={primary} />
       <div className="Main layout-Main">
         {!windowDraft && (
@@ -479,7 +504,9 @@ export function Workspace({
                 list={{
                   accountId: account.id,
                   listId,
-                  onOpenThread: open, backdropUrl:zeroImage, unreadMode,
+                  onOpenThread: open,
+                  backdropUrl: zeroImage,
+                  unreadMode,
                   onListChange: go,
                   onSearch: search.focus,
                   onCompose: () => compose(),
@@ -578,7 +605,10 @@ export function Workspace({
           )}
           {draft && (
             <div
-              className={'shell-draft ThreadPaneView isVisible' + (pop || windowDraft ? ' shell-draft-detached' : '')}
+              className={
+                'shell-draft ThreadPaneView isVisible' +
+                (pop || windowDraft ? ' shell-draft-detached' : '')
+              }
             >
               <div className="ThreadPane-container layout-ThreadPane">
                 {form}
@@ -622,20 +652,21 @@ export function Workspace({
           <Footer calendar={calendar} settings={settings} />
         </div>
       )}
-      {offline && (
-        <div className="MessageBar" role="status">
-          Offline
-        </div>
-      )}
+      {offline && <MessageBar color="slate">Offline</MessageBar>}
       {(error || notice) && (
         <Layer target="toast">
-          <div className="NotificationsStack" role="status">
-            {error ?? notice?.text}
-            {error ? (
-              <button onClick={dismiss}>Dismiss</button>
-            ) : (
-              notice?.ticket.canUndo && <button onClick={undo}>Undo</button>
-            )}
+          <div className="NotificationsStack">
+            <Notification
+              type={error ? 'error' : 'info'}
+              onClose={error ? dismiss : () => setNotice(null)}
+              actions={
+                !error && notice?.ticket.canUndo
+                  ? [{ label: 'Undo', onClick: undo }]
+                  : []
+              }
+            >
+              {error ?? notice?.text}
+            </Notification>
           </div>
         </Layer>
       )}

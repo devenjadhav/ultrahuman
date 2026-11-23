@@ -17,12 +17,13 @@ import { Workspace } from './shell/Workspace'
 function Mailbox({
   account,
   index,
-  windowDraft, contactHighlight,
+  windowDraft,
+  contactHighlight,
 }: {
   account: Account
   index: number
   windowDraft: string | null
-  contactHighlight:string|null
+  contactHighlight: string | null
 }) {
   const route = useRoute(),
     search = useSearchController()
@@ -77,7 +78,7 @@ function Router({
     route = useRoute()
   const error = useStore(runtime.accounts, (s) => s.error)
   const [bootId, setBootId] = useState(initialAccountId)
-  const [contactHighlight,setContactHighlight] = useState<string|null>(null)
+  const [contactHighlight, setContactHighlight] = useState<string | null>(null)
   const last = useRef(initialAccountId ?? '')
   const [windowDraft] = useState(() =>
     new URLSearchParams(location.search).get('compose') === '1'
@@ -96,12 +97,24 @@ function Router({
   useLayoutEffect(() => {
     if (!account) return
     last.current = account.id
-    if (bootId && 'accountIndex' in route && route.accountIndex !== index) {
+    if (windowDraft && route.kind !== 'compose') {
+      const url = new URL(
+        href({ kind: 'compose', draftId: windowDraft }),
+        location.origin,
+      )
+      url.searchParams.set('compose', '1')
+      url.searchParams.set('accountId', account.id)
+      history.replaceState({ ...history.state, accountId: account.id }, '', url)
+      window.dispatchEvent(new Event('popstate'))
+    } else if (
+      bootId &&
+      'accountIndex' in route &&
+      route.accountIndex !== index
+    ) {
       history.replaceState(
         { ...history.state, accountId: account.id },
         '',
-        href({ ...route, accountIndex: index }) +
-          (windowDraft ? '?compose=1' : ''),
+        href({ ...route, accountIndex: index }),
       )
       window.dispatchEvent(new Event('popstate'))
     }
@@ -127,7 +140,8 @@ function Router({
   }
   return (
     <AccountContext.Provider key={account.id} value={account.id}>
-      <SearchProvider onContactHighlight={setContactHighlight}
+      <SearchProvider
+        onContactHighlight={setContactHighlight}
         onFocusResults={() =>
           requestAnimationFrame(() =>
             document.querySelector<HTMLElement>('.ThreadList')?.focus(),

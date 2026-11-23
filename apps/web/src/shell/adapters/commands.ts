@@ -99,6 +99,12 @@ export function useCommands(
       .map((c) =>
         register({
           ...c,
+          // The live editor owns its date/snippet picker and commits its argument.
+          ...(c.picker &&
+          c.id in editorActions &&
+          c.scopes.every((region) => region === 'compose')
+            ? { picker: undefined }
+            : {}),
           run(context, arg) {
             if (!latest.current.route(c.id, context, arg)) c.run(context, arg)
           },

@@ -293,15 +293,55 @@ body:has(.LayerTarget-modal > .Command, .LayerTarget-modal > .ShortcutsHelp)
   font-size: 18px;
 }
 
-.ContentPane > .shell-draft-detached { width:0; height:0; padding:0; overflow:visible; pointer-events:none }
-.shell-draft-detached .Notification-transition-layer {pointer-events:auto}
-.LeftRail-app-switcher {position:relative;width:30px;padding:3px;margin-top:-9px}
-.LeftRail-app-switcher button {width:24px;height:24px}
-.Footer-content {container-type:inline-size;container-name:footer-content}
-.Footer-actions-bar {padding:22px 2rem 12px;height:auto}
-.FooterSyncStatus {letter-spacing:.277em}
-@container footer-content (max-width:320px) {.FooterSyncStatus {visibility:hidden}}
-.shell-backdrop {position:absolute;inset:0;z-index:-1;background:var(--origin-color-background-base-default) center / cover}
-.isInboxZero .shell-backdrop .shadows {height:100%;background:linear-gradient(to top,#0008,transparent 216px)}
-.isInboxZero .RightPane {visibility:hidden}
-.isInboxZero>.Footer {color:white}
+.ContentPane > .shell-draft-detached {
+  width: 0;
+  height: 0;
+  padding: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.shell-draft-detached .Notification-transition-layer {
+  pointer-events: auto;
+}
+.LeftRail-app-switcher {
+  position: relative;
+  width: 30px;
+  padding: 3px;
+  margin-top: -9px;
+}
+.LeftRail-app-switcher button {
+  width: 24px;
+  height: 24px;
+}
+.Footer-content {
+  container-type: inline-size;
+  container-name: footer-content;
+}
+.Footer-actions-bar {
+  padding: 22px 2rem 12px;
+  height: auto;
+}
+.FooterSyncStatus {
+  letter-spacing: 0.277em;
+}
+@container footer-content (max-width:320px) {
+  .FooterSyncStatus {
+    visibility: hidden;
+  }
+}
+.shell-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--origin-color-background-base-default) center / cover;
+}
+.isInboxZero .shell-backdrop .shadows {
+  height: 100%;
+  background: linear-gradient(to top, #0008, transparent 216px);
+}
+.isInboxZero .RightPane {
+  display: none;
+}
+.isInboxZero > .Footer {
+  color: white;
+}

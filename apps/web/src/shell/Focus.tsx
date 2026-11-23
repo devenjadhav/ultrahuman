@@ -38,8 +38,23 @@ export function Focus({ primary }: { primary: string }) {
                   : primary,
       )
     }
+    // Native dialogs and the editor consume keys locally. Keep unhandled
+    // letters from reaching the window-level mailbox dispatcher underneath.
+    function dialogKey(event: KeyboardEvent) {
+      if (
+        event.target instanceof Element &&
+        event.target.closest(
+          'dialog[open],.ComposeOverlayHost,.Dialog[aria-modal=true]',
+        )
+      )
+        event.stopPropagation()
+    }
+    document.addEventListener('keydown', dialogKey)
     document.addEventListener('focusin', focus)
-    return () => document.removeEventListener('focusin', focus)
+    return () => {
+      document.removeEventListener('focusin', focus)
+      document.removeEventListener('keydown', dialogKey)
+    }
   }, [primary])
   useScope(region)
   useLayoutEffect(() => {

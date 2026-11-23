@@ -227,3 +227,19 @@ it('opens a dedicated compose window without the rail and applies the popout sca
   )
   expect(document.querySelector('.LeftRail')).toBeNull()
 })
+it('advances the list cursor after archive in the reader and preserves Undo', async () => {
+  const runtime = fakeServer()
+  render(<App runtime={runtime} live={false} />)
+  const box = runtime.mailbox('demo')
+  await waitFor(() => expect(box.list('inbox').ids.length).toBeGreaterThan(1))
+  const [first, second] = box.list('inbox').ids
+  fireEvent.keyDown(window, { key: 'Enter' })
+  await waitFor(() =>
+    expect(document.querySelector('.MessagePane')).toBeTruthy(),
+  )
+  fireEvent.keyDown(window, { key: 'e' })
+  await waitFor(() => expect(location.pathname).toBe('/0/thread/' + second))
+  expect(box.state.threads[first!]!.isInInbox).toBe(false)
+  fireEvent.keyDown(window, { key: 'z' })
+  await waitFor(() => expect(box.state.threads[first!]!.isInInbox).toBe(true))
+})
