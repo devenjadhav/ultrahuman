@@ -114,15 +114,10 @@ export function useThread(a:string,id:string,markRead:boolean|undefined,withStat
 export function useThread(a: string, id: string, markRead:boolean = true, withStatus:boolean = false): ReturnType<typeof useThreadRow> | {thread:ReturnType<typeof useThreadRow>;loading:boolean;error?:{status?:number;message:string}} {
   const b = useMailbox(a),
     runtime = useRuntime()
-  const [result,setResult] = useState<{box:Mailbox; id:string; error?:{status?:number;message:string}}>()
+  const state=useStore(b.store,s=>s.details[id])
   useEffect(() => {
     const c = new AbortController()
-    setResult(undefined)
-    void b.detail(id,c.signal).then(() => {
-      if (!c.signal.aborted) setResult({box:b,id})
-    }, error => {
-      if (!c.signal.aborted) setResult({box:b,id,error:{status:error.status,message:String(error)}})
-    })
+    void b.detail(id,c.signal).catch(()=>{})
     return () => c.abort()
   },[b,id])
   const t = useThreadRow(id, a)
@@ -135,8 +130,7 @@ export function useThread(a: string, id: string, markRead:boolean = true, withSt
         read: true,
       })
   }, [markRead, id, a, !!t?.messages, runtime])
-  const current = result?.box === b && result.id === id ? result : undefined
-  return withStatus ? {thread:t,loading:!current,error:current?.error} : t
+  return withStatus ? {thread:t,loading:state?.loading ?? true,error:state?.error} : t
 }
 export function useMessageBody(id: string) {
   const b = useMailbox(),
@@ -270,6 +264,12 @@ export function useContactsAutocomplete(q: string) {
     b,
   )
   return result
+}
+export function useAccountPreferences(accountId?:string) {
+  const box=useMailbox(accountId)
+  useRequest(useCallback(signal=>box.settings(signal),[box]),box)
+  const settings=useStore(box.store,s=>s.settings)
+  return {settings,update:useCallback((patch:import('@ultrahuman/core').AccountPreferences)=>box.updateSettings(patch),[box])}
 }
 export function useSyncStatus() {
   const box = useMailbox()

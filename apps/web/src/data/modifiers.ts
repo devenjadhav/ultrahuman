@@ -4,6 +4,7 @@ import type {
   ServerEvent,
   Thread,
 } from '@ultrahuman/core'
+import { ApiError } from './api/client'
 import { endpoints } from './api/endpoints'
 import type { Mailbox } from './store'
 import { apply } from './local-rules'
@@ -156,7 +157,7 @@ export class Modifiers {
     if (e.status === 'done' || e.status === 'failed') {
       p.finish(e.status === 'done')
       this.pending.delete(e.id)
-      if (e.status === 'failed') p.box.error(e.error ?? 'Modifier failed')
+      if (e.status === 'failed' && e.error !== 'Cancelled') p.box.error(e.error ?? 'Modifier failed')
     }
   }
   cancel(accountId:string,id:string) {
@@ -237,10 +238,18 @@ export class Modifiers {
         undone = true
         const id = await submitted
         if (!id || failed) return false
-        if (cancellableSend) {
-          try { return (await this.cancel(box.id,id)).cancelled }
-          catch {return false}
+        if (box.state.queue[id]?.status !== 'done') {
+          try {
+            const result=await this.cancel(box.id,id)
+            if (result.cancelled) {
+              this.status({type:'modifier.status',id,status:result.status,error:result.lastError})
+              return true
+            }
+          } catch (e) {
+            if (!(e instanceof ApiError && e.status===409)) {box.error(e);return false}
+          }
         }
+        if (cancellableSend) return false
         for (const m of inverse)
           if (!(await this.dispatchModifier(m).submitted)) return false
         return true

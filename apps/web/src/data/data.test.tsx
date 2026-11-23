@@ -266,3 +266,25 @@ it('publishes partial search state and replaces preview rows with the merged pag
   await request
   expect(box.list('search:race')).toMatchObject({partial:false,ids:threads.map(t=>t.id)})
 })
+
+it('reconciles offline history on reconnect without losing a newer local commit',async()=>{
+  const {HistorySync}=await import('./history')
+  const {preferences}=await import('./preferences')
+  const entry={value:'coffee',type:'query' as const,timestamp:'2026-01-01T00:00:00.000Z'}
+  preferences.setState({searchHistory:{a:[entry]}})
+  let online=false
+  const client=new Client('http://local',async(_url,init)=>{
+    if (!online) throw new Error('offline')
+    return Response.json(init?.method==='POST'?[entry]:[])
+  })
+  const sync=new HistorySync(client)
+  try {
+    const post=vi.spyOn(client,'post')
+    sync.refresh('a')
+    await new Promise(resolve=>setTimeout(resolve,5))
+    expect(preferences.getState().searchHistory.a).toEqual([entry])
+    online=true
+    sync.refresh('a')
+    await waitFor(()=>expect(post).toHaveBeenCalledWith('/api/a/search/history',entry))
+  } finally {sync.stop()}
+})

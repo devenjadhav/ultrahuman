@@ -670,3 +670,25 @@ it('restores only the originally archived messages during the seven-day bulk und
   await svc.engine.replayOne(a);
   expect(svc.store.messages(a,'x').map(m=>m.labelIds)).toEqual([['INBOX'],[]]);
 });
+
+it('keeps an observed reply cancellation across subsequent deletion of the reply',async()=>{
+  const orig=msg('initial',[],1,'x');
+  svc.store.update(a,'x',[orig]);
+  enqueue({type:'saveDraft',accountId:a,draft:{...draft,threadId:'x',scheduledSendAt:200,abortOnReply:true}});
+  await svc.engine.replayOne(a);
+  svc.engine.schedule(a,201);
+  svc.store.update(a,'x',[orig,msg('reply',[],2,'x')]);
+  svc.store.update(a,'x',[orig]);
+  remote.set('x',[orig]);
+  await svc.engine.replayOne(a);
+  expect(replay.mock.calls.map(([m])=>m.type)).toEqual(['saveDraft']);
+  expect(svc.store.get<Draft>('drafts',a,draft.id)?.scheduledSendAt).toBeNull();
+});
+
+it('streams a binary upload and round-trips its exact bytes',async()=>{
+  const bytes=Buffer.alloc(1024*1024+7,0xcd);
+  const upload=await svc.app.inject({method:'POST',url:'/api/test/attachments?filename=notes.bin',headers:{'content-type':'application/octet-stream'},payload:bytes});
+  expect(upload.statusCode).toBe(200);
+  expect(upload.json().size).toBe(bytes.length);
+  expect((await svc.app.inject(upload.json().url)).rawPayload.equals(bytes)).toBe(true);
+});

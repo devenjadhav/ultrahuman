@@ -256,6 +256,15 @@ export type Modifier =
   | { type: 'createLabel'; accountId: AccountId; name: string; color?: Label['color'] }
   | { type: 'unsubscribe'; accountId: AccountId; threadId: ThreadId; messageId: MessageId };
 
+export interface AccountPreferences {
+  hasShownCommandNudge?: boolean;
+  reminders?: {hour?:number;minute?:number;days?:number;businessDaysOnly?:boolean;triggerCondition?:'IF_NO_REPLY'|'REGARDLESS'};
+  recentPicks?: Record<string,UnixMillis>;
+  experiments?: Record<string,boolean>;
+  toggles?: Record<string,boolean>;
+  unifiedInbox?: boolean;
+}
+
 export interface SearchHistoryEntry {
   value: string;
   type: 'query' | 'contact';
@@ -346,6 +355,7 @@ export interface Snippet {
 /** Server → client realtime events over WebSocket */
 export type ServerEvent =
   | { type: 'threads.changed'; accountId: AccountId; threadIds: ThreadId[]; listIds?: ListId[] }
+  | { type: 'settings.changed'; accountId:AccountId }
   | { type: 'labels.changed'; accountId: AccountId }
   | { type: 'sync.status'; accountId: AccountId; status: SyncStatus }
   | { type: 'modifier.status'; id: string; status: QueuedModifier['status']; error?: string }

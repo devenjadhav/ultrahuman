@@ -10,6 +10,8 @@ The HTTP base is `http://127.0.0.1:7777`. All account path parameters are local 
 | GET | `/oauth2/callback` | Query `code`, `state` from Google | Plain-text confirmation |
 | GET | `/api/:account/lists/:listId` | Optional `limit` (1–200, default 50) and `cursor` | `ListPage & {unreadCount:number}` |
 | GET | `/api/:account/threads/:id` | Thread ID | `Thread` including ordered `messages`. An offline open can return cached metadata when bodies have never been downloaded. |
+| GET | `/api/:account/settings` | — | `AccountPreferences` with saved fields |
+| POST | `/api/:account/settings` | Partial `AccountPreferences` | Settings after merging specified keys, then WS `settings.changed` |
 | GET | `/api/:account/search/history` | — | Newest 15 `SearchHistoryEntry[]` |
 | POST | `/api/:account/search/history` | `{value,type,timestamp}` with ISO timestamp and type `query` or `contact` | Updated history, deduplicated by trimmed value and type, newest timestamp wins |
 | POST | `/api/:account/bulk` | `BulkRequest` | `EnqueueResponse` for the selection snapshot |

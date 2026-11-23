@@ -91,6 +91,12 @@ export class Runtime {
           void box.labels().catch(box.error)
           break
         }
+        case 'settings.changed': {
+          const box=this.mailbox(e.accountId)
+          box.api.invalidate(url.settings(e.accountId))
+          void box.settings().catch(box.error)
+          break
+        }
         case 'sync.status':
           this.mailbox(e.accountId).store.setState({ sync: e.status })
           break
@@ -102,6 +108,7 @@ export class Runtime {
           void this.loadAccounts()
           for (const box of this.boxes.values()) {
             this.refresh(box)
+            if (box.state.settings) void box.settings().catch(box.error)
             void box.sync().catch(box.error)
             void box.labels().catch(box.error)
           }

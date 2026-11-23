@@ -202,7 +202,14 @@ export class Store {
   profile(a:string,email:string):import('@ultrahuman/core').ContactProfile {
     const contact = unpack<Contact>(this.db.prepare('SELECT json FROM contacts WHERE account=? AND id=?').get(a,email));
     if (!contact) throw new Fault(404,'Contact not found');
-    const first = this.db.prepare('SELECT min(at) FROM interactions WHERE account=? AND email=?').pluck().get(a,email) as number|null;
+    const first = this.db.prepare(`SELECT min(m.timestamp) FROM list_ids l
+      JOIN messages m ON m.account=l.account AND m.thread_id=l.thread_id
+      WHERE l.account=? AND l.list=? AND NOT json_extract(m.json,'$.isDraft') AND
+        (lower(json_extract(m.json,'$.from.email'))=? OR EXISTS (
+          SELECT 1 FROM (SELECT value FROM json_each(m.json,'$.to') UNION ALL
+                         SELECT value FROM json_each(m.json,'$.cc') UNION ALL
+                         SELECT value FROM json_each(m.json,'$.bcc')) WHERE lower(json_extract(value,'$.email'))=?))
+    `).pluck().get(a,'contact:'+email,email,email) as number|null;
     const page = this.page(a,`contact:${email}`,undefined,5);
     return {contact, insights:{firstSeenAt:first ?? undefined,threadCount:page.totalEstimate ?? 0,topThreads:page.threads},updatedAt:this.get<number>('kv',a,'contactUpdated:'+email) ?? contact.lastInteractionAt ?? 0};
   }
@@ -403,14 +410,13 @@ export class Store {
     for (const j of this.jobs(a))
       if (j.targets.includes(id)) {
         ms = apply(ms, meta, j.modifier);
-        if (
-          j.modifier.type === 'remind' &&
-          meta.reminder?.onlyIfNoReply &&
-          ms.some((m) =>
-            this.isReply(a, m, j.knownMessages?.[id] ?? j.createdAt),
-          )
-        )
-          meta.reminder = null;
+        const action=j.modifier
+        if ((action.type === 'remind' || action.type === 'snooze') && action.onlyIfNoReply !== false &&
+            ms.some(msg=>this.isReply(a,msg,j.knownMessages?.[id] ?? j.createdAt))) {
+          if (action.type==='remind') meta.reminder=null;
+          if (action.type==='snooze' || action.archive)
+            ms=apply(ms,meta,{type:'modifyLabels',accountId:a,threadIds:[id],add:['INBOX'],remove:[]});
+        }
       }
     const drafts = this.db
       .prepare(

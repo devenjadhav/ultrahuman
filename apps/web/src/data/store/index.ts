@@ -14,7 +14,7 @@ import type {
   QueuedModifier,
 } from '@ultrahuman/core'
 import { apply, belongs } from '../local-rules'
-import { Client } from '../api/client'
+import { Client, ApiError } from '../api/client'
 import { endpoints as url } from '../api/endpoints'
 export interface ListState {
   ids: string[]
@@ -49,7 +49,13 @@ export const emptyList: ListState = {
   anchor: 0,
   pages: 0,
 }
+export interface ThreadRequestState {
+  loading:boolean
+  error?:{status?:number;message:string}
+}
 interface Data {
+  settings?:import('@ultrahuman/core').AccountPreferences
+  details:Record<string,ThreadRequestState>
   drafts: Record<string, Draft>
   threads: Record<string, Thread>
   messages: Record<string, Message>
@@ -65,6 +71,7 @@ interface Data {
 type Entry = { modifier: Modifier; ids: Set<string>; result?: boolean }
 export class Mailbox {
   readonly store = createStore<Data>(() => ({
+    details:{},
     drafts: {},
     threads: {},
     messages: {},
@@ -83,6 +90,7 @@ export class Mailbox {
     Map<string, ReturnType<typeof setTimeout>>
   >()
   private deferredDetails = new Set<string>()
+  private detailReaders = new Map<string,number>()
   private detailEpoch = new Map<string, number>()
   private generation = new Map<ListId, number>()
   constructor(
@@ -380,13 +388,45 @@ export class Mailbox {
   }
   async detail(id: string, signal?: AbortSignal) {
     const epoch = this.detailEpoch.get(id) ?? 0
-    const t = await this.api.get<Thread>(url.thread(this.id, id), signal)
-    if (epoch === (this.detailEpoch.get(id) ?? 0)) this.ingest([t])
-    return t
+    const key=JSON.stringify([id,epoch])
+    this.detailReaders.set(key,(this.detailReaders.get(key) ?? 0)+1)
+    const setStatus = (status:ThreadRequestState) => {
+      if (epoch !== (this.detailEpoch.get(id) ?? 0)) return
+      this.store.setState({details:{...this.state.details,[id]:status}})
+    }
+    setStatus({loading:true})
+    try {
+      const t=await this.api.get<Thread>(url.thread(this.id,id),signal)
+      if (epoch === (this.detailEpoch.get(id) ?? 0)) this.ingest([t])
+      setStatus({loading:false})
+      return t
+    } catch(error) {
+      if (!signal?.aborted) setStatus({loading:false,error:{status:error instanceof ApiError ? error.status : undefined,message:String(error)}})
+      throw error
+    } finally {
+      const remaining=this.detailReaders.get(key)!-1
+      if (remaining) this.detailReaders.set(key,remaining)
+      else {
+        this.detailReaders.delete(key)
+        if (signal?.aborted && this.state.details[id]?.loading) setStatus({loading:false})
+      }
+    }
   }
   invalidateDetail(id: string) {
     this.detailEpoch.set(id, (this.detailEpoch.get(id) ?? 0) + 1)
     this.api.invalidate(url.thread(this.id, id))
+  }
+  private settingsVersion = 0
+  async settings(signal?:AbortSignal) {
+    const version=++this.settingsVersion
+    const settings=await this.api.get<import('@ultrahuman/core').AccountPreferences>(url.settings(this.id),signal)
+    if (version===this.settingsVersion) this.store.setState({settings})
+  }
+  async updateSettings(patch:import('@ultrahuman/core').AccountPreferences) {
+    const version=++this.settingsVersion
+    const settings=await this.api.post<import('@ultrahuman/core').AccountPreferences>(url.settings(this.id),patch)
+    if (version===this.settingsVersion) this.store.setState({settings})
+    return settings
   }
   async sync(signal?: AbortSignal) {
     const previous = this.state.sync

@@ -14,6 +14,7 @@ export const endpoints = {
     account(a) +
     '/search?' +
     new URLSearchParams({ q, ...(remote ? {remote:'1'} : {}), ...(c ? { cursor: c } : {}) }),
+  settings:(a:string)=>account(a)+'/settings',
   history: (a: string) => account(a) + '/search/history',
   undoBulk: (a:string,id:string) => account(a)+'/bulk/'+e(id)+'/undo',
   senderRules: (a:string) => account(a)+'/sender-rules',

@@ -171,6 +171,12 @@ export const listId = z.union([
   z.templateLiteral(['split:', id]),
   z.templateLiteral(['search:', z.string()]),
 ]);
+export const preferences = z.strictObject({
+  hasShownCommandNudge:z.boolean().optional(),unifiedInbox:z.boolean().optional(),
+  recentPicks:z.record(id,time).optional(),
+  reminders:z.strictObject({hour:z.number().int().min(0).max(23).optional(),minute:z.number().int().min(0).max(59).optional(),days:z.number().int().min(1).max(3650).optional(),businessDaysOnly:z.boolean().optional(),triggerCondition:z.enum(['IF_NO_REPLY','REGARDLESS']).optional()}).optional(),
+  experiments:z.record(id,z.boolean()).optional(),toggles:z.record(id,z.boolean()).optional(),
+});
 export const senderRule=z.object({
   kind:z.enum(['address','domain']),value:z.string().trim().toLowerCase().min(1).max(254),...labels,assignSplit:id.nullish(),
 }).refine(r=>r.kind==='address'?z.email().safeParse(r.value).success:/^[a-z0-9.-]+$/.test(r.value));

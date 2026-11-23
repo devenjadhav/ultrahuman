@@ -178,6 +178,21 @@ export function service(
       q.limit,
     );
   });
+  const settings = (a:string) => store.get<import('@ultrahuman/core').AccountPreferences>('kv',a,'settings') ?? {};
+  app.get<Route>('/api/:account/settings',async req=>settings(req.params.account));
+  app.post<Route>('/api/:account/settings',async req=>{
+    const a=req.params.account;
+    const patch=schema.preferences.parse(req.body);
+    const old=settings(a);
+    const next={...old,...patch};
+    if (patch.reminders) next.reminders={...old.reminders,...patch.reminders};
+    if (patch.recentPicks) next.recentPicks={...old.recentPicks,...patch.recentPicks};
+    if (patch.experiments) next.experiments={...old.experiments,...patch.experiments};
+    if (patch.toggles) next.toggles={...old.toggles,...patch.toggles};
+    store.put('kv',a,'settings',next);
+    emit({type:'settings.changed',accountId:a});
+    return next;
+  });
   const historyKey = 'searchHistory';
   const history = (a: string) => store.get<import('@ultrahuman/core').SearchHistoryEntry[]>('kv', a, historyKey) ?? [];
   app.get<Route>('/api/:account/search/history', async req => history(req.params.account));
@@ -278,9 +293,10 @@ export function service(
     const id = randomUUID(),
       messageId = 'upload';
     const path = cachePath(cache, account, messageId, id);
+    if (Number(req.headers['content-length']) > uploadLimit) throw new Fault(413,'Attachment too large');
     let size = 0;
     try {
-      await pipeline(req.body, new Transform({transform(chunk, _encoding, cb) {
+      await pipeline(Readable.from(req.body.iterator({destroyOnReturn:false})), new Transform({transform(chunk, _encoding, cb) {
         size += chunk.length;
         cb(size > uploadLimit ? new Fault(413, 'Attachment too large') : null, chunk);
       }}), createWriteStream(path, {mode: 0o600, flags:'wx'}));

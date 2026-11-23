@@ -167,6 +167,7 @@ export class Engine {
   cancel(id: string) {
     const j = this.store.job(id);
     if (!j) throw new Fault(404, 'Modifier not found');
+    if (j.status==='failed' && j.lastError==='Cancelled') return {...publicJob(j),cancelled:true as const};
     if (j.status !== 'pending' || j.attempts)
       throw new Fault(409, 'Modifier replay already started');
     this.store.finish(j, 'Cancelled');
