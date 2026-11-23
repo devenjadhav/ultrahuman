@@ -181,7 +181,7 @@ it('indexes metadata and cached bodies with porter stemming, edits and removal',
   );
   expect(copy.threads.map((t) => t.id)).toEqual(['copy']);
   expect(
-    copy.matches?.copy?.cc.some((r) => r.matched && r.text.includes('copied')),
+    copy.matches?.copy?.cc?.some((r) => r.matched && r.text.includes('copied')),
   ).toBe(true);
   svc.store.update(a, 'one', [msg('one', ['SENT'])]);
   expect(ids('search:forests')).toEqual(['one']);
