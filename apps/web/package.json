@@ -16,6 +16,7 @@
     "@ultrahuman/ui": "*",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
+    "squire-rte": "^2.4.11",
     "zustand": "^5.1.0"
   },
   "devDependencies": {
@@ -23,6 +24,7 @@
     "@types/react": "^18.3.31",
     "@types/react-dom": "^18.3.7",
     "jsdom": "^26.1.0",
+    "playwright-core": "^1.65.1",
     "vite": "^6.4.6"
   }
 }
