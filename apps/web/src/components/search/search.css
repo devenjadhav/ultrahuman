@@ -1,0 +1,845 @@
+.Snippet-highlight {
+    color: rgba(0, 0, 0, .85)
+}
+
+@media screen {
+    .Theme-carbon .Snippet-highlight {
+        color: hsla(0, 0%, 100%, .8)
+    }
+}
+
+.Theme-light .Snippet-highlight,
+.Theme-dark .Snippet-highlight {
+    color: var(--origin-color-text-base-default)
+}
+
+.Snippet-highlight {
+    background: hsl(47, 100%, 93%)
+}
+
+@media screen {
+    .Theme-carbon .Snippet-highlight {
+        background: hsl(47, 30%, 30%)
+    }
+}
+
+.Theme-light .Snippet-highlight,
+.Theme-dark .Snippet-highlight {
+    background: var(--origin-color-highlight-pro-default)
+}
+
+.isSelected .Snippet-highlight {
+    background: #80c9e8
+}
+
+@media screen {
+    .Theme-carbon .isSelected .Snippet-highlight {
+        background: #80c9e8
+    }
+}
+
+.Theme-light .isSelected .Snippet-highlight,
+.Theme-dark .isSelected .Snippet-highlight {
+    background: var(--origin-color-highlight-pro-default)
+}
+.AssistedSearch {
+    width: 100%;
+    height: 100%;
+    padding-top: 8px;
+    padding-left: 3.5rem;
+    padding-right: 2rem
+}
+
+.Left-Pane-visible .AssistedSearch {
+    padding-left: 44px;
+    padding-right: calc(2rem - 10px)
+}
+
+@media screen and (max-width: 1152px) {
+    .AssistedSearch {
+        padding-left: 44px;
+        padding-right: 2rem
+    }
+}
+
+.AssistedSearch {
+    overflow-x: hidden
+}
+
+.AssistedSearch .emphasis {
+    font-weight: bold
+}
+
+.AssistedSearch p {
+    margin: 0 0 8px 0;
+    font-family: "Superhuman Adelle", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji"
+}
+
+.Theme-dark:not(.Theme-legacy-origin) .AssistedSearch p,
+.Theme-light:not(.Theme-legacy-origin) .AssistedSearch p {
+    font-family: SuperMailSans, "Superhuman Adelle", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji"
+}
+
+.AssistedSearch p {
+    -webkit-font-smoothing: antialiased;
+    font-size: 12px
+}
+
+@media(max-resolution: 1dppx) {
+    .AssistedSearch p {
+        font-size: calc(12px + 1px);
+        letter-spacing: .005em
+    }
+}
+
+.AssistedSearch p {
+    font-weight: normal;
+    line-height: 20px;
+    position: relative;
+    top: 3px;
+    color: rgba(0, 0, 0, .7)
+}
+
+@media screen {
+    .Theme-carbon .AssistedSearch p {
+        color: hsla(0, 0%, 100%, .7)
+    }
+}
+
+.Theme-light .AssistedSearch p,
+.Theme-dark .AssistedSearch p {
+    color: var(--origin-color-text-base-default)
+}
+.AutoCompleteItem {
+    display: flex;
+    height: 36px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding-top: calc(8px + 3px);
+    padding-left: 3.5rem;
+    padding-right: 2rem
+}
+
+.Left-Pane-visible .AutoCompleteItem {
+    padding-left: 44px;
+    padding-right: calc(2rem - 10px)
+}
+
+@media screen and (max-width: 1152px) {
+    .AutoCompleteItem {
+        padding-left: 44px;
+        padding-right: 2rem
+    }
+}
+
+.AutoCompleteItem {
+    font-kerning: none
+}
+
+.AutoCompleteItem.isSelected {
+    background: hsl(220, 45%, 97%)
+}
+
+@media screen {
+    .Theme-carbon .AutoCompleteItem.isSelected {
+        background: #464b53
+    }
+}
+
+.Theme-light .AutoCompleteItem.isSelected,
+.Theme-dark .AutoCompleteItem.isSelected {
+    background: var(--origin-color-fill-active-default)
+}
+
+.AutoCompleteItem {
+    font-family: "Superhuman Adelle", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji"
+}
+
+.Theme-dark:not(.Theme-legacy-origin) .AutoCompleteItem,
+.Theme-light:not(.Theme-legacy-origin) .AutoCompleteItem {
+    font-family: SuperMailSans, "Superhuman Adelle", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji"
+}
+
+.AutoCompleteItem {
+    -webkit-font-smoothing: antialiased;
+    font-size: 12px
+}
+
+@media(max-resolution: 1dppx) {
+    .AutoCompleteItem {
+        font-size: calc(12px + 1px);
+        letter-spacing: .005em
+    }
+}
+
+.AutoCompleteItem {
+    font-weight: bold;
+    line-height: 16px;
+    position: relative;
+    top: 1px;
+    color: rgba(0, 0, 0, .4)
+}
+
+@media screen {
+    .Theme-carbon .AutoCompleteItem {
+        color: hsla(0, 0%, 100%, .4)
+    }
+}
+
+.Theme-light .AutoCompleteItem,
+.Theme-dark .AutoCompleteItem {
+    color: var(--origin-color-text-base-subdued)
+}
+
+.AutoCompleteItem-highlighted {
+    color: rgba(0, 0, 0, .75)
+}
+
+@media screen {
+    .Theme-carbon .AutoCompleteItem-highlighted {
+        color: hsla(0, 0%, 100%, .75)
+    }
+}
+
+.Theme-light .AutoCompleteItem-highlighted,
+.Theme-dark .AutoCompleteItem-highlighted {
+    color: var(--origin-color-text-base-accent)
+}
+
+.AutoCompleteItem-contact-name {
+    width: 22.5%;
+    flex-shrink: 0;
+    padding-right: 1rem
+}
+
+.AutoCompleteItem-contact-inner {
+    text-overflow: ellipsis;
+    overflow: hidden
+}
+
+.AutoCompleteItem-AI {
+    background: linear-gradient(96.61deg, #d8abed, #e8b2b6);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: rgba(0, 0, 0, 0);
+    margin-right: 8px
+}
+
+.AutoCompleteList {
+    padding-top: calc(20px + 1px);
+    padding-bottom: 2px
+}
+
+.AutoCompleteList-empty {
+    padding-top: 16px;
+    padding-bottom: 4px
+}
+
+.AutoCompleteList-divider {
+    margin-top: 6.5px;
+    margin-bottom: 1.5px;
+    border: 0;
+    border-bottom: 1px solid #ededed
+}
+
+@media screen {
+    .Theme-carbon .AutoCompleteList-divider {
+        border-bottom: 1px solid #5f6165
+    }
+}
+.SearchHistory {
+    padding-top: calc(20px + 1px)
+}
+
+.SearchHistory-item {
+    height: 36px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding-top: calc(8px + 3px);
+    padding-left: 3.5rem;
+    padding-right: 2rem
+}
+
+.Left-Pane-visible .SearchHistory-item {
+    padding-left: 44px;
+    padding-right: calc(2rem - 10px)
+}
+
+@media screen and (max-width: 1152px) {
+    .SearchHistory-item {
+        padding-left: 44px;
+        padding-right: 2rem
+    }
+}
+
+.SearchHistory-item {
+    font-family: "Superhuman Adelle", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji"
+}
+
+.Theme-dark:not(.Theme-legacy-origin) .SearchHistory-item,
+.Theme-light:not(.Theme-legacy-origin) .SearchHistory-item {
+    font-family: SuperMailSans, "Superhuman Adelle", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji"
+}
+
+.SearchHistory-item {
+    -webkit-font-smoothing: antialiased;
+    font-size: 12px
+}
+
+@media(max-resolution: 1dppx) {
+    .SearchHistory-item {
+        font-size: calc(12px + 1px);
+        letter-spacing: .005em
+    }
+}
+
+.SearchHistory-item {
+    font-weight: bold;
+    line-height: 16px;
+    position: relative;
+    top: 1px;
+    color: rgba(0, 0, 0, .85)
+}
+
+@media screen {
+    .Theme-carbon .SearchHistory-item {
+        color: hsla(0, 0%, 100%, .85)
+    }
+}
+
+.Theme-light .SearchHistory-item,
+.Theme-dark .SearchHistory-item {
+    color: var(--origin-color-text-base-default)
+}
+
+.SearchHistory-item.isSelected {
+    background: hsl(220, 45%, 97%)
+}
+
+@media screen {
+    .Theme-carbon .SearchHistory-item.isSelected {
+        background: #464b53
+    }
+}
+
+.Theme-light .SearchHistory-item.isSelected,
+.Theme-dark .SearchHistory-item.isSelected {
+    background: var(--origin-color-fill-active-default)
+}
+
+.SearchHistory-item-ai {
+    color: rgba(0, 0, 0, .45)
+}
+
+@media screen {
+    .Theme-carbon .SearchHistory-item-ai {
+        color: rgba(0, 0, 0, .45)
+    }
+}
+
+.Theme-light .SearchHistory-item-ai,
+.Theme-dark .SearchHistory-item-ai {
+    color: var(--origin-color-text-base-subdued)
+}
+
+.SearchHistory-contact {
+    display: flex
+}
+
+.SearchHistory-contact-name {
+    width: 22.5%;
+    flex-shrink: 0;
+    padding-right: 1rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis
+}
+
+.SearchHistory-contact-email {
+    text-overflow: ellipsis;
+    overflow: hidden;
+    color: rgba(0, 0, 0, .4)
+}
+
+@media screen {
+    .Theme-carbon .SearchHistory-contact-email {
+        color: hsla(0, 0%, 100%, .4)
+    }
+}
+
+.Theme-light .SearchHistory-contact-email,
+.Theme-dark .SearchHistory-contact-email {
+    color: var(--origin-color-text-base-subdued)
+}
+
+.SearchHistory-divider {
+    margin-top: 6.5px;
+    margin-bottom: 4.5px;
+    border: 0;
+    border-bottom: 1px solid #ededed
+}
+
+@media screen {
+    .Theme-carbon .SearchHistory-divider {
+        border-bottom: 1px solid #5f6165
+    }
+}
+.SearchBar {
+    flex: 0 0 auto;
+    padding-top: 28px
+}
+
+.SearchBars {
+    position: relative
+}
+
+.SearchBars::before {
+    height: 100%;
+    width: 3px;
+    content: "";
+    display: block;
+    position: absolute;
+    top: 0;
+    left: 0;
+    background: none;
+    border-radius: 1px
+}
+
+.SearchBars {
+    margin-right: calc(48px + 2.875rem)
+}
+
+.Focus-SEARCH_BAR .SearchBars::before {
+    background: var(--origin-color-border-base-active)
+}
+
+.Theme-snow:not(.Theme-light).Focus-SEARCH_BAR .SearchBars::before,
+.Theme-carbon:not(.Theme-dark).Focus-SEARCH_BAR .SearchBars::before {
+    background: #aeb1dd
+}
+
+.SearchBars-width {
+    margin-left: calc(3.5rem - 2px)
+}
+
+.Left-Pane-visible .SearchBars-width {
+    margin-left: calc(44px - 2px)
+}
+
+@media screen and (max-width: 1152px) {
+    .SearchBars-width {
+        margin-left: calc(44px - 2px)
+    }
+}
+
+.SearchBars-width {
+    height: 28px;
+    position: relative;
+    overflow: hidden
+}
+
+.SearchBar-input-container {
+    height: 28px;
+    position: absolute;
+    width: 100%;
+    overflow: hidden;
+    padding-left: 2px
+}
+
+.SearchBar-input {
+    opacity: .6
+}
+
+@media screen {
+    .Theme-carbon .SearchBar-input {
+        opacity: 1
+    }
+}
+
+.SearchBar-input {
+    background: rgba(0, 0, 0, 0);
+    border: 0;
+    width: 100%;
+    resize: none;
+    overflow: hidden;
+    font-family: "Superhuman Adelle", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji"
+}
+
+.Theme-dark:not(.Theme-legacy-origin) .SearchBar-input,
+.Theme-light:not(.Theme-legacy-origin) .SearchBar-input {
+    font-family: SuperMailSans, "Superhuman Adelle", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji"
+}
+
+.SearchBar-input {
+    -webkit-font-smoothing: antialiased;
+    font-size: 16px
+}
+
+@media(max-resolution: 1dppx) {
+    .SearchBar-input {
+        font-size: calc(16px + 1px);
+        letter-spacing: 0
+    }
+}
+
+.SearchBar-input {
+    font-weight: normal;
+    line-height: 24px;
+    position: relative;
+    top: 0px;
+    top: 2px;
+    white-space: pre;
+    font-variant-ligatures: none;
+    color: rgba(0, 0, 0, .7)
+}
+
+@media screen {
+    .Theme-carbon .SearchBar-input {
+        color: hsla(0, 0%, 100%, .7)
+    }
+}
+
+.Theme-light .SearchBar-input,
+.Theme-dark .SearchBar-input {
+    color: var(--origin-color-text-base-accent)
+}
+
+.SearchBar-input.Editable {
+    opacity: 1;
+    color: rgba(0, 0, 0, .7)
+}
+
+@media screen {
+    .Theme-carbon .SearchBar-input.Editable {
+        color: #fff
+    }
+}
+
+.Theme-light .SearchBar-input.Editable,
+.Theme-dark .SearchBar-input.Editable {
+    color: var(--origin-color-text-base-default)
+}
+
+.SearchBar-autocomplete-underlay {
+    flex-grow: 1;
+    display: -webkit-inline-box;
+    white-space: pre
+}
+
+.SearchBar-autocomplete-current-lozenge {
+    background: rgba(249, 150, 255, .2)
+}
+
+@media screen {
+    .Theme-carbon .SearchBar-autocomplete-current-lozenge {
+        background: #f996ff
+    }
+}
+
+.Theme-light .SearchBar-autocomplete-current-lozenge,
+.Theme-dark .SearchBar-autocomplete-current-lozenge {
+    background: var(--origin-color-background-base-subdued)
+}
+
+.SearchBar-autocomplete-current-lozenge {
+    border-radius: 1px;
+    box-shadow: 0 0 0 2px var(--origin-color-border-base-active)
+}
+
+@media screen {
+
+    .Theme-snow:not(.Theme-light) .SearchBar-autocomplete-current-lozenge,
+    .Theme-carbon:not(.Theme-dark) .SearchBar-autocomplete-current-lozenge {
+        box-shadow: 0 0 0 2px rgba(249, 150, 255, .2)
+    }
+}
+
+.SearchBar-autocomplete-non-current-lozenge {
+    background: rgba(84, 172, 220, .2)
+}
+
+@media screen {
+    .Theme-carbon .SearchBar-autocomplete-non-current-lozenge {
+        background: #54acdc
+    }
+}
+
+.Theme-light .SearchBar-autocomplete-non-current-lozenge,
+.Theme-dark .SearchBar-autocomplete-non-current-lozenge {
+    background: var(--origin-color-background-base-subdued)
+}
+
+.SearchBar-autocomplete-non-current-lozenge {
+    border-radius: 1px;
+    box-shadow: 0 0 0 2px var(--origin-color-border-base-subdued)
+}
+
+@media screen {
+
+    .Theme-snow:not(.Theme-light) .SearchBar-autocomplete-non-current-lozenge,
+    .Theme-carbon:not(.Theme-dark) .SearchBar-autocomplete-non-current-lozenge {
+        box-shadow: 0 0 0 2px rgba(84, 172, 220, .2)
+    }
+}
+.SearchIcon {
+    padding: 8px 8px;
+    margin: -8px -8px;
+    cursor: pointer;
+    float: right;
+    position: relative;
+    top: 34px;
+    right: calc(2rem - 6px)
+}
+
+@media screen {
+
+    .Theme-snow:not(.Theme-light) .SearchIcon,
+    .Theme-carbon:not(.Theme-dark) .SearchIcon {
+        padding: 10px 10px;
+        margin: -10px -10px;
+        cursor: pointer;
+        top: 35px;
+        right: calc(2rem - 5px);
+        padding-left: 6px
+    }
+}
+
+.SearchIcon:hover,
+.SearchIcon:focus-visible {
+    --origin-color-icon-base-default: var(--origin-color-icon-base-hover)
+}
+
+.isInboxZero .SearchIcon:hover,
+.isInboxZero .SearchIcon:focus {
+    --origin-color-icon-base-default: var(--origin-neutral-20)
+}
+
+.SearchIcon:focus .SearchIcon-focus {
+    box-shadow: 0 2px var(--origin-color-border-base-active)
+}
+
+@media screen {
+
+    .Theme-snow:not(.Theme-light) .SearchIcon:focus .SearchIcon-focus,
+    .Theme-carbon:not(.Theme-dark) .SearchIcon:focus .SearchIcon-focus {
+        box-shadow: 0 2px #aeb1dd
+    }
+}
+
+.SearchIcon:focus .SearchIcon-focus {
+    width: 16px;
+    padding-bottom: 2px;
+    margin-bottom: -2px
+}
+
+@media screen {
+
+    .Theme-snow:not(.Theme-light) .SearchIcon:focus .SearchIcon-focus,
+    .Theme-carbon:not(.Theme-dark) .SearchIcon:focus .SearchIcon-focus {
+        width: 14px;
+        padding-bottom: 5px;
+        margin-bottom: -5px
+    }
+}
+
+@media screen {
+
+    .Theme-snow:not(.Theme-light) .SearchIcon-icon,
+    .Theme-carbon:not(.Theme-dark) .SearchIcon-icon {
+        width: 14px;
+        height: 14px
+    }
+}
+
+.SearchIcon-icon [fill*=red],
+.SearchIcon-icon .origin-icon path {
+    fill: #000
+}
+
+@media screen {
+
+    .Theme-carbon .SearchIcon-icon [fill*=red],
+    .Theme-carbon .SearchIcon-icon .origin-icon path {
+        fill: #fff
+    }
+}
+
+.Theme-light .SearchIcon-icon [fill*=red],
+.Theme-dark .SearchIcon-icon [fill*=red],
+.Theme-light .SearchIcon-icon .origin-icon path,
+.Theme-dark .SearchIcon-icon .origin-icon path {
+    fill: var(--origin-color-icon-base-default)
+}
+
+.isInboxZero .SearchIcon-icon [fill*=red],
+.isInboxZero .SearchIcon-icon .origin-icon path {
+    fill: #fff
+}
+
+@media screen {
+
+    .Theme-carbon .isInboxZero .SearchIcon-icon [fill*=red],
+    .Theme-carbon .isInboxZero .SearchIcon-icon .origin-icon path {
+        fill: #fff
+    }
+}
+
+.Theme-light .isInboxZero .SearchIcon-icon [fill*=red],
+.Theme-dark .isInboxZero .SearchIcon-icon [fill*=red],
+.Theme-light .isInboxZero .SearchIcon-icon .origin-icon path,
+.Theme-dark .isInboxZero .SearchIcon-icon .origin-icon path {
+    fill: var(--origin-color-icon-light-default)
+}
+
+@media screen {
+
+    .Theme-snow:not(.Theme-light) .SearchIcon-icon,
+    .Theme-carbon:not(.Theme-dark) .SearchIcon-icon {
+        opacity: .3;
+        transition: opacity 150ms ease
+    }
+}
+
+@media screen {
+
+    .Theme-snow:not(.Theme-light) .SearchIcon:hover .SearchIcon-icon,
+    .Theme-carbon:not(.Theme-dark) .SearchIcon:hover .SearchIcon-icon {
+        opacity: .5
+    }
+}
+
+@media screen {
+
+    .Theme-snow:not(.Theme-light) .isInboxZero .SearchIcon-icon,
+    .Theme-carbon:not(.Theme-dark) .isInboxZero .SearchIcon-icon {
+        opacity: .8
+    }
+}
+
+@media screen {
+
+    .Theme-snow:not(.Theme-light) .isInboxZero .SearchIcon:hover .SearchIcon-icon,
+    .Theme-carbon:not(.Theme-dark) .isInboxZero .SearchIcon:hover .SearchIcon-icon {
+        opacity: 1
+    }
+}
+
+.SearchBars:focus-within::before { background: var(--origin-color-border-base-active) }
+.SearchBar-input.Editable { margin: 0; padding: 0; outline: none }
+.SearchIcon, .SearchBar-clear { color: var(--origin-color-icon-base-default); background: transparent; border: 0; cursor: pointer }
+.SearchBar-clear { position: absolute; right: -24px; top: 4px }
+.SearchBar *, .AssistedSearch { box-sizing: border-box }
+.SemanticSearch-result-footer {
+    position: relative;
+    height: 40px;
+    display: flex;
+    align-items: flex-start;
+    padding: 8px 40px 8px 20px;
+    border: 1px solid;
+    border-color: #ccc
+}
+
+@media screen {
+    .Theme-carbon .SemanticSearch-result-footer {
+        border-color: #45494e
+    }
+}
+
+.Theme-light .SemanticSearch-result-footer,
+.Theme-dark .SemanticSearch-result-footer {
+    border-color: var(--origin-color-border-base-subdued)
+}
+
+.SemanticSearch-result-footer {
+    border-radius: 4px;
+    margin: 12px 3.5rem 0
+}
+
+@media screen {
+    .Theme-carbon .SemanticSearch-result-footer {
+        background: #2d2f34
+    }
+}
+
+.SemanticSearch-result-footer:has(.SemanticSearch-result-input:focus)::before {
+    content: "";
+    display: block;
+    width: 3px;
+    height: 100%;
+    background: #aeb1dd
+}
+
+@media screen {
+    .Theme-carbon .SemanticSearch-result-footer:has(.SemanticSearch-result-input:focus)::before {
+        background: #aeb1dd
+    }
+}
+
+.Theme-light .SemanticSearch-result-footer:has(.SemanticSearch-result-input:focus)::before,
+.Theme-dark .SemanticSearch-result-footer:has(.SemanticSearch-result-input:focus)::before {
+    background: var(--origin-color-border-base-active)
+}
+
+.SemanticSearch-result-footer:has(.SemanticSearch-result-input:focus)::before {
+    position: absolute;
+    top: 0;
+    left: 0;
+    border-top-left-radius: 4px;
+    border-bottom-left-radius: 4px
+}
+
+.SemanticSearch-result-input {
+    font-family: "Superhuman Adelle", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji"
+}
+
+.Theme-dark:not(.Theme-legacy-origin) .SemanticSearch-result-input,
+.Theme-light:not(.Theme-legacy-origin) .SemanticSearch-result-input {
+    font-family: SuperMailSans, "Superhuman Adelle", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji"
+}
+
+.SemanticSearch-result-input {
+    -webkit-font-smoothing: antialiased;
+    font-size: 14px
+}
+
+@media(max-resolution: 1dppx) {
+    .SemanticSearch-result-input {
+        font-size: calc(14px + 1px);
+        letter-spacing: 0
+    }
+}
+
+.SemanticSearch-result-input {
+    font-weight: normal;
+    line-height: 24px;
+    position: relative;
+    top: 1px;
+    flex: 1;
+    border: 0;
+    background: none
+}
+
+@media screen {
+    .Theme-carbon .SemanticSearch-result-input {
+        color: hsla(0, 0%, 100%, .9)
+    }
+
+}
+.SemanticSearch-result {padding-top:28px}
+.SemanticSearch-result-footer {box-sizing:border-box}
+.SemanticSearch-result-input {outline:none;min-width:0}
+
+.SearchResults-header {
+    padding: 0 2rem 12px 3.5rem;
+    color: var(--origin-color-text-base-subdued)
+}
+.SearchResults-header h2 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: normal;
+    color: var(--origin-color-text-base-default)
+}
+@media(max-width: 1152px) {
+    .SearchResults-header { padding-left: 44px }
+}
