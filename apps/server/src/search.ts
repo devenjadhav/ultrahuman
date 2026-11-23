@@ -23,7 +23,8 @@ export function localSearch(query: string) {
     );
     ast = { type: 'and', children };
   }
-  function validateDates(node: Ast) {
+  const highlights = new Set<string>();
+  function visit(node: Ast, positive = true) {
     if (
       node.type === 'field' &&
       (node.field === 'before' || node.field === 'after') &&
@@ -31,17 +32,29 @@ export function localSearch(query: string) {
       !Number.isFinite(Date.parse(node.value.replaceAll('/', '-')))
     )
       throw new Fault(400, 'Invalid search date');
-    if (node.type === 'and' || node.type === 'or')
-      node.children.forEach(validateDates);
-    if (node.type === 'not') validateDates(node.child);
+    if (node.type === 'or' || node.type === 'and')
+      node.children.forEach((child) => visit(child, positive));
+    else if (node.type === 'not') visit(node.child, !positive);
+    else if (node.type === 'around') {
+      visit(node.left, positive);
+      visit(node.right, positive);
+    } else if (
+      positive &&
+      (node.type === 'term' ||
+        (node.type === 'field' &&
+          ['subject', 'from', 'to', 'cc', 'bcc'].includes(node.field)))
+    ) {
+      const match = toFts5(node).match;
+      if (match) highlights.add(match);
+    }
   }
-  validateDates(ast);
+  visit(ast);
   try {
-    return toFts5(ast);
+    return { ...toFts5(ast), highlight: [...highlights].join(' OR ') };
   } catch (error) {
     // An unfinished proximity clause cannot match a thread yet.
     if (error instanceof SyntaxError)
-      return { match: '', where: [{ sql: '0', params: [] }] };
+      return { highlight: '', match: '', where: [{ sql: '0', params: [] }] };
     throw error;
   }
 }

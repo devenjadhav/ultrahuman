@@ -106,7 +106,8 @@ export class Engine {
     }
   }
   providerTask<T>(a: string, action: (provider: MailProvider) => Promise<T>) {
-    if (this.disconnecting.has(a)) throw new Fault(409, 'Account removal in progress');
+    if (this.disconnecting.has(a))
+      throw new Fault(409, 'Account removal in progress');
     return this.lane(a, () => action(this.provider(a)));
   }
   private providers = new Map<string, MailProvider>();
@@ -634,7 +635,7 @@ export class Engine {
       for (const [k, v] of this.searches)
         if (v.expires < Date.now()) this.searches.delete(k);
       let state = this.searches.get(key);
-      if (!state) {
+      if (!state || !cursor) {
         state = {
           ids: new Set(),
           exhausted: false,
@@ -684,7 +685,9 @@ export class Engine {
         }
         result = page();
       }
-      return result;
+      return state.exhausted
+        ? result
+        : { ...result, countComplete: false, countEstimated: true };
     });
   }
   attachment(a: string, mid: string, id: string) {

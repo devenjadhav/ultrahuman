@@ -168,6 +168,21 @@ it('indexes metadata and cached bodies with porter stemming, edits and removal',
     true,
   );
   expect(ids('search:subject:race from:ada forest')).toEqual(['one']);
+  svc.store.update(a, 'copy', [
+    {
+      ...msg('copy', ['SENT']),
+      from: draft.from,
+      cc: [{ email: 'copied@example.org' }],
+    },
+  ]);
+  const copy = svc.store.page(
+    a,
+    'search:(to:copied@example.org OR from:eve@example.org)',
+  );
+  expect(copy.threads.map((t) => t.id)).toEqual(['copy']);
+  expect(
+    copy.matches?.copy?.cc.some((r) => r.matched && r.text.includes('copied')),
+  ).toBe(true);
   svc.store.update(a, 'one', [msg('one', ['SENT'])]);
   expect(ids('search:forests')).toEqual(['one']);
   expect(ids('search:from:ada@example.org OR to:anyone@example.org')).toEqual([

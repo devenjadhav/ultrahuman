@@ -139,6 +139,24 @@ export function fakeServer() {
   }
   let revision = 0
   let settings: import('@ultrahuman/core').AccountPreferences = {}
+  function mergeSettings(previous: typeof settings, patch: typeof settings) {
+    const next = { ...previous, ...patch }
+    for (const key of [
+      'reminders',
+      'notifications',
+      'flags',
+      'text',
+      'toggles',
+      'experiments',
+      'recentPicks',
+      'calendar',
+      'signatures',
+    ] as const) {
+      if (patch[key])
+        Object.assign(next, { [key]: { ...previous[key], ...patch[key] } })
+    }
+    return next
+  }
   let history: import('@ultrahuman/core').SearchHistoryEntry[] = []
   const fetcher: typeof fetch = async (input, init) => {
     init?.signal?.throwIfAborted()
@@ -168,19 +186,13 @@ export function fakeServer() {
         const patch = JSON.parse(String(init.body))
         if (revision !== patch.expectedRevision)
           return new Response('Revision changed', { status: 409 })
-        settings = { ...settings, ...patch.changes }
+        settings = mergeSettings(settings, patch.changes)
         revision++
       }
       if (init?.method === 'POST') {
         const patch = JSON.parse(String(init.body)) as typeof settings
-        settings = {
-          ...settings,
-          ...patch,
-          reminders: { ...settings.reminders, ...patch.reminders },
-          toggles: { ...settings.toggles, ...patch.toggles },
-          experiments: { ...settings.experiments, ...patch.experiments },
-          recentPicks: { ...settings.recentPicks, ...patch.recentPicks },
-        }
+        settings = mergeSettings(settings, patch)
+        revision++
       }
       return json(init?.method === 'POST' ? settings : { revision, settings })
     }
@@ -200,6 +212,51 @@ export function fakeServer() {
           (c.name + c.email).toLowerCase().includes(q.toLowerCase()),
         ),
       )
+    const contactRoute = /^\/api\/demo\/contacts\/([^/]+)(\/threads)?$/.exec(p)
+    if (contactRoute) {
+      const email = decodeURIComponent(contactRoute[1]!).toLowerCase()
+      const contact = contacts.find((c) => c.email === email)
+      const recent = [...threads.values()]
+        .filter((t) =>
+          t.messages?.some(
+            (m) =>
+              !m.isDraft &&
+              [m.from, ...m.to, ...m.cc, ...m.bcc].some(
+                (p) => p.email.toLowerCase() === email,
+              ),
+          ),
+        )
+        .sort(
+          (l, r) =>
+            r.lastMessageAt - l.lastMessageAt || r.id.localeCompare(l.id),
+        )
+      const rows = recent.map(({ messages, ...summary }) => summary)
+      if (!contactRoute[2])
+        return contact
+          ? json({
+              contact: {
+                ...contact,
+                lastInteractionAt: rows[0]?.lastMessageAt,
+              },
+              insights: {
+                threadCount: rows.length,
+                topThreads: rows.slice(0, 5),
+                firstSeenAt: rows.at(-1)?.firstMessageAt,
+              },
+              updatedAt: now,
+            })
+          : missing()
+      const start = Number(u.searchParams.get('cursor') ?? 0),
+        end = start + Number(u.searchParams.get('limit') ?? 5)
+      return json({
+        accountId: a,
+        listId: 'contact:' + email,
+        threads: rows.slice(start, end),
+        nextCursor: end < rows.length ? String(end) : null,
+        totalEstimate: rows.length,
+        unreadCount: rows.filter((t) => t.unreadCount).length,
+      })
+    }
     if (p === url.splits(a))
       return json([
         {

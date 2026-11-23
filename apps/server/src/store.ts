@@ -25,7 +25,6 @@ import {
   draftMessage,
   fields,
   membership,
-  searchTerms,
 } from './model.js';
 
 type Collection =
@@ -1016,11 +1015,13 @@ export class Store {
     limit = 50,
     remote: string[] = [],
   ): ListPage & { unreadCount: number } {
-    let join = '',
+    let highlight = '',
+      join = '',
       predicate = 't.account=?';
     const args: (string | number)[] = [a];
     if (list.startsWith('search:')) {
       const plan = localSearch(list.slice(7));
+      highlight = plan.highlight;
       for (const { sql, params } of plan.where) {
         predicate += ' AND (' + sql + ')';
         args.push(...params);
@@ -1082,76 +1083,61 @@ export class Store {
     if (more) threads.pop();
     const last = threads.at(-1);
     let matches: ListPage['matches'];
-    if (list.startsWith('search:') && threads.length) {
-      const terms = searchTerms(list.slice(7))
-        .filter(
-          (t) =>
-            !t.negative &&
-            ['', 'subject', 'from', 'to', 'cc', 'bcc'].includes(t.field),
-        )
-        .map(
-          (t) =>
-            (t.field ? '"' + t.field + '":' : '') +
-            '"' +
-            t.value.replaceAll('"', '""') +
-            '"',
-        );
-      if (terms.length) {
-        const mark = randomUUID();
-        const rows = this.db
-          .prepare(
-            `
+    if (highlight && threads.length) {
+      const mark = randomUUID();
+      const rows = this.db
+        .prepare(
+          `
           SELECT t.id,highlight(thread_search,0,?,?) subject,snippet(thread_search,1,?,?,'…',24) snippet,
             highlight(thread_search,2,?,?) sender,highlight(thread_search,3,?,?) recipient,
             highlight(thread_search,4,?,?) cc,highlight(thread_search,5,?,?) bcc
           FROM thread_search JOIN threads t ON t.rowid=thread_search.rowid
           WHERE thread_search MATCH ? AND t.account=? AND t.id IN (SELECT value FROM json_each(?))
         `,
-          )
-          .all(
-            mark,
-            mark,
-            mark,
-            mark,
-            mark,
-            mark,
-            mark,
-            mark,
-            mark,
-            mark,
-            mark,
-            mark,
-            terms.join(' OR '),
-            a,
-            JSON.stringify(threads.map((t) => t.id)),
-          ) as {
-          id: string;
-          subject: string;
-          snippet: string;
-          sender: string;
-          recipient: string;
-          cc: string;
-          bcc: string;
-        }[];
-        const runs = (s: string) =>
-          s
-            .split(mark)
-            .map((text, i) => ({ text, matched: i % 2 === 1 }))
-            .filter((r) => r.text);
-        matches = Object.fromEntries(
-          rows.map((r) => [
-            r.id,
-            {
-              subject: runs(r.subject),
-              snippet: runs(r.snippet),
-              from: runs(r.sender),
-              to: runs(r.recipient),
-              cc: runs(r.cc),
-              bcc: runs(r.bcc),
-            },
-          ]),
-        );
-      }
+        )
+        .all(
+          mark,
+          mark,
+          mark,
+          mark,
+          mark,
+          mark,
+          mark,
+          mark,
+          mark,
+          mark,
+          mark,
+          mark,
+          highlight,
+          a,
+          JSON.stringify(threads.map((t) => t.id)),
+        ) as {
+        id: string;
+        subject: string;
+        snippet: string;
+        sender: string;
+        recipient: string;
+        cc: string;
+        bcc: string;
+      }[];
+      const runs = (s: string) =>
+        s
+          .split(mark)
+          .map((text, i) => ({ text, matched: i % 2 === 1 }))
+          .filter((r) => r.text);
+      matches = Object.fromEntries(
+        rows.map((r) => [
+          r.id,
+          {
+            subject: runs(r.subject),
+            snippet: runs(r.snippet),
+            from: runs(r.sender),
+            to: runs(r.recipient),
+            cc: runs(r.cc),
+            bcc: runs(r.bcc),
+          },
+        ]),
+      );
     }
     return {
       accountId: a,

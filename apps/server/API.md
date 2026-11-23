@@ -42,7 +42,7 @@ The HTTP base is `http://127.0.0.1:7777`. All account path parameters are local 
 | POST | `/api/:account/sync` | Empty body | `{ok:true}`, requests an early sync pass |
 | PATCH | `/api/:account/settings` | `{expectedRevision,changes:Partial<AccountPreferences>}` | `{revision,settings}`. Stale revisions return 409 with the current revision |
 | GET | `/api/accounts/google/attempts/:id` | Opaque ID returned by start | `{status,accountId?,code?,message?}`. Status is waiting, connected, expired or error |
-| DELETE | `/api/accounts/google/attempts/:id` | Attempt ID | Expires a waiting attempt |
+| DELETE | `/api/accounts/google/attempts/:id` | Attempt ID | 204, expires a waiting attempt |
 | PATCH | `/api/accounts/:account` | Optional `color`, `displayName` | Updated account |
 | PUT | `/api/accounts/order` | `{accountIds:string[]}` | Ordered accounts. Must include each current ID once |
 | DELETE | `/api/accounts/:account` | Optional `force=1` | 204 after sync stops and credentials are removed. Pending scheduled sends or queue work return 409 with counts |
@@ -83,7 +83,7 @@ Use any core `ListId`, including `label:<provider-id>`, `split:<split-id>` and `
 
 The server persists the modifier before replying and emits `threads.changed` for affected IDs. Follow `modifier.status` or poll the queue ID for retries and the terminal result. All core action variants are accepted. Use `modifyLabels` with `remove:["INBOX"]` to archive. Use `sendDraft` with `sendAt` to schedule and save the draft with `scheduledSendAt:null` to unschedule. The client controls its undo-send timer before submitting an immediate send. Server cancellation is available until the first replay attempt.
 
-Event variants are `accounts.changed`, `labels.changed`, `threads.changed`, `sync.status`, `modifier.status`, `bulk.progress` `settings.changed`, `catalog.changed`, `calendar.changed` and `notification`. Events are live invalidations. Refresh visible state after reconnecting. Email HTML is untrusted and must be sanitized by the renderer. Browser requests from the local Vite origins on port 5173 are supported. Local command-line clients can omit Origin.
+Event variants are `accounts.changed`, `labels.changed`, `threads.changed`, `sync.status`, `modifier.status`, `bulk.progress`, `settings.changed`, `catalog.changed`, `calendar.changed` and `notification`. Events are live invalidations. Refresh visible state after reconnecting. Email HTML is untrusted and must be sanitized by the renderer. Browser requests from the local Vite origins on port 5173 are supported. Local command-line clients can omit Origin.
 
 Errors have shape `{error:string}`. Common statuses include 400 for invalid inputs/cursors, 403 for rejected origins, 404 for missing resources, 409 for action conflicts, 413 for bodies over the limit (8 MiB for JSON, 32 MiB for the binary attachment upload), and 503 for unavailable credentials or provider resources. A permanently rejected asynchronous action reports its error on the queue record. Arrays are bounded: up to 500 thread/message/label IDs or recipients per request and 100 attachments per draft; label names follow Gmail's 225-character limit. An OAuth callback carrying Google's `error` parameter retires its `state` and returns 400.
 
@@ -104,3 +104,5 @@ Enable Gmail, People and Google Calendar in the OAuth project. Existing accounts
 ## Settings and account lifecycle
 
 Settings and catalog invalidations carry accountId, collection and revision. A completed Google login emits accounts.changed with accountId and attemptId. Catalog writes invalidate all accounts that can see the changed shared snippet. The creating mailbox owns new shared snippets. Unattributed legacy shared snippets remain readable. Settings and archive policy have separate compare-and-swap revisions. Aliases and vacation writes return provider results. Account removal leaves the cached mailbox in the private data directory under its former local ID. Reconnecting after removal creates a new local account. Export streams the local cache and omits credentials and attachment bytes.
+
+Use the dedicated auto-label routes to change provider-backed definitions. GET settings includes the dialog representation. Archive policy and account color are also reflected in the settings document.

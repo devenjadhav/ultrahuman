@@ -13,8 +13,8 @@ An empty installation returns `{"ok":true}` and `[]`. It can run without Google 
 
 ## Connect a real Google account
 
-1. Create or select a Google Cloud project. Enable the Gmail API and the People API.
-2. Configure the OAuth consent screen (Google Auth Platform branding and audience). For a personal Gmail account choose an external audience, keep the app in testing during development and add the mailbox address as a test user. Add the Gmail full-mail scope, user information email/profile, Contacts read-only and Other Contacts read-only under Data Access.
+1. Create or select a Google Cloud project. Enable the Gmail, People and Calendar APIs.
+2. Configure the OAuth consent screen (Google Auth Platform branding and audience). For a personal Gmail account choose an external audience, keep the app in testing during development and add the mailbox address as a test user. Add the Gmail full-mail scope, user information email/profile, Contacts read-only, Other Contacts read-only, Gmail settings basic and Calendar under Data Access. Existing accounts must reconnect to grant the additional settings and Calendar permissions.
 3. Create an OAuth client with application type **Desktop app**. Copy its client ID and secret into `apps/server/.env` using [.env.example](.env.example). The service also reads a root `.env`. Process environment takes precedence. Desktop clients use the loopback callback on the configured service port. [Google installed-app OAuth guide](https://developers.google.com/identity/protocols/oauth2/native-app)
 4. Start the service, run the command below and open the returned `url` in your system browser. Google redirects to the service after consent. Repeat to add another mailbox. Reconnecting the same address retains its local account ID.
 

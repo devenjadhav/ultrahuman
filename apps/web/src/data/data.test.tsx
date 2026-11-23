@@ -7,6 +7,7 @@ import {
   DataContext,
   useList,
   useThread,
+  useContactProfile,
   useMessageBody,
   useDraft,
 } from './hooks'
@@ -338,4 +339,29 @@ it('hydrates versioned mailbox settings and rejects a stale update', async () =>
     box.updateSettings({ theme: 'dark' }, revision),
   ).rejects.toMatchObject({ status: 409 })
   expect(box.state.settings?.theme).toBe('origin-auto')
+})
+
+it('loads an exact contact profile and pages its recent threads independently of search', async () => {
+  const runtime = fakeServer()
+  const wrapper = ({ children }: PropsWithChildren) => (
+    <DataContext.Provider value={runtime}>
+      <AccountContext.Provider value="demo">{children}</AccountContext.Provider>
+    </DataContext.Provider>
+  )
+  const profile = renderHook(({ email }) => useContactProfile(email), {
+    wrapper,
+    initialProps: { email: 'mina.patel@example.org' },
+  })
+  await waitFor(() =>
+    expect(profile.result.current.recentThreads).toHaveLength(5),
+  )
+  expect(profile.result.current.profile?.insights.threadCount).toBe(10)
+  await act(async () => profile.result.current.loadMore())
+  await waitFor(() =>
+    expect(profile.result.current.recentThreads).toHaveLength(10),
+  )
+  profile.rerender({ email: 'unknown@example.org' })
+  await waitFor(() => expect(profile.result.current.loading).toBe(false))
+  expect(profile.result.current.contact).toBeUndefined()
+  expect(profile.result.current.recentThreads).toHaveLength(0)
 })

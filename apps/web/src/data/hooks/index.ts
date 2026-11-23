@@ -274,6 +274,7 @@ export function useSearch(q: string) {
   return useList(useMailbox().id, `search:${useDebounce(q)}`)
 }
 export function useContactProfile(email: string, accountId?: string) {
+  const { bus } = useRuntime()
   const box = useMailbox(accountId)
   const address = email.trim().toLowerCase()
   const list = useList(box.id, `contact:${address}`)
@@ -284,27 +285,43 @@ export function useContactProfile(email: string, accountId?: string) {
     error?: string
   }>()
   useEffect(() => {
-    const c = new AbortController()
-    void box.api
-      .get<import('@ultrahuman/core').ContactProfile>(
-        url.contact(box.id, address),
-        c.signal,
-      )
-      .then(
-        (profile) => {
-          if (!c.signal.aborted) setResult({ box, address, profile })
-        },
-        (e) => {
-          if (!c.signal.aborted)
-            setResult({
-              box,
-              address,
-              error: e.status === 404 ? undefined : String(e),
-            })
-        },
-      )
-    return () => c.abort()
-  }, [box, address])
+    let controller: AbortController
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const path = url.contact(box.id, address)
+    const load = () => {
+      controller?.abort()
+      const c = (controller = new AbortController())
+      void box.api
+        .get<import('@ultrahuman/core').ContactProfile>(path, c.signal)
+        .then(
+          (profile) => {
+            if (!c.signal.aborted) setResult({ box, address, profile })
+          },
+          (e) => {
+            if (!c.signal.aborted)
+              setResult({
+                box,
+                address,
+                error: e.status === 404 ? undefined : String(e),
+              })
+          },
+        )
+    }
+    load()
+    const unsubscribe = bus.subscribe((event) => {
+      if (event.type !== 'threads.changed' || event.accountId !== box.id) return
+      clearTimeout(timer)
+      timer = setTimeout(() => {
+        box.api.invalidate(path)
+        load()
+      }, 100)
+    })
+    return () => {
+      unsubscribe()
+      clearTimeout(timer)
+      controller?.abort()
+    }
+  }, [box, address, bus])
   const current =
     result?.box === box && result.address === address ? result : undefined
   const threads = useStore(box.store, (s) => s.threads)
@@ -358,11 +375,15 @@ export function useAccountPreferences(accountId?: string) {
     box,
   )
   const settings = useStore(box.store, (s) => s.settings)
+  const revision = useStore(box.store, (s) => s.settingsRevision)
   return {
     settings,
+    revision,
     update: useCallback(
-      (patch: import('@ultrahuman/core').AccountPreferences) =>
-        box.updateSettings(patch),
+      (
+        patch: import('@ultrahuman/core').AccountPreferences,
+        expectedRevision?: number,
+      ) => box.updateSettings(patch, expectedRevision),
       [box],
     ),
   }
