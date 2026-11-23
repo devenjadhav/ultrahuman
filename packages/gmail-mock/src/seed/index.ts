@@ -43,6 +43,13 @@ export function seedMailbox({
   user = 'you@example.com',
   now = Date.now(),
 }: SeedOptions = {}): Box {
+  if (
+    !Number.isSafeInteger(threads) ||
+    threads < 0 ||
+    !Number.isFinite(seed) ||
+    !Number.isFinite(Number(now))
+  )
+    throw new RangeError('Invalid mailbox seed options')
   const rand = () =>
     (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32
   const box: Box = {
@@ -70,6 +77,14 @@ export function seedMailbox({
   })
   for (let i = 0; i < threads; i++) {
     const kind = i % 10
+    const project = [
+      'Navigation refresh',
+      'Account switching',
+      'Offline search',
+      'Keyboard shortcuts',
+      'Calendar preview',
+      'Message rendering',
+    ][Math.floor(i / 10) % 6]!
     const venue = [
       'North Pier',
       'Cedar House',
@@ -83,9 +98,9 @@ export function seedMailbox({
       'Field Notes · issue ' + (i + 1),
       'Your receipt for order ' + (80000 + i),
       'Invitation: planning at ' + venue,
-      '[orbit/web] Review requested (#' + (120 + i) + ')',
-      'Linear · Design review moved to In Progress',
-      'Slack · New mention in #launch',
+      '[orbit/web] ' + project + ' (#' + (120 + i) + ')',
+      'Linear · ' + project + ' moved to In Progress',
+      'Slack · ' + names[i % names.length] + ' mentioned you in #launch',
       'Train itinerary to ' + venue,
       'Checking in about ' + venue,
     ][kind]
@@ -98,7 +113,10 @@ export function seedMailbox({
             ? 'Launch review — ' +
               'accessibility, typography and release readiness '.repeat(5)
             : topic
-    const at = Number(now) - Math.floor(rand() * 89 * 86400000) - 86400000
+    const at =
+      Number(now) -
+      Math.floor(rand() * (90 * 86400000 - 4 * 3600000)) -
+      4 * 3600000
     const chain = [0, 1, 9].includes(kind) ? 2 + Math.floor(rand() * 4) : 1
     const participants = Array.from(
       { length: kind === 1 ? 2 + Math.floor(rand() * 6) : 1 },
@@ -149,6 +167,9 @@ export function seedMailbox({
               'CATEGORY_PERSONAL',
             ][kind]!,
           ]
+      if (i % 11 === 6 && labels.includes('INBOX'))
+        labels.splice(labels.indexOf('INBOX'), 1)
+      if (kind === 1 && !draft) labels.push('Label_1')
       if (!draft && !sent && rand() < 0.44) labels.push('UNREAD')
       if (!draft && rand() < 0.12) labels.push('STARRED')
       if (!draft && rand() < 0.25) labels.push('IMPORTANT')
@@ -169,8 +190,12 @@ export function seedMailbox({
               ' and a conversation with the architect.',
             'We received your payment. Thanks for your order.',
             'Please join us for the quarterly planning session.',
-            'Mira requested your review on the navigation changes.',
-            'Sam updated the design review issue and added a comment.',
+            'Mira requested your review on ' +
+              project.toLowerCase() +
+              '. The preview includes the changes we discussed on Tuesday.',
+            'Sam moved ' +
+              project +
+              ' into review and attached the latest screenshots.',
             'Nora mentioned you: can we share the preview today?',
             'Your ticket is ready. Please keep your booking reference handy.',
             'How did your visit to ' + venue + ' go?',
@@ -202,21 +227,30 @@ export function seedMailbox({
           'Content-Type: application/pdf\r\nContent-Disposition: attachment; filename="receipt.pdf"\r\nContent-Transfer-Encoding: base64\r\n\r\n' +
             receipt(80000 + i),
         )
-      if (kind === 4)
+      if (kind === 4) {
+        const stamp = (ms: number) =>
+          new Date(ms)
+            .toISOString()
+            .replace(/[-:]/g, '')
+            .replace(/\.\d+Z/, 'Z')
         extra.push(
           'Content-Type: text/calendar; method=REQUEST\r\nContent-Disposition: attachment; filename="invite.ics"\r\n\r\nBEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Orbit//EN\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:' +
             id +
-            '@mock\r\nDTSTART:' +
-            new Date(date + 86400000)
-              .toISOString()
-              .replace(/[-:]/g, '')
-              .replace(/\.\d+Z/, 'Z') +
+            '@mock\r\nDTSTAMP:' +
+            stamp(date) +
+            '\r\nDTSTART:' +
+            stamp(date + 86400000) +
+            '\r\nDTEND:' +
+            stamp(date + 88200000) +
+            '\r\nORGANIZER:mailto:calendar@example.org\r\nATTENDEE:mailto:' +
+            user +
             '\r\nSUMMARY:Quarterly planning\r\nEND:VEVENT\r\nEND:VCALENDAR',
         )
+      }
       if (i % 50 === 2) {
         html += '<img src="cid:portrait">'
         extra.push(
-          'Content-Type: image/png\r\nContent-ID: <portrait>\r\nContent-Disposition: inline; filename="portrait.png"\r\nContent-Transfer-Encoding: base64\r\n\r\niVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=',
+          'Content-Type: image/png\r\nContent-ID: <portrait>\r\nContent-Disposition: inline; filename="portrait.png"\r\nContent-Transfer-Encoding: base64\r\n\r\niVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAB0ElEQVR4nA3LoRFFAAAA0D+AAQxgAAMYwAAGECQnSE6QnCA5QXLCS06QnCCZ7Xv9/X6FoBAWokJcSAppISvkharQFobCXNgKR+Eu/H6loBSWolJcSkppKSvlparUlobSXNpKR+kuv1ALamEtqsW1pJbWslpeq2ptbajNta121O76C42gETaiRtxIGmkja+SNqtE2hsbc2BpH426+0Ak6YSfqxJ2kk3ayTt6pOm1n6MydrXN07u4LvaAX9qJe3Et6aS/r5b2q1/aG3tzbekfv7r8wCkbhKBrFo2SUjrJRPqpG7WgYzaNtdIzu8QuTYBJOokk8SSbpJJvkk2rSTobJPNkmx+SevrAIFuEiWsSLZJEuskW+qBbtYljMi21xLO7lC6tgFa6iVbxKVukqW+WratWuhtW82lbH6l6/QEBIRExCSkZORcvAzMbB7Qu7YBfuol28S3bpLtvlu2rX7obdvNt2x+7ev3AKTuEpOsWn5JSeslN+qk7taTjNp+10nO7zC5fgEl6iS3xJLuklu+SX6tJehst82S7H5b6+8Age4SN6xI/kkT6yR/6oHu1jeMyP7XE87ucLr+AVvqJX/Epe6St75a/q1b6G1/zaXsfrfv0BUl+LEB9C/cQAAAAASUVORK5CYII=',
         )
       }
       const alt =

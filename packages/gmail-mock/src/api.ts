@@ -161,12 +161,22 @@ export function api(box: Box, clock: () => number) {
         threadsTotal: new Set(all().map((x) => x.threadId)).size,
         historyId: String(box.cursor),
       }
-    if (op === 'POST watch')
+    if (
+      (action && !['messages', 'threads'].includes(resource!)) ||
+      (attachment && action !== 'attachments')
+    )
+      return fail(404, 'Unknown resource')
+    if (
+      p.has('format') &&
+      !['full', 'minimal', 'metadata', 'raw'].includes(p.get('format')!)
+    )
+      return fail(400, 'Invalid format')
+    if (op === 'POST watch' && !id)
       return {
         historyId: String(box.cursor),
         expiration: String(clock() + 7 * 86400000),
       }
-    if (op === 'POST stop') return {}
+    if (op === 'POST stop' && !id) return {}
     if (resource === 'labels') {
       if (method === 'GET' && !id) return { labels: Object.values(box.labels) }
       const label = id
@@ -186,6 +196,7 @@ export function api(box: Box, clock: () => number) {
       if (label?.type === 'system') fail(400, 'System label cannot be changed')
       if (method === 'DELETE' && label) {
         for (const m of all()) modify(m, [], [id])
+        box.cursor++
         delete box.labels[id]
         return
       }
@@ -214,10 +225,11 @@ export function api(box: Box, clock: () => number) {
           'labelListVisibility',
         ] as const)
           if (b[prop] !== undefined) Object.assign(item, { [prop]: b[prop] })
+        box.cursor++
         return (box.labels[item.id] = item)
       }
     }
-    if (op === 'GET history') {
+    if (op === 'GET history' && !id) {
       const start = Number(p.get('startHistoryId'))
       if (!p.has('startHistoryId')) fail(400, 'Missing startHistoryId')
       if (
@@ -270,7 +282,13 @@ export function api(box: Box, clock: () => number) {
         message: summary(get(box.drafts[d]!)),
       })
       if (method === 'GET' && !id) {
-        const r = page(u, Object.keys(box.drafts), (x) => x)
+        const byMessage = new Map(
+          Object.entries(box.drafts).map(([draft, id]) => [id, draft]),
+        )
+        const drafts = search(box, p, clock()).flatMap(
+          (m) => byMessage.get(m.id) ?? [],
+        )
+        const r = page(u, drafts, (x) => x)
         return {
           drafts: r.items.map(draft),
           nextPageToken: r.nextPageToken,
@@ -337,7 +355,9 @@ export function api(box: Box, clock: () => number) {
         return view(
           make(
             b,
-            id === 'send' ? ['SENT'] : labels(b.labelIds),
+            id === 'send'
+              ? [...labels(b.labelIds), 'SENT']
+              : labels(b.labelIds),
             p.get('internalDateSource') === 'dateHeader',
           ),
           p,
@@ -372,19 +392,22 @@ export function api(box: Box, clock: () => number) {
         method === 'POST' &&
         ['trash', 'untrash', 'modify'].includes(action)
       ) {
-        const add =
-          action === 'trash'
-            ? ['TRASH']
-            : action === 'untrash'
-              ? []
-              : labels(b.addLabelIds)
-        const remove =
-          action === 'trash'
-            ? ['INBOX', 'SPAM']
-            : action === 'untrash'
-              ? ['TRASH']
-              : labels(b.removeLabelIds)
-        rows.forEach((m) => modify(m, add, remove))
+        if (action === 'modify') {
+          const add = labels(b.addLabelIds),
+            remove = labels(b.removeLabelIds)
+          for (const m of rows) modify(m, add, remove)
+        } else
+          for (const m of rows) {
+            if (action === 'trash' && !m.labelIds.includes('TRASH')) {
+              m.trashRestore = m.labelIds.filter(
+                (l) => l === 'INBOX' || l === 'SPAM',
+              )
+              modify(m, ['TRASH'], m.trashRestore)
+            } else if (action === 'untrash' && m.labelIds.includes('TRASH')) {
+              modify(m, m.trashRestore ?? ['INBOX'], ['TRASH'])
+              delete m.trashRestore
+            }
+          }
       } else if (method !== 'GET' || action) return fail(404, 'Unknown method')
       return threads
         ? {

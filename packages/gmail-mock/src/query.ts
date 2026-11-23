@@ -103,7 +103,7 @@ export function search(box: Box, p: URLSearchParams, now: number) {
     )
 }
 export function view(m: Message, p: URLSearchParams) {
-  const { attachments, searchText, raw, payload, ...common } = m
+  const { trashRestore, attachments, searchText, raw, payload, ...common } = m
   switch (p.get('format') ?? 'full') {
     case 'full':
       return { ...common, payload }

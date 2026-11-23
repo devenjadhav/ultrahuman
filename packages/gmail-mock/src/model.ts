@@ -21,6 +21,7 @@ export interface Message {
   sizeEstimate: number
   snippet: string
   searchText: string
+  trashRestore?: string[]
   attachments: Record<string, string>
 }
 export interface Label {

@@ -306,3 +306,60 @@ it('injects faults, expires history and resets to the original seed', async () =
   expect((await request('/admin/reset', 'POST')).status).toBe(204)
   expect((await json('profile')).historyId).toBe('1')
 })
+
+it('preserves committed writes and the history watermark across a restart', async () => {
+  const { mkdtemp, rm } = await import('node:fs/promises')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const dir = await mkdtemp(join(tmpdir(), 'gmail-mock-'))
+  const persist = join(dir, 'box.json')
+  try {
+    await mock.close()
+    mock = await createGmailMock({ ...options, persist }).listen()
+    const saved = await json('messages', 'POST', {
+      raw: raw('Persistent message'),
+    })
+    await mock.close()
+    mock = await createGmailMock({ ...options, persist }).listen()
+    expect(await json('messages/' + saved.id)).toEqual(saved)
+    expect((await json('history?startHistoryId=1')).historyId).toEqual(
+      saved.historyId,
+    )
+    await mock.close()
+    mock = await createGmailMock({
+      ...options,
+      persist,
+      regenerate: true,
+    }).listen()
+    expect((await request('messages/' + saved.id)).status).toBe(404)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+it('records live arrivals and keeps a paged history watermark stable across writes', async () => {
+  await mock.close()
+  mock = await createGmailMock({
+    ...options,
+    threads: 0,
+    liveSeconds: 0.03,
+  }).listen()
+  await expect
+    .poll(async () => (await json('profile')).messagesTotal)
+    .toBeGreaterThanOrEqual(3)
+  const first = await json('history?startHistoryId=1&maxResults=1')
+  await json('messages', 'POST', { raw: raw('Later write') })
+  let token = first.nextPageToken,
+    last = first
+  while (token) {
+    last = await json(
+      'history?startHistoryId=1&maxResults=1&pageToken=' + token,
+    )
+    expect(last.historyId).toBe(first.historyId)
+    token = last.nextPageToken
+  }
+  expect(last.history[0].id).toBe(first.historyId)
+  expect(
+    (await json('history?startHistoryId=' + first.historyId)).history.length,
+  ).toBeGreaterThan(0)
+})
