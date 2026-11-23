@@ -1,0 +1,14 @@
+# Original Superhuman artifacts (reverse-engineering corpus, not ours to commit)
+Superhuman copy.app/
+_extracted/
+# deps / build
+node_modules/
+dist/
+build/
+.turbo/
+*.log
+.env
+.env.*
+!.env.example
+# os
+.DS_Store
