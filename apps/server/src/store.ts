@@ -102,6 +102,11 @@ export class Store {
         CREATE TABLE IF NOT EXISTS interactions(account TEXT,message TEXT,email TEXT,at INTEGER,sent INTEGER,PRIMARY KEY(account,message,email));
         CREATE INDEX IF NOT EXISTS by_email ON interactions(account,email);
       `);
+      if (!this.db.prepare('SELECT 1 FROM migrations WHERE version=2').get()) {
+        const threads = this.db.prepare('SELECT account,id FROM threads').all() as {account:string;id:string}[];
+        for (const {account,id} of threads) this.project(account,id);
+        this.db.prepare('INSERT INTO migrations VALUES(2,unixepoch())').run();
+      }
       this.db.exec(
         "UPDATE modifiers SET status='pending',json=json_set(json,'$.status','pending') WHERE status='inflight'",
       );
@@ -189,7 +194,15 @@ export class Store {
         JSON.stringify(counts),
         Number(c.likelyNonPerson),
       );
+    this.put('kv',a,'contactUpdated:'+email,Date.now());
     return c;
+  }
+  profile(a:string,email:string):import('@ultrahuman/core').ContactProfile {
+    const contact = unpack<Contact>(this.db.prepare('SELECT json FROM contacts WHERE account=? AND id=?').get(a,email));
+    if (!contact) throw new Fault(404,'Contact not found');
+    const first = this.db.prepare('SELECT min(at) FROM interactions WHERE account=? AND email=?').pluck().get(a,email) as number|null;
+    const page = this.page(a,`contact:${email}`,undefined,5);
+    return {contact, insights:{firstSeenAt:first ?? undefined,threadCount:page.totalEstimate ?? 0,topThreads:page.threads},updatedAt:this.get<number>('kv',a,'contactUpdated:'+email) ?? contact.lastInteractionAt ?? 0};
   }
   contacts(a: string, q: string) {
     return this.db
@@ -406,6 +419,8 @@ export class Store {
     );
     const t = aggregate(ms, meta);
     const lists = membership(t, ms, this.all<SplitInbox>('splits', a));
+    const addresses = new Set(ms.filter(m=>!m.isDraft).flatMap(m=>[m.from,...m.to,...m.cc,...m.bcc]).map(p=>p.email.trim().toLowerCase()).filter(Boolean));
+    for (const address of addresses) lists.push(`contact:${address}`);
     t.meta.splitId =
       lists.find((l) => l.startsWith('split:'))?.slice(6) ?? null;
     this.db

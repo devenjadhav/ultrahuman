@@ -135,6 +135,13 @@ export interface Thread {
   /** All labels across messages */
   labelIds: LabelId[];
   participants: EmailAddress[];
+  senders?: EmailAddress[];
+  recipients?: EmailAddress[];
+  lastReceivedAt?: UnixMillis;
+  lastSentAt?: UnixMillis;
+  lastDraftAt?: UnixMillis;
+  attachments?: Attachment[];
+  hasCalendarInvite?: boolean;
   lastMessageAt: UnixMillis;
   firstMessageAt: UnixMillis;
   messageCount: number;
@@ -154,7 +161,7 @@ export interface Thread {
 export type ListId =
   | 'inbox' | 'important' | 'other' | 'starred' | 'snoozed' | 'reminders' | 'done'
   | 'drafts' | 'sent' | 'scheduled' | 'spam' | 'trash' | 'all'
-  | `label:${string}` | `split:${string}` | `search:${string}`;
+  | `contact:${string}` | `label:${string}` | `split:${string}` | `search:${string}`;
 
 export interface ListPage {
   listId: ListId;
@@ -186,6 +193,20 @@ export interface Contact {
   linkedin?: string;
 }
 
+export interface ContactProfile {
+  contact: Contact;
+  insights: {
+    firstSeenAt?: UnixMillis;
+    threadCount: number;
+    topThreads: Thread[];
+    bio?: string;
+    aliases?: string[];
+    timeZone?: string;
+    links?: {title:string;url:string;icon?:string}[];
+    sections?: {heading:{title:string;url?:string};data?:{title:string;titleValue?:string;timestamp?:UnixMillis;url?:string}[]}[];
+  };
+  updatedAt: UnixMillis;
+}
 export interface Draft {
   id: DraftId;
   accountId: AccountId;

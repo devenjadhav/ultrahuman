@@ -28,7 +28,16 @@ export function aggregate(messages: Message[], meta: ThreadMeta): Thread {
   for (const m of messages)
     for (const a of [m.from, ...m.to, ...m.cc])
       if (a.email) people.set(a.email.toLowerCase(), a);
+  const unique = (arr:EmailAddress[]) => [...new Map(arr.filter(p=>p.email).map(p=>[p.email.toLowerCase(),p])).values()];
+  const attachments = messages.flatMap(m=>m.attachments);
   return {
+    senders:unique(messages.map(m=>m.from)),
+    recipients:unique(messages.flatMap(m=>[...m.to,...m.cc,...m.bcc])),
+    lastReceivedAt:messages.filter(m=>!m.isDraft && !m.isSent).at(-1)?.internalDate,
+    lastSentAt:messages.filter(m=>m.isSent).at(-1)?.internalDate,
+    lastDraftAt:messages.filter(m=>m.isDraft).at(-1)?.internalDate,
+    attachments,
+    hasCalendarInvite:attachments.some(p=>p.mimeType==='text/calendar' || /\.ics$/i.test(p.filename)),
     id: last.threadId,
     accountId: last.accountId,
     historyId: last.historyId,

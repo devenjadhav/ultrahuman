@@ -18,6 +18,8 @@ import { Client } from '../api/client'
 import { endpoints as url } from '../api/endpoints'
 export interface ListState {
   ids: string[]
+  partial?: boolean
+  partialReason?: ListPage['partialReason']
   unreadCount: number
   cursor?: string | null
   total: number
@@ -279,6 +281,8 @@ export class Mailbox {
     try {
       let cursor = mode === 'more' ? old.cursor : undefined
       let ids = mode === 'more' ? [...old.ids] : []
+      let partialReason: ListPage['partialReason']
+      let partial = false
       let unreadCount: number | undefined
       let total = 0,
         pages = mode === 'more' ? old.pages : 0
@@ -286,12 +290,18 @@ export class Mailbox {
       do {
         const path = l.startsWith('search:')
           ? url.search(this.id, l.slice(7), cursor ?? undefined)
-          : url.list(this.id, l, cursor ?? undefined)
+          : l.startsWith('contact:') ? url.contactThreads(this.id,l.slice(8),cursor ?? undefined) : url.list(this.id, l, cursor ?? undefined)
         if (mode === 'refresh') this.api.invalidate(path)
-        const page = await this.api.get<ListPage & { unreadCount?: number }>(
-          path,
-          signal,
-        )
+        const page = l.startsWith('search:') ? await this.api.searchPage(path, preview => {
+          if (version !== this.generation.get(l) || signal?.aborted) return
+          if (mode !== 'more' && !old.loaded) {
+            this.ingest(preview.threads)
+            this.patch(l,{ids:preview.threads.map(t=>t.id),total:preview.totalEstimate ?? preview.threads.length,unreadCount:preview.unreadCount ?? 0})
+          }
+          this.patch(l,{partial:true,partialReason:'pending'})
+        },signal) : await this.api.get<ListPage>(path, signal)
+        partial ||= !!page.partial
+        partialReason = page.partialReason ?? partialReason
         if (version !== this.generation.get(l)) return
         unreadCount = page.unreadCount
         rows.push(...page.threads)
@@ -333,6 +343,7 @@ export class Mailbox {
         cursor,
         total,
         pages,
+        partial, partialReason,
         unreadCount:
           unreadCount ??
           ids.filter(
@@ -353,6 +364,7 @@ export class Mailbox {
       if (version === this.generation.get(l))
         this.patch(l, {
           pending: false,
+          ...(this.list(l).partialReason === 'pending' ? {partial:true,partialReason:'offline' as const} : {}),
           error: signal?.aborted ? undefined : String(e),
         })
     }

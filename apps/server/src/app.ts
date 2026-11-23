@@ -142,6 +142,7 @@ export function service(
       account: string;
       id: string;
       listId: string;
+      email:string;
       messageId: string;
       attachmentId: string;
     };
@@ -325,6 +326,12 @@ export function service(
       accountId: req.params.account,
       ...name,
     });
+  });
+  app.get<Route>('/api/:account/contacts/:email', async req =>
+    store.profile(req.params.account,req.params.email.trim().toLowerCase()));
+  app.get<Route>('/api/:account/contacts/:email/threads', async req => {
+    const q = schema.paging.parse({limit:5,...req.query as object});
+    return store.page(req.params.account,`contact:${req.params.email.trim().toLowerCase()}`,q.cursor,q.limit);
   });
   app.get<Route>('/api/:account/contacts', async (req) =>
     store.contacts(req.params.account, schema.paging.parse(req.query).q),

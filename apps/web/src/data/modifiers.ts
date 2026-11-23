@@ -51,7 +51,7 @@ function inverses(m: Modifier, box: Mailbox): Modifier[] {
     const base = { accountId: m.accountId, threadIds: [id] }
     if (m.type === 'snooze')
       return [
-        { ...base, type: 'snooze', until: t.meta.snoozedUntil ?? null },
+        { ...base, type: 'snooze', until: t.meta.snoozedUntil ?? null, onlyIfNoReply:t.meta.snoozeOnlyIfNoReply },
         ...(!t.isInInbox
           ? [
               {
@@ -71,6 +71,7 @@ function inverses(m: Modifier, box: Mailbox): Modifier[] {
           at: t.meta.reminder?.at ?? null,
           onlyIfNoReply: t.meta.reminder?.onlyIfNoReply ?? false,
         },
+        ...(m.archive && t.isInInbox ? [{...base,type:'modifyLabels' as const,add:['INBOX'],remove:[]}] : []),
       ]
     const next = apply(t, m)
     if (!next) return []
@@ -118,6 +119,7 @@ function applyResource(box: Mailbox, m: Modifier) {
     old = box.state.drafts[id],
     drafts = { ...box.state.drafts }
   if (m.type === 'saveDraft') drafts[id] = m.draft
+  else if (m.type === 'sendDraft' && m.sendAt && old) drafts[id] = {...old,scheduledSendAt:m.sendAt,abortOnReply:m.abortOnReply ?? old.abortOnReply}
   else delete drafts[id]
   box.store.setState({ drafts })
   return (ok: boolean) => {
@@ -156,6 +158,12 @@ export class Modifiers {
       if (e.status === 'failed') p.box.error(e.error ?? 'Modifier failed')
     }
   }
+  cancel(accountId:string,id:string) {
+    return this.mailbox(accountId).api.delete<import('@ultrahuman/core').QueueCancellationResult>(endpoints.status(id))
+  }
+  bulk(accountId:string,request:import('@ultrahuman/core').BulkRequest) {
+    return this.mailbox(accountId).api.post<import('@ultrahuman/core').EnqueueResponse>(endpoints.bulk(accountId),request)
+  }
   recover() {
     for (const [id, { box }] of this.pending)
       void box.api
@@ -185,7 +193,7 @@ export class Modifiers {
       settle(ok)
     }
     const submitted = box.api
-      .post<{ id: string }>(endpoints.modifiers(box.id), modifier)
+      .post<import('@ultrahuman/core').EnqueueResponse>(endpoints.modifiers(box.id), modifier)
       .then(({ id }) => {
         box.store.setState({
           queue: {

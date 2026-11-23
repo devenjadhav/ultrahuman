@@ -76,10 +76,12 @@ export function apply(t: Thread, m: Modifier): Thread | undefined {
         remove = ['TRASH']
         break
       case 'snooze':
+        meta.snoozeOnlyIfNoReply = m.onlyIfNoReply ?? true
         meta.snoozedUntil = m.until
         ;(m.until ? remove : add).push('INBOX')
         break
       case 'remind':
+        if (m.archive) remove.push('INBOX')
         meta.reminder = m.at
           ? { at: m.at, onlyIfNoReply: m.onlyIfNoReply }
           : null
@@ -94,7 +96,8 @@ export function apply(t: Thread, m: Modifier): Thread | undefined {
       )
   }
   const has = (id: string) => ids.includes(id)
-  meta.isDone = !has('INBOX') && !has('SPAM') && !has('TRASH')
+  if (m.type === 'trash' || (m.type === 'modifyLabels' && m.add.includes('INBOX'))) meta.snoozedUntil = null
+  meta.isDone = meta.snoozedUntil == null && !has('INBOX') && !has('SPAM') && !has('TRASH')
   return {
     ...t,
     labelIds: ids,

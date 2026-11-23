@@ -57,6 +57,38 @@ export class Client {
       }
     }
   }
+  delete<T>(path: string) {
+    return this.request<T>(path, 'DELETE')
+  }
+  async searchPage(path:string, preview:(page:import('@ultrahuman/core').ListPage)=>void, signal?:AbortSignal) {
+    const timeout = AbortSignal.timeout(120000)
+    const response = await this.fetcher(new URL(path,this.base),{
+      headers:{Accept:'application/x-ndjson'},signal:signal ? AbortSignal.any([timeout,signal]) : timeout,
+    })
+    if (!response.ok) throw new ApiError(response.status,await response.text())
+    if (!response.headers.get('content-type')?.includes('application/x-ndjson'))
+      return await response.json() as import('@ultrahuman/core').ListPage
+    const reader = response.body!.getReader()
+    const decoder = new TextDecoder()
+    let buffer = ''
+    let final: import('@ultrahuman/core').ListPage | undefined
+    try {
+      for (;;) {
+        const {value,done} = await reader.read()
+        if (done) break
+        buffer += decoder.decode(value,{stream:true})
+        let end
+        while ((end=buffer.indexOf('\n')) >= 0) {
+          const page = JSON.parse(buffer.slice(0,end)) as import('@ultrahuman/core').ListPage
+          buffer=buffer.slice(end+1)
+          if (page.partialReason === 'pending') preview(page)
+          else final=page
+        }
+      }
+    } finally { reader.releaseLock() }
+    if (!final) throw new Error('Search stream interrupted')
+    return final
+  }
   post<T>(path: string, body: unknown) {
     return this.request<T>(path, 'POST', undefined, body)
   }

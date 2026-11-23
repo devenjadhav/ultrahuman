@@ -1,6 +1,14 @@
 import { createStore } from 'zustand/vanilla'
 import type { ListId } from '@ultrahuman/core'
-interface Preferences {
+export interface Preferences {
+  searchHistory: Record<string,import('@ultrahuman/core').SearchHistoryEntry[]>
+  showSenderFullNames?: boolean
+  threadImageSenders: Record<string,string[]>
+  commandPreferences?: {
+    dismissed:string[]; hintsEnabled:boolean; toggles:Record<string,boolean>; snippetUsage:Record<string,number>;
+    backtick:boolean; nudgeSeen:boolean; labelUsage:Record<string,number>;
+    lastTime:Record<string,{label:string;date:number;onlyIfNoReply:boolean}>
+  }
   theme: 'snow' | 'carbon'
   lastLists: Record<string, ListId>
   paneWidths: Record<string, number>
@@ -10,6 +18,8 @@ try {
   saved = JSON.parse(localStorage.getItem('ultrahuman.ui') ?? '{}') ?? {}
 } catch {}
 export const preferences = createStore<Preferences>(() => ({
+  searchHistory:{},
+  threadImageSenders:{},
   theme: 'snow',
   lastLists: {},
   paneWidths: {},

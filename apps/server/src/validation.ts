@@ -164,6 +164,7 @@ export const listId = z.union([
     'all',
   ]),
   z.templateLiteral(['label:', id]),
+  z.templateLiteral(['contact:', id]),
   z.templateLiteral(['split:', id]),
   z.templateLiteral(['search:', z.string()]),
 ]);
