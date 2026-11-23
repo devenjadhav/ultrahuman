@@ -2,10 +2,23 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=700" />
+    <meta name="google" content="notranslate" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="referrer" content="no-referrer-when-downgrade" />
     <title>Ultrahuman</title>
+    <style>
+      html { height:100vh; overflow:hidden; font-size:18px }
+      body,#superhuman { margin:0; height:100%; overflow:hidden }
+      html.isElectronNativeWithoutBackdrop { margin-top:var(--native-tabbar-height,41px); height:calc(100vh - var(--native-tabbar-height,41px)) }
+      @media(max-width:1680px){html{font-size:17px}html.hasPoppedOutDraft{font-size:13px}}
+      @media(max-width:1440px){html{font-size:15px}html.hasPoppedOutDraft{font-size:11px}}
+      @media(max-width:1280px){html{font-size:13.5px}html.hasPoppedOutDraft{font-size:10px}}
+      @media(max-width:1152px){html{font-size:12px}}
+      @media(max-width:1024px){html{font-size:10px}}
+    </style>
   </head>
-  <body class="Theme-snow Theme-light">
+  <body class="Theme-light Theme-snow" data-origin-theme="superhuman" data-origin-mode="light">
     <div id="superhuman"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
