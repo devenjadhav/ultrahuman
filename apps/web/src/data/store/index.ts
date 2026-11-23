@@ -76,6 +76,7 @@ export class Mailbox {
     ListId,
     Map<string, ReturnType<typeof setTimeout>>
   >()
+  private deferredDetails = new Set<string>()
   private detailEpoch = new Map<string, number>()
   private generation = new Map<ListId, number>()
   constructor(
@@ -113,13 +114,16 @@ export class Mailbox {
   }
   ingest(rows: Thread[]) {
     for (const t of rows) {
-      const old = this.base.get(t.id) // The service also projects queued writes. Keep the rollback baseline until
+      const old = this.base.get(t.id)
+      // The service also projects queued writes. Keep the rollback baseline until
       // the corresponding job settles, even if its invalidation arrives first.
       if (
         old &&
         this.journal.some((j) => j.ids.has(t.id) && j.result !== false)
-      )
+      ) {
+        if (t.messages) this.deferredDetails.add(t.id)
         continue
+      }
       this.base.set(t.id, { ...t, messages: t.messages ?? old?.messages })
     }
     this.render(rows.map((t) => t.id))
@@ -181,6 +185,11 @@ export class Mailbox {
           }
       }
       update()
+      for (const id of this.deferredDetails) {
+        if (this.journal.some(j => j.ids.has(id))) continue
+        this.deferredDetails.delete(id)
+        if (this.base.has(id)) void this.detail(id).catch(this.error)
+      }
     }
   }
   remove(id: string) {
@@ -357,6 +366,11 @@ export class Mailbox {
   invalidateDetail(id: string) {
     this.detailEpoch.set(id, (this.detailEpoch.get(id) ?? 0) + 1)
     this.api.invalidate(url.thread(this.id, id))
+  }
+  async sync(signal?: AbortSignal) {
+    const previous = this.state.sync
+    const sync = await this.api.get<SyncStatus>(url.sync(this.id), signal)
+    if (this.state.sync === previous) this.store.setState({ sync })
   }
   async labels() {
     this.store.setState({

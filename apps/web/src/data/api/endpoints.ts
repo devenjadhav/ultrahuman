@@ -13,6 +13,7 @@ export const endpoints = {
     new URLSearchParams({ q, ...(c ? { cursor: c } : {}) }),
   modifiers: (a: string) => account(a) + '/modifiers',
   status: (id: string) => '/api/modifiers/' + e(id),
+  sync: (a: string) => account(a) + '/sync',
   labels: (a: string) => account(a) + '/labels',
   splits: (a: string) => account(a) + '/splits',
   snippets: (a: string) => account(a) + '/snippets',

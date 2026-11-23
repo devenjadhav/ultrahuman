@@ -145,6 +145,7 @@ export function fakeServer() {
       q = u.searchParams.get('q') ?? ''
     const json = (v: unknown) => Response.json(v),
       missing = () => new Response('Missing resource', { status: 404 })
+    if (p === url.sync(a)) return json({phase:'idle',lastSyncedAt:now})
     if (p === url.accounts) return json([account])
     if (p === url.labels(a))
       return json(

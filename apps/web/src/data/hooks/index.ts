@@ -238,7 +238,9 @@ export function useContactsAutocomplete(q: string) {
   return result
 }
 export function useSyncStatus() {
-  return useStore(useMailbox().store, (s) => s.sync)
+  const box = useMailbox()
+  useRequest(useCallback(signal => box.sync(signal), [box]), box)
+  return useStore(box.store, (s) => s.sync)
 }
 export function useUnreadCounts() {
   const b = useMailbox(),

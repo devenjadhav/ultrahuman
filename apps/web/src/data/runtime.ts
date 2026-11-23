@@ -96,7 +96,11 @@ export class Runtime {
       ? connect(this.api.base, this.bus, () => {
           this.modifiers.recover()
           void this.loadAccounts()
-          for (const box of this.boxes.values()) this.refresh(box)
+          for (const box of this.boxes.values()) {
+            this.refresh(box)
+            void box.sync().catch(box.error)
+            void box.labels().catch(box.error)
+          }
         })
       : () => {}
     return () => {

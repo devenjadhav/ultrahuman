@@ -111,7 +111,7 @@ function Shell({ runtime }: { runtime: Runtime }) {
       ? parseRoute(history.state.background)
       : route
   const listId =
-    location.pathname === '/'
+    (location.pathname === '/' || (route.kind === 'thread' && history.state?.background === '/'))
       ? (preferences.getState().lastLists[a.id] ?? 'inbox')
       : background.kind === 'list'
         ? background.listId
@@ -133,13 +133,13 @@ function Shell({ runtime }: { runtime: Runtime }) {
           </button>
         ))}
       </nav>
-      {route.kind === 'thread' ? (
-        <Detail account={a.id} id={route.threadId} />
-      ) : route.kind === 'list' || route.kind === 'search' ? (
-        <List id={listId} index={index} />
-      ) : (
-        <p>{route.kind}</p>
+      {(route.kind === 'list' || route.kind === 'search' || route.kind === 'thread') && (
+        <div hidden={route.kind === 'thread'}>
+          <List id={listId} index={index} />
+        </div>
       )}
+      {route.kind === 'thread' && <Detail account={a.id} id={route.threadId} />}
+      {(route.kind === 'settings' || route.kind === 'calendar' || route.kind === 'compose') && <p>{route.kind}</p>}
       <Toast />
     </AccountContext.Provider>
   )
