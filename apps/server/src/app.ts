@@ -9,7 +9,7 @@ import {Store} from './store.js';
 import {Engine} from './engine.js';
 import {Auth} from './auth.js';
 import {cachePath,Gmail} from './gmail.js';
-import {Fault,type Account,type Attachment,type Draft,type Label,type ProviderFactory,type Snippet,type SplitInbox,type ServerEvent} from './types.js';
+import {Fault,type ListId,type Account,type Attachment,type Draft,type Label,type ProviderFactory,type Snippet,type SplitInbox,type ServerEvent} from './types.js';
 import * as schema from './validation.js';
 
 export function service(dir:string,port:number,factory?:ProviderFactory,poll=30000){
@@ -48,12 +48,12 @@ export function service(dir:string,port:number,factory?:ProviderFactory,poll=300
   });
   app.get<Route>('/api/:account/lists/:listId',async req=>{
     const {account,listId}=req.params,q=schema.paging.parse(req.query);
-    return store.page(account,schema.listId.parse(listId),q.cursor,q.limit);
+    return store.page(account,schema.listId.parse(listId) as ListId,q.cursor,q.limit);
   });
   app.get<Route>('/api/:account/search',async req=>{
     const {account}=req.params,q=schema.paging.parse(req.query);
     const ids=q.remote==='1'?await engine.mergeSearch(account,q.q):[];
-    return store.page(account,'search:'+q.q,q.cursor,q.limit,ids);
+    return store.page(account,`search:${q.q}`,q.cursor,q.limit,ids);
   });
   app.get<Route>('/api/:account/threads/:id',req=>engine.open(req.params.account,req.params.id));
   app.get<Route>('/api/:account/attachments/:messageId/:attachmentId',async(req,res)=>{

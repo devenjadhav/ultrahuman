@@ -20,7 +20,7 @@ export const modifier:z.ZodType<Modifier>=z.discriminatedUnion('type',[
   z.object({type:z.literal('unsubscribe'),accountId,threadId:id,messageId:id})
 ]);
 const rule:z.ZodType<SplitRule>=z.lazy(()=>z.discriminatedUnion('kind',[
-  ...(['all','important','other'] as const).map(k=>z.object({kind:z.literal(k)})),
+  z.object({kind:z.literal('all')}),z.object({kind:z.literal('important')}),z.object({kind:z.literal('other')}),
   z.object({kind:z.literal('label'),labelIds:z.array(id)}),z.object({kind:z.literal('from'),addresses:z.array(z.string()),domains:z.array(z.string())}),
   z.object({kind:z.literal('query'),query:z.string()}),z.object({kind:z.literal('and'),rules:z.array(rule)}),z.object({kind:z.literal('or'),rules:z.array(rule)}),z.object({kind:z.literal('not'),rule})
 ]));
