@@ -6,6 +6,8 @@ import {bindingTable,bindRegion,engineScope} from './bindings'
 import {commandPreferences} from './preferences'
 import {useCommandMailbox} from './mailbox'
 import type {CommandArgument} from './intents'
+import {acceptsTyping} from './typing'
+import {present} from './presentation'
 import {Palette} from '../components/command-palette/Palette'
 import {paletteReducer,initialState} from '../components/command-palette/state'
 import {platform} from '../components/command-palette/Key'
@@ -59,15 +61,17 @@ export function CommandSystemProvider({children,listId,flags={},panels=true}:Pro
   const region=[...frames].reverse().sort((a,b)=>priority(b.region)-priority(a.region))[0]?.region??({thread:'thread',compose:'compose',calendar:'calendar',settings:'dialog'}[mail.route.kind as string]??'list')
   const active=palette.type?'command':help?'help':region
   const microsoft=mail.accounts[mail.accountIndex]?.provider==='outlook'
-  const context:CommandContext={...flags,microsoft,region,theme:mail.theme,threads:mail.threads,selectionCount:region==='list'?mail.selection.selected.size:0,perform:(id,arg)=>mail.perform(id,arg,region)}
+  const context:CommandContext={...flags,microsoft,region,theme:mail.theme,listId:mail.listId,threads:mail.threads,selectionCount:region==='list'?mail.selection.selected.size:0,perform:(id,arg)=>mail.perform(id,arg,region)}
   const commands=useMemo(()=>{
     const makeGo=(id:string,name:string):AppCommand=>({id,title:'Go to '+name,keys:[],section:'Folders',scopes:['list','thread'],operativeWord:name,scale:.5,run:c=>c.perform(id)})
     return [...extensions,...catalog,...mail.labels.filter(l=>l.type==='user').map(l=>makeGo('label:'+l.id,l.name)),...mail.splits.map(s=>makeGo('split:'+s.id,s.name+' Inbox'))]
   },[extensions,mail.labels,mail.splits])
   const find=(id:string)=>commands.find(c=>c.id===id&&(c.scopes.includes(region)||c.scopes.includes('global')||id==='ELECTRON_PRINT')&&(!c.when||c.when(context)))
-  function invoke(id:string,arg?:CommandArgument){
+  function invoke(id:string,arg?:CommandArgument):boolean{
     const c=find(id)
     if(!c)return false
+    if(!open && (c.picker||id==='SHORTCUTS_HELP'||id==='COMMAND_PALETTE'))focus.current=document.activeElement as HTMLElement
+    if(id==='SEND' && flags.sendAndDone)return invoke('SEND_AND_MARK_DONE',arg)
     if(id==='COMMAND_PALETTE'){
       if(!palette.type)change({type:'open',id})
       else if(palette.type===id)change({type:'close'})
@@ -95,16 +99,17 @@ export function CommandSystemProvider({children,listId,flags={},panels=true}:Pro
   useEffect(()=>{
     const engine=new ShortcutEngine(platform)
     const bindings=bindingTable(commands,active,platform,!!flags.ai,backtick)
+    let autoHide:ReturnType<typeof setTimeout>|undefined
     let hold:ReturnType<typeof setTimeout>|undefined
     let repeat:ReturnType<typeof setTimeout>|undefined
     let repeatingKey='',started=0
     const clearRepeat=()=>{clearTimeout(repeat);repeatingKey=''}
-    const clearHold=()=>{clearTimeout(hold);setGo(false)}
+    const clearHold=()=>{clearTimeout(hold);clearTimeout(autoHide);setGo(false)}
     const dispose=bindRegion(engine,bindings,active,(id,key,e)=>{
       const {find,invoke}=latest.current
       if(!find(id))return false
       if(e.repeat)return true
-      if((e.target as HTMLElement)?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable=false]),[role=textbox]') && !['compose','recipient-list','search','color-picker','crm-form','calendar-create'].includes(active) && !['COMMAND_PALETTE','NEW_AI_CONVERSATION','CYCLE_APP_FOCUS'].includes(id))return false
+      if(!acceptsTyping(id,active,e))return false
       if(id==='BACKTICK_AS_ESCAPE' && key==='`')id='COMPOSE_ESCAPE'
       if(id==='UNDO' && active==='compose')return false
       if(!open)focus.current=document.activeElement as HTMLElement
@@ -120,20 +125,21 @@ export function CommandSystemProvider({children,listId,flags={},panels=true}:Pro
       if(!e.repeat){
         clearHold();clearRepeat()
         if(e.key==='g'&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.shiftKey&&['thread','list'].includes(active)&&!(e.target as HTMLElement)?.closest?.('input,textarea,[contenteditable]'))
-          hold=setTimeout(()=>setGo(true),200)
+          hold=setTimeout(()=>{setGo(true);autoHide=setTimeout(clearHold,2400)},200)
       }
       engine.dispatch(e)
+      if((platform==='mac'?e.metaKey:e.ctrlKey) && (e.key.toLowerCase()==='s'&&!e.shiftKey||e.key.toLowerCase()==='h'&&e.shiftKey))e.preventDefault()
     }
     const keyUp=(e:KeyboardEvent)=>{if((e.code||e.key)===repeatingKey)clearRepeat();if(e.key.toLowerCase()==='g')clearHold()}
     const reset=()=>{clearRepeat();clearHold()}
     window.addEventListener('keydown',keyDown);window.addEventListener('keyup',keyUp);window.addEventListener('blur',reset)
-    return ()=>{dispose();clearTimeout(hold);clearTimeout(repeat);window.removeEventListener('keydown',keyDown);window.removeEventListener('keyup',keyUp);window.removeEventListener('blur',reset)}
+    return ()=>{dispose();clearTimeout(hold);clearTimeout(autoHide);clearTimeout(repeat);window.removeEventListener('keydown',keyDown);window.removeEventListener('keyup',keyUp);window.removeEventListener('blur',reset)}
   },[commands,active,flags.ai,backtick,open])
   const api=useMemo(()=>({invoke:run,register,push,region}),[run,register,push,region])
   return <System.Provider value={api}>{children}
     {panels&&!open&&(go||context.selectionCount>0)&&<div className="Command-right-pane"><ShortcutPanel go={go} microsoft={microsoft} unified={!mail.splits.length}/></div>}
     {help&&<ShortcutsHelp flags={context} close={()=>setHelp(false)}/>}
-    {palette.type&&<Palette key={palette.type} state={palette} change={change} commands={commands} context={context} mail={mail} invoke={invoke}/>}
+    {palette.type&&<Palette key={palette.type} state={palette} change={change} commands={commands.flatMap(c=>{const item=present(c,context,platform,palette.query);return item?[item]:[]})} context={context} mail={mail} invoke={invoke}/>}
     <ShowHintTooltip demo={flags.demo}/>
   </System.Provider>
 }

@@ -33,12 +33,14 @@ export function useCommandMailbox(listOverride?:ListId) {
     const allHave=(label:string)=>threads.every(t=>t.labelIds.includes(label))
     const value=arg.value??''
     const currentLabel=listId.startsWith('label:')?listId.slice(6):({inbox:'INBOX',starred:'STARRED',important:'IMPORTANT',spam:'SPAM',trash:'TRASH'} as Record<string,string>)[listId]
+    if(command==='GO_TO_OTHER'&&!splits.length)return go('inbox')
+    if(command==='GO_TO_INBOX'&&splits.length)return go('important')
     if(destinations[command]) return go(destinations[command]!)
     if(command.startsWith('label:')||command.startsWith('split:')) return go(command as ListId)
     if(command.endsWith('_SETTINGS') || command==='SETTINGS') return navigate({kind:'settings',parts:command==='SETTINGS'?[]:[command.toLowerCase().replaceAll('_','-')]})
     if(command.startsWith('FILTER_') || command==='FILTER') {
       const filter=command==='FILTER'?value:command.slice(7).toLowerCase().replace('_','-')
-      const token=filter==='no-reply'?'has:nouserlabels':`is:${filter}`
+      const token=`is:${filter}`
       if(filter==='no-reply') return intent()
       const q=route.kind==='search'?route.q:''
       return navigate({kind:'search',accountIndex,q:q.split(/\s+/).includes(token)?q.replace(token,'').trim():[q,token].filter(Boolean).join(' ')})
@@ -57,6 +59,12 @@ export function useCommandMailbox(listOverride?:ListId) {
         if(threads.some(t=>t.meta.snoozedUntil)) send({type:'snooze',...common,until:null})
         if(threads.some(t=>t.meta.reminder)) send({type:'remind',...common,at:null,onlyIfNoReply:false})
         break
+      case 'NEW_SPLIT_INBOX':if(!arg.create && value)go(`split:${value}`);else intent();break
+      case 'MOVE_TO_IMPORTANT':case 'MOVE_TO_OTHER':
+        if(value==='conversation'){if(command==='MOVE_TO_IMPORTANT')modify(['IMPORTANT'],[]);else modify([],['IMPORTANT'])}
+        else intent()
+        break
+      case 'OPEN':if(arg.link && /^https?:\/\//i.test(value))window.open(value,'_blank','noopener,noreferrer');else intent();break
       case 'LABEL': case 'MOVE': {
         if(!value) return
         const apply=(label:string)=>{
@@ -68,10 +76,22 @@ export function useCommandMailbox(listOverride?:ListId) {
         if(arg.create){
           void send({type:'createLabel',accountId,name:value}).submitted.then(async job=>{
             if(!job) return
+            // A job acknowledgement may precede creation of the provider label.
+            const completed=await new Promise<boolean>(resolve=>{
+              const settle=()=>{
+                const status=box.state.queue[job]?.status
+                if(status!=='done' && status!=='failed')return
+                unsubscribe()
+                resolve(status==='done')
+              }
+              const unsubscribe=box.store.subscribe(settle)
+              settle()
+            })
+            if(!completed)return
             await box.labels()
             const label=box.state.labels.find(l=>l.name===value&&!l.id.startsWith('pending:'))
             if(label) apply(label.id)
-            else box.error(new Error('Label creation is pending. Select the label once it appears.'))
+            else box.error(new Error('Sorry! Failed to create label.'))
           }).catch(box.error)
         } else apply(value)
         break
@@ -91,6 +111,7 @@ export function useCommandMailbox(listOverride?:ListId) {
         else intent()
         break
       }
+      case 'BACKTICK_AS_ESCAPE':return intent()
       case 'THREAD_OPEN': case 'MOVE_RIGHT':open(id);break
       case 'BACK':case 'GO_TO_THREAD_LIST':
         if(route.kind==='thread')closeThread()
@@ -100,6 +121,7 @@ export function useCommandMailbox(listOverride?:ListId) {
       case 'SELECT_THREAD': if(id)selection.toggle(id); break
       case 'DESELECT_ALL':selection.clear();break
       case 'SELECT_ALL':case 'SELECT_ALL_FROM_HERE':
+        if(command==='SELECT_ALL'&&selection.selected.size&&list.ids.every(id=>selection.selected.has(id)||list.departing.has(id))){selection.clear();break}
         box.patch(listId,{selected:new Set(list.ids.slice(command==='SELECT_ALL'?0:cursor.focus).filter(id=>!list.departing.has(id)))})
         break
       case 'NEXT_CONVERSATION':case 'PREVIOUS_CONVERSATION':

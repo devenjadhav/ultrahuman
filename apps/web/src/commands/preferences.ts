@@ -13,7 +13,7 @@ const initial: CommandPreferences = {
 }
 // The preference store round-trips additional fields under its existing storage key.
 export function commandPreferences(): CommandPreferences {
-  const state: { commandPreferences?: Partial<CommandPreferences> } = preferences.getState() as { commandPreferences?: Partial<CommandPreferences> }
+  const state = preferences.getState() as { commandPreferences?: Partial<CommandPreferences> }
   return { ...initial, ...state.commandPreferences }
 }
 export function savePreferences(patch: Partial<CommandPreferences>) {

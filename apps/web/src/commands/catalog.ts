@@ -9,6 +9,7 @@ export interface CommandContext extends HelpFlags {
   region: string
   threads: Thread[]
   selectionCount: number
+  listId?: string
   theme: string
   perform(id: string, argument?: CommandArgument): void
 }
@@ -46,6 +47,9 @@ const aliases: Record<string,string[]> = {
 }
 const sections: Record<string,string> = {list:'Navigation',thread:'Conversations',compose:'Compose',electron:'Windows',global:'Actions'}
 function applicable(id:string, c:CommandContext) {
+  if (id==='MARK_DONE' && (c.listId==='spam'||c.threads.every(t=>t.meta.isDone)))return false
+  if (id==='MARK_NOT_DONE' && (c.listId==='spam'||!c.threads.some(t=>t.meta.isDone)))return false
+  if (c.selectionCount>1 && ['REPLY','REPLY_ALL','FORWARD','UNSUBSCRIBE'].includes(id))return false
   if (needsThread.has(id) && !c.threads.length) return false
   if (['SNOOZE','LABEL','MOVE','OPEN'].includes(id) && c.threads.length && c.threads.every(t=>t.hasDrafts && t.messageCount === 1)) return false
   if (id.startsWith('DEVELOPER_') || id.startsWith('DEBUG_')) return !!c.developer
@@ -102,17 +106,61 @@ lookup('ADD_TO_SPLIT_INBOX').picker='split'
 for(const title of ['Copy Recipients','Copy Attachments','Copy Subject','Copy Message to new Draft','Report Phishing','Show Images','Move to Important','Move to Other','Save as PDF','RSVP: Yes','RSVP: Maybe','RSVP: No']) {
   if(!base.some(c=>c.title===title)) extra('thread',{[title]:[]})
 }
+
+const scopeAdditions:Record<string,string[]>={
+  'list-header':['COMPOSE','POP_OUT_COMPOSE','ASK_AI','SHORTCUTS_HELP','SEARCH','NEXT_SPLIT','PREVIOUS_SPLIT','CALENDAR_DAY','SEE_YOUR_WEEK','INSTANT_EVENT'],
+  'ai-home':['COMPOSE','POP_OUT_COMPOSE','ASK_AI','SEARCH','NEXT_SPLIT','PREVIOUS_SPLIT','CALENDAR_DAY','SEE_YOUR_WEEK','INSTANT_EVENT','OPEN_LABEL_MENU','JUMP_TOP','JUMP_BOTTOM','BACK'],
+  'label-switcher':['COMPOSE','POP_OUT_COMPOSE','SEARCH'],
+  thread:['FILTER_UNREAD','FILTER_STARRED','FILTER_IMPORTANT','ELECTRON_PRINT'],
+  'action-pane':['SNOOZE','LABEL','MOVE','STAR','TRASH','MARK_DONE','MARK_UNREAD','OPEN'],
+  compose:['ASK_AI','INSTANT_EVENT'],
+  search:['ASK_AI'],
+  calendar:['ASK_AI','SEARCH'],
+}
+for(const [scope,ids] of Object.entries(scopeAdditions)) for(const id of ids)lookup(id).scopes.push(scope)
+for(const command of base.filter(c=>c.id.startsWith('GO_TO_')&&c.id!=='GO_TO_THREAD_LIST')) command.scopes.push('list-header','calendar','label-switcher','ai-home')
+lookup('CALENDAR_CREATE_SAVE').scopes=['calendar-create']
+lookup('CALENDAR_CREATE_CANCEL').scopes=['calendar-create']
+lookup('ASK_AI').scopes.push('search')
+lookup('LABEL_SWITCHER_EDGES').keys.push('tab','shift+tab')
+lookup('COLOR_PICKER').scopes=['color-picker']
+lookup('BACKTICK_AS_ESCAPE').keys=['alt+shift+`']
+lookup('SET_THEME_MATCH_OPERATING_SYSTEM').aliases=['Set Theme: Match Device','Set Theme: Match OS']
+lookup('SET_THEME_MATCH_MACOS').aliases=lookup('SET_THEME_MATCH_OPERATING_SYSTEM').aliases
+lookup('SET_THEME_MATCH_WINDOWS').aliases=lookup('SET_THEME_MATCH_OPERATING_SYSTEM').aliases
+const metadata: Record<string, Partial<AppCommand>> = {
+  MARK_DONE:{title:'Mark Done',defaultScore:11},MARK_NOT_DONE:{defaultScore:11,aliases:['Unarchive','Move to Inbox']},
+  STAR:{defaultScore:9},MOVE:{defaultScore:8,aliases:['Folder','File'],operativeWord:'move'},LABEL:{title:'Label',defaultScore:7,aliases:['Add Label','Remove Label','Create Label','New Label','Tag','Create Tag','Remove Tag']},
+  REMOVE_ALL_LABELS:{aliases:['Remove all Labels and Mark Done','Remove all Labels and Archive'],defaultScore:6.9},REMOVE_FROM_LABEL:{aliases:['Remove from List'],defaultScore:7},
+  REPLY_ALL:{defaultScore:3},REPLY:{defaultScore:2},FORWARD:{defaultScore:1.9},TRASH:{defaultScore:6},MUTE:{defaultScore:4},
+  OPEN:{defaultScore:4.4,aliases:['Open Attachment','Open Link','Open File']}, MARK_UNREAD:{defaultScore:4.5,aliases:['Mark as Read','Mark as Unread','Toggle Read']},
+  ELECTRON_PRINT:{defaultScore:1.45}, MOVE_TO_IMPORTANT:{picker:'importance',aliases:['Mark as Important']},MOVE_TO_OTHER:{picker:'importance',aliases:['Mark as not Important']},
+  NEW_SPLIT_INBOX:{picker:'new-split'},GENERATE_MCP_TOKEN:{picker:'token'},CONTACT_US:{picker:'support'},CREATE_SNIPPET:{picker:'new-snippet'},ACTIVATE_SUPERHUMAN_AI:{aliases:['Enable AI']},
+  ACCOUNT_SETTINGS:{aliases:['Accounts Settings','Settings','Account Colors','Account Colours','Account Shortcuts','Account Order','Reorder Accounts','Manage Accounts','Sign Out']},
+  CREATE_SNIPPET_FROM_MESSAGE:{aliases:['Create Template from Message']},
+}
+for(const [id,data] of Object.entries(metadata))Object.assign(lookup(id),data)
+extra('global',{'Help':[],Invite:[],'Recover Draft':[], 'Exclude from Auto Bcc…':[], 'Open Google Hangouts':[], 'Filter Settings (Gmail)':[], 'Alias Settings (Gmail)':[], 'Label Settings (Gmail)':[]})
+for(const [id,kind] of Object.entries({HELP:'help',INVITE:'invite',RECOVER_DRAFT:'recover',EXCLUDE_FROM_AUTO_BCC:'exclude',SET_SENSITIVITY_LABEL:'sensitivity'})) lookup(id).picker=kind
+extra('calendar',{'Close Week':['esc']})
+extra('list',{'Show Calendar Today':['t']})
+extra('thread',{'Send Feedback & Attach Email Data':[],'Block Sender: {email}':[],'Block Domain: {domain}':[]})
+extra('global',{'Always Auto Archive Domain: {domain}':[], 'Never Auto Archive Domain: {domain}':[]})
+// The same compose-safe date bindings also work outside the compose form.
+extra('global',{'Shift Calendar Date':['mod+shift+-','mod+shift+=','alt+-','alt+=']})
+
 export const catalog: readonly AppCommand[] = base
 
 export function keysFor(c:AppCommand, platform:Platform,region:string, ai=false,backtick=false):string[] {
   const mac=platform==='mac'
   let keys=c.keys
   if(c.id==='SHORTCUTS_HELP' && ai || c.id==='GO_MENU' || c.id==='ADD_REACTION') return []
-  if(c.id==='ASK_AI' && region==='compose') keys=['mod+shift+/']
+  if(c.id==='ASK_AI' && ['compose','search'].includes(region)) keys=['mod+shift+/']
   if(c.id==='REPLY_ALL' && region==='list') keys=['a']
+  if(c.id==='INSTANT_EVENT' && region==='compose')keys=[]
   if(c.id==='COMPOSE_COMMENT' && region==='compose') keys=keys.filter(k=>k!=='m')
   if(c.id==='ADD_ACCOUNT'||c.id==='COPY_PRIVATE_CURRENT_LOCATION_LINK'||c.id==='CYCLE_RIGHT_PANE_GLOBAL') keys=[keys[mac?0:1]!]
-  if(['CALENDAR_PREV_DAY','CALENDAR_NEXT_DAY','COMPOSE_SHIFT_DATE'].includes(c.id)) keys=keys.filter(k=>mac?!k.startsWith('alt+'):!k.startsWith('mod+'))
+  if(['CALENDAR_PREV_DAY','CALENDAR_NEXT_DAY','COMPOSE_SHIFT_DATE','SHIFT_CALENDAR_DATE'].includes(c.id)) keys=keys.filter(k=>mac?!k.startsWith('alt+'):!k.startsWith('mod+'))
   if(c.id==='BACKTICK_AS_ESCAPE'&&!backtick) keys=keys.filter(k=>k!=='`')
   if(c.id==='CALENDAR_TODAY'&&region==='calendar') keys=['mod+shift+0']
   if(keys.some(k=>k==='escape'||k==='esc')) keys=[...keys,...(mac?['ctrl+[']:[]),...(backtick?['`']:[])]

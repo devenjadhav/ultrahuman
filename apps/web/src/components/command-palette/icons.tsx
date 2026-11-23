@@ -77,10 +77,62 @@ function IconCalendar(){return (
 }
 
 
+function IconSliders(){return (
+    <svg viewBox={"0 0 20 20"} fill={"none"} width="20" height="20" aria-hidden="true" focusable="false">
+      <path fill={"currentColor"} d={"M13.75 9.5A2.25 2.25 0 0 1 16 11.75v.75h3V14h-3v.75A2.25 2.25 0 0 1 13.75 17h-.5A2.25 2.25 0 0 1 11 14.75V14H1v-1.5h10v-.75a2.25 2.25 0 0 1 2.25-2.25zm-.5 1.5a.75.75 0 0 0-.75.75v3c0 .414.336.75.75.75h.5a.75.75 0 0 0 .75-.75v-3a.75.75 0 0 0-.75-.75zM6.75 3A2.25 2.25 0 0 1 9 5.25V6h10v1.5H9v.75a2.25 2.25 0 0 1-2.25 2.25h-.5A2.25 2.25 0 0 1 4 8.25V7.5H1V6h3v-.75A2.25 2.25 0 0 1 6.25 3zm-.5 1.5a.75.75 0 0 0-.75.75v3c0 .414.336.75.75.75h.5a.75.75 0 0 0 .75-.75v-3a.75.75 0 0 0-.75-.75z"} />
+    </svg>
+  )
+}
+
+function IconWarning(){return (
+    <svg fill={"none"} viewBox={"0 0 20 20"} stroke={"transparent"} width="20" height="20" aria-hidden="true" focusable="false">
+      <path fill={"var(--origin-color-icon-base-default)"} d={"M10 12.5a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5M10.75 11h-1.5V6.5h1.5z"} />
+      <path fill={"var(--origin-color-icon-base-default)"} d={"M7.577 2.873c1.08-1.83 3.766-1.83 4.846 0l6.195 10.487c1.1 1.863-.293 4.14-2.423 4.14H3.805c-2.13 0-3.523-2.277-2.423-4.14zm3.555.762c-.5-.846-1.764-.846-2.264 0L2.674 14.123c-.48.811.102 1.877 1.132 1.877h12.389c1.029 0 1.61-1.066 1.131-1.877z"} />
+    </svg>
+  )
+}
+
+function IconArrowsReplyAll(){return (
+    <svg fill={"none"} viewBox={"0 0 20 20"} stroke={"transparent"} width="20" height="20" aria-hidden="true" focusable="false">
+      <path fill={"currentColor"} d={"M12.03 3.323 7.355 8h2.696c1.483 0 2.656-.001 3.587.1.945.102 1.73.317 2.405.807.403.293.758.648 1.051 1.051.491.676.706 1.466.808 2.418.1.939.1 2.124.1 3.624h-1.5c0-1.533-.001-2.623-.091-3.464-.09-.827-.258-1.32-.53-1.696a3.3 3.3 0 0 0-.72-.719c-.376-.273-.867-.442-1.684-.53-.832-.09-1.91-.091-3.426-.091H7.354l4.677 4.677-1.062 1.06-5.602-5.603a1.25 1.25 0 0 1 0-1.768l5.602-5.603z"} />
+      <path fill={"currentColor"} d={"M7.453 3.28 2.867 7.866a1.25 1.25 0 0 0 0 1.768l4.586 4.586-1.061 1.06-4.586-4.586a2.75 2.75 0 0 1 0-3.888L6.392 2.22z"} />
+    </svg>
+  )
+}
+
+function IconArrowsSplit(){return (
+    <svg fill={"none"} viewBox={"0 0 20 20"} stroke={"transparent"} width="20" height="20" aria-hidden="true" focusable="false">
+      <path fill={"currentColor"} d={"M8 2.5V4H4.56l4.112 4.11c.89.89 1.456 1.445 1.81 2.14q.17.334.286.69c.24.741.232 1.535.232 2.792V18.5H9.5v-4.768c0-1.354-.009-1.866-.16-2.33a3 3 0 0 0-.194-.47c-.222-.434-.578-.803-1.536-1.76L3.5 5.06V8.5H2V4.75c0-.347.08-.675.22-.969l.004-.006c.22-.459.592-.83 1.051-1.051l.005-.004h.001c.294-.14.622-.22.969-.22zM15.75 2.5c.347 0 .674.08.968.22h.002l.004.004c.459.22.83.592 1.051 1.051l.005.005-.002.001c.14.294.222.622.222.969V8.5h-1.5V5.06l-4.47 4.47-1.06-1.06L15.44 4H12V2.5z"} />
+    </svg>
+  )
+}
+
+function IconGear(){return (
+    <svg fill={"none"} viewBox={"0 0 20 20"} stroke={"transparent"} width="20" height="20" aria-hidden="true" focusable="false">
+      <path fill={"currentColor"} d={"M10 6a4 4 0 1 1 0 8 4 4 0 0 1 0-8m0 1.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5"} />
+      <path fill={"currentColor"} d={"M10.982 1a1.75 1.75 0 0 1 1.69 1.299l.372 1.397q.466.225.889.514l1.401-.376a1.75 1.75 0 0 1 1.97.815l.981 1.7a1.75 1.75 0 0 1-.28 2.115L16.98 9.486q.02.252.022.514-.002.26-.023.51l1.029 1.025a1.75 1.75 0 0 1 .346 1.984l-.068.13-.981 1.7a1.75 1.75 0 0 1-1.97.816h-.001l-1.4-.379q-.441.302-.927.534l-.338 1.354A1.75 1.75 0 0 1 10.97 19H9.03a1.75 1.75 0 0 1-1.697-1.325l-.34-1.356a7 7 0 0 1-.963-.557l-1.342.384a1.75 1.75 0 0 1-1.998-.806l-.97-1.679a1.75 1.75 0 0 1 .3-2.133l1.003-.971a7 7 0 0 1 0-1.114l-1.003-.97a1.75 1.75 0 0 1-.3-2.133l.97-1.679.08-.126a1.75 1.75 0 0 1 1.917-.681l1.342.383q.439-.304.923-.54L7.327 2.3l.044-.14A1.75 1.75 0 0 1 9.02 1zM9.019 2.5a.25.25 0 0 0-.208.11l-.035.076-.464 1.74-.095.357-.34.142a5.5 5.5 0 0 0-1.242.726l-.301.233-2.059-.59a.25.25 0 0 0-.232.053l-.054.064-.968 1.679a.25.25 0 0 0 .043.305l1.539 1.488-.051.375q-.05.368-.051.742l.014.373q.012.185.037.368l.05.376-1.538 1.49a.25.25 0 0 0-.043.304l.97 1.679a.25.25 0 0 0 .284.115l2.061-.59.3.233c.39.302.82.553 1.282.742l.352.144.52 2.076c.027.111.127.19.241.19h1.939a.25.25 0 0 0 .243-.19l.519-2.076.351-.144c.45-.184.868-.426 1.25-.716l.293-.224.357.097 1.74.469a.25.25 0 0 0 .282-.116l.981-1.7.03-.078a.25.25 0 0 0-.069-.224l-1.539-1.536.046-.365q.046-.35.047-.697l-.012-.349a6 6 0 0 0-.035-.35l-.046-.366L16.946 7.4a.25.25 0 0 0 .04-.301l-.981-1.7a.25.25 0 0 0-.281-.117l-2.099.565-.293-.224a5.5 5.5 0 0 0-1.21-.7l-.34-.142-.095-.357-.463-1.74-.034-.075a.25.25 0 0 0-.208-.11z"} />
+    </svg>
+  )
+}
+
+function IconEnvelope(){return (
+    <svg fill={"none"} viewBox={"0 0 20 20"} stroke={"transparent"} width="20" height="20" aria-hidden="true" focusable="false">
+      <path fill={"var(--origin-color-icon-base-default)"} d={"M19 13.75a2.75 2.75 0 0 1-2.75 2.75H3.75A2.75 2.75 0 0 1 1 13.75V3.5h18zm-7.406-1.207a2.75 2.75 0 0 1-3.188 0L2.5 8.341v5.409c0 .69.56 1.25 1.25 1.25h12.5c.69 0 1.25-.56 1.25-1.25V8.34zM2.5 6.5l6.775 4.82a1.25 1.25 0 0 0 1.45 0L17.5 6.5V5h-15z"} />
+    </svg>
+  )
+}
+
+function IconCheck(){return (
+    <svg fill={"none"} viewBox={"0 0 20 20"} stroke={"transparent"} width="20" height="20" aria-hidden="true" focusable="false">
+      <path fill={"currentColor"} d={"m19.03 5.03-11 11H6.97l-5.5-5.5 1.06-1.06 4.97 4.97L17.97 3.97z"} />
+    </svg>
+  )
+}
+
 const icons:Record<string,()=>JSX.Element>={
- SNOOZE:IconClockSnooze, REMIND_ME_DRAFT:IconClock, SEND_LATER:IconClock, LABEL:IconTag, MOVE:IconFolder, COMPOSE:IconPencil, SHORTCUTS_HELP:IconKeyboard, SEARCH:IconSearch, STAR:IconStar, TRASH:IconTrash, JUMP_TO_DATE:IconCalendar,
+ MARK_DONE:IconCheck,MARK_NOT_DONE:IconCheck,MARK_UNREAD:IconEnvelope,SEND:IconEnvelope,REPLY_ALL:IconArrowsReplyAll,MARK_SPAM:IconWarning,FILTER:IconSliders, SNOOZE:IconClockSnooze, REMIND_ME_DRAFT:IconClock, SEND_LATER:IconClock, LABEL:IconTag, MOVE:IconFolder, COMPOSE:IconPencil, SHORTCUTS_HELP:IconKeyboard, SEARCH:IconSearch, STAR:IconStar, TRASH:IconTrash, JUMP_TO_DATE:IconCalendar,
 }
 export function CommandIcon({id}:{id:string}){
- const Icon=icons[id] ?? (id.startsWith('GO_TO_')||id.startsWith('label:')?IconFolder:id.includes('CALENDAR')?IconCalendar:CommandMark)
+ const Icon=icons[id] ?? (id.startsWith('GO_TO_')||id.startsWith('label:')?IconFolder:id.includes('CALENDAR')?IconCalendar:id.includes('SETTINGS')?IconGear:id.includes('SPLIT')?IconArrowsSplit:CommandMark)
  return <Icon/>
 }
