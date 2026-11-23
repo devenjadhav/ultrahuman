@@ -1,0 +1,638 @@
+.ShortcutsHelp {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center
+}
+
+.ShortcutsHelp-inner {
+    position: relative;
+    width: clamp(260px, 423px, 24.47vw + 33*(1440px - 100vw)/480);
+    min-width: 260px;
+    max-width: 423px;
+    height: 100%;
+    padding-left: 2rem;
+    padding-right: 2rem;
+    box-shadow: 0 0 30px rgba(0, 0, 0, .15);
+    background: #fff
+}
+
+@media screen {
+    .Theme-carbon .ShortcutsHelp-inner {
+        background: #18191a
+    }
+}
+
+.Theme-light .ShortcutsHelp-inner,
+.Theme-dark .ShortcutsHelp-inner {
+    background: var(--origin-color-background-base-default)
+}
+
+.ShortcutsHelp-close {
+    overflow: visible;
+    position: relative
+}
+
+.ShortcutsHelp-close::before {
+    content: "";
+    position: absolute;
+    inset: -12px -12px;
+    cursor: pointer
+}
+
+.ShortcutsHelp-close:hover,
+.ShortcutsHelp-close:focus-visible {
+    --origin-color-icon-base-default: var(--origin-color-icon-base-hover)
+}
+
+.ShortcutsHelp-close [fill*=red] {
+    fill: #000
+}
+
+@media screen {
+    .Theme-carbon .ShortcutsHelp-close [fill*=red] {
+        fill: #fff
+    }
+}
+
+.Theme-light .ShortcutsHelp-close [fill*=red],
+.Theme-dark .ShortcutsHelp-close [fill*=red] {
+    fill: var(--origin-color-icon-base-default)
+}
+
+@media screen {
+
+    .Theme-snow:not(.Theme-light) .ShortcutsHelp-close [fill*=red],
+    .Theme-carbon:not(.Theme-dark) .ShortcutsHelp-close [fill*=red] {
+        opacity: .3
+    }
+}
+
+.ShortcutsHelp-close [fill*=red] {
+    transition: opacity 150ms ease
+}
+
+.ShortcutsHelp-close [stroke*=red] {
+    stroke: #000
+}
+
+@media screen {
+    .Theme-carbon .ShortcutsHelp-close [stroke*=red] {
+        stroke: #fff
+    }
+}
+
+.Theme-light .ShortcutsHelp-close [stroke*=red],
+.Theme-dark .ShortcutsHelp-close [stroke*=red] {
+    stroke: var(--origin-color-icon-base-default)
+}
+
+@media screen {
+
+    .Theme-snow:not(.Theme-light) .ShortcutsHelp-close [stroke*=red],
+    .Theme-carbon:not(.Theme-dark) .ShortcutsHelp-close [stroke*=red] {
+        opacity: .3
+    }
+}
+
+.ShortcutsHelp-close [stroke*=red] {
+    transition: opacity 150ms ease
+}
+
+.ShortcutsHelp-close:hover [fill*=red],
+.ShortcutsHelp-close:focus-visible [fill*=red] {
+    fill: #000
+}
+
+@media screen {
+
+    .Theme-carbon .ShortcutsHelp-close:hover [fill*=red],
+    .Theme-carbon .ShortcutsHelp-close:focus-visible [fill*=red] {
+        fill: #fff
+    }
+}
+
+.Theme-light .ShortcutsHelp-close:hover [fill*=red],
+.Theme-dark .ShortcutsHelp-close:hover [fill*=red],
+.Theme-light .ShortcutsHelp-close:focus-visible [fill*=red],
+.Theme-dark .ShortcutsHelp-close:focus-visible [fill*=red] {
+    fill: var(--origin-color-icon-base-hover)
+}
+
+@media screen {
+
+    .Theme-snow:not(.Theme-light) .ShortcutsHelp-close:hover [fill*=red],
+    .Theme-carbon:not(.Theme-dark) .ShortcutsHelp-close:hover [fill*=red],
+    .Theme-snow:not(.Theme-light) .ShortcutsHelp-close:focus-visible [fill*=red],
+    .Theme-carbon:not(.Theme-dark) .ShortcutsHelp-close:focus-visible [fill*=red] {
+        opacity: .5
+    }
+}
+
+@media screen {
+
+    .Theme-snow:not(.Theme-light) .ShortcutsHelp-close:hover [stroke*=red],
+    .Theme-carbon:not(.Theme-dark) .ShortcutsHelp-close:hover [stroke*=red],
+    .Theme-snow:not(.Theme-light) .ShortcutsHelp-close:focus-visible [stroke*=red],
+    .Theme-carbon:not(.Theme-dark) .ShortcutsHelp-close:focus-visible [stroke*=red] {
+        opacity: .5
+    }
+}
+
+.ShortcutsHelp-close {
+    position: absolute;
+    top: 36px;
+    right: 2rem;
+    display: flex;
+    width: 12px;
+    height: 12px
+}
+
+.ShortcutsHelp-header-gradient {
+    height: 8px;
+    margin-bottom: -8px;
+    background-image: linear-gradient(0deg, transparent, rgba(0, 0, 0, 0.05))
+}
+
+@media screen {
+    .Theme-carbon .ShortcutsHelp-header-gradient {
+        background-image: linear-gradient(0deg, transparent, rgba(0, 0, 0, 0.15))
+    }
+}
+
+.ShortcutsHelp-header-gradient {
+    z-index: 1;
+    position: relative;
+    opacity: 0;
+    transition: opacity .6s cubic-bezier(0.165, 0.84, 0.44, 1);
+    box-shadow: 0 -1px 0 0 rgba(0, 0, 0, .05)
+}
+
+@media screen {
+    .Theme-carbon .ShortcutsHelp-header-gradient {
+        box-shadow: 0 -1px 0 0 rgba(0, 0, 0, .04), 0 -0.5px 0 0 hsla(0, 0%, 100%, .05)
+    }
+}
+
+.ShortcutsHelp-header-gradient {
+    position: absolute;
+    margin-left: -2rem;
+    width: 100%
+}
+
+.ShortcutsHelp-header-gradient.show {
+    opacity: 1
+}
+
+.ShortcutsHelp-header {
+    margin: 28px 0 24px 0
+}
+
+.ShortcutsHelp-input-container {
+    height: 28px;
+    margin-left: -2rem;
+    border-left: 3px solid var(--origin-color-border-base-active)
+}
+
+@media screen {
+
+    .Theme-snow:not(.Theme-light) .ShortcutsHelp-input-container,
+    .Theme-carbon:not(.Theme-dark) .ShortcutsHelp-input-container {
+        box-shadow: inset 3px 0 0 #aeb1dd;
+        border: none
+    }
+}
+
+.ShortcutsHelp-input-container {
+    width: 100%
+}
+
+.ShortcutsHelp-input {
+    width: calc(100% - 3rem);
+    margin-left: 2rem;
+    font-family: "Superhuman Adelle", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji"
+}
+
+.Theme-dark:not(.Theme-legacy-origin) .ShortcutsHelp-input,
+.Theme-light:not(.Theme-legacy-origin) .ShortcutsHelp-input {
+    font-family: SuperMailSans, "Superhuman Adelle", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji"
+}
+
+.ShortcutsHelp-input {
+    -webkit-font-smoothing: antialiased;
+    font-size: 16px
+}
+
+@media(max-resolution: 1dppx) {
+    .ShortcutsHelp-input {
+        font-size: calc(16px + 1px);
+        letter-spacing: 0
+    }
+}
+
+.ShortcutsHelp-input {
+    font-weight: normal;
+    line-height: 24px;
+    position: relative;
+    top: 0px;
+    top: 4px;
+    color: rgba(0, 0, 0, .8)
+}
+
+@media screen {
+    .Theme-carbon .ShortcutsHelp-input {
+        color: hsla(0, 0%, 100%, .8)
+    }
+}
+
+.Theme-light .ShortcutsHelp-input,
+.Theme-dark .ShortcutsHelp-input {
+    color: var(--origin-color-text-base-default)
+}
+
+.ShortcutsHelp-input {
+    background: rgba(0, 0, 0, 0);
+    border: 0
+}
+
+.ShortcutsHelp-input::-webkit-input-placeholder {
+    color: rgba(0, 0, 0, .55)
+}
+
+@media screen {
+    .Theme-carbon .ShortcutsHelp-input::-webkit-input-placeholder {
+        color: hsla(0, 0%, 100%, .5)
+    }
+}
+
+.Theme-light .ShortcutsHelp-input::-webkit-input-placeholder,
+.Theme-dark .ShortcutsHelp-input::-webkit-input-placeholder {
+    color: var(--origin-color-text-base-subdued)
+}
+
+.ShortcutsHelp-input::-moz-selection {
+    background: #b4d5fe
+}
+
+.ShortcutsHelp-input::selection {
+    background: #b4d5fe
+}
+
+@media screen {
+    .Theme-carbon .ShortcutsHelp-input::-moz-selection {
+        background: #b4d5fe
+    }
+
+    .Theme-carbon .ShortcutsHelp-input::selection {
+        background: #b4d5fe
+    }
+}
+
+.Theme-light .ShortcutsHelp-input::-moz-selection,
+.Theme-dark .ShortcutsHelp-input::-moz-selection {
+    background: var(--origin-color-select-fill-default)
+}
+
+.Theme-light .ShortcutsHelp-input::selection,
+.Theme-dark .ShortcutsHelp-input::selection {
+    background: var(--origin-color-select-fill-default)
+}
+
+.ShortcutsHelp-column {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    height: calc(100% - 80px);
+    display: inline-block;
+    justify-content: space-between;
+    padding-top: 4px
+}
+
+.ShortcutsHelp-column .simplebar-content-wrapper {
+    overflow: scroll !important
+}
+
+.ShortcutsHelp-title {
+    font-family: "Superhuman Adelle", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji"
+}
+
+.Theme-dark:not(.Theme-legacy-origin) .ShortcutsHelp-title,
+.Theme-light:not(.Theme-legacy-origin) .ShortcutsHelp-title {
+    font-family: SuperMailSans, "Superhuman Adelle", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji"
+}
+
+.ShortcutsHelp-title {
+    -webkit-font-smoothing: antialiased;
+    font-size: 21px
+}
+
+@media(max-resolution: 1dppx) {
+    .ShortcutsHelp-title {
+        font-size: calc(21px + 1px);
+        letter-spacing: 0
+    }
+}
+
+.ShortcutsHelp-title {
+    font-weight: normal;
+    line-height: 32px;
+    position: relative;
+    top: 3px;
+    color: rgba(0, 0, 0, .85)
+}
+
+@media screen {
+    .Theme-carbon .ShortcutsHelp-title {
+        color: rgba(0, 0, 0, .85)
+    }
+}
+
+.Theme-light .ShortcutsHelp-title,
+.Theme-dark .ShortcutsHelp-title {
+    color: var(--origin-color-text-base-default)
+}
+
+.ShortcutsHelp-subtable-title {
+    font-family: "Superhuman Adelle", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji"
+}
+
+.Theme-dark:not(.Theme-legacy-origin) .ShortcutsHelp-subtable-title,
+.Theme-light:not(.Theme-legacy-origin) .ShortcutsHelp-subtable-title {
+    font-family: SuperMailSans, "Superhuman Adelle", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji"
+}
+
+.ShortcutsHelp-subtable-title {
+    -webkit-font-smoothing: antialiased;
+    font-size: 12px
+}
+
+@media(max-resolution: 1dppx) {
+    .ShortcutsHelp-subtable-title {
+        font-size: calc(12px + 1px);
+        letter-spacing: .005em
+    }
+}
+
+.ShortcutsHelp-subtable-title {
+    font-weight: normal;
+    line-height: 20px;
+    position: relative;
+    top: 3px;
+    font-weight: bold;
+    margin-left: 2rem;
+    color: rgba(0, 0, 0, .85)
+}
+
+@media screen {
+    .Theme-carbon .ShortcutsHelp-subtable-title {
+        color: hsla(0, 0%, 100%, .85)
+    }
+}
+
+.Theme-light .ShortcutsHelp-subtable-title,
+.Theme-dark .ShortcutsHelp-subtable-title {
+    color: var(--origin-color-text-base-default)
+}
+
+.ShortcutsHelp-subtable-table-wrapper {
+    flex: 2
+}
+
+.ShortcutsHelp-subtable-table {
+    border-collapse: collapse;
+    white-space: nowrap;
+    width: 100%;
+    margin-top: 8px;
+    margin-bottom: 20px
+}
+
+.ShortcutsHelp-subtable-table td {
+    height: 24px;
+    min-width: 158px;
+    display: inline-block
+}
+
+body.griddy .ShortcutsHelp-shortcut-row {
+    background-color: hsla(0, 0%, 100%, 0)
+}
+
+.ShortcutsHelp-shortcut-row {
+    transition: background-color .3s ease
+}
+
+.MultiSelectShortcuts .ShortcutsHelp-shortcut-row {
+    background-color: rgba(0, 0, 0, 0)
+}
+
+.ShortcutsHelp-shortcut-row td:first-child {
+    margin-left: 2rem;
+    width: calc((100% - 2rem)/2)
+}
+
+.ShortcutsHelp-shortcut-row-highlighted {
+    background: hsl(220, 45%, 97%)
+}
+
+@media screen {
+    .Theme-carbon .ShortcutsHelp-shortcut-row-highlighted {
+        background: hsla(0, 0%, 100%, .05)
+    }
+}
+
+.Theme-light .ShortcutsHelp-shortcut-row-highlighted,
+.Theme-dark .ShortcutsHelp-shortcut-row-highlighted {
+    background: var(--origin-color-fill-active-default)
+}
+
+.ShortcutsHelp-shortcut-name {
+    font-family: "Superhuman Adelle", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji"
+}
+
+.Theme-dark:not(.Theme-legacy-origin) .ShortcutsHelp-shortcut-name,
+.Theme-light:not(.Theme-legacy-origin) .ShortcutsHelp-shortcut-name {
+    font-family: SuperMailSans, "Superhuman Adelle", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji"
+}
+
+.ShortcutsHelp-shortcut-name {
+    -webkit-font-smoothing: antialiased;
+    font-size: 12px
+}
+
+@media(max-resolution: 1dppx) {
+    .ShortcutsHelp-shortcut-name {
+        font-size: calc(12px + 1px);
+        letter-spacing: .005em
+    }
+}
+
+.ShortcutsHelp-shortcut-name {
+    font-weight: normal;
+    line-height: 20px;
+    position: relative;
+    top: 3px;
+    color: rgba(0, 0, 0, .7)
+}
+
+@media screen {
+    .Theme-carbon .ShortcutsHelp-shortcut-name {
+        color: hsla(0, 0%, 100%, .7)
+    }
+}
+
+.Theme-light .ShortcutsHelp-shortcut-name,
+.Theme-dark .ShortcutsHelp-shortcut-name {
+    color: var(--origin-color-text-base-default)
+}
+.MultiSelectShortcuts {
+    padding: 32px 2rem
+}
+
+.MultiSelectShortcuts-header {
+    padding-bottom: 24px
+}
+
+.MultiSelectShortcuts-header>span {
+    font-family: "Superhuman Adelle", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji"
+}
+
+.Theme-dark:not(.Theme-legacy-origin) .MultiSelectShortcuts-header>span,
+.Theme-light:not(.Theme-legacy-origin) .MultiSelectShortcuts-header>span {
+    font-family: SuperMailSans, "Superhuman Adelle", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji"
+}
+
+.MultiSelectShortcuts-header>span {
+    -webkit-font-smoothing: antialiased;
+    font-size: 16px
+}
+
+@media(max-resolution: 1dppx) {
+    .MultiSelectShortcuts-header>span {
+        font-size: calc(16px + 1px);
+        letter-spacing: 0
+    }
+}
+
+.MultiSelectShortcuts-header>span {
+    font-weight: normal;
+    line-height: 24px;
+    position: relative;
+    top: 0px;
+    color: rgba(0, 0, 0, .8)
+}
+
+@media screen {
+    .Theme-carbon .MultiSelectShortcuts-header>span {
+        color: hsla(0, 0%, 100%, .85)
+    }
+}
+
+.Theme-light .MultiSelectShortcuts-header>span,
+.Theme-dark .MultiSelectShortcuts-header>span {
+    color: var(--origin-color-text-base-default)
+}
+
+.MultiSelectShortcuts-table {
+    border-collapse: collapse;
+    white-space: nowrap;
+    width: 100%
+}
+
+.MultiSelectShortcuts-table .MultiSelectShortcuts-subheader:first-child td {
+    padding-top: 8px
+}
+
+.MultiSelectShortcuts-table .MultiSelectShortcuts-subheader td {
+    padding-top: 28px
+}
+
+.MultiSelectShortcuts-table .MultiSelectShortcuts-subheader td span {
+    font-family: "Superhuman Adelle", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji"
+}
+
+.Theme-dark:not(.Theme-legacy-origin) .MultiSelectShortcuts-table .MultiSelectShortcuts-subheader td span,
+.Theme-light:not(.Theme-legacy-origin) .MultiSelectShortcuts-table .MultiSelectShortcuts-subheader td span {
+    font-family: SuperMailSans, "Superhuman Adelle", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji"
+}
+
+.MultiSelectShortcuts-table .MultiSelectShortcuts-subheader td span {
+    -webkit-font-smoothing: antialiased;
+    font-size: 12px
+}
+
+@media(max-resolution: 1dppx) {
+    .MultiSelectShortcuts-table .MultiSelectShortcuts-subheader td span {
+        font-size: calc(12px + 1px);
+        letter-spacing: .005em
+    }
+}
+
+.MultiSelectShortcuts-table .MultiSelectShortcuts-subheader td span {
+    font-weight: bold;
+    line-height: 16px;
+    position: relative;
+    top: 1px;
+    color: rgba(0, 0, 0, .35)
+}
+
+@media screen {
+    .Theme-carbon .MultiSelectShortcuts-table .MultiSelectShortcuts-subheader td span {
+        color: hsla(0, 0%, 100%, .35)
+    }
+}
+
+.Theme-light .MultiSelectShortcuts-table .MultiSelectShortcuts-subheader td span,
+.Theme-dark .MultiSelectShortcuts-table .MultiSelectShortcuts-subheader td span {
+    color: var(--origin-color-text-base-accent)
+}
+
+.MultiSelectShortcuts-table td {
+    padding-top: 4px
+}
+
+.MultiSelectShortcuts-shortcut-name {
+    font-family: "Superhuman Adelle", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji"
+}
+
+.Theme-dark:not(.Theme-legacy-origin) .MultiSelectShortcuts-shortcut-name,
+.Theme-light:not(.Theme-legacy-origin) .MultiSelectShortcuts-shortcut-name {
+    font-family: SuperMailSans, "Superhuman Adelle", color-emoji-override, sans-serif, "Apple Color Emoji", emoji-flag-fallbacks, "Segoe UI Emoji", "Noto Color Emoji"
+}
+
+.MultiSelectShortcuts-shortcut-name {
+    -webkit-font-smoothing: antialiased;
+    font-size: 12px
+}
+
+@media(max-resolution: 1dppx) {
+    .MultiSelectShortcuts-shortcut-name {
+        font-size: calc(12px + 1px);
+        letter-spacing: .005em
+    }
+}
+
+.MultiSelectShortcuts-shortcut-name {
+    font-weight: normal;
+    line-height: 20px;
+    position: relative;
+    top: 3px;
+    color: rgba(0, 0, 0, .7)
+}
+
+@media screen {
+    .Theme-carbon .MultiSelectShortcuts-shortcut-name {
+        color: hsla(0, 0%, 100%, .7)
+    }
+}
+
+.Theme-light .MultiSelectShortcuts-shortcut-name,
+.Theme-dark .MultiSelectShortcuts-shortcut-name {
+    color: var(--origin-color-text-base-default)
+}
+.ShortcutsHelp {z-index:200;max-width:100vw}
+.ShortcutsHelp-inner,.ShortcutsHelp-inner *,.MultiSelectShortcuts {box-sizing:border-box}
+.ShortcutsHelp-column {overflow:auto;overscroll-behavior:contain}
+.ShortcutsHelp-close {background:none;border:0;padding:0;cursor:pointer;align-items:center;justify-content:center;color:var(--origin-color-icon-base-default)}
+.ShortcutsHelp-input {outline:none}

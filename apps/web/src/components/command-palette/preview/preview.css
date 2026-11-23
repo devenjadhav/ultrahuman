@@ -1,0 +1,16 @@
+@font-face{font-family:"Superhuman Operator Mono Book";src:url(./operator.otf)}
+@font-face{font-family:SuperMailSans;src:url(./sans.woff2)}
+html{font-size:18px}
+body{margin:0;font:14px/1.45 SuperMailSans,sans-serif;background:var(--origin-color-background-base-default,#fafafa);color:var(--origin-color-text-base-default)}
+.Preview-shell{padding:0 4vw;max-width:1200px;margin:auto}
+.Preview-shell header,.Preview-shell nav{display:flex;align-items:center;gap:20px;padding:20px 0}
+.Preview-shell header{justify-content:space-between;border-bottom:1px solid var(--origin-color-border-base-default,#aaa5)}
+.Preview-shell header strong{font:24px "Superhuman Operator Mono Book",monospace}
+.Preview-shell button{font:inherit;color:inherit;cursor:pointer}
+.Preview-shell nav button,.Preview-shell section>button:not(.Preview-row){border:1px solid var(--origin-color-border-base-default,#aaa5);border-radius:6px;padding:6px 12px;background:transparent}
+.Preview-shell h1{text-transform:capitalize;font-size:24px;margin:28px 0 16px}
+.Preview-row{display:grid;width:100%;align-items:center;grid-template-columns:20px minmax(90px,.6fr) 1fr 1.2fr;gap:12px;border:0;border-bottom:1px solid #9993;background:transparent;text-align:left;padding:12px 14px}
+.Preview-row>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.Preview-row>span:last-child{opacity:.6}
+.Preview-row[aria-current=true]{box-shadow:inset 3px 0 var(--origin-color-border-base-active,#aeb1dd);background:var(--origin-color-fill-active-default,#9992)}
+.Preview-row[aria-pressed=true]{background:#9993}
+.Preview-shell footer{margin-top:20px}
