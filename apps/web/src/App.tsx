@@ -1,170 +1,71 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useStore } from 'zustand'
-import type { ListId } from '@ultrahuman/core'
-import {
-  AccountContext,
-  DataContext,
-  useAccounts,
-  useList,
-  useThread,
-  useMessageBody,
-  useErrorToast,
-  useThreadRow,
-  useMailbox,
-} from './data/hooks'
-import { navigate, parseRoute, useRoute, closeThread } from './data/router'
+import type { Account, ListId } from '@ultrahuman/core'
+import { ThemeProvider } from '@ultrahuman/ui/theme'
+import { CommandSystemProvider } from './commands/shortcuts'
+import { AccountContext, DataContext, useAccounts } from './data/hooks'
 import { preferences } from './data/preferences'
+import { href, parseRoute, useRoute } from './data/router'
 import type { Runtime } from './data/runtime'
-function Body({ id }: { id: string }) {
-  const m = useMessageBody(id)
-  return (
-    <article>
-      <strong>{m?.from.email}</strong>
-      <pre>{m?.bodyText ?? m?.snippet}</pre>
-    </article>
-  )
+import { SearchProvider, useSearchController } from './components/search'
+import { LoginView } from './views/LoginView'
+import { Layer } from './shell/adapters/Layers'
+import { Workspace } from './shell/Workspace'
+
+function Mailbox({account,index,windowDraft}: {account:Account;index:number;windowDraft:string|null}) {
+  const route = useRoute(), search = useSearchController()
+  const background = history.state?.background ?? history.state?.composeFrom
+  const origin = (route.kind === 'thread' || route.kind === 'compose') && background ? parseRoute(background) : route
+  const listId:ListId = search.active ? `search:${search.resultQuery}` :
+    origin.kind === 'search' ? `search:${origin.q}` :
+    origin.kind === 'list' && location.pathname !== '/' ? origin.listId : preferences.getState().lastLists[account.id] ?? 'inbox'
+  const [draftId,setDraftId] = useState<string>()
+  const [host,setHost] = useState<HTMLDivElement|null>(null)
+  return <><div className="shell-host" ref={setHost}/>
+    {host && <Layer target="modal"><CommandSystemProvider listId={listId} draftId={draftId}>
+      {createPortal(<Workspace {...{account,index,listId,windowDraft,draftId,setDraftId}}/>,host)}
+    </CommandSystemProvider></Layer>}
+  </>
 }
-function Detail({ account, id }: { account: string; id: string }) {
-  const t = useThread(account, id)
-  return (
-    <section>
-      <button onClick={closeThread}>Back to list</button>
-      <h2>{t?.subject}</h2>
-      {t?.messages?.map((m) => (
-        <Body key={m.id} id={m.id} />
-      ))}
-    </section>
-  )
+function Router({runtime,initialAccountId}: {runtime:Runtime;initialAccountId?:string|null}) {
+  const accounts = useAccounts(), initial = useRef(accounts), route = useRoute()
+  const error = useStore(runtime.accounts,s => s.error)
+  const [bootId,setBootId] = useState(initialAccountId)
+  const last = useRef(initialAccountId ?? '')
+  const [windowDraft] = useState(() => new URLSearchParams(location.search).get('compose') === '1'
+    ? route.kind === 'compose' ? route.draftId : crypto.randomUUID() : null)
+  const saved = bootId ?? history.state?.accountId ?? last.current
+  const bound = accounts.findIndex(a => a.id === saved)
+  const index = bootId || !('accountIndex' in route) ? Math.max(0,bound) : route.accountIndex
+  const account = accounts[index]
+  useLayoutEffect(() => {
+    if (!account) return
+    last.current = account.id
+    if (bootId && 'accountIndex' in route && route.accountIndex !== index) {
+      history.replaceState({...history.state,accountId:account.id},'',href({...route,accountIndex:index}) + (windowDraft?'?compose=1':''))
+      window.dispatchEvent(new Event('popstate'))
+    }
+    if (!('accountIndex' in route) && !history.state?.accountId)
+      history.replaceState({...history.state,accountId:account.id},'')
+    setBootId(null)
+  },[account,index,bootId,route,windowDraft])
+  if (!account) {
+    if (error) return <p role="alert">{error} <button onClick={runtime.loadAccounts}>Retry</button></p>
+    if (initial.current === accounts && !accounts.length) return <div className="MainContainer" role="status">Connecting…</div>
+    if (accounts.length) return <a href="/0/inbox">Open first mailbox</a>
+    return <LoginView/>
+  }
+  return <AccountContext.Provider key={account.id} value={account.id}>
+    <SearchProvider onFocusResults={() => requestAnimationFrame(() => document.querySelector<HTMLElement>('.ThreadList')?.focus())}>
+      <Mailbox {...{account,index,windowDraft}}/>
+    </SearchProvider>
+  </AccountContext.Provider>
 }
-function Row({ id, index }: { id: string; index: number }) {
-  const t = useThreadRow(id)
-  return (
-    <li>
-      <button
-        onClick={() =>
-          navigate({ kind: 'thread', accountIndex: index, threadId: id })
-        }
-      >
-        {t?.subject ?? id}
-      </button>
-    </li>
-  )
-}
-function List({ id, index }: { id: ListId; index: number }) {
-  const b = useMailbox(),
-    l = useList(b.id, id),
-    ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (ref.current) ref.current.scrollTop = b.list(id).anchor
-  }, [id, b, l.loaded])
-  useEffect(() => {
-    preferences.setState((s) => ({ lastLists: { ...s.lastLists, [b.id]: id } }))
-  }, [id, b])
-  return (
-    <div
-      ref={ref}
-      style={{ maxHeight: '55vh', overflow: 'auto' }}
-      onScroll={(e) => {
-        l.setAnchor(e.currentTarget.scrollTop)
-      }}
-    >
-      <h2>{id}</h2>
-      {l.error && (
-        <p role="alert">
-          {l.error} <button onClick={l.refresh}>Retry</button>
-        </p>
-      )}
-      <ol>
-        {l.ids.map((t) => (
-          <Row key={t} id={t} index={index} />
-        ))}
-      </ol>
-      {l.cursor && <button onClick={l.loadMore}>More threads</button>}
-    </div>
-  )
-}
-function Toast() {
-  const { error, dismiss } = useErrorToast()
-  return error ? (
-    <aside role="alert">
-      {error} <button onClick={dismiss}>Dismiss</button>
-    </aside>
-  ) : null
-}
-function Shell({ runtime }: { runtime: Runtime }) {
-  const accounts = useAccounts(),
-    route = useRoute(),
-    error = useStore(runtime.accounts, (s) => s.error)
-  const index = 'accountIndex' in route ? route.accountIndex : 0,
-    a = accounts[index]
-  if (!a)
-    return (
-      <p>
-        {error ??
-          (accounts.length
-            ? 'Unknown account'
-            : 'Waiting for a connected account…')}
-      </p>
-    )
-  const background =
-    route.kind === 'thread' && history.state?.background
-      ? parseRoute(history.state.background)
-      : route
-  const listId =
-    (location.pathname === '/' || (route.kind === 'thread' && history.state?.background === '/'))
-      ? (preferences.getState().lastLists[a.id] ?? 'inbox')
-      : background.kind === 'list'
-        ? background.listId
-        : background.kind === 'search'
-          ? (`search:${background.q}` as const)
-          : 'inbox'
-  return (
-    <AccountContext.Provider value={a.id}>
-      <header>{a.email}</header>
-      <nav>
-        {(['inbox', 'starred', 'done', 'sent', 'all'] as const).map((l) => (
-          <button
-            key={l}
-            onClick={() =>
-              navigate({ kind: 'list', accountIndex: index, listId: l })
-            }
-          >
-            {l}
-          </button>
-        ))}
-      </nav>
-      {(route.kind === 'list' || route.kind === 'search' || route.kind === 'thread') && (
-        <div hidden={route.kind === 'thread'}>
-          <List id={listId} index={index} />
-        </div>
-      )}
-      {route.kind === 'thread' && <Detail account={a.id} id={route.threadId} />}
-      {(route.kind === 'settings' || route.kind === 'calendar' || route.kind === 'compose') && <p>{route.kind}</p>}
-      <Toast />
-    </AccountContext.Provider>
-  )
-}
-export function App({ runtime, live }: { runtime: Runtime; live: boolean }) {
-  const theme = useStore(preferences, (s) => s.theme)
-  useEffect(() => runtime.start(live), [runtime, live])
-  useEffect(() => {
-    document.body.classList.remove(
-      'Theme-snow',
-      'Theme-carbon',
-      'Theme-light',
-      'Theme-dark',
-    )
-    document.body.classList.add(
-      ...(theme === 'carbon'
-        ? ['Theme-carbon', 'Theme-dark']
-        : ['Theme-snow', 'Theme-light']),
-    )
-  }, [theme])
-  return (
-    <DataContext.Provider value={runtime}>
-      <main style={{ fontFamily: 'monospace' }}>
-        <Shell runtime={runtime} />
-      </main>
-    </DataContext.Provider>
-  )
+export function App({runtime,live,initialAccountId}: {runtime:Runtime;live:boolean;initialAccountId?:string|null}) {
+  const theme = useStore(preferences,s => s.theme)
+  useEffect(() => runtime.start(live),[runtime,live])
+  return <ThemeProvider setting={theme === 'carbon'?'dark':'light'}><DataContext.Provider value={runtime}>
+    <Router {...{runtime,initialAccountId}}/>
+  </DataContext.Provider></ThemeProvider>
 }

@@ -1,0 +1,197 @@
+import { useEffect, useRef, useState } from 'react'
+import { useStore } from 'zustand'
+import type { Account, ListId } from '@ultrahuman/core'
+import { useAccounts, useMailbox, useList, useMessageBody, useSyncStatus, useErrorToast } from '../data/hooks'
+import { navigate, closeThread, href, useRoute } from '../data/router'
+import { preferences } from '../data/preferences'
+import { useCommandSystem } from '../commands/shortcuts'
+import { useSearchController } from '../components/search'
+import { useThreadListController, type UndoTicket } from '../components/thread-list'
+import { useThreadPaneController, type ComposeIntent, type ComposeKind } from '../components/thread-pane'
+import { ComposeForm, type ComposeCommands, type ComposeFormProps } from '../components/compose'
+import { createDraft } from '../components/compose/model'
+import { textToHtml } from '@ultrahuman/mail-render'
+import { MailView, type ReplyRequest } from '../views/MailView'
+import { CalendarView } from '../views/CalendarView'
+import { SettingsView } from '../views/SettingsView'
+import { listActions, readerActions, editorActions, useCommands } from './adapters/commands'
+import { Layer } from './adapters/Layers'
+import { nativeApi } from './platform'
+import { useNative } from './native'
+import { Rail, Folders, Resize, Footer, paneStyle } from './Chrome'
+import { Focus } from './Focus'
+
+function InlineDraft({intent, ...props}: { intent: ComposeIntent } & Omit<ComposeFormProps,'kind'>) {
+  const message = useMessageBody(intent.messageId)
+  return message ? <ComposeForm {...props} message={message} kind={intent.kind}/> : null
+}
+export interface WorkspaceProps {
+  account: Account; index:number; listId: ListId; windowDraft:string | null
+  draftId?:string; setDraftId(id?:string):void
+}
+export function Workspace({account,index,listId,windowDraft,setDraftId}:WorkspaceProps) {
+  const route = useRoute(), box = useMailbox(), accounts = useAccounts(), search = useSearchController()
+  const list = useThreadListController(listId), data = useList(account.id,listId)
+  const reader = useThreadPaneController(), editor = useRef<ComposeCommands>(null)
+  const {invoke} = useCommandSystem()
+  const [folders,setFolders] = useState(false), [right,setRight] = useState(true)
+  const width = useStore(preferences,s => s.paneWidths.right)
+  const [request,setRequest] = useState<ReplyRequest | null>(null)
+  const [inline,setInline] = useState<{id:string; thread:string} | null>(null)
+  const [pop,setPop] = useState(false)
+  const [popHost,setPopHost] = useState<HTMLDivElement|null>(null)
+  const [notice,setNotice] = useState<{ticket:UndoTicket; text:string} | null>(null)
+  const {error,dismiss} = useErrorToast(), sync = useSyncStatus()
+  const threadId = route.kind === 'thread' ? route.threadId : undefined
+  const draft = route.kind === 'compose' ? route.draftId : windowDraft
+  const inlineId = threadId && inline?.thread === threadId ? inline.id : undefined
+  useEffect(() => {setDraftId(draft ?? inlineId)},[draft,inlineId,setDraftId])
+  useEffect(() => {setInline(null)},[threadId])
+  useEffect(() => {
+    if (route.kind === 'list') preferences.setState(s => ({lastLists:{...s.lastLists,[account.id]:listId}}))
+  },[route.kind,listId,account.id])
+  useEffect(() => {
+    if (!notice) return
+    const timer = setTimeout(() => setNotice(null),Math.max(0,notice.ticket.expires - Date.now()))
+    return () => clearTimeout(timer)
+  }, [notice])
+  const go = (listId:ListId) => {setFolders(false); navigate({kind:'list',accountIndex:index,listId})}
+  const mail = () => go(preferences.getState().lastLists[account.id] ?? 'inbox')
+  const calendar = () => navigate({kind:'calendar', accountIndex:index, parts:['week']})
+  const settings = () => navigate({kind:'settings', parts:[]})
+  const open = (id:string) => {
+    search.recordResultOpen()
+    const rank = box.list(listId).ids.indexOf(id)
+    if (rank >= 0) list?.focus(rank,false)
+    navigate({kind:'thread', accountIndex:index, threadId:id})
+  }
+  function adjacent(direction:1|-1, afterAction = false) {
+    const state = box.list(listId), position = state.ids.indexOf(threadId ?? '')
+    const candidates = position < 0 ? state.ids.slice(state.focus) :
+      direction === 1 ? state.ids.slice(position+1) : state.ids.slice(0,position).reverse()
+    const next = candidates.find(id => !state.departing.has(id))
+    if (next) open(next)
+    else if (afterAction) closeThread()
+  }
+  function compose(popped=false, id=crypto.randomUUID() as string) {
+    if (popped && nativeApi() && !windowDraft) {void nativeApi()!.popOutCompose().catch(box.error);return}
+    const origin = location.pathname + location.search
+    navigate({kind:'compose',draftId:id})
+    history.replaceState({...history.state, composeFrom:origin, accountId:account.id, popped}, '')
+    setPop(popped)
+  }
+  function closeDraft() {
+    if (windowDraft) { window.close(); return }
+    setPop(false)
+    if (history.state?.composeFrom) history.back()
+    else mail()
+  }
+  function reply(id:string,kind:ComposeKind,popped=false) {
+    setRequest({threadId:id, kind,popped})
+    setPop(popped)
+    if (threadId !== id) open(id)
+  }
+  function undo() {
+    if (!notice?.ticket.canUndo || Date.now() > notice.ticket.expires) return false
+    void notice.ticket.undo()
+    setNotice(null)
+    return true
+  }
+  const zero = !threadId && !draft && route.kind === 'list' && data.loaded && !data.ids.length && ['inbox','important','other'].includes(listId)
+  useNative(account,accounts.length>1,listId,route.kind,event => {
+    if (event.accountId && event.accountId !== account.id) return
+    if (event.type === 'thread') {
+      if (event.threadId !== threadId) open(event.threadId)
+      return
+    }
+    const id = windowDraft ?? crypto.randomUUID()
+    const seeded = createDraft(id,'new',account)
+    for (const field of ['to','cc','bcc'] as const) seeded[field] = event[field].map(email => ({email}))
+    seeded.subject = event.subject
+    seeded.bodyHtml = textToHtml(event.body) + seeded.bodyHtml
+    box.store.setState(s => ({drafts:{...s.drafts,[id]:seeded}}))
+    if (!windowDraft) compose(false,id)
+  }, zero)
+  useCommands(account.id,(id,ctx,arg) => {
+    if (id === 'COMPOSE') {compose();return true}
+    if (id === 'SEARCH') {search.focus();return true}
+    if (id === 'UNDO') return undo()
+    if (ctx.region === 'compose' && editor.current && id in editorActions) {
+      editor.current[editorActions[id as keyof typeof editorActions]]();return true
+    }
+    if (ctx.region === 'thread') {
+      if (id === 'NEXT_CONVERSATION' || id === 'PREVIOUS_CONVERSATION') {adjacent(id === 'NEXT_CONVERSATION' ? 1 : -1);return true}
+      if (!reader.current) return false
+      if (id === 'REPLY_ALL' && arg?.key === 'enter') {reader.current.enter();return true}
+      if (id === 'PAGE_DOWN' || id === 'PAGE_UP') {reader.current.scrollPage(id === 'PAGE_DOWN'?1:-1);return true}
+      if (id in readerActions) {reader.current[readerActions[id as keyof typeof readerActions]]();return true}
+    }
+    if (ctx.region === 'list' && list) {
+      if (id in listActions) {list[listActions[id as keyof typeof listActions]]();return true}
+      if (id === 'NEXT_SPLIT' || id === 'PREVIOUS_SPLIT') return list.switchSplit(id === 'NEXT_SPLIT'?1:-1)
+      if (id.startsWith('EXTEND_SELECTION_')) {list.extendSelection(id.endsWith('UP')?-1:1);return true}
+    }
+    return false
+  }, intent => {
+    const {id,threadIds} = intent
+    if (id.match(/^(REPLY(_ALL)?|FORWARD)(_POP_OUT)?$/) && threadIds[0])
+      reply(threadIds[0],id.startsWith('REPLY_ALL')?'replyAll':id.startsWith('FORWARD')?'forward':'reply',id.endsWith('POP_OUT'))
+    else if (id === 'POP_OUT_COMPOSE') compose(true)
+    else if (id === 'SEARCH') search.focus()
+    else if (id === 'CLOSE_SEARCH') search.escape()
+    else if (id === 'BACK' && search.active) search.close()
+    else if (id === 'CALENDAR_DAY') navigate({kind:'calendar',accountIndex:index,parts:['day']})
+    else if (id === 'CYCLE_RIGHT_PANE_GLOBAL') setRight(v => !v)
+    else if (id === 'ACTION_PANE_BACK') closeThread()
+    else if (id === 'ACTION_PANE_UP_DOWN') adjacent(/(up|k|p)$/.test(intent.argument?.key ?? '')?-1:1)
+    else if (id === 'LABEL_SWITCHER_CLOSE') setFolders(false)
+    else if (id === 'CYCLE_APP_FOCUS' && pop) {
+      if(document.body.classList.contains('Focus-COMPOSE_FORM')) document.querySelector<HTMLElement>('.ThreadList')?.focus()
+      else editor.current?.focusBody()
+    } else return false
+    return true
+  })
+  const composeProps = {commands:editor,popoutMount:popHost,onPopChange:setPop,onDraftIdChange:setDraftId,
+    onRequestSearch:search.focus,onFocusMain:() => document.querySelector<HTMLElement>('.ThreadList')?.focus()}
+  const form = draft && <ComposeForm {...composeProps} key={draft} kind="new" draftId={draft}
+    initiallyPoppedOut={!!windowDraft || !!history.state?.popped} onClose={closeDraft}/>
+  const primary = draft || inlineId ? 'compose' : folders ? 'label-switcher' : threadId ? 'thread' :
+    search.active ? 'search' : route.kind === 'calendar' ? 'calendar' : route.kind === 'settings' ? 'dialog':'list'
+  const offline = sync.phase === 'offline'
+  return <main className={['MainContainer','Provider-'+account.provider,folders && 'Left-Pane-visible',zero && 'isInboxZero',
+    route.kind === 'calendar' && 'isSeeYourWeekVisible',route.kind === 'settings' && 'isSettingsVisible',
+    offline && 'isStatusBarVisible',windowDraft && 'standalone-compose'].filter(Boolean).join(' ')}>
+    <Focus primary={primary}/>
+    <div className="Main layout-Main">
+      {!windowDraft && <><Rail calendar={route.kind === 'calendar'} mail={mail} week={calendar}/>
+        <Folders open={folders} select={go} email={account.email}/></>}
+      <div className="ContentPane layout-ContentPane">
+        {route.kind === 'calendar' ? <CalendarView/> : route.kind === 'settings' ? <SettingsView parts={route.parts} close={mail}/> :
+          !windowDraft && <MailView reader={reader} request={request} composeVisible={!!draft && !pop} list={{
+            accountId:account.id,listId,onOpenThread:open,onListChange:go,onSearch:search.focus,onCompose:() => compose(),
+            onEscape:() => {if (search.active) search.focus()},onReply:reply,onFolders:() => setFolders(v => !v),
+            onUndoTicket:(ticket,text) => setNotice({ticket,text}),onSplitSettings:settings,
+          }} thread={threadId ? {accountId:account.id,threadId,sourceList:listId,onNavigateThread:adjacent,
+            onComposeIntent:intent => setInline({id:crypto.randomUUID(),thread:intent.threadId}),
+            renderInlineCompose:intent => inlineId && <InlineDraft {...composeProps} key={inlineId} intent={intent} draftId={inlineId}
+              initiallyPoppedOut={pop} onClose={() => {reader.current?.dismissCompose();setInline(null);setPop(false)}}/>,
+            onThreadActionCompleted:(action,ticket) => {
+              if (['archive','trash','snooze','move','spam','mute'].includes(action)) {
+                setNotice({ticket,text:action === 'archive'?'Marked Done':'Conversation updated'})
+                adjacent(1,true)
+              }
+            },
+          }:null}/>}
+        {draft && <div className="shell-draft ThreadPaneView isVisible" style={{display:pop || windowDraft ? 'contents':undefined}}>
+          <div className="ThreadPane-container layout-ThreadPane">{form}</div></div>}
+      </div>
+      {right && !windowDraft && <aside className="RightPane layout-RightPane" style={paneStyle(width)}><Resize side="right"/>
+        <div className="shell-sidebar"/>{!zero && <Footer calendar={calendar} settings={settings}/>}</aside>}
+    </div>
+    <div ref={setPopHost} className="shell-popout"/>
+    {zero && <div className="Footer"><Footer calendar={calendar} settings={settings}/></div>}
+    {offline && <div className="MessageBar" role="status">Offline</div>}
+    {(error || notice) && <Layer target="toast"><div className="NotificationsStack" role="status">{error ?? notice?.text}
+      {error ? <button onClick={dismiss}>Dismiss</button> : notice?.ticket.canUndo && <button onClick={undo}>Undo</button>}</div></Layer>}
+  </main>
+}
