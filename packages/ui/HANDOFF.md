@@ -67,6 +67,8 @@ All components below are named exports. Buttons, input fields, text areas, check
 | Spinner, Skeleton | Spinner takes size and accessible label. Skeleton takes width, height and circle. | 16 §3.11 |
 | Divider, Badge | GenericList divider rule, used within the list. Origin badge supports blue, red, yellow and transparent. | 16 §3.8 and Origin badge CSS |
 
+The web client also uses `ActionMenu` for calendar commands, `HintTooltip` for keyboard teaching hints and `QueuedMessage` for controlled toasts. Their layer, focus and lifetime contracts are described in the [web adoption handoff](../../apps/web/UI-ADOPTION-HANDOFF.md).
+
 ## Reproduction and evidence
 
 - `src/styles/tokens.css` preserves the source token declarations. The four classic mail/calendar buckets also match the Snow and Carbon body selectors used by the shell. `node scripts/generate-tokens.mjs [tokens.json]` generates typed variable references. The non-Origin token buckets remain available in CSS.
