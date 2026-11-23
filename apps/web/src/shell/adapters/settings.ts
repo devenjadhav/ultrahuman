@@ -1,3 +1,5 @@
+import type { Account } from '@ultrahuman/core'
+import { preferences } from '../../data/preferences'
 import {
   openSettings,
   settingsIntents,
@@ -63,4 +65,23 @@ export function routeSettings(id: string, accountId: string) {
   if (!theme) return false
   settings.update(accountId, { theme })
   return true
+}
+
+export function migrateAppearance(accounts: Account[]) {
+  const state = preferences.getState() as ReturnType<
+    typeof preferences.getState
+  > & { appearance?: Theme }
+  const { appearance, ...rest } = state
+  if (!appearance || !accounts.length) return
+  if (
+    Object.values(matrix).some((modes) =>
+      Object.values<Theme>(modes).includes(appearance),
+    )
+  ) {
+    for (const account of accounts) {
+      if (settings.account(account.id).theme === undefined)
+        settings.update(account.id, { theme: appearance })
+    }
+  }
+  preferences.setState(rest, true)
 }

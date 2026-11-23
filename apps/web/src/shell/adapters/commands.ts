@@ -1,3 +1,4 @@
+import { calendarCommands } from './calendar'
 import { isSettingsCommand } from './settings'
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { catalog, type CommandContext } from '../../commands/catalog'
@@ -74,6 +75,7 @@ export function useCommands(
   const { register } = useCommandSystem()
   useLayoutEffect(() => {
     const ids = new Set([
+      ...calendarCommands,
       ...Object.keys(listActions),
       ...Object.keys(readerActions),
       ...Object.keys(editorActions),

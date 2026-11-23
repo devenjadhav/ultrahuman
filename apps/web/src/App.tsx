@@ -4,6 +4,7 @@ import { useStore } from 'zustand'
 import type { Account, ListId } from '@ultrahuman/core'
 import { FirstRunGate } from './components/onboarding'
 import { settings, useSettings } from './components/settings/store'
+import { migrateAppearance } from './shell/adapters/settings'
 import { AccountChooser } from './views/SettingsView'
 import { nativeApi } from './shell/platform'
 import { CommandSystemProvider } from './commands/shortcuts'
@@ -41,9 +42,9 @@ function Mailbox({
         ? origin.listId
         : (preferences.getState().lastLists[account.id] ?? 'inbox')
   const previousList = useRef(listId)
-  if (route.kind !== 'settings') previousList.current = listId
-  const backgroundList =
-    route.kind === 'settings' ? previousList.current : listId
+  if (route.kind !== 'settings' && route.kind !== 'calendar')
+    previousList.current = listId
+  const backgroundList = previousList.current
   const [draftId, setDraftId] = useState<string>()
   const [host, setHost] = useState<HTMLDivElement | null>(null)
   return (
@@ -97,6 +98,7 @@ function Router({
       : null,
   )
   useSettings('')
+  useLayoutEffect(() => migrateAppearance(accounts), [accounts])
   const visible = settings.visibleAccounts(accounts)
   const ready = initial.current !== accounts || accounts.length > 0
   const [choose, setChoose] = useState(
@@ -152,11 +154,7 @@ function Router({
       url.searchParams.set('accountId', account.id)
       history.replaceState({ ...history.state, accountId: account.id }, '', url)
       window.dispatchEvent(new Event('popstate'))
-    } else if (
-      bootId &&
-      'accountIndex' in route &&
-      route.accountIndex !== index
-    ) {
+    } else if ('accountIndex' in route && route.accountIndex !== index) {
       history.replaceState(
         { ...history.state, accountId: account.id },
         '',

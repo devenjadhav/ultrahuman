@@ -10,6 +10,8 @@ import {
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { useState } from 'react'
 import { Dialog } from '@ultrahuman/ui'
+import { CalendarController } from '../components/calendar/controller'
+import { routeCalendar } from './adapters/calendar'
 import { settings } from '../components/settings/store'
 import { App } from '../App'
 import { Runtime } from '../data/runtime'
@@ -19,6 +21,8 @@ import { preferences } from '../data/preferences'
 import { initialAccount, applyPlatform } from './platform'
 import { listActions, readerActions, editorActions } from './adapters/commands'
 import type { NativeApi } from '../../../desktop/src/native-api'
+import type { Thread } from '@ultrahuman/core'
+import invitation from '../components/calendar/tests/fixtures/google.ics?raw'
 import indexHtml from '../../index.html?raw'
 
 beforeAll(() => {
@@ -283,4 +287,105 @@ it('keeps the list mounted under settings and returns to login on confirmed loca
   expect(await screen.findByText('Sign in with Google')).toBeTruthy()
   expect(runtime.accounts.getState().items[0]?.id).toBe('demo')
   expect(location.pathname).toBe('/')
+})
+
+it('routes calendar commands through one controller, including the time picker and instant creation', () => {
+  const controller = new CalendarController(
+    'UTC',
+    () => new Date('2026-11-23T12:00:00Z'),
+  )
+  const close = vi.fn(),
+    share = vi.fn()
+  const run = (id: string, at?: number) =>
+    routeCalendar(id, { at }, controller, false, close, share)
+  run('CALENDAR_DAY')
+  run('JUMP_TO_DATE', Date.parse('2026-12-01T03:00Z'))
+  expect(controller.snapshot()).toMatchObject({
+    view: 'day',
+    date: '2026-12-01',
+  })
+  run('CALENDAR_TODAY')
+  expect(controller.snapshot().date).toBe('2026-11-23')
+  run('INSTANT_EVENT')
+  expect(controller.snapshot()).toMatchObject({
+    view: 'week',
+    create: 'instant',
+  })
+  run('SHARE_AVAILABILITY')
+  expect(share).toHaveBeenCalledOnce()
+  routeCalendar('CLOSE_WEEK', undefined, controller, true, close, share)
+  expect(close).toHaveBeenCalledOnce()
+})
+it('opens the chooser in a new native account tab and binds after selection', async () => {
+  const ok = () => vi.fn().mockResolvedValue(undefined)
+  const native = {
+    isNative: true,
+    setAccount: ok(),
+    setPendingAuthProvider: ok(),
+    setBadge: ok(),
+    setTabTitle: ok(),
+    setBackdropState: ok(),
+    setTheme: ok(),
+    onDeepLink: () => () => {},
+    onNotificationClick: () => () => {},
+    onPowerEvent: () => () => {},
+    onKeyboardShortcuts: () => () => {},
+  }
+  window.NativeApi = native as unknown as NativeApi
+  history.replaceState({}, '', '/?addAccount=1')
+  render(<App runtime={fakeServer()} live={false} initialAccountId={null} />)
+  await screen.findByRole('dialog', { name: 'Add an email account' })
+  expect(native.setAccount).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByText('alex@example.com'))
+  await waitFor(() =>
+    expect(native.setAccount).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'demo' }),
+    ),
+  )
+  expect(location.pathname).toBe('/0/inbox')
+})
+
+it('mounts the provider-backed RSVP card on the invitation message', async () => {
+  vi.stubEnv('VITE_ULTRAHUMAN_FAKE', '1')
+  try {
+    const runtime = fakeServer()
+    const request = runtime.api.get.bind(runtime.api)
+    vi.spyOn(runtime.api, 'get').mockImplementation(
+      async <T,>(path: string, signal?: AbortSignal) => {
+        const result = await request<T>(path, signal)
+        if (path === '/api/demo/threads/t3') {
+          const message = (result as Thread).messages![0]!
+          message.attachments = [
+            {
+              id: 'invite',
+              messageId: message.id,
+              mimeType: 'text/calendar',
+              filename: 'invite.ics',
+              size: invitation.length,
+              isInline: false,
+            },
+          ]
+        }
+        return result
+      },
+    )
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async () => new Response(invitation),
+    )
+    history.replaceState({}, '', '/0/thread/t3')
+    render(<App runtime={runtime} live={false} />)
+    const card = await screen.findByRole('article', {
+      name: 'Product design review',
+    })
+    expect(card.closest('.MessagePane')?.getAttribute('data-message-id')).toBe(
+      'm3',
+    )
+    const yes = card.querySelector<HTMLButtonElement>(
+      'button[data-responsestatus=accepted]',
+    )!
+    fireEvent.click(yes)
+    await waitFor(() => expect(yes.getAttribute('aria-pressed')).toBe('true'))
+  } finally {
+    vi.unstubAllEnvs()
+  }
 })

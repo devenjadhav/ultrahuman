@@ -93,6 +93,82 @@ try {
     await page.locator('.ShortcutsHelp').waitFor()
     await key('Escape')
     await page.locator('.ShortcutsHelp').waitFor({ state: 'detached' })
+
+    await key('2')
+    await page.locator('.SeeYourWeekPage').waitFor()
+    await page.getByRole('button', { name: 'Create', exact: true }).waitFor()
+    const week = page.url()
+    await key('Control+k')
+    await page.keyboard.type('Jump to Date')
+    await key('Enter')
+    await page.keyboard.type('tomorrow')
+    await key('Enter')
+    await page.waitForURL(
+      (url) => url.href !== week && url.pathname.endsWith('/calendar/week'),
+    )
+    await key('Control+Shift+0')
+    await page.waitForURL(week)
+    await shot('week')
+    await key('0')
+    await page.locator('.SidebarCalendar').waitFor()
+    await key('Escape')
+    await page.waitForURL('**/0/inbox')
+    await key('Shift+b')
+    await page.locator('.CalendarCreateEvent').waitFor()
+    await key('Escape')
+    await page.locator('.CalendarCreateEvent').waitFor({ state: 'detached' })
+    await key('Escape')
+    await key('c')
+    const body = page.frameLocator('.ComposeForm iframe').getByRole('textbox')
+    await body.fill('BeforeAfter')
+    await body.press('End')
+    for (let i = 0; i < 5; i++) await body.press('ArrowLeft')
+    await body.press('Control+Shift+a')
+    const sharing = page.getByRole('dialog', { name: 'Share Availability' })
+    await sharing.locator('.Availability-grid button').first().click()
+    await shot('share-availability')
+    await sharing.getByRole('button', { name: 'Insert', exact: true }).click()
+    await sharing.waitFor({ state: 'detached' })
+    assert.match(await body.innerText(), /^Before[\s\S]+After\s*$/)
+    await page.goto(new URL('/0/inbox', page.url()).href)
+    const gear = page.getByRole('button', { name: 'Settings', exact: true })
+    await gear.click()
+    await page.getByRole('button', { name: 'Theme', exact: true }).click()
+    await page
+      .locator('.ThemePicker-Label')
+      .filter({ hasText: /^Dark$/ })
+      .click()
+    await page.locator('body.Theme-dark').waitFor()
+    await shot('settings-theme')
+    await key('Escape')
+    await key('Escape')
+    await page.waitForURL('**/0/inbox')
+    await key('Alt+Shift+0')
+    const accounts = page.getByRole('dialog', { name: 'Add an email account' })
+    const connected = page.context().waitForEvent('page')
+    await accounts.getByText('Sign in with Google').click()
+    const consent = await connected
+    await consent.getByRole('button', { name: 'Connect demo account' }).click()
+    for (const name of [
+      'Next',
+      'Continue with this setup',
+      'Next',
+      'Start tutorial',
+    ]) {
+      await page
+        .locator('.AccountSetup')
+        .getByRole('button', { name, exact: true })
+        .click()
+    }
+    await page.waitForURL('**/1/inbox')
+    await consent.close()
+    await gear.click()
+    await page.getByRole('button', { name: 'Sign Out' }).click()
+    await page
+      .getByRole('dialog', { name: 'Sign Out' })
+      .getByRole('button', { name: 'Sign Out' })
+      .click()
+    await page.waitForURL('**/0/inbox')
   }
   assert.deepEqual(errors, [])
 } finally {

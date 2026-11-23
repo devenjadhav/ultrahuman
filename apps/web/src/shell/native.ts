@@ -20,6 +20,7 @@ export function useNative(
   page: string,
   link: (event: DeepLink) => void,
   zero: boolean,
+  calendarLabel?: string,
 ) {
   const native = nativeApi(),
     runtime = useRuntime(),
@@ -30,7 +31,7 @@ export function useNative(
   const count = counts[list] ?? 0
   const label =
     page === 'calendar'
-      ? '📆 Week'
+      ? (calendarLabel ?? '📆 Week')
       : page === 'settings'
         ? 'Settings'
         : page === 'compose'
