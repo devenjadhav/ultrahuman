@@ -9,6 +9,7 @@ import {
   useCatalog,
 } from '../data/hooks'
 import { useCommand } from '../commands/shortcuts'
+import { endpoints } from '../data/api/endpoints'
 import { listTitle } from '../components/thread-list/model'
 import { nativeApi } from './platform'
 import type { DeepLink } from '../../../desktop/src/native-api'
@@ -68,7 +69,7 @@ export function useNative(
       native.onPowerEvent((event) => {
         if (event === 'resume' || event === 'online') {
           runtime.refresh(box)
-          void box.sync().catch(box.error)
+          box.backgroundRead(endpoints.sync(box.id), () => box.sync())
           runtime.modifiers.recover()
         }
       }),

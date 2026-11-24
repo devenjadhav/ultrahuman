@@ -41,7 +41,7 @@ export interface ListState {
   pages: number
 }
 // Spec 16 §6.4, generic error notification. Transport details stay out of list surfaces.
-const listFailure = 'Sorry! Something went wrong.'
+const genericFailure = 'Sorry! Something went wrong.'
 export const emptyList: ListState = {
   ids: [],
   unreadCount: 0,
@@ -63,6 +63,7 @@ interface RetryableError {
   message: string
   actionLabel: string
   retry(): void
+  refreshKey?: string
 }
 interface Data {
   failedSends: string[]
@@ -261,7 +262,7 @@ export class Mailbox {
       for (const id of this.deferredDetails) {
         if (this.journal.some((j) => j.ids.has(id))) continue
         this.deferredDetails.delete(id)
-        if (this.base.has(id)) void this.detail(id).catch(this.error)
+        if (this.base.has(id)) this.refreshDetail(id)
       }
     }
   }
@@ -456,7 +457,7 @@ export class Mailbox {
         pending: false,
         error:
           partialReason === 'failed'
-            ? listFailure
+            ? genericFailure
             : partialReason === 'offline'
               ? 'Search results may be partial when offline.'
               : undefined,
@@ -478,7 +479,7 @@ export class Mailbox {
           ...(this.list(l).partialReason === 'pending'
             ? { partial: true, partialReason: 'failed' as const }
             : {}),
-          error: signal?.aborted ? undefined : listFailure,
+          error: signal?.aborted ? undefined : genericFailure,
           retryMore: !signal?.aborted && mode === 'more',
         })
     }
@@ -554,6 +555,17 @@ export class Mailbox {
       }
     }
   }
+  refreshDetail(id: string) {
+    this.backgroundRead(url.thread(this.id, id), async () => {
+      if (!this.state.threads[id]) return
+      try {
+        await this.detail(id)
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) this.remove(id)
+        else throw error
+      }
+    })
+  }
   invalidateDetail(id: string) {
     this.dropPreload(id)
     this.detailEpoch.set(id, (this.detailEpoch.get(id) ?? 0) + 1)
@@ -622,12 +634,28 @@ export class Mailbox {
       labels: await this.api.get<Label[]>(url.labels(this.id)),
     })
   }
+  // A background read can recur before its previous notification expires.
+  // Keep its retry scoped to this resource, independent of user actions.
+  backgroundRead(key: string, read: () => Promise<unknown>) {
+    const notice = () => this.state.retryableErrors.find((e) => e.refreshKey === key)
+    void read().then(
+      () => {
+        const previous = notice()
+        if (previous) this.dismissError(previous.id)
+      },
+      () => {
+        if (!navigator.onLine || notice()) return
+        this.reportRetryableError(genericFailure, () => this.backgroundRead(key, read), 'Try Again', key)
+      },
+    )
+  }
   reportRetryableError(
     message: string,
     retry: () => void,
     actionLabel = 'Retry',
+    refreshKey?: string,
   ) {
-    const failure = { id: crypto.randomUUID(), message, retry, actionLabel }
+    const failure = { id: crypto.randomUUID(), message, retry, actionLabel, refreshKey }
     this.store.setState((s) => ({
       retryableErrors: [...s.retryableErrors, failure],
     }))

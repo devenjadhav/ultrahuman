@@ -306,19 +306,20 @@ export class Modifiers {
     >(endpoints.bulk(accountId), request)
   }
   recover() {
-    for (const [id, { box }] of this.pending)
-      void box.api
-        .get<QueuedModifier>(endpoints.status(id))
-        .then((q) => {
-          if (this.pending.has(id))
-            this.status({
-              type: 'modifier.status',
-              id,
-              status: q.status,
-              error: q.lastError,
-            })
-        })
-        .catch(box.error)
+    for (const [id, { box }] of this.pending) {
+      const path = endpoints.status(id)
+      box.backgroundRead(path, async () => {
+        if (!this.pending.has(id)) return
+        const job = await box.api.get<QueuedModifier>(path)
+        if (this.pending.has(id))
+          this.status({
+            type: 'modifier.status',
+            id,
+            status: job.status,
+            error: job.lastError,
+          })
+      })
+    }
   }
   dispatchModifier = (modifier: Modifier, retry?: () => void) => {
     return this.submit(modifier, (error) =>
