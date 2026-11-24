@@ -59,7 +59,7 @@ Measure with the Playwright perf and boot specs in `e2e/` plus a trace for anyth
 ## 6. Scope and safety for agents
 
 - Work only against the Gmail emulator / fake data layer / the Playwright stack. **Never** connect to, read from or act on the live service on `127.0.0.1:7777` or the profile in `~/.ultrahuman/`; it is the owner's real mailbox. Never bind ports 5173 or 7777.
-- Stay in `apps/web/**` and `packages/ui/**` unless a UX item cannot be met without a service change; then describe the exact service change in the backlog item and stop.
+- Stay in `apps/web/**` and `packages/ui/**` for product code. `e2e/**` may be edited to add coverage or to correct a wrong or time-dependent test, never to weaken or remove an assertion; say why in the commit. If a UX item cannot be met without a service change, describe the exact change in the backlog item and stop.
 - Never push. Never commit to `main`. Never edit visual baselines without recording the before/after PNGs and the reason in the item.
 
 ## 7. Definition of done for a UX item
