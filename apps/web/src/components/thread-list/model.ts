@@ -32,9 +32,12 @@ export function senderLabels(
       s?.toLowerCase(),
     ),
   )
-  const unique = [
-    ...new Map(contacts.map((c) => [c.email.toLowerCase(), c])).values(),
-  ]
+  const byEmail = new Map<string, EmailAddress>()
+  for (const contact of contacts) {
+    const key = contact.email.toLowerCase()
+    if (!byEmail.get(key)?.name?.trim()) byEmail.set(key, contact)
+  }
+  const unique = [...byEmail.values()]
   const others = unique.filter((c) => !me.has(c.email.toLowerCase()))
   if (!others.length)
     return unique.length
@@ -57,9 +60,7 @@ export function senderLabels(
         ? visible.length === 1
           ? name
           : name.split(/\s+/)[0]!
-        : visible.length === 1
-          ? c.email
-          : c.email.split('@')[0]!
+        : c.email
     return { contact: c, name: label }
   })
 }
@@ -86,7 +87,8 @@ export function fitNames(
 
 export function senderInfo(t: Thread, listId: ListId) {
   const messages = t.messages ?? []
-  let contacts = t.participants
+  const recipientView = t.hasDrafts || listId === 'sent'
+  let contacts = (recipientView ? t.recipients : t.senders) ?? t.participants
   if (t.hasDrafts && messages.length) {
     const last = messages.at(-1)!
     contacts = [...last.to, ...(last.cc ?? []), ...(last.bcc ?? [])]
