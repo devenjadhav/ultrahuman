@@ -263,7 +263,7 @@ function Reader(
     if (!value) setQuotes((old) => ({ ...old, [m.id]: false }))
   }
   function toggleQuote(m: Message) {
-    if (!bodyParts(m).quoted) return
+    if (!bodyParts(m, runtime.mailbox(m.accountId)).quoted) return
     open(m, true)
     setQuotes((old) => ({ ...old, [m.id]: !old[m.id] }))
   }
@@ -413,7 +413,7 @@ function Reader(
       if (savedDraftId(active)) return respond('reply')
       if (!expanded(active)) open(active, true)
       else if (
-        bodyParts(active).quoted &&
+        bodyParts(active, runtime.mailbox(active.accountId)).quoted &&
         (!quotes[active.id] || active === last || active.isDraft)
       )
         toggleQuote(active)

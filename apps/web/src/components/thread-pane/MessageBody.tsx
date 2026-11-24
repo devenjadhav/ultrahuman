@@ -7,6 +7,7 @@ import {
   observeEmailFrame,
   sanitizeEmailHtml,
 } from './mail-render.js'
+import { useMailbox } from '../../data/hooks'
 import { preferences } from '../../data/preferences'
 import {
   allowImages,
@@ -160,7 +161,8 @@ export function MessageBody(props: Props) {
   const allowed = useStore(preferences, (s) =>
     imageAllowed(s, m.accountId, m.from.email),
   )
-  const parts = useMemo(() => bodyParts(m), [m.bodyHtml, m.bodyText])
+  const mailbox = useMailbox(m.accountId)
+  const parts = useMemo(() => bodyParts(m, mailbox), [mailbox, m.bodyHtml, m.bodyText])
   const blocked = !allowed && !props.showImages
   const hasImages = useMemo(
     () =>

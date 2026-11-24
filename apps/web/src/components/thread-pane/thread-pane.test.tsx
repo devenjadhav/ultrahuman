@@ -21,7 +21,7 @@ import { account, fixtureThread, previewRuntime } from './preview/fixtures'
 import { DownloadAll } from './DownloadAll'
 import { AttachmentCard, formatSize } from './Attachments'
 import { parseInvite } from './calendar'
-import { hasUnsubscribe, participants } from './model'
+import { bodyParts, hasUnsubscribe, participants } from './model'
 import * as mailRender from './mail-render.js'
 beforeAll(() => {
   vi.stubGlobal(
@@ -281,6 +281,30 @@ describe('reader interactions', () => {
         ),
       ).toBe(true),
     )
+  })
+  it('reuses quote parts and splits the replacement message after a body update', () => {
+    const thread = fixtureThread('newsletter', 'Bulletin')
+    const message = thread.messages![0]!
+    const mailbox = previewRuntime([thread]).mailbox(message.accountId)
+    const split = vi.spyOn(mailRender, 'splitQuotedHtml')
+    const parts = bodyParts(message, mailbox)
+    expect(bodyParts({ ...message }, mailbox)).toBe(parts)
+    expect(split).toHaveBeenCalledTimes(1)
+    const updated = {
+      ...message,
+      bodyHtml: '<p>Updated</p><div class="gmail_quote">Earlier</div>',
+    }
+    expect(bodyParts(updated, mailbox)).toMatchObject({
+      visible: '<p>Updated</p>',
+      quoted: '<div class="gmail_quote">Earlier</div>',
+    })
+    expect(split).toHaveBeenCalledTimes(2)
+    const plain = { ...updated, bodyHtml: undefined, bodyText: 'Current note' }
+    const plainParts = bodyParts(plain, mailbox)
+    expect(plainParts.visible).toContain('Current note')
+    const otherMailbox = previewRuntime([thread]).mailbox(message.accountId)
+    expect(bodyParts(plain, otherMailbox)).not.toBe(plainParts)
+    expect(bodyParts({ ...plain, bodyText: 'Next note' }, mailbox).visible).toContain('Next note')
   })
   it('checks image metadata once for a newsletter with no inline attachments', async () => {
     const inspect = vi.spyOn(mailRender, 'sanitizeEmailHtml')
