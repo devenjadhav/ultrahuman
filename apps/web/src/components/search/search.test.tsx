@@ -40,9 +40,9 @@ function Surface() {
   c = useSearchController()
   return <SearchBar />
 }
-function mount(aiEnabled = false) {
+function mount(aiEnabled = false, runtime = fakeServer()) {
   render(
-    <DataContext.Provider value={fakeServer()}>
+    <DataContext.Provider value={runtime}>
       <AccountContext.Provider value="demo">
         <SearchProvider aiEnabled={aiEnabled}>
           <Surface />
@@ -129,6 +129,29 @@ it('accepts keyboard completion, submits, clears and restores the starting list'
   expect(box.value).toBe('ha')
   fireEvent.keyDown(box, { key: 'Escape' })
   await waitFor(() => expect(location.pathname).toBe('/0/list/sent'))
+})
+it('only skips the backend debounce for completed results in the active mailbox', async () => {
+  const runtime = fakeServer()
+  const mailbox = runtime.mailbox('demo')
+  mailbox.patch('search:planning', { loaded: true, pages: 1 })
+  mailbox.patch('search:absent', { loaded: true, pages: 1, total: 0 })
+  mailbox.patch('search:pending', { loaded: true, partial: true })
+  runtime.mailbox('other').patch('search:private', { loaded: true, pages: 1 })
+  const input = mount(false, runtime)
+  const type = (value: string) => fireEvent.change(input, { target: { value } })
+  type('planning')
+  expect(c.resultQuery).toBe('planning')
+  type('pending')
+  expect(c.resultQuery).toBe('planning')
+  type('private')
+  expect(c.resultQuery).toBe('planning')
+  type('absent')
+  expect(c.resultQuery).toBe('absent')
+  type('from:')
+  expect(c.resultQuery).toBe('')
+  type('cold')
+  expect(c.resultQuery).toBe('')
+  await waitFor(() => expect(c.resultQuery).toBe('cold'))
 })
 it('loads matching contacts and accepts a name as an address', async () => {
   const box = mount()

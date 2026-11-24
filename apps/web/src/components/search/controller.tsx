@@ -12,6 +12,7 @@ import {
   AccountContext,
   useContactsAutocomplete,
   useLabels,
+  useMailbox,
   useCatalog,
 } from '../../data/hooks'
 import { href, navigate, useRoute } from '../../data/router'
@@ -41,6 +42,7 @@ function useController({
 }: Options) {
   const inputId = useId()
   const account = useContext(AccountContext),
+    mailbox = useMailbox(account),
     route = useRoute()
   const active = route.kind === 'search',
     committed = active ? route.q : ''
@@ -166,9 +168,16 @@ function useController({
       setInstant(editing ? '' : committed)
       return
     }
-    const timer = setTimeout(() => setInstant(candidate.trim()), 300)
+    const query = candidate.trim()
+    const cached = mailbox.list(`search:${query}`)
+    // Spec 07 §4: debounce backend search. A completed result page is local.
+    if (cached.loaded && !cached.pending && !cached.partial && !cached.error) {
+      setInstant(query)
+      return
+    }
+    const timer = setTimeout(() => setInstant(query), 300)
     return () => clearTimeout(timer)
-  }, [candidate, committed, draft, editing])
+  }, [candidate, committed, draft, editing, mailbox])
   function close() {
     if (semantic) {
       setSemantic(false)
