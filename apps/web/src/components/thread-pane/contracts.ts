@@ -79,6 +79,7 @@ export interface ThreadPaneProps {
   renderInlineCompose?(intent: ComposeIntent): ReactNode
   onComposeIntent?(intent: ComposeIntent): void
   onPopOutCompose?(intent: ComposeIntent): void
+  onUndoTicket?(ticket: Ticket, text: string): void
   onThreadActionCompleted?(action: ThreadAction, ticket: Ticket): void
   onBack?(): void
   onOpenLabel?(id: string): void

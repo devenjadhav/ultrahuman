@@ -129,6 +129,42 @@ describe('mailbox', () => {
       expect(box.state.threads.t1!.unreadCount).toBe(0)
     },
   )
+  it('rolls back a terminal label failure across all targets and retries the same edit', async () => {
+    const runtime = fakeServer()
+    const box = runtime.mailbox('demo')
+    await box.load('inbox')
+    const ids = box.list('inbox').ids.slice(0, 2)
+    const post = vi
+      .spyOn(box.api, 'post')
+      .mockResolvedValueOnce({ id: 'archive-job' })
+    const ticket = runtime.modifiers.dispatchModifier({
+      type: 'modifyLabels',
+      accountId: box.id,
+      threadIds: ids,
+      add: [],
+      remove: ['INBOX'],
+    })
+    expect(box.list('inbox').departing).toEqual(new Set(ids))
+    await ticket.submitted
+    runtime.modifiers.status({
+      type: 'modifier.status',
+      id: 'archive-job',
+      status: 'failed',
+      error: 'provider detail',
+    })
+    expect(await ticket.settled).toBe(false)
+    expect(ticket.canUndo).toBe(false)
+    expect(box.list('inbox').departing.size).toBe(0)
+    expect(box.state.error).toBeUndefined()
+    const [failure] = box.state.retryableErrors
+    expect(failure).toMatchObject({
+      message: 'Sorry! Something went wrong.',
+      actionLabel: 'Try Again',
+    })
+    failure!.retry()
+    expect(post.mock.calls[1]).toEqual(post.mock.calls[0])
+    expect(box.list('inbox').departing).toEqual(new Set(ids))
+  })
   it('restores each star in a mixed selection and retries the exact failed job', async () => {
     const runtime = fakeServer()
     const box = runtime.mailbox('demo')

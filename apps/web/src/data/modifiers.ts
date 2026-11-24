@@ -183,7 +183,7 @@ export class Modifiers {
   lastUndo?: { expires: number; undo: () => Promise<boolean> }
   private pending = new Map<
     string,
-    { box: Mailbox; finish: (ok: boolean) => void }
+    { box: Mailbox; finish: (ok: boolean) => void; retry?: () => void }
   >()
   private early = new Map<string, Status>()
   constructor(private mailbox: (id: string) => Mailbox) {}
@@ -206,15 +206,20 @@ export class Modifiers {
       p.finish(e.status === 'done')
       this.pending.delete(e.id)
       if (e.status === 'failed' && e.error !== 'Cancelled')
-        this.reportFailure(p.box, item.modifier, e.error ?? 'Modifier failed')
+        this.reportFailure(p.box, item.modifier, e.error ?? 'Modifier failed', p.retry)
     }
   }
-  private reportFailure(box: Mailbox, modifier: Modifier, error: unknown) {
-    if (modifier.type === 'markRead' || modifier.type === 'star') {
+  private reportFailure(
+    box: Mailbox,
+    modifier: Modifier,
+    error: unknown,
+    retry?: () => void,
+  ) {
+    if (['markRead', 'star', 'modifyLabels'].includes(modifier.type)) {
       box.reportRetryableError(
         'Sorry! Something went wrong.',
-        () => this.dispatchModifier(modifier),
-        modifier.type === 'star' ? 'Try Again' : 'Retry',
+        retry ?? (() => this.dispatchModifier(modifier)),
+        modifier.type === 'markRead' ? 'Retry' : 'Try Again',
       )
     } else box.error(error)
   }
@@ -253,7 +258,7 @@ export class Modifiers {
         })
         .catch(box.error)
   }
-  dispatchModifier = (modifier: Modifier) => {
+  dispatchModifier = (modifier: Modifier, retry?: () => void) => {
     const box = this.mailbox(modifier.accountId),
       inverse = inverses(modifier, box),
       settle = box.begin(modifier),
@@ -292,7 +297,7 @@ export class Modifiers {
             },
           },
         })
-        this.pending.set(id, { box, finish })
+        this.pending.set(id, { box, finish, retry })
         const early = this.early.get(id)
         if (early) {
           this.early.delete(id)
@@ -314,7 +319,7 @@ export class Modifiers {
           return 'absent:' + modifier.draftId
         }
         finish(false)
-        this.reportFailure(box, modifier, e)
+        this.reportFailure(box, modifier, e, retry)
         return undefined
       })
     const cancellableSend =

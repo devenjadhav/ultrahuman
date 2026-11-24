@@ -323,17 +323,29 @@ function Reader(p: ConnectedProps & { thread: Thread; messages: Message[] }) {
     )
   }
   const target = { accountId: t.accountId, threadIds: [t.id] }
-  function submit(action: ThreadAction, modifier: Modifier, text: string) {
-    setPanel(null)
-    const ticket = dispatch(modifier)
+  function submit(
+    action: ThreadAction,
+    modifier: Modifier,
+    text: string,
+    isRetry = false,
+  ) {
+    if (mounted.current) setPanel(null)
+    const retry =
+      modifier.type === 'modifyLabels'
+        ? () => submit(action, modifier, text, true)
+        : undefined
+    const ticket = dispatch(modifier, retry)
     void ticket.submitted.then((id) => {
-      if (mounted.current && (id || modifier.type !== 'star')) {
-        setNotice({
-          text: id ? text : 'Unable to complete action.',
-          ticket: id ? ticket : undefined,
-        })
-        if (id) p.onThreadActionCompleted?.(action, ticket)
+      if (!mounted.current) {
+        if (isRetry && id) p.onUndoTicket?.(ticket, text)
+        return
       }
+      if (!id && (retry || modifier.type === 'star')) return
+      setNotice({
+        text: id ? text : 'Unable to complete action.',
+        ticket: id ? ticket : undefined,
+      })
+      if (id) p.onThreadActionCompleted?.(action, ticket)
     })
   }
   function modify(

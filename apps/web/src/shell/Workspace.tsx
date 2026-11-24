@@ -759,6 +759,7 @@ export function Workspace({
                             }}
                           />
                         ),
+                      onUndoTicket: (ticket, text) => setNotice({ ticket, text }),
                       onThreadActionCompleted: (action, ticket) => {
                         if (
                           [

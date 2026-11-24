@@ -252,3 +252,41 @@ test('failed star change rolls back and Try Again acts on the original row', asy
   await expect(toast).toHaveCount(0)
   await expect(p.getByRole('grid')).toBeFocused()
 })
+
+test('failed archive restores the row and Try Again preserves the original target and Undo', async ({
+  inbox: p,
+  stack,
+}) => {
+  const id = await rowId(focus(p))
+  const target = p.locator('#ThreadListItem-' + id)
+  const path = '**/api/*/modifiers'
+  let release
+  const held = new Promise((resolve) => { release = resolve })
+  await p.route(path, async (route) => {
+    await held
+    await route.fulfill({ status: 500, body: 'fixture-label-failure' })
+  })
+  await p.keyboard.press('e')
+  try {
+    await expect(target).toBeHidden()
+  } finally {
+    release()
+  }
+  const toast = p.locator('.Notification-content.error')
+  await expect(toast).toContainText('Sorry! Something went wrong.')
+  await expect(p.locator('.Notification-content')).toHaveCount(1)
+  await expect(target).toBeVisible()
+  await expect(p.locator('body')).not.toContainText('fixture-label-failure')
+  await p.keyboard.press('j')
+  const next = await rowId(focus(p))
+  expect(next).not.toBe(id)
+  await p.unroute(path)
+  await toast.getByRole('button', { name: 'Try Again' }).press('Enter')
+  await expect.poll(() => hasLabel(stack, id, 'INBOX')).toBe(false)
+  expect(await hasLabel(stack, next, 'INBOX')).toBe(true)
+  await expect(target).toBeHidden()
+  await expect(p.getByRole('grid')).toBeFocused()
+  await p.keyboard.press('z')
+  await expect.poll(() => hasLabel(stack, id, 'INBOX')).toBe(true)
+  await expect(target).toBeVisible()
+})
