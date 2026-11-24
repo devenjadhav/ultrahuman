@@ -256,3 +256,56 @@ test('offline folder load recovers with Retry after reconnection', async ({
   await expect(toast).toHaveCount(0)
   await expect(p.getByLabel('Sent conversations', { exact: true })).toBeFocused()
 })
+
+test('retry label creation applies the new label to the original conversation', async ({
+  inbox: p,
+  stack,
+}) => {
+  const id = await rowId(focus(p))
+  const route = '**/api/*/modifiers'
+  await p.route(route, (r) =>
+    r.request().postDataJSON().type === 'createLabel'
+      ? r.fulfill({ status: 500, json: { error: 'fixture-label-failure' } })
+      : r.continue(),
+  )
+  await p.keyboard.press('l')
+  const input = p.getByRole('combobox')
+  const name = 'Project review'
+  await input.fill(name)
+  await input.press('Enter')
+  await p.getByRole('button', { name: 'Create', exact: true }).click()
+  const error = p.locator('.Notification-content.error')
+  await expect(error).toContainText('Sorry! Failed to create label.')
+  await expect(p.locator('body')).not.toContainText('fixture-label-failure')
+  await p.keyboard.press('j')
+  const other = await rowId(focus(p))
+  expect(other).not.toBe(id)
+  await p.unroute(route)
+  await error.getByRole('button', { name: 'Try Again' }).press('Enter')
+  await expect(error).toHaveCount(0)
+  await expect(p.getByRole('grid')).toBeFocused()
+  const matches = async () =>
+    (await stack.provider('labels')).labels.filter((l) => l.name === name)
+  await expect.poll(async () => (await matches()).length).toBe(1)
+  const label = (await matches())[0].id
+  await expect.poll(() => hasLabel(stack, id, label)).toBe(true)
+  expect(await hasLabel(stack, other, label)).toBe(false)
+})
+
+test('offline label creation shows the offline alert and returns focus to the list', async ({
+  inbox: p,
+}) => {
+  await p.keyboard.press('l')
+  const input = p.getByRole('combobox')
+  await input.fill('Offline project')
+  await input.press('Enter')
+  await p.context().setOffline(true)
+  await p.getByRole('button', { name: 'Create', exact: true }).click()
+  const alert = p.getByRole('alertdialog', { name: 'Sorry!' })
+  await expect(alert).toContainText('please check your internet connection and try again.')
+  await expect(alert.getByRole('button', { name: 'OK' })).toBeVisible()
+  await expect(p.locator('.Notification-content.error')).toHaveCount(0)
+  await p.keyboard.press('Escape')
+  await expect(alert).toHaveCount(0)
+  await expect(p.getByRole('grid')).toBeFocused()
+})

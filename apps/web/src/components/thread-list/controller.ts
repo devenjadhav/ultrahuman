@@ -1,3 +1,4 @@
+import { isThreadLabelEdit } from '../../data/modifiers'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { createStore, useStore } from 'zustand'
 import type { ListId, Modifier } from '@ultrahuman/core'
@@ -99,7 +100,7 @@ function useActions(listId: ListId, bindings: ListBindings) {
       if (!('threadIds' in m) || !m.threadIds.length) return
       const ticket = dispatch(
         m,
-        m.type === 'modifyLabels' ? () => send(m, description) : undefined,
+        isThreadLabelEdit(m) ? () => send(m, description) : undefined,
       )
       latest.current.onUndoTicket?.(ticket, description)
       return ticket

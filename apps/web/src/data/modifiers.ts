@@ -179,6 +179,10 @@ function applyResource(box: Mailbox, m: Modifier) {
     box.store.setState({ drafts: restored })
   }
 }
+export function isThreadLabelEdit(modifier: Modifier) {
+  return ['modifyLabels', 'trash', 'untrash'].includes(modifier.type)
+}
+
 export class Modifiers {
   lastUndo?: { expires: number; undo: () => Promise<boolean> }
   private pending = new Map<
@@ -215,7 +219,21 @@ export class Modifiers {
     error: unknown,
     retry?: () => void,
   ) {
-    if (['markRead', 'star', 'modifyLabels'].includes(modifier.type)) {
+    if (modifier.type === 'createLabel' && retry) {
+      if (error instanceof TypeError && !navigator.onLine) {
+        box.store.setState({ offlineAlert: true })
+        return
+      }
+      box.reportRetryableError(
+        'Sorry! Failed to create label.',
+        retry,
+        'Try Again',
+      )
+    } else if (
+      modifier.type === 'markRead' ||
+      modifier.type === 'star' ||
+      isThreadLabelEdit(modifier)
+    ) {
       box.reportRetryableError(
         'Sorry! Something went wrong.',
         retry ?? (() => this.dispatchModifier(modifier)),
