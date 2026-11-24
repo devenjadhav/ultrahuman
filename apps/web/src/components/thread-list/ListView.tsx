@@ -37,6 +37,7 @@ import {
 } from './controller'
 import { ThreadListItem, ThreadActions } from './ThreadListItem'
 import { bindListKeys } from './preview/keys'
+import { rowKeys } from './rowKeys'
 import { useColumns } from './columns'
 import { ContextMenu } from './ContextMenu'
 import { useRowHover } from './pointer'
@@ -202,6 +203,32 @@ function ThreadList(props: ListViewProps) {
     initialOffset: list.anchor,
   })
   const items = v.getVirtualItems()
+  const committedKeys = useRef(new Map<string, number>())
+  const activeControl = document.activeElement
+  const focusedRow = activeControl?.closest('.ThreadListItem')
+  const focusedRowId =
+    focusedRow && scroll.current?.contains(focusedRow)
+      ? focusedRow.id.slice('ThreadListItem-'.length)
+      : undefined
+  const keys = useMemo(
+    () => rowKeys(
+      committedKeys.current,
+      items.map((item) => entries[item.index]!.id),
+      focusedRowId,
+    ),
+    [items, entries, focusedRowId],
+  )
+  useLayoutEffect(() => {
+    committedKeys.current = keys
+    // Moving a retained row can blur its button. An evicted row returns focus
+    // to the grid so the next key cannot act on a different conversation.
+    if (focusedRowId && document.activeElement === document.body) {
+      const target = activeControl instanceof HTMLElement && activeControl.isConnected
+        ? activeControl
+        : scroll.current
+      target?.focus({ preventScroll: true })
+    }
+  }, [keys, focusedRowId, activeControl])
   const first = items[0],
     last = items.at(-1),
     end = last ? entries[last.index]?.rank : undefined
@@ -642,7 +669,7 @@ function ThreadList(props: ListViewProps) {
             {items.map((item) => {
               const row = entries[item.index]!
               return row.heading ? (
-                <div className="ThreadListSeparator" role="row" key={row.id}>
+                <div className="ThreadListSeparator" role="row" key={keys.get(row.id)}>
                   <time
                     role="gridcell"
                     dateTime={new Date(row.date!).toISOString()}
@@ -654,7 +681,7 @@ function ThreadList(props: ListViewProps) {
                 <ThreadListItem
                   match={list.matches?.[row.id]}
                   onPreviewAttachment={props.onPreviewAttachment}
-                  key={row.id}
+                  key={keys.get(row.id)}
                   {...{
                     ...row,
                     listId,
