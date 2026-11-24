@@ -410,3 +410,55 @@ it('loads an exact contact profile and pages its recent threads independently of
   expect(profile.result.current.contact).toBeUndefined()
   expect(profile.result.current.recentThreads).toHaveLength(0)
 })
+
+it('keeps preview rows on a failed search and clears the failure after retry', async () => {
+  const box = fakeServer().mailbox('demo')
+  await box.load('inbox')
+  const threads = Object.values(box.state.threads).slice(0, 1)
+  const listId = 'search:unavailable'
+  const page = { accountId: 'demo', listId, threads } as const
+  const search = vi.spyOn(box.api, 'searchPage')
+  search.mockImplementationOnce(async (_path, preview) => {
+    preview({ ...page, partial: true, partialReason: 'pending' })
+    throw new TypeError('Failed to fetch')
+  })
+  await box.load(listId)
+  expect(box.list(listId)).toMatchObject({
+    ids: [threads[0]!.id],
+    partialReason: 'failed',
+    error: 'Sorry! Something went wrong.',
+    pending: false,
+  })
+  search.mockResolvedValueOnce({
+    ...page,
+    partial: true,
+    partialReason: 'failed',
+  })
+  await box.load(listId, 'refresh')
+  expect(box.list(listId).error).toBe('Sorry! Something went wrong.')
+  search.mockResolvedValueOnce(page)
+  await box.load(listId, 'refresh')
+  expect(box.list(listId)).toMatchObject({
+    ids: [threads[0]!.id],
+    error: undefined,
+    partial: false,
+  })
+})
+
+it('remembers a failed next page without losing the cursor or existing rows', async () => {
+  const box = fakeServer().mailbox('demo')
+  await box.load('inbox')
+  const { ids, cursor } = box.list('inbox')
+  vi.spyOn(box.api, 'get').mockRejectedValueOnce(new Error('transport detail'))
+  await box.load('inbox', 'more')
+  expect(box.list('inbox')).toMatchObject({
+    ids,
+    cursor,
+    retryMore: true,
+    error: 'Sorry! Something went wrong.',
+  })
+  await box.load('inbox', 'more')
+  expect(box.list('inbox').ids.slice(0, ids.length)).toEqual(ids)
+  expect(box.list('inbox').ids.length).toBeGreaterThan(ids.length)
+  expect(box.list('inbox').error).toBeUndefined()
+})

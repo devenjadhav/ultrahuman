@@ -6,6 +6,7 @@ import {
   useLayoutEffect,
   useMemo,
   useState,
+  useSyncExternalStore,
   useRef,
 } from 'react'
 import { useStore } from 'zustand'
@@ -40,10 +41,18 @@ function useRequest(
 ) {
   useEffect(() => {
     const c = new AbortController()
-    void work(c.signal).catch((e) => {
-      if (!c.signal.aborted) box.error(e)
-    })
-    return () => c.abort()
+    const read = () => {
+      void work(c.signal).catch(() => {
+        if (c.signal.aborted) return
+        if (navigator.onLine) box.error('Sorry! Something went wrong.')
+        else window.addEventListener('online', read, { once: true })
+      })
+    }
+    read()
+    return () => {
+      c.abort()
+      window.removeEventListener('online', read)
+    }
   }, [work, box])
 }
 export function useLabels(a: string) {
@@ -378,13 +387,26 @@ export function useAccountPreferences(accountId?: string) {
     ),
   }
 }
+function subscribeConnectivity(onChange: () => void) {
+  window.addEventListener('online', onChange)
+  window.addEventListener('offline', onChange)
+  return () => {
+    window.removeEventListener('online', onChange)
+    window.removeEventListener('offline', onChange)
+  }
+}
 export function useSyncStatus() {
   const box = useMailbox()
   useRequest(
     useCallback((signal) => box.sync(signal), [box]),
     box,
   )
-  return useStore(box.store, (s) => s.sync)
+  const sync = useStore(box.store, (s) => s.sync)
+  const online = useSyncExternalStore(
+    subscribeConnectivity,
+    () => navigator.onLine,
+  )
+  return online ? sync : { ...sync, phase: 'offline' as const }
 }
 export function useUnreadCounts() {
   const b = useMailbox(),

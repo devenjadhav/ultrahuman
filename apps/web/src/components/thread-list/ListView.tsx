@@ -44,6 +44,7 @@ export interface ListViewProps extends ListCallbacks {
   listId: ListId
   /** The integrated shell presents transport errors across routes. */
   externalErrorFeedback?: boolean
+  showLoadError?: boolean
   localKeys?: boolean
   unreadMode?: boolean
   hideEmptySplits?: boolean
@@ -62,6 +63,39 @@ export function ListView(props: ListViewProps) {
         {...props}
       />
     </AccountContext.Provider>
+  )
+}
+
+// A failed list remains recoverable after its notification has been dismissed.
+function ListFailure({
+  message,
+  retry,
+}: {
+  message: string
+  retry: () => void
+}) {
+  const [dismissed, setDismissed] = useState(false)
+  const restoreFocus = useRef(false)
+  return dismissed ? (
+    <p className="ThreadList-status">
+      {message}{' '}
+      <button autoFocus={restoreFocus.current} onClick={retry}>
+        Retry
+      </button>
+    </p>
+  ) : (
+    <QueuedMessage
+      type="error"
+      duration={0}
+      autoHide
+      actions={[{ label: 'Retry', onClick: retry }]}
+      onClose={() => {
+        restoreFocus.current = !!document.activeElement?.closest('.Notification')
+        setDismissed(true)
+      }}
+    >
+      {message}
+    </QueuedMessage>
   )
 }
 
@@ -651,9 +685,15 @@ function ThreadList(props: ListViewProps) {
           </div>
         </div>
         {list.error ? (
-          <p className="ThreadList-status" role="alert">
-            {list.error} <button onClick={list.refresh}>Retry</button>
-          </p>
+          props.showLoadError !== false && (
+            <ListFailure
+              message={list.error}
+              retry={() => {
+                scroll.current?.focus({ preventScroll: true })
+                void (list.retryMore ? list.loadMore() : list.refresh())
+              }}
+            />
+          )
         ) : list.pending ? (
           <div
             className="ThreadList-loading"
@@ -690,7 +730,7 @@ function ThreadList(props: ListViewProps) {
             </div>
           )
         )}
-        {sync.phase === 'offline' && list.ids.length > 0 && (
+        {sync.phase === 'offline' && !list.error && list.ids.length > 0 && (
           <div className="ThreadList-status">
             {listId.startsWith('search:')
               ? 'Search results may be partial when offline.'

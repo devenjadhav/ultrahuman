@@ -692,7 +692,8 @@ export function Workspace({
                 },
                 onReply: reply,
                 onFolders: () => setFolders((v) => !v),
-                  externalErrorFeedback: true,
+                externalErrorFeedback: true,
+                showLoadError: primary === 'list' || primary === 'search',
                 onUndoTicket: (ticket, text) => setNotice({ ticket, text }),
                 onSplitSettings: () => openSettings('split-inbox'),
               }}
@@ -874,7 +875,7 @@ export function Workspace({
           <Footer calendar={calendar} />
         </div>
       )}
-      {offline && <MessageBar color="slate">Offline</MessageBar>}
+      {offline && <MessageBar>Offline</MessageBar>}
       {error && (
         <QueuedMessage type="error" duration={0} onClose={dismiss}>
           {error}

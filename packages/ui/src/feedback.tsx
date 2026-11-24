@@ -132,6 +132,8 @@ export interface MessageBarProps {
   title?: ReactNode
   color?: 'red' | 'purple' | 'slate' | 'green' | 'gradient'
   presentation?: 'banner' | 'toast'
+  /** Fade using the Notification controller instead of a countdown. */
+  autoHide?: boolean
   align?: 'left' | 'center'
   onClick?: () => void
   duration?: number
@@ -146,6 +148,7 @@ export function MessageBar({
   color,
   duration = 0,
   presentation = 'banner',
+  autoHide = false,
   align,
   onClick,
   onUndo,
@@ -195,6 +198,8 @@ export function MessageBar({
         }}
       >
         <Notification
+          autoHide={autoHide && !focus}
+          onTimeout={close}
           countdown={duration > 0 ? seconds : undefined}
           type={type}
           onClose={dismissible ? close : undefined}

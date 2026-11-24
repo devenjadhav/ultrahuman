@@ -50,8 +50,8 @@ export function GetMeToZero({
       }
       c.modifyLabels([], ['INBOX'], ids, 'Marking as Done.')
       close()
-    } catch (e) {
-      if (live.current) setResult(String(e))
+    } catch {
+      if (live.current) setResult('Sorry! Something went wrong.')
     } finally {
       if (live.current) setBusy(false)
     }

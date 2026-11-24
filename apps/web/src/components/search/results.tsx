@@ -48,9 +48,7 @@ export function SearchResultHeader({
           {total} {total === 1 ? 'conversation' : 'conversations'}
         </span>
       )}
-      {error ? (
-        <p role="alert">{error}</p>
-      ) : offline ? (
+      {error ? null : offline ? (
         <p>Search results may be partial when offline.</p>
       ) : partial ? (
         <p>Searching Gmail…</p>

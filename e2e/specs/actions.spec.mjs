@@ -179,3 +179,72 @@ test('429 during history sync recovers and incoming unread mail appears at top',
     .toBe(unread + 1)
   await expect(p).toHaveTitle(new RegExp('Inbox \\(' + (unread + 1) + '\\)'))
 })
+
+test('failed search stream keeps local results and Retry repeats the current query', async ({
+  inbox: p,
+  stack,
+}) => {
+  const query = 'from:letters@fieldnotes.example'
+  const path = new URL('/api/' + stack.account + '/search', stack.web)
+  const preview = await stack.api('/search?' + new URLSearchParams({ q: query }))
+  expect(preview.threads.length).toBeGreaterThan(0)
+  let fault = 'interrupted'
+  const attempts = []
+  const currentQuery = (url) =>
+    url.origin === path.origin &&
+    url.pathname === path.pathname &&
+    url.searchParams.get('q') === query
+  await p.route(currentQuery, async (route) => {
+    attempts.push(fault)
+    if (fault === 'interrupted') {
+      await route.fulfill({
+        contentType: 'application/x-ndjson',
+        body:
+          JSON.stringify({ ...preview, partial: true, partialReason: 'pending' }) + '\n',
+      })
+    } else if (fault === '500') {
+      await route.fulfill({ status: 500, json: { error: 'fixture detail' } })
+    } else await route.continue()
+  })
+  await p.keyboard.press('/')
+  const input = p.locator('textarea.SearchBar-input')
+  await input.fill(query)
+  await input.press('Enter')
+  const toast = p.locator('.Notification-content.error')
+  await expect(toast).toHaveText(/Sorry! Something went wrong\./)
+  await expect(rows(p).first()).toContainText('Field Notes')
+  await expect(p.locator('body')).not.toContainText('Search stream interrupted')
+  fault = '500'
+  await toast.getByRole('button', { name: 'Retry' }).click()
+  await expect.poll(() => attempts.at(-1)).toBe('500')
+  await expect(toast).toBeVisible()
+  await expect(p.locator('body')).not.toContainText('fixture detail')
+  await toast.getByRole('button', { name: 'Dismiss' }).click()
+  const retry = p.getByRole('button', { name: 'Retry' })
+  await expect(retry).toBeFocused()
+  fault = 'recovered'
+  await retry.press('Enter')
+  await expect(retry).toHaveCount(0)
+  await expect(rows(p).first()).toContainText('Field Notes')
+  await expect(p.getByRole('grid')).toBeFocused()
+  await expect(p.locator('.SearchResults-header')).toContainText(/conversation/)
+  expect(attempts.at(-1)).toBe('recovered')
+})
+
+test('offline folder load recovers with Retry after reconnection', async ({
+  inbox: p,
+  context,
+}) => {
+  await context.setOffline(true)
+  await expect(p.locator('.MessageBar')).toHaveText('Offline')
+  await p.keyboard.press('g')
+  await p.keyboard.press('t')
+  const toast = p.locator('.Notification-content.error')
+  await expect(toast).toContainText('Sorry! Something went wrong.')
+  await expect(p.locator('body')).not.toContainText('Failed to fetch')
+  await context.setOffline(false)
+  await expect(p.locator('.MessageBar')).toHaveCount(0)
+  await toast.getByRole('button', { name: 'Retry' }).click()
+  await expect(toast).toHaveCount(0)
+  await expect(p.getByLabel('Sent conversations', { exact: true })).toBeFocused()
+})
