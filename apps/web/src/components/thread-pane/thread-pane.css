@@ -434,28 +434,29 @@
 .ThreadPaneView:has(.hasWideEmailContent) .MessagePane-expanded {
   min-width: calc(640px + 4rem);
 }
-.MessagePaneSkeleton {
-  width: min(640px, 80%);
-  padding: 20px 2rem;
-  box-shadow: 0 2px 8px #0002;
+/* PlaceholderRender, web_style.page.css 19432–19452 (spec 04). */
+.ThreadPane .PlaceholderRender-line {
+  height: 8px;
+  margin: 8px 0;
+  overflow: hidden;
 }
-.MessagePaneSkeleton i {
+.ThreadPane .PlaceholderRender-line::before {
   display: block;
-  height: 12px;
-  margin: 12px 0;
-  background: var(--pane-fill);
-  border-radius: 4px;
-  animation: ThreadPane-pulse 2s ease infinite;
+  content: '';
+  width: 880px;
+  height: 100%;
+  background: linear-gradient(
+    to right,
+    rgba(0, 0, 0, 0.05),
+    rgba(0, 0, 0, 0.1) 90px,
+    rgba(0, 0, 0, 0.05) 180px
+  );
+  background-position-x: -180px;
+  animation: animate-placeholder 4s linear 0.5s infinite;
 }
-.MessagePaneSkeleton i:first-child {
-  width: 45%;
-}
-.MessagePaneSkeleton i:last-child {
-  width: 72%;
-}
-@keyframes ThreadPane-pulse {
-  50% {
-    opacity: 0.5;
+@media (prefers-reduced-motion: reduce) {
+  .ThreadPane .PlaceholderRender-line::before {
+    animation: none;
   }
 }
 .AttachmentList {
@@ -910,17 +911,28 @@
   position: relative;
   display: block;
 }
+/* Floating navigation gutter in web_style.page.css 146690–146726. */
 .ActionPane-floating-clickable::before {
   content: '';
   position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    to right,
-    var(--origin-purple-0, #aeb1dd23),
-    transparent
-  );
+  top: 0;
+  left: 0;
+  height: 100%;
+  width: calc(clamp(300px, 416px, 23.61vw + 33 * (1440px - 100vw) / 480) * .75);
+  max-width: 100%;
+  background: linear-gradient(to right, rgba(174,177,221,.2), rgba(174,177,221,.1) 35.1%, transparent);
   opacity: 0;
   transition: opacity 100ms ease;
+  pointer-events: none;
+}
+.Theme-carbon .ActionPane-floating-clickable::before {
+  background: linear-gradient(to right, rgba(13,13,28,.15), rgba(13,13,28,.1) 35.1%, transparent);
+}
+.Theme-light .ActionPane-floating-clickable::before {
+  background: linear-gradient(to right, var(--origin-purple-0), transparent);
+}
+.Theme-dark .ActionPane-floating-clickable::before {
+  background: linear-gradient(to right, var(--origin-neutral-95), transparent);
 }
 .ActionPane-floating-clickable:hover::before {
   opacity: 1;

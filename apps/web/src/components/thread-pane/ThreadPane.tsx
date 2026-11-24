@@ -75,36 +75,58 @@ function Connected(p: ConnectedProps) {
     })
     return () => ac.abort()
   }, [api, p.accountId, p.threadId])
-  if (t?.messages?.length) {
-    seen.current = true
-    return <Reader {...p} thread={t} messages={t.messages} />
-  }
+  if (t?.messages?.length) seen.current = true
   return (
     <div className="ThreadPaneView isVisible">
-      <button
-        className="ActionPane-floating-back-button"
-        onClick={p.onBack ?? closeThread}
-      >
-        Back
-      </button>
-      <div className="ThreadPane-container layout-ThreadPane">
-        <div className="ThreadPane">
-          <div className="ThreadPane-header">{t?.subject}</div>
-          {failure || seen.current || t?.messages ? (
-            <p role="status">{failure || 'Conversation not found.'}</p>
-          ) : (
-            <div
-              className="MessagePaneSkeleton"
-              role="status"
-              aria-label="Loading conversation"
-            >
-              <i />
-              <i />
-              <i />
+      <aside className="ActionPane-floating">
+        <button
+          className="ActionPane-floating-clickable"
+          aria-label="Back to list"
+          title="Back to list (Esc)"
+          onClick={p.onBack ?? closeThread}
+        >
+          <span className="ActionPane-floating-back-button">
+            <Icon name="ArrowLeft" />
+          </span>
+        </button>
+      </aside>
+      {t?.messages?.length ? (
+        <Reader {...p} thread={t} messages={t.messages} />
+      ) : (
+        <section className="ThreadPane-container layout-ThreadPane">
+          <div className="ThreadPane">
+            <div className="ThreadPane-header-container">
+              <header className="ThreadPane-header">
+                <div className="ThreadPane-subject-label">
+                  <span className="ThreadPane-subject">{t?.subject}</span>
+                </div>
+              </header>
             </div>
-          )}
-        </div>
-      </div>
+            <div className="ThreadPane-messages">
+              <div className="ThreadPane-table">
+                {failure || seen.current || t?.messages ? (
+                  <p role="status">{failure || 'Conversation not found.'}</p>
+                ) : (
+                  <div
+                    className="PlaceholderRender"
+                    role="status"
+                    aria-label="Loading conversation"
+                  >
+                    {/* PlaceholderRender, page.js 212388–212400. */}
+                    {['65%', '100%', '90%', '3%'].map((width) => (
+                      <div
+                        key={width}
+                        className="PlaceholderRender-line"
+                        style={{ width }}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
     </div>
   )
 }
@@ -471,19 +493,7 @@ function Reader(p: ConnectedProps & { thread: Thread; messages: Message[] }) {
       p.onPopOutCompose?.({ kind, threadId: t.id, messageId: active.id }),
   )
   return (
-    <div className="ThreadPaneView isVisible">
-      <aside className="ActionPane-floating">
-        <button
-          className="ActionPane-floating-clickable"
-          aria-label="Back to list"
-          title="Back to list (Esc)"
-          onClick={p.onBack ?? closeThread}
-        >
-          <span className="ActionPane-floating-back-button">
-            <Icon name="ArrowLeft" />
-          </span>
-        </button>
-      </aside>
+    <>
       <section className="ThreadPane-container layout-ThreadPane">
         <div className="ThreadPane">
           <div className="ThreadPane-header-container">
@@ -752,6 +762,6 @@ function Reader(p: ConnectedProps & { thread: Thread; messages: Message[] }) {
           }
         />
       )}
-    </div>
+    </>
   )
 }

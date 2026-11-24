@@ -275,6 +275,34 @@ describe('reader interactions', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(ref.current!.messageId).toBe(m.id)
   })
+  it('keeps the same accessible back arrow while the thread body arrives', async () => {
+    const thread = fixtureThread('proof', 'Studio correspondence')
+    const runtime = previewRuntime([thread])
+    const onBack = vi.fn()
+    const view = render(
+      <DataContext.Provider value={runtime}>
+        <ThreadPane
+          threadId={thread.id}
+          accountId={account.id}
+          onBack={onBack}
+        />
+      </DataContext.Provider>,
+    )
+    expect(
+      screen.getByRole('status', { name: 'Loading conversation' }),
+    ).toBeTruthy()
+    const back = screen.getByRole('button', { name: 'Back to list' })
+    expect(back.textContent).toBe('')
+    expect(back.querySelector('svg')).toBeTruthy()
+    back.focus()
+    fireEvent.click(back)
+    expect(onBack).toHaveBeenCalledOnce()
+    await waitFor(() =>
+      expect(view.container.querySelector('.MessagePane')).toBeTruthy(),
+    )
+    expect(screen.getByRole('button', { name: 'Back to list' })).toBe(back)
+    expect(document.activeElement).toBe(back)
+  })
   it('reports missing conversations after the detail response', async () => {
     const runtime = previewRuntime([])
     render(
