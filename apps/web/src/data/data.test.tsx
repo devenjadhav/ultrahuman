@@ -300,6 +300,35 @@ describe('mailbox', () => {
     await Promise.resolve()
     expect((await b.detail('t2')).subject).toEqual(stale.subject)
   })
+  it('keeps cached reader detail offline and offers one resource-specific retry online', async () => {
+    const runtime = fakeServer()
+    const box = runtime.mailbox('demo')
+    const original = await box.detail('t1')
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    const get = vi.spyOn(box.api, 'get').mockRejectedValue(new TypeError('Failed to fetch'))
+    const refresh = () => runtime.refresh(box, ['t1'], [])
+    refresh()
+    await waitFor(() => expect(box.state.details.t1?.loading).toBe(false))
+    expect(box.state.threads.t1?.messages).toEqual(original.messages)
+    expect(box.state.error).toBeUndefined()
+    expect(box.state.retryableErrors).toHaveLength(0)
+
+    online.mockReturnValue(true)
+    refresh()
+    refresh()
+    await waitFor(() => expect(box.state.retryableErrors).toHaveLength(1))
+    const [notice] = box.state.retryableErrors
+    expect(notice).toMatchObject({ message: 'Sorry! Something went wrong.', actionLabel: 'Try Again' })
+    get.mockResolvedValue({ ...original, subject: 'Current subject' })
+    notice!.retry()
+    await waitFor(() => expect(box.state.threads.t1?.subject).toBe('Current subject'))
+    expect(box.state.retryableErrors).toHaveLength(0)
+
+    get.mockRejectedValueOnce(new ApiError(404, 'removed'))
+    refresh()
+    await waitFor(() => expect(box.state.threads.t1).toBeUndefined())
+    expect(box.state.retryableErrors).toHaveLength(0)
+  })
   it('refreshes affected lists on server events', async () => {
     const r = fakeServer(),
       b = r.mailbox('demo'),

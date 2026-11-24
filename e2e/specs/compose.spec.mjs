@@ -417,3 +417,42 @@ test('discard hands the keyboard back to the thread while a reply is pending', a
     d.id !== originalId && d.bodyHtml.includes('Keep this second reply.'),
   )).toBe(true)
 })
+
+test('an idle offline reply keeps its text and shows only the Offline bar on refresh', async ({
+  page, context, stack,
+}) => {
+  let socket
+  await page.routeWebSocket('**/events', (route) => {
+    socket = route
+    route.connectToServer()
+  })
+  await page.goto(stack.web + '0/inbox')
+  await expect(rows(page).first()).toBeVisible()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.ThreadPane-header')).toBeVisible()
+  await page.keyboard.press('r')
+  await body(page).fill('Keep the offline reply.')
+  await expect.poll(async () => (await stack.api('/drafts')).some((draft) =>
+    draft.providerDraftId && draft.bodyHtml.includes('Keep the offline reply.'),
+  )).toBe(true)
+  const id = new URL(page.url()).pathname.split('/').pop()
+  await context.setOffline(true)
+  await expect(page.locator('.MessageBar').filter({ hasText: 'Offline' })).toBeVisible()
+  // Deliver the pending change event after connectivity drops. Wait until all
+  // three GET attempts have failed before checking the notifications.
+  const detail = '/threads/' + id
+  let failures = 0
+  page.on('requestfailed', (request) => {
+    if (new URL(request.url()).pathname.endsWith(detail)) failures++
+  })
+  socket.send(JSON.stringify({
+    type: 'threads.changed', accountId: stack.account, threadIds: [id], listIds: [],
+  }))
+  await expect.poll(() => failures).toBeGreaterThanOrEqual(3)
+  await expect(body(page)).toHaveText('Keep the offline reply.')
+  await expect(page.locator('.Notification')).toHaveCount(0)
+  await body(page).press('Control+Shift+s')
+  await expect(page.locator('.Notification')).toHaveCount(1)
+  await expect(page.locator('.Notification')).toContainText('Sorry! Failed to save draft.')
+  await expect(page.getByRole('button', { name: 'Try Again' })).toBeVisible()
+})

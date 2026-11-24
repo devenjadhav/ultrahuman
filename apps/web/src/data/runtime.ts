@@ -1,6 +1,6 @@
 import type { Account, ServerEvent } from '@ultrahuman/core'
 import { createStore } from 'zustand/vanilla'
-import { Client, ApiError } from './api/client'
+import { Client } from './api/client'
 import { endpoints as url } from './api/endpoints'
 import { Mailbox } from './store'
 import { EventBus, connect } from './events'
@@ -76,10 +76,7 @@ export class Runtime {
       if (!box.state.threads[id]) continue
       box.invalidateDetail(id)
       if (box.state.threads[id]?.messages)
-        void box.detail(id).catch((e) => {
-          if (e instanceof ApiError && e.status === 404) box.remove(id)
-          else box.error(e)
-        })
+        box.refreshDetail(id)
     }
   }
   start(live = true) {
@@ -101,7 +98,7 @@ export class Runtime {
           break
         case 'labels.changed': {
           const box = this.mailbox(e.accountId)
-          void box.labels().catch(box.error)
+          box.backgroundRead(url.labels(box.id), () => box.labels())
           break
         }
         case 'catalog.changed': {
@@ -114,7 +111,7 @@ export class Runtime {
         case 'settings.changed': {
           const box = this.mailbox(e.accountId)
           box.api.invalidate(url.settings(e.accountId))
-          void box.settings().catch(box.error)
+          box.backgroundRead(url.settings(box.id), () => box.settings())
           break
         }
         case 'sync.status':
@@ -129,9 +126,9 @@ export class Runtime {
           for (const box of this.boxes.values()) {
             this.refresh(box)
             if (box.state.catalogReady) void box.catalog()
-            if (box.state.settings) void box.settings().catch(box.error)
-            void box.sync().catch(box.error)
-            void box.labels().catch(box.error)
+            if (box.state.settings) box.backgroundRead(url.settings(box.id), () => box.settings())
+            box.backgroundRead(url.sync(box.id), () => box.sync())
+            box.backgroundRead(url.labels(box.id), () => box.labels())
           }
         })
       : () => {}
