@@ -5,8 +5,8 @@ import type { Attachment, Message } from '@ultrahuman/core'
 import {
   buildEmailDocument,
   observeEmailFrame,
-  sanitizeEmailHtml,
 } from './mail-render.js'
+import { containsBlockedImages } from './blockedImages'
 import { useMailbox } from '../../data/hooks'
 import { preferences } from '../../data/preferences'
 import {
@@ -170,10 +170,8 @@ export function MessageBody(props: Props) {
       if (!blocked) return false
       // The inline attachment scan already inspects image URLs in the full message.
       if (props.hasBlockedImages !== undefined) return props.hasBlockedImages
-      return !!m.bodyHtml &&
-        /\b(?:src(?:set)?|background|style)\s*=|<style\b/i.test(m.bodyHtml) &&
-        sanitizeEmailHtml(parts.visible + parts.quoted, { attachments: files })
-          .blockedUrls.length > 0
+      if (!files.length && parts.hasBlockedImages !== undefined) return parts.hasBlockedImages
+      return !!m.bodyHtml && containsBlockedImages(m.bodyHtml, parts, files)
     },
     [blocked, props.hasBlockedImages, m.bodyHtml, parts, files],
   )

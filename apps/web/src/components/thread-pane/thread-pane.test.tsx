@@ -23,6 +23,7 @@ import { AttachmentCard, AttachmentPreview, formatSize } from './Attachments'
 import { parseInvite } from './calendar'
 import { bodyParts, hasUnsubscribe, participants } from './model'
 import { prepareBodyParts } from './bodyParts'
+import * as readerModel from './model'
 import * as mailRender from './mail-render.js'
 beforeAll(() => {
   vi.stubGlobal(
@@ -319,7 +320,7 @@ describe('reader interactions', () => {
       const parts = { visible: message.bodyHtml, quoted: '' }
       const controller = new AbortController()
       prepareBodyParts(message, mailbox, controller.signal)
-      expect(worker.postMessage).toHaveBeenCalledWith(message.bodyHtml)
+      expect(worker.postMessage).toHaveBeenCalledWith({ html: message.bodyHtml, inspectImages: true })
       controller.abort()
       expect(worker.terminate).toHaveBeenCalledTimes(1)
       worker.onmessage({ data: parts })
@@ -329,7 +330,7 @@ describe('reader interactions', () => {
       const updated = { ...message, bodyHtml: message.bodyHtml + '<p>New</p>' }
       const current = new AbortController()
       prepareBodyParts(updated, mailbox, current.signal)
-      const fresh = { visible: updated.bodyHtml, quoted: '' }
+      const fresh = { visible: updated.bodyHtml, quoted: '', hasBlockedImages: false }
       worker.onmessage({ data: fresh })
       expect(bodyParts(updated, mailbox)).toBe(fresh)
       expect(split).toHaveBeenCalledTimes(1)
@@ -339,6 +340,20 @@ describe('reader interactions', () => {
       if (prior) Object.defineProperty(globalThis, 'Worker', prior)
       else Reflect.deleteProperty(globalThis, 'Worker')
     }
+  })
+  it.each([true, false])('reuses the prepared image-bar result (%s)', async (remote) => {
+    const thread = fixtureThread('newsletter', 'Bulletin')
+    const visible = remote
+      ? '<img src="https://images.example/photo">'
+      : '<p style="color:red">No image</p>'
+    thread.messages![0]!.bodyHtml = visible
+    vi.spyOn(readerModel, 'bodyParts').mockReturnValue({
+      visible, quoted: '', hasBlockedImages: remote,
+    })
+    const inspect = vi.spyOn(mailRender, 'sanitizeEmailHtml')
+    await setup('newsletter', {}, thread)
+    expect(Boolean(screen.queryByRole('button', { name: 'Show images' }))).toBe(remote)
+    expect(inspect).not.toHaveBeenCalled()
   })
   it('checks image metadata once for a newsletter with no inline attachments', async () => {
     const inspect = vi.spyOn(mailRender, 'sanitizeEmailHtml')

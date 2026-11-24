@@ -80,32 +80,44 @@ test('scroll through 5000 mounted mailbox records within long-task budget', asyn
   expect(Math.max(0, ...samples.durations)).toBeLessThanOrEqual(100)
 })
 
-test('opens a large prefetched body with its trimmed reply intact', async ({ page, stack }) => {
-  const { threads: [first] } = await stack.api('/lists/inbox')
-  const message = (await stack.api('/threads/' + first.id)).messages.at(-1)
-  const body = '<p>Current newsletter</p>'.repeat(2200)
-  await page.route('**/threads/' + first.id, async route => {
-    const response = await route.fetch()
-    const thread = await response.json()
-    thread.messages.at(-1).bodyHtml = body + '<div class="gmail_quote">Earlier reply</div>'
-    await route.fulfill({ response, json: thread })
+for (const remote of [false, true]) {
+  test('opens a large prefetched body with its trimmed reply intact' + (remote ? ' and a blocked image' : ''), async ({ page, stack }) => {
+    const { threads: [first] } = await stack.api('/lists/inbox')
+    const message = (await stack.api('/threads/' + first.id)).messages.at(-1)
+    const body = '<p>Current newsletter</p>'.repeat(2200)
+    await page.route('**/threads/' + first.id, async route => {
+      const response = await route.fetch()
+      const thread = await response.json()
+      const image = remote ? '<img src="https://images.example/earlier.png">' : ''
+      thread.messages.at(-1).bodyHtml = body + '<div class="gmail_quote">Earlier reply' + image + '</div>'
+      thread.messages.at(-1).attachments = []
+      await route.fulfill({ response, json: thread })
+    })
+    const prepared = page.waitForEvent('worker', w => w.url().includes('quote.worker'))
+      .then(worker => new Promise(resolve => worker.once('close', resolve)))
+    await page.goto(stack.web + '0/inbox')
+    await expect(page.locator('.ThreadListItem.isHighlighted')).toHaveAttribute(
+      'id', 'ThreadListItem-' + first.id,
+    )
+    await prepared
+    await page.keyboard.press('Enter')
+    const article = page.locator(`.MessagePane[data-message-id="${message.id}"]`)
+    const visible = article.frameLocator('iframe[title^="Message from"]').locator('body')
+    await expect(visible.locator('p')).toHaveCount(2200)
+    await expect(visible).not.toContainText('Earlier reply')
+    const showImages = article.getByRole('button', { name: 'Show images', exact: true })
+    await expect(showImages).toHaveCount(remote ? 1 : 0)
+    await article.getByRole('button', { name: 'Show trimmed content' }).click()
+    await expect(article.frameLocator('iframe[title="Trimmed content"]').locator('body'))
+      .toHaveText('Earlier reply')
+    if (!remote) return
+    const image = article.frameLocator('iframe[title="Trimmed content"]').locator('img')
+    await expect(image).toHaveAttribute('src', /^data:/)
+    await page.route('https://images.example/**', route => route.fulfill({ status: 204 }))
+    await showImages.click()
+    await expect(image).toHaveAttribute('src', 'https://images.example/earlier.png')
   })
-  const prepared = page.waitForEvent('worker', w => w.url().includes('quote.worker'))
-    .then(worker => new Promise(resolve => worker.once('close', resolve)))
-  await page.goto(stack.web + '0/inbox')
-  await expect(page.locator('.ThreadListItem.isHighlighted')).toHaveAttribute(
-    'id', 'ThreadListItem-' + first.id,
-  )
-  await prepared
-  await page.keyboard.press('Enter')
-  const article = page.locator(`.MessagePane[data-message-id="${message.id}"]`)
-  const visible = article.frameLocator('iframe[title^="Message from"]').locator('body')
-  await expect(visible.locator('p')).toHaveCount(2200)
-  await expect(visible).not.toContainText('Earlier reply')
-  await article.getByRole('button', { name: 'Show trimmed content' }).click()
-  await expect(article.frameLocator('iframe[title="Trimmed content"]').locator('body'))
-    .toHaveText('Earlier reply')
-})
+}
 
 test('cursor preloads nearby bodies and opens a warmed conversation offline', async ({
   page,

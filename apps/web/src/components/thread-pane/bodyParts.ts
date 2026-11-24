@@ -2,7 +2,9 @@ import type { Message } from '@ultrahuman/core'
 import type { Mailbox } from '../../data/store'
 import { splitQuotedHtml, splitQuotedText, textToHtml } from './mail-render.js'
 
-function splitBody(m: Message) {
+type BodyParts = { visible: string; quoted: string; hasBlockedImages?: boolean }
+
+function splitBody(m: Message): BodyParts {
   if (m.bodyHtml) return splitQuotedHtml(m.bodyHtml)
   const { visible, quoted } = splitQuotedText(m.bodyText ?? '')
   return {
@@ -16,7 +18,7 @@ function splitBody(m: Message) {
 const lastSplit = new WeakMap<Mailbox, {
   html?: string
   text?: string
-  parts: ReturnType<typeof splitBody>
+  parts: BodyParts
 }>()
 export function bodyParts(m: Message, mailbox: Mailbox) {
   const last = lastSplit.get(mailbox)
@@ -45,10 +47,10 @@ export function prepareBodyParts(message: Message, mailbox: Mailbox, signal: Abo
   }
   signal.addEventListener('abort', stop, { once: true })
   worker.onerror = stop
-  worker.onmessage = ({ data }: MessageEvent<ReturnType<typeof splitBody>>) => {
+  worker.onmessage = ({ data }: MessageEvent<BodyParts>) => {
     if (!signal.aborted && lastSplit.get(mailbox) === previous)
       lastSplit.set(mailbox, { html, text: message.bodyText, parts: data })
     stop()
   }
-  worker.postMessage(html)
+  worker.postMessage({ html, inspectImages: message.attachments.length === 0 })
 }
