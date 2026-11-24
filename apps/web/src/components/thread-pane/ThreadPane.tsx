@@ -1,4 +1,5 @@
 import { mailText } from '../mailText'
+import { moveLabels, moveNotice, spamNotice } from '../../commands/labels'
 import { snoozeNotice } from '../../commands/snooze'
 import { canRetryThreadAction } from '../../data/modifiers'
 import { LoadFailure } from '../LoadFailure'
@@ -295,28 +296,10 @@ function Reader(
     }
   }
   function moveTo(label: Label) {
-    const source = p.sourceList?.startsWith('label:')
-      ? p.sourceList.slice(6)
-      : undefined
-    const inbox = label.id === 'INBOX'
-    const remove = [
-      ...(inbox
-        ? [
-            'SPAM',
-            'TRASH',
-            'CATEGORY_FORUMS',
-            'CATEGORY_PROMOTIONS',
-            'CATEGORY_SOCIAL',
-            'CATEGORY_UPDATES',
-          ]
-        : ['INBOX', 'SPAM', 'TRASH']),
-      ...(source && source !== label.id ? [source] : []),
-    ]
-    modify(
+    submit(
       'move',
-      inbox ? ['INBOX', 'CATEGORY_PERSONAL'] : [label.id],
-      remove,
-      'Moved to ' + label.name + '.',
+      { ...target, type: 'modifyLabels', ...moveLabels(p.sourceList, label.id) },
+      moveNotice(p.sourceList, label.id, label.name, account?.provider === 'outlook'),
     )
   }
   const target = { accountId: t.accountId, threadIds: [t.id] }
@@ -459,7 +442,7 @@ function Reader(
       const files = resolveFiles(active, runtime.api.base)
       if (files[index]) setPreview({ files, index })
     },
-    archive: () => modify('archive', [], ['INBOX'], 'Marked Done.'),
+    archive: () => modify('archive', [], ['INBOX'], 'Marked as Done.'),
     unarchive: () => modify('unarchive', ['INBOX'], [], 'Marked not Done.'),
     trash: () =>
       submit(
@@ -485,7 +468,7 @@ function Reader(
         'spam',
         t.isInSpam ? ['INBOX'] : ['SPAM'],
         t.isInSpam ? ['SPAM'] : ['INBOX', 'TRASH'],
-        t.isInSpam ? 'Moved to Inbox.' : 'Marked as Spam.',
+        spamNotice(t.isInSpam, account?.provider === 'outlook'),
       ),
     unsubscribe: () => setPanel('unsubscribe'),
     snooze: () => setPanel('snooze'),

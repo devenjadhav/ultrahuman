@@ -508,6 +508,22 @@ export function Workspace({
     (intent) => {
       if (intent.undoNotice) {
         setNotice(intent.undoNotice)
+        if (
+          intent.undoNotice.dismissReader &&
+          route.kind === 'thread' &&
+          intent.threadIds.includes(route.threadId)
+        ) {
+          void intent.undoNotice.ticket.submitted.then((id) => {
+            const current = parseRoute(location.href)
+            if (
+              id &&
+              current.kind === 'thread' &&
+              current.accountIndex === route.accountIndex &&
+              current.threadId === route.threadId
+            )
+              adjacent(1, true)
+          })
+        }
         return true
       }
       const { id, threadIds } = intent
@@ -807,15 +823,7 @@ export function Workspace({
                             'mute',
                           ].includes(action)
                         ) {
-                          setNotice({
-                            ticket,
-                            text:
-                              action === 'archive'
-                                ? 'Marked Done'
-                                : action === 'snooze'
-                                  ? text
-                                  : 'Conversation updated',
-                          })
+                          setNotice({ ticket, text })
                           adjacent(1, true)
                         }
                       },

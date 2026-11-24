@@ -386,3 +386,34 @@ test('non-archiving reminder retries offline on the original conversation', asyn
   await expect.poll(() => reminder(original)).toBeFalsy()
   await expect(success).toHaveCount(0)
 })
+
+for (const [shortcut, text] of [
+  ['#', 'Moved to Trash.'],
+  ['!', 'Marked as Spam.'],
+  ['Shift+m', 'Muted.'],
+  ['v', 'Moved and Marked Done.'],
+]) {
+  test('reader confirms ' + shortcut + ' with one undoable action notice', async ({ inbox: page, stack }) => {
+    const id = await rowId(focus(page))
+    const next = await rowId(rows(page).nth(1))
+    await page.keyboard.press('Enter')
+    await expect(page.locator('iframe.SandboxedRender:visible').first()).toBeVisible()
+    await page.keyboard.press(shortcut)
+    if (shortcut === '!') await page.locator('.Command-input').press('Enter')
+    if (shortcut === 'v') {
+      const label = (await stack.api('/labels')).find((l) => l.type === 'user' && !l.name.startsWith('['))
+      const input = page.locator('.Command-input')
+      await input.fill(label.name)
+      await input.press('Enter')
+    }
+    await expect(page).toHaveURL(new URL('/0/thread/' + next, stack.web).href)
+    const toast = page.locator('.Notification')
+    await expect(toast).toHaveCount(1)
+    await expect(toast.locator('.Notification-text')).toHaveText(text)
+    await expect(toast.getByRole('button', { name: 'Undo' })).toBeVisible()
+    await expect.poll(() => hasLabel(stack, id, 'INBOX')).toBe(false)
+    await page.keyboard.press('z')
+    await expect(toast).toHaveCount(0)
+    await expect.poll(() => hasLabel(stack, id, 'INBOX')).toBe(true)
+  })
+}
