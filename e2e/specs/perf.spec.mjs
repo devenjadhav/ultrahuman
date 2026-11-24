@@ -57,3 +57,37 @@ test('scroll through 5000 mounted mailbox records within long-task budget', asyn
   })
   expect(Math.max(0, ...samples)).toBeLessThanOrEqual(100)
 })
+
+test('cursor preloads nearby bodies and opens a warmed conversation offline', async ({
+  page,
+  context,
+  stack,
+}) => {
+  const completed = new Set()
+  page.on('requestfinished', (request) => {
+    const match = new URL(request.url()).pathname.match(/\/threads\/([^/]+)$/)
+    if (match) completed.add(match[1])
+  })
+  await page.goto(stack.web + '0/inbox')
+  const inboxRows = rows(page)
+  await expect(inboxRows.nth(3)).toBeVisible()
+  const ids = await inboxRows.evaluateAll((nodes) =>
+    nodes.slice(0, 4).map((n) => n.id.slice('ThreadListItem-'.length)),
+  )
+  await expect
+    .poll(() => ids.slice(0, 2).every((id) => completed.has(id)))
+    .toBe(true)
+  await page.keyboard.press('j')
+  await expect.poll(() => completed.has(ids[2])).toBe(true)
+  expect(completed.has(ids[3])).toBe(false)
+  await context.setOffline(true)
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(stack.web + '0/thread/' + ids[1])
+  await expect(
+    page
+      .locator('iframe.SandboxedRender:visible')
+      .last()
+      .contentFrame()
+      .locator('body'),
+  ).toHaveText(/\S/)
+})

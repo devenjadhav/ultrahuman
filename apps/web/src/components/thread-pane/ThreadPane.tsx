@@ -22,7 +22,6 @@ import {
 } from '../../data/hooks'
 import { closeThread, navigate } from '../../data/router'
 import { endpoints } from '../../data/api/endpoints'
-import { ApiError } from '../../data/api/client'
 import { bodyParts, nativeReader, resolveFiles } from './model'
 import { LinkPreview } from './LinkPreview'
 import { MessagePane } from './MessagePane'
@@ -58,23 +57,18 @@ type ConnectedProps = ThreadPaneProps & {
   controllerRef: ForwardedRef<ThreadPaneController>
 }
 function Connected(p: ConnectedProps) {
-  const t = useThread(p.accountId, p.threadId, p.markRead)
-  const api = useRuntime().api
-  const [failure, setFailure] = useState('')
+  const { thread: t, error } = useThread(
+    p.accountId,
+    p.threadId,
+    p.markRead,
+    true,
+  )
+  const failure =
+    error &&
+    (error.status === 404
+      ? 'Conversation not found.'
+      : 'Unable to load conversation.')
   const seen = useRef(false)
-  useEffect(() => {
-    // Coalesced with useThread. This observer retains the per-request error status.
-    const ac = new AbortController()
-    api.get(endpoints.thread(p.accountId, p.threadId), ac.signal).catch((e) => {
-      if (!ac.signal.aborted)
-        setFailure(
-          e instanceof ApiError && e.status === 404
-            ? 'Conversation not found.'
-            : 'Unable to load conversation.',
-        )
-    })
-    return () => ac.abort()
-  }, [api, p.accountId, p.threadId])
   if (t?.messages?.length) seen.current = true
   return (
     <div className="ThreadPaneView isVisible">

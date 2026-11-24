@@ -74,6 +74,15 @@ interface Data {
   queue: Record<string, QueuedModifier>
   error?: string
 }
+function hasBodies(thread?: Thread) {
+  return (
+    !!thread?.messages?.length &&
+    thread.messages.every(
+      (m) => m.bodyText !== undefined || m.bodyHtml !== undefined,
+    )
+  )
+}
+type Preload = { controller: AbortController; thread?: Thread }
 type Entry = { modifier: Modifier; ids: Set<string>; result?: boolean }
 export class Mailbox {
   readonly store = createStore<Data>(() => ({
@@ -98,6 +107,8 @@ export class Mailbox {
     Map<string, ReturnType<typeof setTimeout>>
   >()
   private deferredDetails = new Set<string>()
+  // Speculative bodies stay outside the store until a reader requests one.
+  private preloads = new Map<string, Preload>()
   private detailReaders = new Map<string, number>()
   private detailEpoch = new Map<string, number>()
   private generation = new Map<ListId, number>()
@@ -159,6 +170,7 @@ export class Mailbox {
   }
   ingest(rows: Thread[]) {
     for (const t of rows) {
+      this.dropPreload(t.id)
       const old = this.base.get(t.id)
       // The service also projects queued writes. Keep the rollback baseline until
       // the corresponding job settles, even if its invalidation arrives first.
@@ -185,6 +197,8 @@ export class Mailbox {
             )
             .map((t) => t.id)
     const entry: Entry = { modifier, ids: new Set(ids) }
+    if (modifier.type === 'modifyMessageLabels') this.prefetchThreads([])
+    else for (const id of ids) this.dropPreload(id)
     this.journal.push(entry)
     const update = () => {
       const before = this.state.threads
@@ -238,6 +252,7 @@ export class Mailbox {
     }
   }
   remove(id: string) {
+    this.dropPreload(id)
     this.base.delete(id)
     this.render([id])
     for (const key of Object.keys(this.state.lists)) {
@@ -443,7 +458,44 @@ export class Mailbox {
         })
     }
   }
+  private dropPreload(id: string) {
+    this.preloads.get(id)?.controller.abort()
+    this.preloads.delete(id)
+  }
+  prefetchThreads(ids: (string | undefined)[]) {
+    for (const id of this.preloads.keys())
+      if (!ids.includes(id)) this.dropPreload(id)
+    for (const id of ids) {
+      if (
+        !id ||
+        this.preloads.has(id) ||
+        hasBodies(this.state.threads[id]) ||
+        this.journal.some((entry) => entry.ids.has(id))
+      )
+        continue
+      const controller = new AbortController()
+      const preload: Preload = { controller }
+      this.preloads.set(id, preload)
+      void this.api
+        .get<Thread>(url.thread(this.id, id), controller.signal)
+        .then((thread) => {
+          if (hasBodies(thread)) preload.thread = thread
+        })
+        .catch(() => {
+          // Opening the thread retries normally and owns any visible failure.
+          if (this.preloads.get(id) === preload) this.preloads.delete(id)
+        })
+    }
+  }
   async detail(id: string, signal?: AbortSignal) {
+    const warm = this.preloads.get(id)?.thread
+    if (warm && !signal?.aborted) {
+      this.ingest([warm])
+      this.store.setState({
+        details: { ...this.state.details, [id]: { loading: false } },
+      })
+      return warm
+    }
     const epoch = this.detailEpoch.get(id) ?? 0
     const key = JSON.stringify([id, epoch])
     this.detailReaders.set(key, (this.detailReaders.get(key) ?? 0) + 1)
@@ -478,6 +530,7 @@ export class Mailbox {
     }
   }
   invalidateDetail(id: string) {
+    this.dropPreload(id)
     this.detailEpoch.set(id, (this.detailEpoch.get(id) ?? 0) + 1)
     this.api.invalidate(url.thread(this.id, id))
   }

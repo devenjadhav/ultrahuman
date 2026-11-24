@@ -62,11 +62,15 @@ export class Runtime {
   }
   refresh(
     box: Mailbox,
-    ids = Object.keys(box.state.threads).filter(
-      (id) => box.state.threads[id]?.messages,
-    ),
+    ids?: string[],
     lists = Object.keys(box.state.lists) as import('@ultrahuman/core').ListId[],
   ) {
+    if (!ids) {
+      box.prefetchThreads([])
+      ids = Object.keys(box.state.threads).filter(
+        (id) => box.state.threads[id]?.messages,
+      )
+    }
     for (const l of lists) if (box.state.lists[l]) void box.load(l, 'refresh')
     for (const id of ids) {
       if (!box.state.threads[id]) continue
