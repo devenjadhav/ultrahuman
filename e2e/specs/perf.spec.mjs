@@ -80,16 +80,17 @@ test('scroll through 5000 mounted mailbox records within long-task budget', asyn
   expect(Math.max(0, ...samples.durations)).toBeLessThanOrEqual(100)
 })
 
-for (const remote of [false, true]) {
-  test('opens a large prefetched body with its trimmed reply intact' + (remote ? ' and a blocked image' : ''), async ({ page, stack }) => {
+for (const images of ['none', 'quoted', 'visible and quoted']) {
+  test(`opens a large prefetched body with its trimmed reply intact (images: ${images})`, async ({ page, stack }) => {
     const { threads: [first] } = await stack.api('/lists/inbox')
     const message = (await stack.api('/threads/' + first.id)).messages.at(-1)
     const body = '<p>Current newsletter</p>'.repeat(2200)
     await page.route('**/threads/' + first.id, async route => {
       const response = await route.fetch()
       const thread = await response.json()
-      const image = remote ? '<img src="https://images.example/earlier.png">' : ''
-      thread.messages.at(-1).bodyHtml = body + '<div class="gmail_quote">Earlier reply' + image + '</div>'
+      const quotedImage = images === 'none' ? '' : '<img src="https://images.example/earlier.png">'
+      const visibleImage = images === 'visible and quoted' ? '<img src="https://images.example/current.png">' : ''
+      thread.messages.at(-1).bodyHtml = body + visibleImage + '<div class="gmail_quote">Earlier reply' + quotedImage + '</div>'
       thread.messages.at(-1).attachments = []
       await route.fulfill({ response, json: thread })
     })
@@ -106,16 +107,20 @@ for (const remote of [false, true]) {
     await expect(visible.locator('p')).toHaveCount(2200)
     await expect(visible).not.toContainText('Earlier reply')
     const showImages = article.getByRole('button', { name: 'Show images', exact: true })
-    await expect(showImages).toHaveCount(remote ? 1 : 0)
+    await expect(showImages).toHaveCount(images === 'none' ? 0 : 1)
+    if (images === 'visible and quoted')
+      await expect(visible.locator('img')).toHaveAttribute('src', /^data:/)
     await article.getByRole('button', { name: 'Show trimmed content' }).click()
     await expect(article.frameLocator('iframe[title="Trimmed content"]').locator('body'))
       .toHaveText('Earlier reply')
-    if (!remote) return
+    if (images === 'none') return
     const image = article.frameLocator('iframe[title="Trimmed content"]').locator('img')
     await expect(image).toHaveAttribute('src', /^data:/)
     await page.route('https://images.example/**', route => route.fulfill({ status: 204 }))
     await showImages.click()
     await expect(image).toHaveAttribute('src', 'https://images.example/earlier.png')
+    if (images === 'visible and quoted')
+      await expect(visible.locator('img')).toHaveAttribute('src', 'https://images.example/current.png')
   })
 }
 

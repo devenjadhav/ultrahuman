@@ -2,7 +2,16 @@ import type { Message } from '@ultrahuman/core'
 import type { Mailbox } from '../../data/store'
 import { splitQuotedHtml, splitQuotedText, textToHtml } from './mail-render.js'
 
-type BodyParts = { visible: string; quoted: string; hasBlockedImages?: boolean }
+type BodyParts = {
+  visible: string
+  quoted: string
+  hasBlockedImages?: boolean
+  blockedDocument?: { dark: boolean; srcDoc: string }
+}
+
+export type PreparedBodyUpdate =
+  | { parts: BodyParts }
+  | { blockedDocument: NonNullable<BodyParts['blockedDocument']> }
 
 function splitBody(m: Message): BodyParts {
   if (m.bodyHtml) return splitQuotedHtml(m.bodyHtml)
@@ -47,10 +56,28 @@ export function prepareBodyParts(message: Message, mailbox: Mailbox, signal: Abo
   }
   signal.addEventListener('abort', stop, { once: true })
   worker.onerror = stop
-  worker.onmessage = ({ data }: MessageEvent<BodyParts>) => {
-    if (!signal.aborted && lastSplit.get(mailbox) === previous)
-      lastSplit.set(mailbox, { html, text: message.bodyText, parts: data })
+  const attachmentFree = message.attachments.length === 0
+  let expected = previous
+  worker.onmessage = ({ data }: MessageEvent<PreparedBodyUpdate>) => {
+    if (signal.aborted || lastSplit.get(mailbox) !== expected) {
+      stop()
+      return
+    }
+    if ('parts' in data) {
+      expected = { html, text: message.bodyText, parts: data.parts }
+      lastSplit.set(mailbox, expected)
+      if (attachmentFree) return // The document follows the cheaper metadata.
+    } else if (expected) {
+      lastSplit.set(mailbox, {
+        ...expected,
+        parts: { ...expected.parts, blockedDocument: data.blockedDocument },
+      })
+    }
     stop()
   }
-  worker.postMessage({ html, inspectImages: message.attachments.length === 0 })
+  worker.postMessage({
+    html,
+    attachmentFree,
+    dark: document.body.dataset.originMode === 'dark',
+  })
 }

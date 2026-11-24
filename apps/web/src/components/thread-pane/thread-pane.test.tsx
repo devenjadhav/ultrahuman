@@ -320,10 +320,12 @@ describe('reader interactions', () => {
       const parts = { visible: message.bodyHtml, quoted: '' }
       const controller = new AbortController()
       prepareBodyParts(message, mailbox, controller.signal)
-      expect(worker.postMessage).toHaveBeenCalledWith({ html: message.bodyHtml, inspectImages: true })
+      expect(worker.postMessage).toHaveBeenCalledWith({
+        html: message.bodyHtml, attachmentFree: true, dark: document.body.dataset.originMode === 'dark',
+      })
       controller.abort()
       expect(worker.terminate).toHaveBeenCalledTimes(1)
-      worker.onmessage({ data: parts })
+      worker.onmessage({ data: { parts } })
       expect(bodyParts(message, mailbox)).toEqual(expect.objectContaining(parts))
       expect(split).toHaveBeenCalledTimes(1)
 
@@ -331,10 +333,20 @@ describe('reader interactions', () => {
       const current = new AbortController()
       prepareBodyParts(updated, mailbox, current.signal)
       const fresh = { visible: updated.bodyHtml, quoted: '', hasBlockedImages: false }
-      worker.onmessage({ data: fresh })
+      worker.onmessage({ data: { parts: fresh } })
       expect(bodyParts(updated, mailbox)).toBe(fresh)
+      const blockedDocument = { dark: false, srcDoc: 'prepared document' }
+      worker.onmessage({ data: { blockedDocument } })
+      expect(bodyParts(updated, mailbox)).toEqual({ ...fresh, blockedDocument })
       expect(split).toHaveBeenCalledTimes(1)
-      expect(bodyParts(message, mailbox)).toEqual(expect.objectContaining(parts))
+
+      prepareBodyParts(message, mailbox, current.signal)
+      worker.onmessage({ data: { parts } })
+      const replacement = { ...updated, bodyHtml: '<p>Replacement</p>' }
+      const newParts = bodyParts(replacement, mailbox)
+      worker.onmessage({ data: { blockedDocument } })
+      expect(bodyParts(replacement, mailbox)).toBe(newParts)
+      expect(newParts.blockedDocument).toBeUndefined()
       expect(split).toHaveBeenCalledTimes(2)
     } finally {
       if (prior) Object.defineProperty(globalThis, 'Worker', prior)
@@ -354,6 +366,40 @@ describe('reader interactions', () => {
     await setup('newsletter', {}, thread)
     expect(Boolean(screen.queryByRole('button', { name: 'Show images' }))).toBe(remote)
     expect(inspect).not.toHaveBeenCalled()
+  })
+  it('reuses only the blocked document for the matching color mode and attachment policy', async () => {
+    const visible = '<img src="https://images.example/photo">'
+    const srcDoc = mailRender.buildEmailDocument(visible, { blockRemoteImages: true })
+    vi.spyOn(readerModel, 'bodyParts').mockReturnValue({
+      visible, quoted: '', hasBlockedImages: true, blockedDocument: { dark: false, srcDoc },
+    })
+    const build = vi.spyOn(mailRender, 'buildEmailDocument')
+    const thread = fixtureThread('newsletter', 'Bulletin')
+    const previous = document.body.dataset.originMode
+    try {
+      document.body.dataset.originMode = 'light'
+      const { container, unmount } = await setup('newsletter', {}, thread)
+      const frame = container.querySelector('iframe.SandboxedRender')!
+      expect(frame.getAttribute('srcdoc')).toBe(srcDoc)
+      expect(build).not.toHaveBeenCalled()
+      document.body.dataset.originMode = 'dark'
+      await waitFor(() => expect(frame.getAttribute('srcdoc')).toContain('class="uh-dark"'))
+      document.body.dataset.originMode = 'light'
+      await waitFor(() => expect(frame.getAttribute('srcdoc')).toBe(srcDoc))
+      fireEvent.click(screen.getByRole('button', { name: 'Show images' }))
+      expect(frame.getAttribute('srcdoc')).toContain('src="https://images.example/photo"')
+      unmount()
+      const message = thread.messages![0]!
+      message.attachments = [{
+        id: 'logo', filename: 'logo.png', messageId: message.id,
+        contentId: 'logo', isInline: true, mimeType: 'image/png', size: 100,
+      }]
+      await setup('newsletter', {}, thread)
+      expect(build.mock.calls.some(([, opts]) => opts.attachments?.length)).toBe(true)
+    } finally {
+      if (previous) document.body.dataset.originMode = previous
+      else delete document.body.dataset.originMode
+    }
   })
   it('checks image metadata once for a newsletter with no inline attachments', async () => {
     const inspect = vi.spyOn(mailRender, 'sanitizeEmailHtml')

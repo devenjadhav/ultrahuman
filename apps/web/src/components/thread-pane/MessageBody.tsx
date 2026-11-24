@@ -32,6 +32,7 @@ interface Props {
 }
 export function EmailFrame({
   html,
+  preparedDocument,
   files,
   blocked,
   dark,
@@ -41,6 +42,7 @@ export function EmailFrame({
   onLinkHover,
 }: {
   html: string
+  preparedDocument?: string
   files: Attachment[]
   blocked: boolean
   dark: boolean
@@ -48,12 +50,12 @@ export function EmailFrame({
 } & Pick<Props, 'onFocus' | 'onPreview' | 'onLinkHover'>) {
   const doc = useMemo(
     () =>
-      buildEmailDocument(html, {
+      preparedDocument ?? buildEmailDocument(html, {
         attachments: files,
         blockRemoteImages: blocked,
         darkMode: dark,
       }),
-    [html, files, blocked, dark],
+    [preparedDocument, html, files, blocked, dark],
   )
   const frameRef = useRef<HTMLIFrameElement>(null)
   const { theme } = useTheme()
@@ -204,6 +206,11 @@ export function MessageBody(props: Props) {
         {...frame}
         title={'Message from ' + (m.from.name || m.from.email)}
         html={parts.visible}
+        preparedDocument={
+          blocked && files.length === 0 && parts.blockedDocument?.dark === dark
+            ? parts.blockedDocument.srcDoc
+            : undefined
+        }
       />
       {parts.quoted && (
         <button
