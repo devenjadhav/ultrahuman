@@ -114,6 +114,8 @@ it('restores the same list DOM after opening and escaping a conversation', async
   )
   const list = document.querySelector('.ThreadList')
   fireEvent.keyDown(window, { key: 'j' })
+  const cursorId = list?.getAttribute('aria-activedescendant')
+  expect(cursorId).toBeTruthy()
   fireEvent.keyDown(window, { key: 'Enter' })
   await waitFor(() =>
     expect(document.querySelector('.MessagePane')).toBeTruthy(),
@@ -123,6 +125,8 @@ it('restores the same list DOM after opening and escaping a conversation', async
   await waitFor(() => expect(location.pathname).toBe('/0/inbox'))
   expect(document.querySelector('.ThreadList')).toBe(list)
   expect(list?.closest('[hidden]')).toBeNull()
+  expect(document.activeElement).toBe(list)
+  expect(list?.getAttribute('aria-activedescendant')).toBe(cursorId)
 })
 it('routes list, message, and editor commands to their scoped controllers', () => {
   expect(listActions).toMatchObject({

@@ -113,6 +113,10 @@ export function ListDialog({
   )
 }
 
+// .ThreadList has 2px of top padding (web_style.page.css:154639).
+// Virtual offsets include this inset. Rows and the highlight already inherit it in CSS.
+const listInset = 2
+
 function ThreadList(props: ListViewProps) {
   const { accountId, listId, unreadMode = false } = props
   const box = useMailbox(),
@@ -194,6 +198,7 @@ function ThreadList(props: ListViewProps) {
     estimateSize,
     getItemKey,
     overscan: 6,
+    scrollMargin: listInset,
     initialOffset: list.anchor,
   })
   const items = v.getVirtualItems()
@@ -220,7 +225,7 @@ function ThreadList(props: ListViewProps) {
       const shift =
         index === undefined
           ? 0
-          : (v.getOffsetForIndex(index, 'start')?.[0] ?? 0)
+          : Math.max(0, (v.getOffsetForIndex(index, 'start')?.[0] ?? 0) - listInset)
       if (shift) v.scrollToOffset(offset.current + shift)
       setShowBanner(true)
     }
@@ -377,7 +382,7 @@ function ThreadList(props: ListViewProps) {
     (item) => item.index === indexByRank[list.focus],
   )
   const transform = highlighted
-    ? `translateY(${highlighted.start}px) scaleY(${highlighted.size / 36})`
+    ? `translateY(${highlighted.start - listInset}px) scaleY(${highlighted.size / 36})`
     : ''
   const focusedId = list.ids[list.focus],
     selected = list.selected.size
@@ -632,7 +637,7 @@ function ThreadList(props: ListViewProps) {
         <div className="ThreadList-window" style={{ height: v.getTotalSize() }}>
           <div
             className="ThreadList-window-items"
-            style={{ transform: `translateY(${first?.start ?? 0}px)` }}
+            style={{ transform: `translateY(${(first?.start ?? listInset) - listInset}px)` }}
           >
             {items.map((item) => {
               const row = entries[item.index]!

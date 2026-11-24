@@ -42,6 +42,31 @@ test('inbox order, j/k, reader body and restored cursor @smoke', async ({
   await cursorRow.dispose()
 })
 
+test('return from a resized reader reveals the cursor beyond virtual overscan', async ({
+  inbox: page,
+}) => {
+  const grid = page.getByRole('grid', { name: /conversations/i })
+  await page.setViewportSize({ width: 1440, height: 1360 })
+  await page.keyboard.press('End')
+  await expect.poll(() => grid.evaluate(el => el.scrollTop)).toBeGreaterThan(0)
+  const id = await focus(page).getAttribute('id')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('iframe.SandboxedRender:visible').last()).toBeVisible()
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await expect(page.locator('#' + id)).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(grid).toBeFocused()
+  await expect(focus(page)).toHaveAttribute('id', id)
+  await expect(focus(page)).toBeInViewport({ ratio: 1 })
+
+  const offset = await grid.evaluate(el => el.scrollTop)
+  await page.keyboard.press('Enter')
+  await expect(page.locator('iframe.SandboxedRender:visible').last()).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(grid).toBeFocused()
+  expect(await grid.evaluate(el => el.scrollTop)).toBe(offset)
+})
+
 test('Escape and Backspace on the reader back arrow restore the list cursor', async ({
   inbox: p,
 }) => {

@@ -6,7 +6,7 @@ import {
   type ThreadPaneProps,
   type ComposeKind,
 } from '../components/thread-pane'
-import { ListView, type ListViewProps } from '../components/thread-list'
+import { ListView, useThreadListController, type ListViewProps } from '../components/thread-list'
 import { SearchBar, useSearchController } from '../components/search'
 import { SearchView } from './SearchView'
 
@@ -32,6 +32,7 @@ export function MailView({
 }) {
   const search = useSearchController()
   const messages = useThreadRow(thread?.threadId ?? '')?.messages
+  const controller = useThreadListController(list.listId)
   const listPane = useRef<HTMLDivElement>(null)
   const readerVisible = !!thread
   const previousReader = useRef(readerVisible)
@@ -43,12 +44,14 @@ export function MailView({
       !composeVisible &&
       !search.active &&
       document.activeElement === document.body
-    )
+    ) {
+      controller?.focus()
       listPane.current
         ?.querySelector<HTMLElement>('[role="grid"]')
         ?.focus({ preventScroll: true })
+    }
     previousReader.current = readerVisible
-  }, [readerVisible, composeVisible, search.active])
+  }, [readerVisible, composeVisible, search.active, controller])
   const applied = useRef<ReplyRequest | null>(null)
   useEffect(() => {
     if (
