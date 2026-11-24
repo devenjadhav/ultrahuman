@@ -1,3 +1,4 @@
+import { DraftHeaderText } from './DraftHeaderText'
 import { HintTooltip, Key, QueuedMessage } from '@ultrahuman/ui'
 import {
   useContext,
@@ -799,9 +800,6 @@ function DraftEditor(
     popped && !message ? 'standAlone' : '',
     header.details ? 'ccBccFromShown' : '',
   ].join(' ')
-  const names = [...draft.to, ...draft.cc, ...draft.bcc].map(
-    (a) => a.name || a.email,
-  )
   const form = (
     <div className="ComposeFormController">
       <div
@@ -920,14 +918,7 @@ function DraftEditor(
                 }
                 onClick={() => focusField('to')}
               >
-                <span className="ComposeForm-collapsed-header-text">
-                  <span className="ComposeForm-draft">Draft</span>
-                  {names.length
-                    ? ' to ' +
-                      names.slice(0, 15).join(', ') +
-                      (names.length > 15 ? '…' : '')
-                    : ''}
-                </span>
+                <DraftHeaderText {...draft} />
               </button>
             )}
           </div>

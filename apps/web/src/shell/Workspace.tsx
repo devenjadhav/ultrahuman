@@ -83,9 +83,11 @@ function InlineDraft({
   intent,
   ...props
 }: { intent: ComposeIntent } & Omit<ComposeFormProps, 'kind'>) {
-  const message = useMessageBody(intent.messageId)
-  return message ? (
-    <ComposeForm {...props} message={message} kind={intent.kind} />
+  const box = useMailbox()
+  const saved = useStore(box.store, (s) => intent.draftId ? s.drafts[intent.draftId] : undefined)
+  const message = useMessageBody(intent.draftId ? saved?.inReplyToMessageId ?? '' : intent.messageId)
+  return intent.draftId || message ? (
+    <ComposeForm {...props} message={message} kind={saved?.kind ?? intent.kind} />
   ) : null
 }
 export interface WorkspaceProps {
@@ -173,6 +175,7 @@ export function Workspace({
   const [inline, setInline] = useState<{
     id: string
     thread: string
+    session: number
     detachedId?: string
     discarding?: boolean
   } | null>(null)
@@ -756,11 +759,11 @@ export function Workspace({
                         <InviteCards provider={provider} threadId={threadId} />
                       ),
                       onComposeIntent: (intent) => {
-                        const id = crypto.randomUUID()
+                        const id = intent.draftId ?? crypto.randomUUID()
                         if (intro.current) {
                           intro.current = false
                           const message = box.state.messages[intent.messageId]
-                          if (message) {
+                          if (message && !intent.draftId) {
                             const seeded = createDraft(
                               id,
                               'replyAll',
@@ -787,14 +790,16 @@ export function Workspace({
                             })
                           }
                         }
-                        setInline({ id, thread: intent.threadId })
+                        if (intent.draftId && inline?.detachedId) setPop(false)
+                        setInline((current) => ({ id, thread: intent.threadId, session: (current?.session ?? 0) + 1 }))
                       },
+                      inlineDraftId: inline?.detachedId ?? inlineId,
                       inlineComposeHidden: discardingInline,
                       renderInlineCompose: (intent) =>
                         inlineId && (
                           <InlineDraft
                             {...composeProps}
-                            key={inlineId}
+                            key={inline?.session}
                             intent={intent}
                             draftId={inlineId}
                             onDraftIdChange={(detachedId) =>

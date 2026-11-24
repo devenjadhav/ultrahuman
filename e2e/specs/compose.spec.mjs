@@ -271,6 +271,28 @@ test('Try Again saves the latest draft after a pre-send failure and leaves deliv
   expect(sends).toEqual([original.id])
 })
 
+test('a saved inline reply has one surface and reopens the same draft', async ({ inbox: p, stack }) => {
+  await p.keyboard.press('Enter')
+  const cards = p.locator('.MessagePane')
+  await cards.first().waitFor()
+  const count = await cards.count()
+  await p.keyboard.press('r')
+  await body(p).fill('Resume this saved reply.')
+  const saved = async () => (await stack.api('/drafts')).find((d) => d.bodyHtml.includes('Resume this saved reply.'))
+  await expect.poll(async () => (await saved())?.providerDraftId).toBeTruthy()
+  const original = await saved()
+  await expect.poll(async () => (await stack.api('/threads/' + original.threadId)).messages
+    .some((m) => m.id === 'local:' + original.id)).toBe(true)
+  await expect(cards).toHaveCount(count)
+  await p.reload()
+  await p.getByRole('button', { name: /^Draft to / }).press('Enter')
+  await expect(body(p)).toHaveText('Resume this saved reply.')
+  await body(p).fill('Edited the original reply.')
+  await expect.poll(async () => (await stack.api('/drafts')).find((d) => d.id === original.id)?.bodyHtml)
+    .toContain('Edited the original reply.')
+  await expect(cards).toHaveCount(count)
+})
+
 test('changing a reply subject retries the replacement save before discarding the original', async ({
   inbox: p,
   stack,

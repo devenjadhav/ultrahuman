@@ -1,3 +1,4 @@
+import { DraftHeaderText } from '../compose/DraftHeaderText'
 import { mailText } from '../mailText'
 import { moveLabels, moveNotice, spamNotice } from '../../commands/labels'
 import { snoozeNotice } from '../../commands/snooze'
@@ -149,7 +150,17 @@ function subscribeToColorMode(notify: () => void) {
 function Reader(
   p: ConnectedProps & { thread: Thread; messages: Message[]; subject: string },
 ) {
-  const { thread: t, messages, subject } = p
+  const { thread: t, subject } = p
+  const [compose, setCompose] = useState<(ComposeIntent & { savedRow?: Message }) | null>(null)
+  const messages = useMemo(() => {
+    if (!compose) return p.messages
+    const hasAnchor = p.messages.some((m) => m.id === compose.messageId)
+    // Keep a resumed editor mounted if sync removes its row before send/discard settles.
+    const rows = !hasAnchor && compose.savedRow ? [...p.messages, compose.savedRow] : p.messages
+    if ((!hasAnchor && !compose.savedRow) || !p.inlineDraftId) return rows
+    // The service projects linked drafts as local:<draft id> (server/model.ts draftMessage).
+    return rows.filter((m) => m.id === compose.messageId || !m.isDraft || m.id !== 'local:' + p.inlineDraftId)
+  }, [p.messages, p.inlineDraftId, compose])
   const runtime = useRuntime()
   const dispatch = useDispatchModifier()
   const labels = useLabels(p.accountId)
@@ -181,7 +192,6 @@ function Reader(
   )
   const [details, setDetails] = useState<Record<string, boolean>>({})
   const [quotes, setQuotes] = useState<Record<string, boolean>>({})
-  const [compose, setCompose] = useState<ComposeIntent | null>(null)
   const [panel, setPanel] = useState<Panel>(null)
   const [preview, setPreview] = useState<PreviewState | null>(null)
   const summary =
@@ -271,13 +281,17 @@ function Reader(
     open(m, true)
     setQuotes((old) => ({ ...old, [m.id]: !old[m.id] }))
   }
+  function savedDraftId(m: Message) {
+    return p.renderInlineCompose && m.isDraft && m.id.startsWith('local:') ? m.id.slice(6) : undefined
+  }
   function respond(kind: ComposeKind, id = active.id) {
     const m = messages.find((m) => m.id === id)
     if (!m) return
     position(m)
-    const intent = { kind, threadId: t.id, messageId: id }
+    const draftId = savedDraftId(m)
+    const intent = { kind, threadId: t.id, messageId: id, draftId }
     open(m, true)
-    setCompose(intent)
+    setCompose(draftId ? { ...intent, savedRow: m } : intent)
     p.onComposeIntent?.(intent)
   }
   const muteLabelName = '[Superhuman]/Muted'
@@ -407,9 +421,10 @@ function Reader(
     scrollAcross: (direction) => {
       if (scroll.current) scroll.current.scrollLeft += direction * 80
     },
-    expand: () => open(active, true),
+    expand: () => savedDraftId(active) ? respond('reply') : open(active, true),
     collapse: () => open(active, false),
     toggleExpansion: () => {
+      if (savedDraftId(active)) return respond('reply')
       if (!expanded(active)) open(active, true)
       else if (
         bodyParts(active).quoted &&
@@ -651,7 +666,24 @@ function Reader(
               <div className="ThreadPane-table">
                 <ThreadBanners thread={t} />
                 {messages.map((m) =>
-                  trashMarker(m) && !revealed[m.id] ? (
+                  savedDraftId(m) ? (
+                    <div key={m.id} data-message-id={m.id}>
+                      {(compose?.messageId !== m.id ||
+                        (p.inlineDraftId !== compose.draftId && p.messages.includes(m))) && (
+                        <button
+                          className={'MessagePane-collapsed' + (active.id === m.id ? ' isFocus' : '')}
+                          onFocus={() => setFocus(m.id)}
+                          onClick={() => respond('reply', m.id)}
+                        >
+                          <span className="MessagePane-focus-corners" />
+                          <span className="MessagePane-from">
+                            <DraftHeaderText {...m} />
+                          </span>
+                        </button>
+                      )}
+                      {compose?.messageId === m.id && p.renderInlineCompose?.(compose)}
+                    </div>
+                  ) : trashMarker(m) && !revealed[m.id] ? (
                     <div
                       key={m.id}
                       className="ThreadShareMarker"
