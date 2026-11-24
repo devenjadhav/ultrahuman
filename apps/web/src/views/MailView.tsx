@@ -1,4 +1,4 @@
-import { useEffect, useRef, type Ref, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, type Ref, type RefObject } from 'react'
 import { useThreadRow } from '../data/hooks'
 import {
   ThreadPane,
@@ -32,6 +32,22 @@ export function MailView({
 }) {
   const search = useSearchController()
   const messages = useThreadRow(thread?.threadId ?? '')?.messages
+  const listPane = useRef<HTMLDivElement>(null)
+  const readerVisible = !!thread
+  const previousReader = useRef(readerVisible)
+  useLayoutEffect(() => {
+    if (
+      previousReader.current &&
+      !readerVisible &&
+      !composeVisible &&
+      !search.active &&
+      document.activeElement === document.body
+    )
+      listPane.current
+        ?.querySelector<HTMLElement>('[role="grid"]')
+        ?.focus({ preventScroll: true })
+    previousReader.current = readerVisible
+  }, [readerVisible, composeVisible, search.active])
   const applied = useRef<ReplyRequest | null>(null)
   useEffect(() => {
     if (
@@ -47,7 +63,7 @@ export function MailView({
   }, [request, thread?.threadId, messages, reader])
   return (
     <>
-      <div className="shell-list" hidden={!!thread || composeVisible}>
+      <div ref={listPane} className="shell-list" hidden={!!thread || composeVisible}>
         {search.active && <SearchBar />}
         {search.active && search.resultQuery && (
           <SearchView query={search.resultQuery} accountId={list.accountId} />

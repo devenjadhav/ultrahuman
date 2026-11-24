@@ -498,6 +498,12 @@ export function Workspace({
         editor.current[editorActions[id as keyof typeof editorActions]]()
         return true
       }
+      if (ctx.region === 'action-pane' && id === 'BACK') {
+        if (composing) leaveDraft()
+        else if (reader.current) reader.current.back()
+        else closeThread()
+        return true
+      }
       if (ctx.region === 'thread') {
         if (id === 'NEXT_CONVERSATION' || id === 'PREVIOUS_CONVERSATION') {
           adjacent(id === 'NEXT_CONVERSATION' ? 1 : -1)

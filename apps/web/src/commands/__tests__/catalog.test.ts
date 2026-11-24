@@ -73,6 +73,11 @@ describe('§4.2 keyboard map', () => {
       }
     },
   )
+  it('binds both reader back keys in the action pane', () => {
+    const table = bindingTable(catalog, 'action-pane', 'linux', true, false)
+    for (const key of ['escape', 'backspace'])
+      expect(table.find((binding) => binding.key === key)?.ids).toContain('BACK')
+  })
   it('gives each command a unique id and an executable action', () => {
     expect(new Set(catalog.map((c) => c.id)).size).toBe(catalog.length)
     for (const c of catalog) {

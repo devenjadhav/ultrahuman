@@ -37,6 +37,32 @@ test('inbox order, j/k, reader body and restored cursor @smoke', async ({
   await expect(focus(p)).toHaveAttribute('id', 'ThreadListItem-' + ids[1])
 })
 
+test('Escape and Backspace on the reader back arrow restore the list cursor', async ({
+  inbox: p,
+}) => {
+  await p.keyboard.press('j')
+  const id = await rowId(focus(p))
+  for (const key of ['Escape', 'Backspace']) {
+    await p.keyboard.press('Enter')
+    await expect(p.locator('iframe.SandboxedRender:visible').last()).toBeVisible()
+    // The first message can collapse. The last message always goes back.
+    await p.keyboard.press('Home')
+    const first = p.locator('.MessagePane').first()
+    const collapsed = first.locator('.MessagePane-collapsed')
+    if (await collapsed.isVisible()) await collapsed.click()
+    await expect(first.locator('.MessagePane-expanded.isFocus')).toBeVisible()
+    await p.keyboard.press('ArrowLeft')
+    await expect(p.getByRole('button', { name: 'Back to list' })).toBeFocused()
+    await p.keyboard.press(key)
+    await expect(collapsed).toBeVisible()
+    await expect(p.getByRole('button', { name: 'Back to list' })).toBeFocused()
+    await p.keyboard.press(key)
+    await expect(p).toHaveURL(/\/0\/inbox$/)
+    await expect(p.locator('.ThreadList:visible')).toBeFocused()
+    await expect(focus(p)).toHaveAttribute('id', 'ThreadListItem-' + id)
+  }
+})
+
 test('archive advances cursor and undo restores provider inbox @smoke', async ({
   inbox: p,
   stack,
