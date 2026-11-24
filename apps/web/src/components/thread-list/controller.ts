@@ -1,4 +1,5 @@
-import { isThreadLabelEdit } from '../../data/modifiers'
+import { snoozeNotice } from '../../commands/snooze'
+import { canRetryThreadAction } from '../../data/modifiers'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { createStore, useStore } from 'zustand'
 import type { ListId, Modifier } from '@ultrahuman/core'
@@ -100,7 +101,7 @@ function useActions(listId: ListId, bindings: ListBindings) {
       if (!('threadIds' in m) || !m.threadIds.length) return
       const ticket = dispatch(
         m,
-        isThreadLabelEdit(m) ? () => send(m, description) : undefined,
+        canRetryThreadAction(m) ? () => send(m, description) : undefined,
       )
       latest.current.onUndoTicket?.(ticket, description)
       return ticket
@@ -261,7 +262,7 @@ function useActions(listId: ListId, bindings: ListBindings) {
             threadIds: ids.filter(valid),
             until,
           },
-          until ? 'Reminder set' : 'Reminder removed',
+          snoozeNotice(until, true, ids.length),
         ),
       label: () => latest.current.onLabel?.(targets()),
       modifyLabels: labels,

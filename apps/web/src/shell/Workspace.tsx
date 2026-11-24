@@ -482,6 +482,10 @@ export function Workspace({
       return false
     },
     (intent) => {
+      if (intent.undoNotice) {
+        setNotice(intent.undoNotice)
+        return true
+      }
       const { id, threadIds } = intent
       if (workspaceIntent(id, intent.argument)) return true
       if (id.match(/^(REPLY(_ALL)?|FORWARD)(_POP_OUT)?$/) && threadIds[0])
@@ -760,7 +764,7 @@ export function Workspace({
                           />
                         ),
                       onUndoTicket: (ticket, text) => setNotice({ ticket, text }),
-                      onThreadActionCompleted: (action, ticket) => {
+                      onThreadActionCompleted: (action, ticket, text) => {
                         if (
                           [
                             'archive',
@@ -776,7 +780,9 @@ export function Workspace({
                             text:
                               action === 'archive'
                                 ? 'Marked Done'
-                                : 'Conversation updated',
+                                : action === 'snooze'
+                                  ? text
+                                  : 'Conversation updated',
                           })
                           adjacent(1, true)
                         }

@@ -148,6 +148,7 @@ describe('reader interactions', () => {
       expect(completed).toHaveBeenCalledWith(
         'archive',
         expect.objectContaining({ canUndo: true }),
+        'Marked Done.',
       ),
     )
     expect(post).toHaveBeenCalledWith('/api/atelier/modifiers', {

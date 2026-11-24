@@ -239,7 +239,9 @@ describe('mailbox keyboard entry points', () => {
         type: 'snooze',
         accountId: 'demo',
         threadIds: [id],
+        onlyIfNoReply: false,
       }),
+      expect.any(Function),
     )
   })
   it('creates then applies a label to the focused thread, preserving the original target', async () => {

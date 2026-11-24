@@ -72,22 +72,49 @@ describe('mailbox', () => {
       isInTrash: false,
     })
   })
-  it('reverts on a rejected POST and reports the error', async () => {
-    const r = fakeServer(),
-      b = r.mailbox('demo')
-    await b.load('inbox')
-    vi.spyOn(b.api, 'post').mockRejectedValue(new ApiError(403, 'denied'))
-    const ticket = r.modifiers.dispatchModifier({
-      type: 'snooze',
-      accountId: b.id,
-      threadIds: ['t1'],
-      until: 12345,
-    })
-    expect(b.state.threads.t1?.meta.snoozedUntil).toBe(12345)
-    await ticket.submitted
-    expect(b.state.threads.t1?.meta.snoozedUntil).toBeUndefined()
-    expect(b.state.error).toContain('denied')
-  })
+  it.each(['submission', 'queue'] as const)(
+    'restores a failed snooze at %s and retries the same date and targets',
+    async (stage) => {
+      const runtime = fakeServer()
+      const box = runtime.mailbox('demo')
+      await box.load('inbox')
+      const ids = box.list('inbox').ids.slice(0, 2)
+      const post = vi.spyOn(box.api, 'post')
+      if (stage === 'submission')
+        post.mockRejectedValueOnce(new ApiError(403, 'denied'))
+      else post.mockResolvedValueOnce({ id: 'snooze-job' })
+      const until = Date.now() + 86400000
+      const ticket = runtime.modifiers.dispatchModifier({
+        type: 'snooze',
+        accountId: box.id,
+        threadIds: ids,
+        until,
+        onlyIfNoReply: false,
+      })
+      for (const id of ids)
+        expect(box.state.threads[id]?.meta.snoozedUntil).toBe(until)
+      await ticket.submitted
+      if (stage === 'queue')
+        runtime.modifiers.status({
+          type: 'modifier.status',
+          id: 'snooze-job',
+          status: 'failed',
+          error: 'provider detail',
+        })
+      expect(await ticket.settled).toBe(false)
+      expect(ticket.canUndo).toBe(false)
+      for (const id of ids)
+        expect(box.state.threads[id]?.meta.snoozedUntil).toBeFalsy()
+      expect(box.state.error).toBeUndefined()
+      const [failure] = box.state.retryableErrors
+      expect(failure).toMatchObject({
+        message: 'Sorry! Something went wrong.',
+        actionLabel: 'Try Again',
+      })
+      failure!.retry()
+      expect(post.mock.calls[1]).toEqual(post.mock.calls[0])
+    },
+  )
   it.each(['submission', 'queue'] as const)(
     'rolls back read state after %s failure and retries the original target',
     async (stage) => {

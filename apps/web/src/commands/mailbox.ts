@@ -16,6 +16,7 @@ import { preferences } from '../data/preferences'
 import { navigate, closeThread, useRoute, parseRoute } from '../data/router'
 import { emitIntent, type CommandArgument } from './intents'
 import { toggleSearchFilter } from './filters'
+import { snoozeNotice } from './snooze'
 import { moveLabels } from './labels'
 import { writeToggle } from './toggles'
 import { savePreferences, commandPreferences } from './preferences'
@@ -85,8 +86,23 @@ export function useCommandMailbox(
     .map((id) => entities[id])
     .filter((t): t is Thread => !!t)
   function send(m: Modifier) {
-    const result = dispatch(m)
-    if (result.canUndo) ticket.current = result
+    const result =
+      m.type === 'snooze' ? dispatch(m, () => send(m)) : dispatch(m)
+    if (result.canUndo) {
+      ticket.current = result
+      if (m.type === 'snooze')
+        emitIntent({
+          type: 'command',
+          id: 'SNOOZE',
+          accountId: m.accountId,
+          threadIds: m.threadIds,
+          region: route.kind === 'thread' ? 'thread' : 'list',
+          undoNotice: {
+            ticket: result,
+            text: snoozeNotice(m.until, m.onlyIfNoReply, m.threadIds.length),
+          },
+        })
+    }
     return result
   }
   function go(listId: ListId, index = accountIndex) {
@@ -186,7 +202,12 @@ export function useCommandMailbox(
         })
         break
       case 'SNOOZE':
-        send({ type: 'snooze', ...common, until: arg.at ?? null })
+        send({
+          type: 'snooze',
+          ...common,
+          until: arg.at ?? null,
+          onlyIfNoReply: arg.onlyIfNoReply ?? true,
+        })
         break
       case 'REMIND_WITHOUT_ARCHIVING':
         send({
