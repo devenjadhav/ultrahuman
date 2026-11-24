@@ -72,6 +72,34 @@ describe('reader interactions', () => {
     act(() => ref.current!.toggleAll())
     expect(container.querySelectorAll('.MessagePane-expanded')).toHaveLength(2)
   })
+  it('waits for the mute label job and recovers a terminal failure', async () => {
+    const { ref, post, runtime } = await setup()
+    const box = runtime.mailbox(account.id)
+    const name = '[Superhuman]/Muted'
+    post.mockResolvedValueOnce({ id: 'label-job' })
+    act(() => ref.current!.mute())
+    await waitFor(() => expect(box.state.queue['label-job']).toBeDefined())
+    expect(post).not.toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ type: 'modifyLabels' }))
+    act(() => runtime.modifiers.status({
+      type: 'modifier.status', id: 'label-job', status: 'failed', error: 'internal',
+    }))
+    const [failure] = box.state.retryableErrors
+    expect(failure?.message).toBe('Sorry! Failed to create label.')
+    expect(box.state.error).toBeUndefined()
+    expect(box.state.labels.some((l) => l.name === name)).toBe(false)
+    const stop = runtime.bus.subscribe((e) => {
+      if (e.type === 'modifier.status') runtime.modifiers.status(e)
+    })
+    try {
+      await act(async () => { await failure!.retry() })
+      expect(post).toHaveBeenCalledWith(expect.any(String), {
+        type: 'modifyLabels', accountId: account.id, threadIds: ['proof'],
+        add: [name], remove: ['INBOX'],
+      })
+    } finally {
+      stop()
+    }
+  })
   it('formats group, self and condensed recipient names', () => {
     const m = fixtureThread('proof', 'test').messages![0]!
     expect(participants(m, [account.email], false, true)).toBe('Maya Lin')

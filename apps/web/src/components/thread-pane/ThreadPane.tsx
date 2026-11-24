@@ -24,7 +24,6 @@ import {
   useThread,
 } from '../../data/hooks'
 import { closeThread, navigate } from '../../data/router'
-import { endpoints } from '../../data/api/endpoints'
 import { bodyParts, nativeReader, resolveFiles } from './model'
 import { LinkPreview } from './LinkPreview'
 import { MessagePane } from './MessagePane'
@@ -265,36 +264,25 @@ function Reader(p: ConnectedProps & { thread: Thread; messages: Message[] }) {
     setCompose(intent)
     p.onComposeIntent?.(intent)
   }
-  const mutedLabel = labels.find((l) => l.name === '[Superhuman]/Muted')
+  const muteLabelName = '[Superhuman]/Muted'
+  const mutedLabel = labels.find(
+    (l) => l.name === muteLabelName && !l.id.startsWith('pending:'),
+  )
   const muted = !!mutedLabel && t.labelIds.includes(mutedLabel.id)
   const pendingMute = useRef(false)
   async function toggleMute() {
     if (account?.provider === 'outlook' || pendingMute.current) return
-    pendingMute.current = true
-    try {
-      let label = mutedLabel
-      if (!label) {
-        const name = '[Superhuman]/Muted'
-        const created = await dispatch({
-          accountId: p.accountId,
-          type: 'createLabel',
-          name,
-        }).submitted
-        if (!created) throw Error()
-        const catalog = await runtime.api.get<Label[]>(
-          endpoints.labels(p.accountId),
-        )
-        label = catalog.find((l) => l.name === name)
-        if (!label) throw Error()
-      }
+    const apply = (id: string) =>
       modify(
         'mute',
-        muted ? [] : [label.id],
-        muted ? [label.id] : ['INBOX'],
+        muted ? [] : [id],
+        muted ? [id] : ['INBOX'],
         muted ? 'Unmuted.' : 'Muted.',
       )
-    } catch {
-      if (mounted.current) setNotice({ text: 'Unable to update mute.' })
+    if (mutedLabel) return apply(mutedLabel.id)
+    pendingMute.current = true
+    try {
+      await runtime.modifiers.createLabelAndApply(p.accountId, muteLabelName, apply)
     } finally {
       pendingMute.current = false
     }
@@ -339,7 +327,7 @@ function Reader(p: ConnectedProps & { thread: Thread; messages: Message[] }) {
     const ticket = dispatch(modifier, retry)
     void ticket.submitted.then((id) => {
       if (!mounted.current) {
-        if (isRetry && id) p.onUndoTicket?.(ticket, text)
+        if ((isRetry || action === 'mute') && id) p.onUndoTicket?.(ticket, text)
         return
       }
       if (!id && (retry || modifier.type === 'star')) return

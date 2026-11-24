@@ -146,11 +146,10 @@ function applyResource(box: Mailbox, m: Modifier) {
       accountId: box.id,
     }
     box.store.setState({ labels: [...box.state.labels, label] })
-    return (ok: boolean) => {
+    return () => {
       box.store.setState({
         labels: box.state.labels.filter((v) => v.id !== label.id),
       })
-      if (ok) void box.labels().catch(box.error)
     }
   }
   if (
@@ -240,6 +239,46 @@ export class Modifiers {
         modifier.type === 'markRead' ? 'Retry' : 'Try Again',
       )
     } else box.error(error)
+  }
+  async createLabelAndApply(
+    accountId: string,
+    name: string,
+    apply: (id: string) => void,
+  ) {
+    const box = this.mailbox(accountId)
+    const persistedLabel = () =>
+      box.state.labels.find(
+        (l) => l.name === name && !l.id.startsWith('pending:'),
+      )
+    const applyCreatedLabel = async () => {
+      try {
+        await box.labels()
+      } catch {
+        // A successful creation needs only a fresh catalog lookup on retry.
+      }
+      const label = persistedLabel()
+      if (label) apply(label.id)
+      else if (!navigator.onLine) box.store.setState({ offlineAlert: true })
+      else box.reportRetryableError(
+        'Sorry! Failed to create label.',
+        applyCreatedLabel,
+        'Try Again',
+      )
+    }
+    const create = async () => {
+      const existing = persistedLabel()
+      if (existing) return apply(existing.id)
+      if (!navigator.onLine) {
+        box.store.setState({ offlineAlert: true })
+        return
+      }
+      const creation = this.dispatchModifier(
+        { type: 'createLabel', accountId, name },
+        create,
+      )
+      if (await creation.settled) await applyCreatedLabel()
+    }
+    await create()
   }
   cancel(accountId: string, id: string) {
     return this.mailbox(accountId).api.delete<
