@@ -26,6 +26,7 @@ import type {
 import { useMailbox, useThread, useThreadRow } from '../../data/hooks'
 import { endpoints } from '../../data/api/endpoints'
 import type { ThreadListController } from './controller'
+import { rowCopy } from './rowCopy'
 import { measure, fitCopy } from './textMetrics'
 import { CheckBox, Icon } from './ListGlyph'
 import {
@@ -38,12 +39,7 @@ import {
   labelColor,
 } from './model'
 
-import {
-  addressHit,
-  cleanSnippetRuns,
-  rowTerms,
-  RowHighlight,
-} from './searchHighlights'
+import { addressHit, rowTerms, RowHighlight } from './searchHighlights'
 
 function fileType(filename: string) {
   const ext = filename.includes('.')
@@ -370,6 +366,14 @@ export const ThreadListItem = memo(function ThreadListItem({
   const search = listId.startsWith('search:'),
     query = search ? listId.slice(7).trim() : ''
   const terms = useMemo(() => rowTerms(query), [query])
+  const { text: subject, runs: subjectRuns } = useMemo(
+    () => rowCopy(t?.subject ?? '', match?.subject, false),
+    [t?.subject, match?.subject],
+  )
+  const { text: snippet, runs: snippetRuns } = useMemo(
+    () => rowCopy(t?.snippet ?? '', match?.snippet, true),
+    [t?.snippet, match?.snippet],
+  )
   if (!t) return <div className="ThreadListItem ThreadListItem-empty" />
   const withAttachments = search && t.hasAttachments
   const { contacts, prefix } = senderInfo(t, listId)
@@ -405,11 +409,6 @@ export const ThreadListItem = memo(function ThreadListItem({
     matched,
   )
   const chips = visibleLabels(t, listId, labels)
-  const snippetRuns = match && cleanSnippetRuns(match.snippet)
-  const subject = match ? match.subject.map((r) => r.text).join('') : t.subject
-  const snippet = snippetRuns
-    ? snippetRuns.map((r) => r.text).join('')
-    : t.snippet
   const { title, preview, truncated } = fitCopy(
     subject,
     snippet,
@@ -530,7 +529,7 @@ export const ThreadListItem = memo(function ThreadListItem({
               <RowHighlight
                 text={title}
                 query={terms.text}
-                runs={match?.subject}
+                runs={subjectRuns}
               />
             </div>
           )}
