@@ -1,0 +1,147 @@
+/* Header action, extracted CSS 156759–156904. */
+@media print {
+  .SearchIcon { display: none !important }
+}
+
+.SearchIcon {
+    padding: 8px 8px;
+    margin: -8px -8px;
+    cursor: pointer;
+    float: right;
+    position: relative;
+    top: 34px;
+    right: calc(2rem - 6px)
+}
+
+@media screen {
+
+    .Theme-snow:not(.Theme-light) .SearchIcon,
+    .Theme-carbon:not(.Theme-dark) .SearchIcon {
+        padding: 10px 10px;
+        margin: -10px -10px;
+        cursor: pointer;
+        top: 35px;
+        right: calc(2rem - 5px);
+        padding-left: 6px
+    }
+}
+
+.SearchIcon:hover,
+.SearchIcon:focus-visible {
+    --origin-color-icon-base-default: var(--origin-color-icon-base-hover)
+}
+
+.isInboxZero .SearchIcon:hover,
+.isInboxZero .SearchIcon:focus {
+    --origin-color-icon-base-default: var(--origin-neutral-20)
+}
+
+.SearchIcon:focus .SearchIcon-focus {
+    box-shadow: 0 2px var(--origin-color-border-base-active)
+}
+
+@media screen {
+
+    .Theme-snow:not(.Theme-light) .SearchIcon:focus .SearchIcon-focus,
+    .Theme-carbon:not(.Theme-dark) .SearchIcon:focus .SearchIcon-focus {
+        box-shadow: 0 2px #aeb1dd
+    }
+}
+
+.SearchIcon:focus .SearchIcon-focus {
+    width: 16px;
+    padding-bottom: 2px;
+    margin-bottom: -2px
+}
+
+@media screen {
+
+    .Theme-snow:not(.Theme-light) .SearchIcon:focus .SearchIcon-focus,
+    .Theme-carbon:not(.Theme-dark) .SearchIcon:focus .SearchIcon-focus {
+        width: 14px;
+        padding-bottom: 5px;
+        margin-bottom: -5px
+    }
+}
+
+@media screen {
+
+    .Theme-snow:not(.Theme-light) .SearchIcon-icon,
+    .Theme-carbon:not(.Theme-dark) .SearchIcon-icon {
+        width: 14px;
+        height: 14px
+    }
+}
+
+.SearchIcon-icon [fill*=red],
+.SearchIcon-icon .origin-icon path {
+    fill: #000
+}
+
+@media screen {
+
+    .Theme-carbon .SearchIcon-icon [fill*=red],
+    .Theme-carbon .SearchIcon-icon .origin-icon path {
+        fill: #fff
+    }
+}
+
+.Theme-light .SearchIcon-icon [fill*=red],
+.Theme-dark .SearchIcon-icon [fill*=red],
+.Theme-light .SearchIcon-icon .origin-icon path,
+.Theme-dark .SearchIcon-icon .origin-icon path {
+    fill: var(--origin-color-icon-base-default)
+}
+
+.isInboxZero .SearchIcon-icon [fill*=red],
+.isInboxZero .SearchIcon-icon .origin-icon path {
+    fill: #fff
+}
+
+@media screen {
+
+    .Theme-carbon .isInboxZero .SearchIcon-icon [fill*=red],
+    .Theme-carbon .isInboxZero .SearchIcon-icon .origin-icon path {
+        fill: #fff
+    }
+}
+
+.Theme-light .isInboxZero .SearchIcon-icon [fill*=red],
+.Theme-dark .isInboxZero .SearchIcon-icon [fill*=red],
+.Theme-light .isInboxZero .SearchIcon-icon .origin-icon path,
+.Theme-dark .isInboxZero .SearchIcon-icon .origin-icon path {
+    fill: var(--origin-color-icon-light-default)
+}
+
+@media screen {
+
+    .Theme-snow:not(.Theme-light) .SearchIcon-icon,
+    .Theme-carbon:not(.Theme-dark) .SearchIcon-icon {
+        opacity: .3;
+        transition: opacity 150ms ease
+    }
+}
+
+@media screen {
+
+    .Theme-snow:not(.Theme-light) .SearchIcon:hover .SearchIcon-icon,
+    .Theme-carbon:not(.Theme-dark) .SearchIcon:hover .SearchIcon-icon {
+        opacity: .5
+    }
+}
+
+@media screen {
+
+    .Theme-snow:not(.Theme-light) .isInboxZero .SearchIcon-icon,
+    .Theme-carbon:not(.Theme-dark) .isInboxZero .SearchIcon-icon {
+        opacity: .8
+    }
+}
+
+@media screen {
+
+    .Theme-snow:not(.Theme-light) .isInboxZero .SearchIcon:hover .SearchIcon-icon,
+    .Theme-carbon:not(.Theme-dark) .isInboxZero .SearchIcon:hover .SearchIcon-icon {
+        opacity: 1
+    }
+}

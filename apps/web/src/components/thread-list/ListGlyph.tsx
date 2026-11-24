@@ -4,9 +4,7 @@ import {
   IconLegacyCalendar,
   IconLegacyFlame,
   IconLegacyHamburgerMenu,
-  IconLegacyHeaderCompose204740,
   IconLegacyPaperclip,
-  IconLegacySearch,
   IconLegacySettings,
   IconLegacyThreadActionsDone,
   IconVideo,
@@ -18,8 +16,6 @@ const glyphs = {
   done: IconLegacyThreadActionsDone,
   calendar: IconLegacyCalendar,
   folders: IconLegacyHamburgerMenu,
-  compose: IconLegacyHeaderCompose204740,
-  search: IconLegacySearch,
   settings: IconLegacySettings,
   flame: IconLegacyFlame,
 } as const

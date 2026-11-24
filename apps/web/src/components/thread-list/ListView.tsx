@@ -1,3 +1,9 @@
+import {
+  IconLegacyHeaderCompose204740,
+  IconLegacyHeaderSearch204703,
+  IconPencilSquircle181793,
+  IconSearch,
+} from '@ultrahuman/ui/icons'
 import { LoadFailure } from '../LoadFailure'
 import { MailboxErrors } from '../MailboxErrors'
 import { Dialog, QueuedMessage } from '@ultrahuman/ui'
@@ -38,6 +44,7 @@ import { GetMeToZero } from './GetMeToZero'
 import { CheckBox, Icon } from './ListGlyph'
 import { emptyMessage, inboxFamily, listEntries, listTitle } from './model'
 import './source.css'
+import '../search/search-icon.css'
 import './list.css'
 
 export interface ListViewProps extends ListCallbacks {
@@ -491,15 +498,25 @@ function ThreadList(props: ListViewProps) {
                   (() => navigate({ kind: 'compose', draftId: 'new' }))
                 }
               >
-                <Icon name="compose" />
+                <span className="ThreadList-compose-focus">
+                  <span className="ThreadListView-compose-icon">
+                    <IconLegacyHeaderCompose204740 />
+                    <IconPencilSquircle181793 className="origin-icon" size={16} />
+                  </span>
+                </span>
               </button>
               <button
                 aria-label="Search"
                 title="Search  /"
-                className="ThreadList-search-button"
+                className="SearchIcon"
                 onClick={props.onSearch ?? (() => choose('search:'))}
               >
-                <Icon name="search" />
+                <span className="SearchIcon-focus">
+                  <span className="SearchIcon-icon">
+                    <IconLegacyHeaderSearch204703 />
+                    <IconSearch className="origin-icon" size={16} />
+                  </span>
+                </span>
               </button>
             </span>
           )}
