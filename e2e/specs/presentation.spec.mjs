@@ -194,3 +194,21 @@ for (const appearance of ['snow', 'carbon', 'light', 'dark']) {
     await expect(stripe).toHaveCSS('background-color', color)
   })
 }
+
+for (const appearance of ['snow', 'carbon']) {
+  test('classic compose accessibility in ' + appearance, async ({ page, fakeURL }) => {
+    await page.addInitScript((appearance) => {
+      localStorage.setItem('ultrahuman.ui', JSON.stringify({ appearance }))
+    }, appearance)
+    await page.goto(fakeURL)
+    await openView(page, 'compose')
+    await expect(page.locator('.FooterSyncStatus')).toBeVisible()
+    await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') })
+    const serious = await page.evaluate(async () =>
+      (await axe.run(document)).violations
+        .filter((v) => v.impact === 'critical' || v.impact === 'serious')
+        .map((v) => [v.id, v.nodes.map((n) => n.target)]),
+    )
+    expect(serious).toEqual([])
+  })
+}

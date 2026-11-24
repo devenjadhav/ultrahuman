@@ -315,6 +315,11 @@ body:has(.LayerTarget-modal > .Command, .LayerTarget-modal > .ShortcutsHelp)
 .FooterSyncStatus {
   letter-spacing: 0.277em;
 }
+/* Spec 01 §3.9: the wordmark and sync messages share this slot. The
+   classic subdued token falls below the AA threshold for its 12px text. */
+:is(.Theme-snow:not(.Theme-light), .Theme-carbon:not(.Theme-dark)) .FooterSyncStatus {
+  color: var(--origin-color-neutral-contrast-high);
+}
 @container footer-content (max-width:320px) {
   .FooterSyncStatus {
     visibility: hidden;
