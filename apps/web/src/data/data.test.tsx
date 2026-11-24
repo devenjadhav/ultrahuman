@@ -88,6 +88,51 @@ describe('mailbox', () => {
     expect(b.state.threads.t1?.meta.snoozedUntil).toBeUndefined()
     expect(b.state.error).toContain('denied')
   })
+  it('keeps only the cursor window warm without marking messages read', async () => {
+    const b = fakeServer().mailbox('demo')
+    await b.load('inbox')
+    const details = new Map<string, import('@ultrahuman/core').Thread>()
+    for (const id of ['t1', 't2', 't3']) {
+      const path = endpoints.thread(b.id, id)
+      details.set(path, await b.api.get(path))
+    }
+    const get = vi
+      .spyOn(b.api, 'get')
+      .mockImplementation(async (path) => details.get(path))
+    b.prefetchThreads(['t1', 't2'])
+    await Promise.resolve()
+    expect(b.state.threads.t1?.messages).toBeUndefined()
+    expect(b.state.threads.t1?.unreadCount).toBe(1)
+    b.prefetchThreads(['t1', 't3'])
+    expect(get).toHaveBeenCalledTimes(3)
+    expect(get.mock.calls[1]![1]?.aborted).toBe(true)
+    const result = await b.detail('t1')
+    expect(result.messages?.[0]?.bodyText).toBeTruthy()
+    expect(get).toHaveBeenCalledTimes(3)
+    await b.detail('t2')
+    expect(get).toHaveBeenCalledTimes(4)
+  })
+  it('discards invalidated speculative bodies and retries failed preloads on open', async () => {
+    const b = fakeServer().mailbox('demo')
+    await b.load('inbox')
+    const get = vi
+      .spyOn(b.api, 'get')
+      .mockRejectedValueOnce(new Error('offline'))
+    b.prefetchThreads(['t1'])
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(b.state.details.t1).toBeUndefined()
+    expect(b.state.error).toBeUndefined()
+    await expect(b.detail('t1')).resolves.toMatchObject({ id: 't1' })
+    const stale = await b.api.get<import('@ultrahuman/core').Thread>(
+      endpoints.thread(b.id, 't2'),
+    )
+    get.mockResolvedValueOnce({ ...stale, subject: 'stale detail' })
+    b.prefetchThreads(['t2'])
+    b.invalidateDetail('t2')
+    await Promise.resolve()
+    expect((await b.detail('t2')).subject).toEqual(stale.subject)
+  })
   it('refreshes affected lists on server events', async () => {
     const r = fakeServer(),
       b = r.mailbox('demo'),

@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
   useRef,
@@ -132,7 +133,7 @@ export function useThread(
   const b = useMailbox(a),
     runtime = useRuntime()
   const state = useStore(b.store, (s) => s.details[id])
-  useEffect(() => {
+  useLayoutEffect(() => {
     const c = new AbortController()
     void b.detail(id, c.signal).catch(() => {})
     return () => c.abort()
@@ -240,17 +241,6 @@ export function useSelection(l: ListId) {
 export function useKeyboardCursor(l: ListId) {
   const b = useMailbox(),
     focus = useStore(b.store, () => b.list(l).focus)
-  const next = useStore(b.store, () => b.list(l).ids[focus + 1])
-  useRequest(
-    useCallback(
-      async (signal) => {
-        if (next && !b.state.threads[next]?.messages)
-          await b.detail(next, signal)
-      },
-      [b, next],
-    ),
-    b,
-  )
   return {
     focus,
     setFocus: useCallback(

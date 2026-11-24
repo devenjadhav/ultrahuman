@@ -116,6 +116,22 @@ function ThreadList(props: ListViewProps) {
     list = useList(accountId, listId),
     labels = useLabels(accountId),
     { splits } = useCatalog(accountId)
+  useEffect(() => {
+    // Superhuman schedules listPreload work during idle time (page.js 245947).
+    const warm = () =>
+      box.prefetchThreads([
+        list.ids[list.focus],
+        list.ids[list.focus - 1],
+        list.ids[list.focus + 1],
+      ])
+    if (typeof requestIdleCallback === 'function') {
+      const task = requestIdleCallback(warm, { timeout: 100 })
+      return () => cancelIdleCallback(task)
+    }
+    const task = setTimeout(warm, 0)
+    return () => clearTimeout(task)
+  }, [box, list.ids, list.focus])
+  useEffect(() => () => box.prefetchThreads([]), [box])
   const sync = useSyncStatus(),
     errors = useErrorToast()
   const [hideEmpty, setHideEmpty] = useState(
