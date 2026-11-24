@@ -183,10 +183,20 @@ export class Mailbox {
     }
     this.store.setState({ threads, messages })
   }
-  ingest(rows: Thread[]) {
+  ingest(rows: Thread[], keepMatchingPreloads = false) {
     for (const t of rows) {
-      this.dropPreload(t.id)
       const old = this.base.get(t.id)
+      // Inbox and split pages can deliver the same summary while its body
+      // is warming. Compare only the (at most three) speculative rows.
+      if (this.preloads.has(t.id)) {
+        const sameSummary =
+          keepMatchingPreloads &&
+          old &&
+          !old.messages &&
+          !t.messages &&
+          JSON.stringify(old) === JSON.stringify(t)
+        if (!sameSummary) this.dropPreload(t.id)
+      }
       // The service also projects queued writes. Keep the rollback baseline until
       // the corresponding job settles, even if its invalidation arrives first.
       if (
@@ -378,7 +388,7 @@ export class Mailbox {
                 if (version !== this.generation.get(l) || signal?.aborted)
                   return
                 if (mode !== 'more' && (!old.loaded || previewOnly)) {
-                  this.ingest(preview.threads)
+                  this.ingest(preview.threads, mode !== 'refresh')
                   this.patch(l, {
                     loaded: preview.threads.length > 0,
                     ids: preview.threads.map((t) => t.id),
@@ -409,7 +419,7 @@ export class Mailbox {
         total = page.totalEstimate ?? ids.length
         pages++
       } while (mode === 'refresh' && cursor && pages < old.pages)
-      this.ingest(rows)
+      this.ingest(rows, mode !== 'refresh')
       const current = this.list(l)
       ids = [...new Set(ids)].filter((id) => {
         const t = this.state.threads[id],

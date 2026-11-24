@@ -91,3 +91,40 @@ test('cursor preloads nearby bodies and opens a warmed conversation offline', as
       .locator('body'),
   ).toHaveText(/\S/)
 })
+
+test('a late split summary keeps the highlighted body available offline', async ({
+  page,
+  context,
+  stack,
+}) => {
+  const { threads: [highlight] } = await stack.api('/lists/inbox')
+  const important = await stack.api('/lists/important')
+  const split = important.threads.some((t) => t.id === highlight.id)
+    ? 'important'
+    : 'other'
+  let release
+  const held = new Promise((resolve) => {
+    release = resolve
+  })
+  await page.route('**/lists/' + split, async (route) => {
+    await held
+    await route.continue()
+  })
+  const preloaded = page.waitForEvent('requestfinished', (request) =>
+    request.url().endsWith('/threads/' + highlight.id),
+  )
+  try {
+    await page.goto(stack.web + '0/inbox')
+    await preloaded
+  } finally {
+    release()
+  }
+  const tab = page.getByRole('tab', { name: new RegExp(split, 'i') })
+  await expect(tab.locator('.Folder-count')).toBeVisible()
+  await context.setOffline(true)
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(stack.web + '0/thread/' + highlight.id)
+  await expect(
+    page.locator('iframe.SandboxedRender:visible').last().contentFrame().locator('body'),
+  ).toHaveText(/\S/)
+})

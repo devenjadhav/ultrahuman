@@ -279,6 +279,29 @@ describe('mailbox', () => {
     await b.detail('t2')
     expect(get).toHaveBeenCalledTimes(4)
   })
+  it.each([
+    { mode: 'first' as const, changed: false, evicts: false },
+    { mode: 'first' as const, changed: true, evicts: true },
+    { mode: 'refresh' as const, changed: false, evicts: true },
+  ])(
+    'handles overlapping $mode summaries (changed=$changed) during preload',
+    async ({ mode, changed, evicts }) => {
+      const box = fakeServer().mailbox('demo')
+      await box.load('inbox')
+      const summary = box.state.threads.t1!
+      const get = vi.spyOn(box.api, 'get')
+      box.prefetchThreads([summary.id])
+      const signal = get.mock.calls[0]![1]!
+      const row = changed
+        ? { ...summary, meta: { ...summary.meta, isDone: true } }
+        : summary
+      get.mockResolvedValueOnce({ threads: [row] })
+      await box.load('important', mode)
+      expect(signal.aborted).toBe(evicts)
+      expect(box.state.threads.t1?.messages).toBeUndefined()
+    },
+  )
+
   it('discards invalidated speculative bodies and retries failed preloads on open', async () => {
     const b = fakeServer().mailbox('demo')
     await b.load('inbox')
