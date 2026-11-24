@@ -223,3 +223,50 @@ test('See Message recovers the original draft after a failed send away from comp
     ).length
   }).toBe(1)
 })
+
+test('Try Again saves the latest draft after a pre-send failure and leaves delivery to the user', async ({
+  inbox: p,
+  stack,
+}) => {
+  const subject = 'Recover this draft'
+  const recipient = await compose(p, stack, subject)
+  const saved = async () => (await stack.api('/drafts')).find((d) => d.subject === subject)
+  await expect.poll(async () => (await saved())?.bodyHtml).toContain('Regression message body.')
+  const original = await saved()
+  let fail = true
+  const sends = []
+  await p.route('**/api/*/modifiers', (route) => {
+    const modifier = route.request().postDataJSON()
+    if (modifier.type === 'saveDraft' && fail)
+      return route.fulfill({ status: 500, json: { error: 'private-save-detail' } })
+    if (modifier.type === 'sendDraft') sends.push(modifier.draftId)
+    return route.continue()
+  })
+
+  await body(p).fill('Last local edit.')
+  await body(p).press('Control+Enter')
+  const notice = p.locator('.Notification-content.error')
+  await expect(notice).toContainText('Sorry! Failed to save draft.')
+  await expect(p.locator('.Notification')).toHaveCount(1)
+  await expect(p.getByRole('alertdialog')).toHaveCount(0)
+  await expect(p.getByText(/private-save-detail/)).toHaveCount(0)
+  await expect(body(p)).toHaveText('Last local edit.')
+  expect((await saved()).bodyHtml).toContain('Regression message body.')
+
+  fail = false
+  await notice.getByRole('button', { name: 'Try Again' }).press('Enter')
+  await expect(body(p)).toBeFocused()
+  await expect.poll(async () => (await saved())?.bodyHtml).toContain('Last local edit.')
+  expect(await saved()).toMatchObject({ id: original.id, to: [expect.objectContaining({ email: recipient })] })
+  await expect(notice).toHaveCount(0)
+  expect(sends).toEqual([])
+  const draftURL = p.url()
+  await body(p).press('Escape')
+  await expect(rows(p).first()).toBeVisible()
+  await p.goto(draftURL)
+  await expect(body(p)).toHaveText('Last local edit.')
+  await body(p).press('Control+Enter')
+  await p.getByRole('button', { name: 'Instant Send' }).click()
+  await expect.poll(saved).toBeUndefined()
+  expect(sends).toEqual([original.id])
+})

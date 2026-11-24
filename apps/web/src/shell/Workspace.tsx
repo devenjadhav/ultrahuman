@@ -913,7 +913,9 @@ export function Workspace({
           }
         />
       )}
-      <MailboxErrors />
+      <MailboxErrors
+        returnFocus={primary === 'compose' ? () => editor.current?.focusBody() : undefined}
+      />
     </main>
   )
 }

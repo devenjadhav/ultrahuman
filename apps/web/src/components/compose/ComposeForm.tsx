@@ -352,25 +352,21 @@ function DraftEditor(
     setQuery(null)
     setEmoji(false)
   }
-  const lastLocalSave = useRef<Draft>()
   async function flushForClose() {
-    await flush()
-    const last = lastLocalSave.current
-    if (!last) return true
-    const accepted = Object.values(box.state.queue).some(
-      (job) =>
-        job.modifier.type === 'saveDraft' &&
-        job.modifier.draft === last &&
-        job.status !== 'failed',
+    const submission = flush()
+    if (!submission) return true
+    const id = await submission
+    const job = id ? box.state.queue[id] : undefined
+    return (
+      job?.modifier.type === 'saveDraft' &&
+      job.modifier.draft === box.state.drafts[draftId] &&
+      job.status !== 'failed'
     )
-    if (!accepted) setToast('Sorry! Failed to save draft.')
-    return accepted
   }
   function patch(changes: Partial<LocalDraft>) {
     const next = { ...current.current, ...changes }
     current.current = next
     save(next)
-    lastLocalSave.current = box.state.drafts[draftId]
   }
   useEffect(() => {
     if (!closed)

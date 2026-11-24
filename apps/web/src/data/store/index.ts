@@ -631,6 +631,7 @@ export class Mailbox {
     this.store.setState((s) => ({
       retryableErrors: [...s.retryableErrors, failure],
     }))
+    return failure.id
   }
   dismissError(id: string) {
     this.store.setState((s) => ({

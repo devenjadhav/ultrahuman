@@ -430,13 +430,14 @@ export function useDispatchModifier() {
 // Per-mailbox writers survive component unmount and serialize saves of each draft.
 type Writer = {
   timer?: ReturnType<typeof setTimeout>
-  tail: Promise<void>
+  notice?: string
+  tail?: Promise<string | undefined>
   dirty: boolean
 }
 const writers = new WeakMap<Mailbox, Map<string, Writer>>()
 export function useDraft(id: string) {
   const b = useMailbox(),
-    dispatch = useDispatchModifier(),
+    { modifiers } = useRuntime(),
     draft = useStore(b.store, (s) => s.drafts[id])
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>(
     draft ? 'ready' : 'loading',
@@ -471,23 +472,36 @@ export function useDraft(id: string) {
     }
     let writer = group.get(id)
     if (!writer) {
-      writer = { tail: Promise.resolve(), dirty: false }
+      writer = { dirty: false }
       group.set(id, writer)
     }
     const w = writer
-    const flush = () => {
+    const clearNotice = () => {
+      if (w.notice) b.dismissError(w.notice)
+      w.notice = undefined
+    }
+    const flush = (): Promise<string | undefined> | undefined => {
       clearTimeout(w.timer)
       if (!w.dirty) return w.tail
       w.dirty = false
-      const d = b.state.drafts[id]
-      w.tail = w.tail.then(async () => {
-        if (
-          d &&
-          !(await dispatch({ type: 'saveDraft', draft: d, accountId: b.id })
-            .submitted) &&
-          b.state.drafts[id] === d
-        )
+      const draft = b.state.drafts[id]
+      w.tail = Promise.resolve(w.tail).then(() => {
+        if (!draft || b.state.drafts[id] !== draft) return
+        const ticket = modifiers.saveEditorDraft(draft, () => {
+          // A late rejection must never replace a newer edit or revive a discarded draft.
+          if (b.state.drafts[id] !== draft) return
           w.dirty = true
+          clearNotice()
+          w.notice = b.reportRetryableError(
+            'Sorry! Failed to save draft.',
+            () => void flush(),
+            'Try Again',
+          )
+        })
+        void ticket.settled.then((ok) => {
+          if (ok && b.state.drafts[id] === draft) clearNotice()
+        })
+        return ticket.submitted
       })
       return w.tail
     }
@@ -504,7 +518,7 @@ export function useDraft(id: string) {
         w.timer = setTimeout(flush, 400)
       },
     }
-  }, [b, id, dispatch])
+  }, [b, id, modifiers])
   useEffect(
     () => () => {
       void actions.flush()

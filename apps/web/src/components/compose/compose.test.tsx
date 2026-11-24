@@ -217,13 +217,51 @@ it('keeps the draft editable when flushing the save fails and never dispatches s
   fireEvent.change(to, { target: { value: 'to@example.org' } })
   fireEvent.keyDown(to, { key: 'Enter' })
   fireEvent.click(screen.getByRole('button', { name: 'Send' }))
-  expect((await screen.findByRole('alertdialog')).textContent).toContain(
-    'Failed to save draft.',
-  )
+  await waitFor(() => expect(box.state.retryableErrors).toHaveLength(1))
+  expect(box.state.retryableErrors[0]).toMatchObject({
+    message: 'Sorry! Failed to save draft.', actionLabel: 'Try Again',
+  })
+  expect(box.state.error).toBeUndefined()
+  expect(screen.queryByRole('alertdialog')).toBeNull()
   expect(box.state.drafts[id]?.subject).toBe('Keep my changes')
   expect(
     post.mock.calls.map((c) => (c[1] as { type: string }).type),
   ).not.toContain('sendDraft')
+  stop()
+})
+
+it('ignores a stale save rejection and retries the latest editor contents after a terminal failure', async () => {
+  const { runtime, subject, stop, id, box } = await mount()
+  const post = vi.spyOn(runtime.api, 'post')
+  vi.useFakeTimers()
+  post.mockResolvedValueOnce({ id: 'first-save' })
+  fireEvent.change(subject, { target: { value: 'First' } })
+  await act(() => vi.advanceTimersByTimeAsync(400))
+  post.mockResolvedValueOnce({ id: 'second-save' })
+  fireEvent.change(subject, { target: { value: 'Second' } })
+  await act(() => vi.advanceTimersByTimeAsync(400))
+  const reject = (job: string) => runtime.modifiers.status({
+    type: 'modifier.status', id: job, status: 'failed', error: 'private provider detail',
+  })
+  act(() => reject('first-save'))
+  expect(box.state.retryableErrors).toEqual([])
+  act(() => reject('second-save'))
+  expect(box.state.retryableErrors).toHaveLength(1)
+  expect(box.state.error).toBeUndefined()
+
+  const notice = box.state.retryableErrors[0]!
+  fireEvent.change(subject, { target: { value: 'Final edit' } })
+  await act(async () => notice.retry())
+  await act(() => vi.advanceTimersByTimeAsync(1000))
+  expect(post.mock.calls.map(([, modifier]) => modifier)).toEqual(
+    ['First', 'Second', 'Final edit'].map((value) =>
+      expect.objectContaining({
+        type: 'saveDraft',
+        draft: expect.objectContaining({ id, subject: value }),
+      }),
+    ),
+  )
+  expect(box.state.retryableErrors).toEqual([])
   stop()
 })
 
