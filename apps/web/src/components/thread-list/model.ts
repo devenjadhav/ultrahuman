@@ -54,13 +54,16 @@ export function senderLabels(
   )
   return visible.map((c) => {
     const name = c.name?.trim()
-    const label = me.has(c.email.toLowerCase())
+    const email = c.email.toLowerCase()
+    const label = me.has(email)
       ? 'Me'
       : name
         ? visible.length === 1
           ? name
           : name.split(/\s+/)[0]!
-        : c.email
+        : visible.length === 1
+          ? email
+          : email.split('@')[0]!
     return { contact: c, name: label }
   })
 }
