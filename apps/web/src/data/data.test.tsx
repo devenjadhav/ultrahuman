@@ -72,6 +72,30 @@ describe('mailbox', () => {
       isInTrash: false,
     })
   })
+  it('restores the previous non-archiving reminder after a terminal removal failure', async () => {
+    const runtime = fakeServer()
+    const box = runtime.mailbox('demo')
+    await box.load('inbox')
+    const id = box.list('inbox').ids[0]!
+    const reminder = { at: Date.now() + 86400000, onlyIfNoReply: true }
+    box.begin({ type: 'remind', accountId: box.id, threadIds: [id], ...reminder })(true)
+    const post = vi.spyOn(box.api, 'post').mockResolvedValueOnce({ id: 'remove-job' })
+    const ticket = runtime.modifiers.dispatchModifier({
+      type: 'remind', accountId: box.id, threadIds: [id], at: null, onlyIfNoReply: false,
+    })
+    expect(box.state.threads[id]?.meta.reminder).toBeNull()
+    await ticket.submitted
+    runtime.modifiers.status({
+      type: 'modifier.status', id: 'remove-job', status: 'failed', error: 'provider detail',
+    })
+    expect(await ticket.settled).toBe(false)
+    expect(box.state.threads[id]).toMatchObject({ isInInbox: true, meta: { reminder } })
+    expect(box.state.error).toBeUndefined()
+    const [failure] = box.state.retryableErrors
+    expect(failure).toMatchObject({ message: 'Sorry! Something went wrong.', actionLabel: 'Try Again' })
+    failure!.retry()
+    expect(post.mock.calls[1]).toEqual(post.mock.calls[0])
+  })
   it.each(['submission', 'queue'] as const)(
     'restores a failed snooze at %s and retries the same date and targets',
     async (stage) => {

@@ -179,7 +179,7 @@ function applyResource(box: Mailbox, m: Modifier) {
   }
 }
 export function canRetryThreadAction(modifier: Modifier) {
-  return ['modifyLabels', 'trash', 'untrash', 'snooze'].includes(modifier.type)
+  return ['modifyLabels', 'trash', 'untrash', 'snooze', 'remind'].includes(modifier.type)
 }
 
 export class Modifiers {

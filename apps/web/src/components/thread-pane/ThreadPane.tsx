@@ -325,6 +325,14 @@ function Reader(p: ConnectedProps & { thread: Thread; messages: Message[] }) {
         ? () => submit(action, modifier, text, true)
         : undefined
     const ticket = dispatch(modifier, retry)
+    if (action === 'remind') {
+      if (p.onUndoTicket) p.onUndoTicket(ticket, text)
+      else if (mounted.current) setNotice({ ticket, text })
+      void ticket.submitted.then((id) => {
+        if (id && mounted.current) p.onThreadActionCompleted?.(action, ticket, text)
+      })
+      return
+    }
     void ticket.submitted.then((id) => {
       if (!mounted.current) {
         if ((isRetry || action === 'mute') && id) p.onUndoTicket?.(ticket, text)
@@ -355,7 +363,7 @@ function Reader(p: ConnectedProps & { thread: Thread; messages: Message[] }) {
       submit(
         'remind',
         { ...target, type: 'remind', at, onlyIfNoReply: ifNoReply },
-        at ? 'Reminder set.' : 'Reminder removed.',
+        snoozeNotice(at, ifNoReply),
       )
     else
       submit(
