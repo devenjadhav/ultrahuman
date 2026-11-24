@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useImperativeHandle,
+  useLayoutEffect,
   type Ref,
   useState,
   useSyncExternalStore,
@@ -28,7 +29,7 @@ import {
   useDraft,
   useMailbox,
 } from '../../data/hooks'
-import { endpoints } from '../../data/api/endpoints'
+import { LoadFailure } from '../LoadFailure'
 import { HintButton } from './HintButton'
 import { Alert } from '@ultrahuman/ui'
 import {
@@ -145,18 +146,42 @@ function DraftSession(p: ComposeFormProps & { account: Account }) {
     />
   )
 }
-function DraftController(
-  p: ComposeFormProps & {
-    account: Account
-    focusSubject: boolean
-    onDetach: (id: string) => void
+type DraftControllerProps = ComposeFormProps & {
+  account: Account
+  focusSubject: boolean
+  onDetach: (id: string) => void
+}
+
+function DraftController(props: DraftControllerProps) {
+  const session = useDraft(props.draftId)
+  const catalog = useCatalog(props.account.id)
+  if (session.status === 'error')
+    return (
+      <LoadFailure
+        message="Sorry! Something went wrong."
+        retry={session.retry}
+      />
+    )
+  if (session.status === 'loading') return null
+  return (
+    <DraftEditor
+      {...props}
+      snippets={props.snippets ?? catalog.snippets}
+      session={session}
+    />
+  )
+}
+
+function DraftEditor(
+  p: DraftControllerProps & {
+    session: ReturnType<typeof useDraft>
+    snippets: Snippet[]
   },
 ) {
   const { account, draftId, message } = p,
     box = useMailbox(),
     dispatch = useDispatchModifier()
-  const { draft: stored, save, flush } = useDraft(draftId),
-    catalog = useCatalog(account.id)
+  const { draft: stored, save, flush } = p.session
   const seed = useMemo(
     () =>
       createDraft(
@@ -181,22 +206,6 @@ function DraftController(
     ],
   )
   const current = useRef<LocalDraft>(stored ?? seed)
-  const [ready, setReady] = useState(!!stored),
-    [loadError, setLoadError] = useState(''),
-    [attempt, retry] = useState(0)
-  useEffect(() => {
-    if (ready) return
-    const c = new AbortController()
-    // Join useDraft's GET. An existing remote draft must win over the seed
-    // before the first keystroke can create a local draft with the same ID.
-    void box.api
-      .get<Draft[]>(endpoints.drafts(box.id), c.signal)
-      .then(() => setReady(true))
-      .catch((e) => {
-        if (!c.signal.aborted) setLoadError(String(e))
-      })
-    return () => c.abort()
-  }, [box, ready, attempt])
   const send = useMemo(() => senderFor(box, draftId), [box, draftId])
   const phase = useSyncExternalStore(send.subscribe, send.snapshot)
   const busy = ['saving', 'waiting', 'sending', 'undoing'].includes(phase)
@@ -310,7 +319,7 @@ function DraftController(
     { email: account.email, name: account.displayName },
     ...account.aliases.filter((a) => a.email !== account.email),
   ]
-  const snippets = matchingSnippets(p.snippets ?? catalog.snippets, query ?? '')
+  const snippets = matchingSnippets(p.snippets, query ?? '')
   const emojis = emoji
     ? Object.entries(dictionary)
         .filter(([, words]) =>
@@ -401,7 +410,7 @@ function DraftController(
     const t = setTimeout(() => setToast(''), 4500)
     return () => clearTimeout(t)
   }, [toast])
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!popped || closed) return
     popouts++
     document.documentElement.classList.add('hasPoppedOutDraft')
@@ -426,13 +435,13 @@ function DraftController(
     return () => clearTimeout(timer)
   }, [draft.scheduledSendAt, busy, closed])
   useEffect(() => {
-    if (ready && p.autoFocus !== false && p.kind === 'new')
+    if (p.autoFocus !== false && p.kind === 'new')
       root.current
         ?.querySelector<HTMLInputElement>(
           p.focusSubject ? '[data-field="subject"]' : '[data-field="to"]',
         )
         ?.focus()
-  }, [ready])
+  }, [])
   function focusField(field: string) {
     setHeader({ expanded: true, details: true })
     if (field === 'subject' && draft.kind !== 'new') {
@@ -765,17 +774,6 @@ function DraftController(
     }
   }
   if (closed || phase === 'sent') return null
-  if (!ready)
-    return loadError ? (
-      <button
-        onClick={() => {
-          setLoadError('')
-          retry(attempt + 1)
-        }}
-      >
-        {loadError} · Retry
-      </button>
-    ) : null
   const reply = draft.kind !== 'new',
     showHeader = header.expanded || !reply
   const dates = { schedule: draft.scheduledSendAt, reminder: draft.reminderAt }

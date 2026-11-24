@@ -100,3 +100,52 @@ test('send later persists scheduledSendAt in Scheduled', async ({
   await p.goto(stack.web + '0/list/scheduled')
   await expect(rows(p).filter({ hasText: subject })).toBeVisible()
 })
+
+test('retrying a failed draft read restores the saved editor', async ({
+  page: p,
+  stack,
+}) => {
+  const draft = {
+    id: 'interrupted-draft',
+    accountId: stack.account,
+    kind: 'new',
+    from: { email: 'you@example.com' },
+    to: [{ email: 'recipient@example.org' }],
+    cc: [],
+    bcc: [],
+    attachments: [],
+    subject: 'Unfinished letter',
+    bodyHtml: '<p>Keep my paragraph.</p>',
+    updatedAt: Date.now(),
+  }
+  const saved = await p.request.post(
+    stack.server + '/api/' + stack.account + '/drafts',
+    { data: draft },
+  )
+  expect(saved.ok()).toBe(true)
+  await expect
+    .poll(async () =>
+      (await stack.api('/drafts')).some((d) => d.id === draft.id),
+    )
+    .toBe(true)
+
+  const path = '**/api/*/drafts'
+  await p.route(path, (route) =>
+    route.fulfill({ status: 500, body: 'private-draft-error' }),
+  )
+  await p.goto(stack.web + 'compose/' + draft.id)
+  const error = p.locator('.Notification-content.error')
+  await expect(error).toHaveCount(1)
+  await expect(error).toContainText('Sorry! Something went wrong.')
+  await expect(p.getByText(/private-draft-error/)).toHaveCount(0)
+  await expect(p.getByPlaceholder('Subject')).toHaveCount(0)
+
+  await p.unroute(path)
+  await error.getByRole('button', { name: 'Retry' }).press('Enter')
+  await expect(p.getByPlaceholder('Subject')).toHaveValue(draft.subject)
+  await expect(body(p)).toHaveText('Keep my paragraph.')
+  await expect(
+    p.getByRole('combobox', { name: 'To', exact: true }),
+  ).toBeFocused()
+  await expect(error).toHaveCount(0)
+})

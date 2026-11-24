@@ -438,19 +438,31 @@ export function useDraft(id: string) {
   const b = useMailbox(),
     dispatch = useDispatchModifier(),
     draft = useStore(b.store, (s) => s.drafts[id])
-  useRequest(
-    useCallback(
-      async (signal) => {
-        if (b.state.drafts[id]) return
-        const drafts = await b.api.get<Draft[]>(url.drafts(b.id), signal)
-        const d = drafts.find((x) => x.id === id)
-        if (d && !b.state.drafts[id])
-          b.store.setState({ drafts: { ...b.state.drafts, [id]: d } })
-      },
-      [b, id],
-    ),
-    b,
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>(
+    draft ? 'ready' : 'loading',
   )
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    if (b.state.drafts[id]) {
+      setStatus('ready')
+      return
+    }
+    const controller = new AbortController()
+    setStatus('loading')
+    void b.api.get<Draft[]>(url.drafts(b.id), controller.signal).then(
+      (drafts) => {
+        if (controller.signal.aborted) return
+        const saved = drafts.find((item) => item.id === id)
+        if (saved && !b.state.drafts[id])
+          b.store.setState({ drafts: { ...b.state.drafts, [id]: saved } })
+        setStatus('ready')
+      },
+      () => {
+        if (!controller.signal.aborted) setStatus('error')
+      },
+    )
+    return () => controller.abort()
+  }, [b, id, attempt])
   const actions = useMemo(() => {
     let group = writers.get(b)
     if (!group) {
@@ -499,7 +511,7 @@ export function useDraft(id: string) {
     },
     [actions],
   )
-  return { draft, ...actions }
+  return { draft, status, retry: () => setAttempt((n) => n + 1), ...actions }
 }
 export function useErrorToast() {
   const b = useMailbox()
