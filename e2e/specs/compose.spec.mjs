@@ -86,7 +86,7 @@ test('send later persists scheduledSendAt in Scheduled', async ({
   await body(p).press('Control+Shift+l')
   const picker = p.getByRole('dialog', { name: 'Send later' })
   await expect(picker).toBeVisible()
-  await picker.getByRole('button', { name: /tomorrow morning/i }).click()
+  await picker.getByRole('button', { name: /^(this|tomorrow) morning\b/i }).click()
   await p.getByRole('button', { name: 'Schedule', exact: true }).click()
   await expect
     .poll(
