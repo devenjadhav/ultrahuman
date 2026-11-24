@@ -19,7 +19,6 @@ import {
   type ForwardedRef,
 } from 'react'
 import { ThreadActionDialog, type Panel } from './ThreadActionDialog'
-import { findUnsubscribe } from './mail-render.js'
 import type { Label, Message, Modifier, Thread } from '@ultrahuman/core'
 import {
   AccountContext,
@@ -30,7 +29,7 @@ import {
   useThread,
 } from '../../data/hooks'
 import { closeThread, navigate } from '../../data/router'
-import { bodyParts, nativeReader, resolveFiles } from './model'
+import { bodyParts, hasUnsubscribe, nativeReader, resolveFiles } from './model'
 import { LinkPreview } from './LinkPreview'
 import { MessagePane } from './MessagePane'
 import { ThreadBanners, ThreadSummary } from './Cards'
@@ -218,10 +217,7 @@ function Reader(
     return () => clearTimeout(timer)
   }, [notice])
   const source = useMemo(
-    () =>
-      [...messages]
-        .reverse()
-        .find((m) => Object.keys(findUnsubscribe(m)).length),
+    () => [...messages].reverse().find(hasUnsubscribe),
     [messages],
   )
   const expanded = (m: Message) =>

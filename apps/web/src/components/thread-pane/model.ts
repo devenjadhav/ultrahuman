@@ -1,5 +1,5 @@
 import type { Attachment, EmailAddress, Message } from '@ultrahuman/core'
-import { splitQuotedHtml, splitQuotedText, textToHtml } from './mail-render.js'
+import { findUnsubscribe, splitQuotedHtml, splitQuotedText, textToHtml } from './mail-render.js'
 import { preferences } from '../../data/preferences'
 import { endpoints } from '../../data/api/endpoints'
 
@@ -10,6 +10,14 @@ export function bodyParts(m: Message) {
     visible: textToHtml(visible),
     quoted: quoted ? textToHtml(quoted) : '',
   }
+}
+// The header button only needs to know whether this message offers unsubscribe.
+// A usable header suffices. Body-derived targets always come from an anchor.
+export function hasUnsubscribe(message: Message) {
+  const { bodyHtml, ...headers } = message
+  if (Object.keys(findUnsubscribe(headers)).length) return true
+  if (!bodyHtml || !/<a\b/i.test(bodyHtml)) return false
+  return Object.keys(findUnsubscribe(message)).length > 0
 }
 export function addressName(person: EmailAddress, own: string[]) {
   if (own.includes(person.email.toLowerCase())) return 'Me'

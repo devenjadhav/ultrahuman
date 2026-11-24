@@ -20,7 +20,8 @@ import {
 import { account, fixtureThread, previewRuntime } from './preview/fixtures'
 import { AttachmentCard, formatSize } from './Attachments'
 import { parseInvite } from './calendar'
-import { participants } from './model'
+import { hasUnsubscribe, participants } from './model'
+import * as mailRender from './mail-render.js'
 beforeAll(() => {
   vi.stubGlobal(
     'ResizeObserver',
@@ -279,6 +280,27 @@ describe('reader interactions', () => {
         ),
       ).toBe(true),
     )
+  })
+  it('checks image metadata once for a newsletter with no inline attachments', async () => {
+    const inspect = vi.spyOn(mailRender, 'sanitizeEmailHtml')
+    const unsubscribe = vi.spyOn(mailRender, 'findUnsubscribe')
+    await setup('newsletter')
+    expect(screen.getByRole('button', { name: 'Show images' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Unsubscribe' })).toBeTruthy()
+    expect(inspect).toHaveBeenCalledTimes(1)
+    expect(unsubscribe.mock.calls.every(([message]) => !message.bodyHtml)).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Show images' }))
+    expect(inspect).toHaveBeenCalledTimes(1)
+  })
+  it('checks body links when a header has no usable unsubscribe target', () => {
+    const message = fixtureThread('newsletter', 'Bulletin').messages![0]!
+    message.listUnsubscribe = '<invalid>'
+    message.bodyHtml = '<A HREF="https://letters.example/leave">Manage preferences</A>'
+    expect(hasUnsubscribe(message)).toBe(true)
+    message.bodyHtml = '<p>Unsubscribe below</p>'
+    expect(hasUnsubscribe(message)).toBe(false)
+    message.bodyHtml = '<a href="https://letters.example">Read online</a>'
+    expect(hasUnsubscribe(message)).toBe(false)
   })
   it('requires unsubscribe confirmation and targets the source message', async () => {
     const { post } = await setup('newsletter')

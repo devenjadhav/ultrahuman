@@ -259,18 +259,16 @@ function ExpandedContent(
     !p.invite && !forwarded,
   )
   const invite = !forwarded && (p.invite ?? parsedInvite)
-  const unreferenced = useMemo(
-    () =>
-      new Set(
-        sanitizeEmailHtml(body.bodyHtml ?? '', {
-          attachments: files,
-        }).unreferencedInlineAttachments.map((f) => f.id),
-      ),
-    [body.bodyHtml, files],
-  )
+  const unreferenced = useMemo(() => {
+    if (!files.some((file) => file.isInline)) return
+    const { unreferencedInlineAttachments } = sanitizeEmailHtml(
+      body.bodyHtml ?? '', { attachments: files },
+    )
+    return new Set(unreferencedInlineAttachments.map((file) => file.id))
+  }, [body.bodyHtml, files])
   const cards = files.filter(
     (f) =>
-      (!f.isInline || unreferenced.has(f.id)) &&
+      (!f.isInline || unreferenced?.has(f.id)) &&
       !(
         invite &&
         (/\.ics$/i.test(f.filename) || f.mimeType.startsWith('text/calendar'))

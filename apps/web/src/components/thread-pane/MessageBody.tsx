@@ -164,9 +164,10 @@ export function MessageBody(props: Props) {
   const blocked = !allowed && !props.showImages
   const hasImages = useMemo(
     () =>
+      blocked && !!m.bodyHtml &&
       sanitizeEmailHtml(parts.visible + parts.quoted, { attachments: files })
         .blockedUrls.length > 0,
-    [parts, files],
+    [blocked, m.bodyHtml, parts, files],
   )
   const frame = {
     files,
