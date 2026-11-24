@@ -38,6 +38,7 @@ interface Props {
   onLinkHover(url: string): void
   invite?: Invite
   onRespond?: (r: RSVP) => void
+  inlineHidden?: boolean
   inline?: ReactNode
   status?: MessageStatus
 }
@@ -135,7 +136,7 @@ export function MessagePane(p: Props) {
           className={
             'MessagePane-expanded' +
             (p.focused ? ' isFocus' : '') +
-            (p.inline ? ' hasComposeForm' : '')
+            (p.inline && !p.inlineHidden ? ' hasComposeForm' : '')
           }
         >
           <span className="MessagePane-focus-corners" />
@@ -251,7 +252,7 @@ export function MessagePane(p: Props) {
               </div>
             )}
           {p.inline && (
-            <div className="MessagePane-inlineCompose">
+            <div className="MessagePane-inlineCompose" hidden={p.inlineHidden}>
               <div className="MessagePane-composeFormSeparator" />
               {p.inline}
             </div>

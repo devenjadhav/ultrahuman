@@ -328,6 +328,12 @@ export class Modifiers {
   saveEditorDraft(draft: Draft, onFailure: () => void) {
     return this.submit({ type: 'saveDraft', draft, accountId: draft.accountId }, onFailure)
   }
+  discardEditorDraft(accountId: string, draftId: string, onFailure: (message: string) => void) {
+    return this.submit(
+      { type: 'discardDraft', accountId, draftId },
+      () => onFailure('Sorry! Failed to discard draft.'),
+    ).settled
+  }
   private submit(modifier: Modifier, onFailure: (error: unknown) => void) {
     const box = this.mailbox(modifier.accountId),
       inverse = inverses(modifier, box),

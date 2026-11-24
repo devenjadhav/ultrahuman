@@ -706,6 +706,7 @@ function Reader(p: ConnectedProps & { thread: Thread; messages: Message[] }) {
                       }
                       onPreview={setPreview}
                       onLinkHover={setHover}
+                      inlineHidden={p.inlineComposeHidden}
                       inline={
                         compose?.messageId === m.id &&
                         p.renderInlineCompose?.(compose)

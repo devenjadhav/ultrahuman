@@ -10,7 +10,7 @@ import {
 } from '@testing-library/react'
 import type { Draft, Message } from '@ultrahuman/core'
 import type Squire from 'squire-rte'
-import { AccountContext, DataContext } from '../../data/hooks'
+import { AccountContext, DataContext, detachReplySubject } from '../../data/hooks'
 import { fakeServer } from '../../data/dev/fakeServer'
 import { ComposeForm } from './ComposeForm'
 import {
@@ -333,4 +333,89 @@ it('hydrates the saved draft on retry without writing the seed', async () => {
   )
   expect(box.state.drafts[id]).toEqual(draft)
   expect(post).not.toHaveBeenCalled()
+})
+
+it('keeps the original reply until the replacement save settles and restores it if discard fails', async () => {
+  const { account, box, runtime, message } = await fixture()
+  const reply = createDraft('original', 'reply', account, message)
+  const clone = createDraft('replacement', 'new', account)
+  box.store.setState({ drafts: { [reply.id]: reply } })
+  const post = vi.spyOn(box.api, 'post')
+  const failure = vi.fn()
+  const settle = (id: string, status: 'failed' | 'done') =>
+    runtime.modifiers.status({ type: 'modifier.status', id, status, error: 'private detail' })
+
+  post.mockResolvedValueOnce({ id: 'first-save' })
+  const first = detachReplySubject(box, runtime.modifiers, reply.id, clone, failure)
+  settle('first-save', 'failed')
+  expect(await first).toBe(false)
+  expect(post).toHaveBeenCalledTimes(1)
+  expect(box.state.drafts).toEqual({ [reply.id]: reply, [clone.id]: clone })
+  expect(failure).toHaveBeenLastCalledWith('Sorry! Failed to save draft.', expect.any(Function))
+
+  post.mockResolvedValueOnce({ id: 'next-save' }).mockResolvedValueOnce({ id: 'discard' })
+  const next = failure.mock.lastCall![1]()
+  expect(box.state.drafts[reply.id]).toEqual(reply)
+  settle('next-save', 'done')
+  await waitFor(() => expect(box.state.queue.discard).toBeDefined())
+  settle('discard', 'failed')
+  expect(await next).toBe(false)
+  expect(box.state.drafts).toEqual({ [reply.id]: reply, [clone.id]: clone })
+  expect(failure).toHaveBeenLastCalledWith('Sorry! Failed to discard draft.', expect.any(Function))
+  // A retry left in the global notice stack must never recreate a deleted copy.
+  box.store.setState({ drafts: { [reply.id]: reply } })
+  expect(await failure.mock.lastCall![1]()).toBe(false)
+  expect(post).toHaveBeenCalledTimes(3)
+  expect(box.state.error).toBeUndefined()
+})
+
+it('waits for discard settlement and withdraws its retry when the restored draft changes', async () => {
+  const { box, runtime, id, subject, onClose, stop } = await mount()
+  fireEvent.change(subject, { target: { value: 'Confirmed version' } })
+  await waitFor(() => expect(Object.values(box.state.queue)).toContainEqual(
+    expect.objectContaining({ status: 'done', modifier: expect.objectContaining({ type: 'saveDraft' }) }),
+  ))
+  vi.spyOn(box.api, 'post').mockResolvedValueOnce({ id: 'pending-discard' })
+  fireEvent.click(screen.getByRole('button', { name: 'Discard draft' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
+  await waitFor(() => expect(box.state.queue['pending-discard']).toBeDefined())
+  expect(onClose).not.toHaveBeenCalled()
+  act(() => runtime.modifiers.status({
+    type: 'modifier.status', id: 'pending-discard', status: 'failed', error: 'private detail',
+  }))
+  await waitFor(() => expect(subject.closest('[hidden]')).toBeNull())
+  expect(subject).toHaveProperty('value', 'Confirmed version')
+  const [notice] = box.state.retryableErrors
+  expect(notice).toMatchObject({ message: 'Sorry! Failed to discard draft.', actionLabel: 'Try Again' })
+  expect(box.state.error).toBeUndefined()
+  fireEvent.change(subject, { target: { value: 'Keep newer version' } })
+  expect(box.state.retryableErrors).toHaveLength(0)
+  await act(async () => notice!.retry())
+  expect(box.state.drafts[id]?.subject).toBe('Keep newer version')
+  expect(onClose).not.toHaveBeenCalled()
+  stop()
+})
+
+it('allows a confirmed discard after autosave fails without leaving a stale save retry', async () => {
+  const { box, runtime, id, subject, stop, onClose } = await mount()
+  const post = vi.spyOn(box.api, 'post')
+    .mockRejectedValueOnce(new Error('save failed'))
+    .mockRejectedValueOnce(new Error('discard failed'))
+  fireEvent.change(subject, { target: { value: 'Local changes' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Discard draft' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
+  await waitFor(() => expect(box.state.retryableErrors.map((notice) => notice.message)).toEqual([
+    'Sorry! Failed to discard draft.',
+  ]))
+  expect(box.state.drafts[id]?.subject).toBe('Local changes')
+  expect(onClose).not.toHaveBeenCalled()
+  post.mockRejectedValueOnce(new Error('save still unavailable'))
+  post.mockResolvedValueOnce({ id: 'second-discard' })
+  await act(async () => box.state.retryableErrors[0]!.retry())
+  await waitFor(() => expect(box.state.queue['second-discard']).toBeDefined())
+  act(() => runtime.modifiers.status({ type: 'modifier.status', id: 'second-discard', status: 'done' }))
+  await waitFor(() => expect(onClose).toHaveBeenCalledWith('discarded'))
+  expect(box.state.retryableErrors).toEqual([])
+  expect(box.state.drafts[id]).toBeUndefined()
+  stop()
 })

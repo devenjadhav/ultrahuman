@@ -170,9 +170,12 @@ export function Workspace({
   const [folders, setFolders] = useState(false)
   const rightWidth = useStore(preferences, (s) => s.paneWidths.right)
   const [request, setRequest] = useState<ReplyRequest | null>(null)
-  const [inline, setInline] = useState<{ id: string; thread: string } | null>(
-    null,
-  )
+  const [inline, setInline] = useState<{
+    id: string
+    thread: string
+    detachedId?: string
+    discarding?: boolean
+  } | null>(null)
   const [pop, setPop] = useState(false)
   const [popHost, setPopHost] = useState<HTMLDivElement | null>(null)
   const enqueue = useMessageBar()
@@ -206,7 +209,12 @@ export function Workspace({
   const previousRoute = useRef(route)
   if (!showSettings && !isCalendar) previousRoute.current = route
   const mailRoute = previousRoute.current
-  const threadId = mailRoute.kind === 'thread' ? mailRoute.threadId : undefined
+  const [discardingId, setDiscardingId] = useState<string | null>(null)
+  const discardingCompose = mailRoute.kind === 'compose' && mailRoute.draftId === discardingId
+  const visibleMailRoute = discardingCompose
+    ? parseRoute(history.state?.composeFrom ?? '/' + index + '/inbox')
+    : mailRoute
+  const threadId = visibleMailRoute.kind === 'thread' ? visibleMailRoute.threadId : undefined
   const sidebarEmail = threadId
     ? sender?.email
     : search.active
@@ -217,9 +225,24 @@ export function Workspace({
     mailRoute.kind === 'compose' ? mailRoute.draftId : (windowDraft ?? detached)
   const inlineId =
     threadId && inline?.thread === threadId ? inline.id : undefined
-  useEffect(() => {
-    setDraftId(draft ?? inlineId)
-  }, [draft, inlineId, setDraftId])
+  const discardingInline = !!inlineId && !!inline?.discarding
+  const setInlineDiscardPending = useCallback((pendingId: string | null) => {
+    setInline((current) => {
+      if (!current || current.id !== inlineId || !!current.discarding === !!pendingId)
+        return current
+      return { ...current, discarding: !!pendingId }
+    })
+  }, [inlineId])
+  useLayoutEffect(() => {
+    if (discardingCompose || discardingInline)
+      document.querySelector<HTMLElement>(
+        threadId ? '.ThreadPaneView.isVisible:not(.shell-draft)' : '.ThreadList[role="grid"]',
+      )?.focus({ preventScroll: true })
+  }, [discardingCompose, discardingInline, threadId])
+  const activeInlineId = inlineId && !discardingInline ? inline?.detachedId ?? inlineId : undefined
+  useLayoutEffect(() => {
+    setDraftId(draft ?? activeInlineId)
+  }, [draft, activeInlineId, setDraftId])
   useLayoutEffect(() => {
     setInline(null)
   }, [threadId])
@@ -585,6 +608,7 @@ export function Workspace({
       kind="new"
       draftId={draft}
       initiallyPoppedOut={!!windowDraft || !!history.state?.popped}
+      onDiscardPending={windowDraft ? undefined : setDiscardingId}
       onClose={closeDraft}
     />
   )
@@ -593,7 +617,7 @@ export function Workspace({
       ? 'dialog'
       : isCalendar
         ? 'calendar'
-        : draft || inlineId
+        : (draft && !discardingCompose) || (inlineId && !discardingInline)
           ? 'compose'
           : folders
             ? 'label-switcher'
@@ -683,7 +707,7 @@ export function Workspace({
               reader={reader}
               readerRef={readerRef}
               request={request}
-              composeVisible={!!draft && !pop}
+              composeVisible={!!draft && !pop && !discardingCompose}
               list={{
                 accountId: account.id,
                 listId,
@@ -749,6 +773,7 @@ export function Workspace({
                         }
                         setInline({ id, thread: intent.threadId })
                       },
+                      inlineComposeHidden: discardingInline,
                       renderInlineCompose: (intent) =>
                         inlineId && (
                           <InlineDraft
@@ -756,6 +781,12 @@ export function Workspace({
                             key={inlineId}
                             intent={intent}
                             draftId={inlineId}
+                            onDraftIdChange={(detachedId) =>
+                              setInline((current) => current?.id === inlineId
+                                ? { ...current, detachedId }
+                                : current)
+                            }
+                            onDiscardPending={setInlineDiscardPending}
                             initiallyPoppedOut={pop}
                             onClose={() => {
                               reader.current?.dismissCompose()
@@ -796,7 +827,8 @@ export function Workspace({
           {draft && (
             <div
               className={
-                'shell-draft ThreadPaneView isVisible' +
+                'shell-draft ThreadPaneView' +
+                (discardingCompose ? '' : ' isVisible') +
                 (pop || windowDraft ? ' shell-draft-detached' : '')
               }
             >

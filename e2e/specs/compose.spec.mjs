@@ -270,3 +270,150 @@ test('Try Again saves the latest draft after a pre-send failure and leaves deliv
   await expect.poll(saved).toBeUndefined()
   expect(sends).toEqual([original.id])
 })
+
+test('changing a reply subject retries the replacement save before discarding the original', async ({
+  inbox: p,
+  stack,
+}) => {
+  await p.keyboard.press('Enter')
+  await expect(p.locator('.ThreadPane-header')).toBeVisible()
+  await p.keyboard.press('r')
+  await body(p).fill('Keep this reply.')
+  const drafts = () => stack.api('/drafts')
+  const savedReply = async () =>
+    (await drafts()).find((draft) => draft.bodyHtml.includes('Keep this reply.'))
+  await expect.poll(async () => (await savedReply())?.providerDraftId).toBeTruthy()
+  const original = await savedReply()
+  const clones = []
+  const discards = []
+  let firstSave
+  await p.route('**/api/*/modifiers', (route) => {
+    const modifier = route.request().postDataJSON()
+    if (modifier.type === 'saveDraft' && modifier.draft.id !== original.id) {
+      clones.push(modifier.draft)
+      if (clones.length === 1) {
+        firstSave = route
+        return
+      }
+    }
+    if (modifier.type === 'discardDraft') discards.push(modifier.draftId)
+    return route.continue()
+  })
+
+  await body(p).press('Control+Shift+s')
+  await expect(p.getByPlaceholder('Subject')).toBeFocused()
+  await expect(body(p)).toHaveText('Keep this reply.')
+  await expect.poll(() => Boolean(firstSave)).toBe(true)
+  await firstSave.fulfill({ status: 500, json: { error: 'private-clone-detail' } })
+  const notice = p.locator('.Notification-content.error')
+  await expect(notice).toHaveText(/Sorry! Failed to save draft\./)
+  await expect(p.locator('.Notification')).toHaveCount(1)
+  await expect(p.getByText(/private-clone-detail/)).toHaveCount(0)
+  expect(discards).toEqual([])
+  expect(await savedReply()).toEqual(original)
+
+  await body(p).click()
+  await body(p).press('Control+a')
+  await p.keyboard.insertText('Keep the latest edit too.')
+  await notice.getByRole('button', { name: 'Try Again' }).press('Enter')
+  await expect(p.getByPlaceholder('Subject')).toBeFocused()
+  await expect(body(p)).toHaveText('Keep the latest edit too.')
+  await expect(notice).toHaveCount(0)
+  await expect.poll(() => discards).toEqual([original.id])
+  expect(clones).toHaveLength(2)
+  expect(clones[1]).toMatchObject({ id: clones[0].id, kind: 'new', to: original.to })
+  expect(clones[1].inReplyToMessageId).toBeUndefined()
+  expect(clones[1].threadId).toBeUndefined()
+  expect(discards).toEqual([original.id])
+  await expect.poll(async () => (await drafts()).some((draft) => draft.id === original.id)).toBe(false)
+  const saved = await drafts()
+  expect(saved.some((draft) => draft.id === original.id)).toBe(false)
+  const replacement = saved.find((draft) => draft.id === clones[0].id)
+  expect(replacement?.bodyHtml).toContain('Keep the latest edit too.')
+})
+
+test('a failed editor discard keeps the saved draft and retries that draft once', async ({
+  inbox: p,
+  stack,
+}) => {
+  const subject = 'Keep until discard succeeds'
+  await compose(p, stack, subject)
+  const saved = async () => (await stack.api('/drafts')).find((draft) => draft.subject === subject)
+  await expect.poll(async () => (await saved())?.providerDraftId).toBeTruthy()
+  const original = await saved()
+  const attempts = []
+  let firstDiscard
+  await p.route('**/api/*/modifiers', (route) => {
+    const modifier = route.request().postDataJSON()
+    if (modifier.type === 'discardDraft') {
+      attempts.push(modifier.draftId)
+      if (attempts.length === 1) {
+        firstDiscard = route
+        return
+      }
+    }
+    return route.continue()
+  })
+  await p.getByRole('button', { name: 'Discard draft', exact: true }).click()
+  await p.getByRole('button', { name: 'Discard', exact: true }).press('Enter')
+  await expect.poll(() => Boolean(firstDiscard)).toBe(true)
+  await expect(p.locator('.shell-draft')).toBeHidden()
+  await expect(rows(p).first()).toBeVisible()
+  await expect(p.locator('.ThreadList[role=grid]')).toBeFocused()
+  await firstDiscard.fulfill({ status: 500, json: { error: 'private-discard-detail' } })
+  const notice = p.locator('.Notification-content.error')
+  await expect(notice).toContainText('Sorry! Failed to discard draft.')
+  await expect(p.locator('.Notification')).toHaveCount(1)
+  await expect(p.getByText(/private-discard-detail/)).toHaveCount(0)
+  await expect(body(p)).toHaveText('Regression message body.')
+  await expect(body(p)).toBeFocused()
+  expect(await saved()).toEqual(original)
+
+  await notice.getByRole('button', { name: 'Try Again' }).press('Enter')
+  await expect(rows(p).first()).toBeVisible()
+  await expect(p).toHaveURL(/\/0\/inbox$/)
+  await expect.poll(saved).toBeUndefined()
+  expect(attempts).toEqual([original.id, original.id])
+})
+
+test('discard hands the keyboard back to the thread while a reply is pending', async ({
+  inbox: p,
+  stack,
+}) => {
+  await p.keyboard.press('Enter')
+  const reader = p.locator('.ThreadPaneView.isVisible')
+  await expect(reader.locator('.ThreadPane-header')).toBeVisible()
+  await p.keyboard.press('r')
+  await body(p).fill('First pending reply.')
+  const drafts = () => stack.api('/drafts')
+  const first = async () => (await drafts()).find((d) => d.bodyHtml.includes('First pending reply.'))
+  await expect.poll(async () => (await first())?.providerDraftId).toBeTruthy()
+  const originalId = (await first()).id
+
+  let pending
+  await p.route('**/api/*/modifiers', (route) => {
+    if (route.request().postDataJSON().type === 'discardDraft' && !pending) {
+      pending = route
+      return
+    }
+    return route.continue()
+  })
+  await p.getByRole('button', { name: 'Discard draft', exact: true }).click()
+  await p.getByRole('button', { name: 'Discard', exact: true }).press('Enter')
+  await expect(reader).toBeFocused()
+  await expect(p.locator('body')).toHaveClass(/Focus-THREAD_MESSAGES/)
+  await p.keyboard.press('r')
+  await expect(body(p)).toBeFocused()
+  await body(p).fill('Keep this second reply.')
+  await expect.poll(() => pending?.request().postDataJSON().draftId).toBe(originalId)
+  await pending.fulfill({ status: 500, json: { error: 'fixture-private-detail' } })
+  const notice = p.locator('.Notification-content.error')
+  await expect(notice).toContainText('Sorry! Failed to discard draft.')
+  await expect(body(p)).toHaveText('Keep this second reply.')
+  await notice.getByRole('button', { name: 'Try Again' }).click()
+  await expect.poll(first).toBeUndefined()
+  await expect(body(p)).toHaveText('Keep this second reply.')
+  await expect.poll(async () => (await drafts()).some((d) =>
+    d.id !== originalId && d.bodyHtml.includes('Keep this second reply.'),
+  )).toBe(true)
+})

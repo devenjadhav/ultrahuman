@@ -25,7 +25,8 @@ import {
   AccountContext,
   useAccounts,
   useCatalog,
-  useDispatchModifier,
+  useRuntime,
+  detachReplySubject,
   useDraft,
   useMailbox,
 } from '../../data/hooks'
@@ -95,6 +96,7 @@ export interface ComposeFormProps {
   onRequestSearch?: () => void
   onFocusMain?: () => void
   onPopChange?: (popped: boolean) => void
+  onDiscardPending?: (id: string | null) => void
   onClose?: (reason: 'saved' | 'discarded' | 'sent') => void
   signatures?: Signatures
   includeSignatureOnReplies?: boolean
@@ -180,7 +182,8 @@ function DraftEditor(
 ) {
   const { account, draftId, message } = p,
     box = useMailbox(),
-    dispatch = useDispatchModifier()
+    { modifiers } = useRuntime(),
+    dispatch = modifiers.dispatchModifier
   const { draft: stored, save, flush } = p.session
   const seed = useMemo(
     () =>
@@ -209,8 +212,9 @@ function DraftEditor(
   const send = useMemo(() => senderFor(box, draftId), [box, draftId])
   const phase = useSyncExternalStore(send.subscribe, send.snapshot)
   const busy = ['saving', 'waiting', 'sending', 'undoing'].includes(phase)
+  const [closing, setClosing] = useState(false)
   if (stored) current.current = stored
-  else if (!busy && phase === 'editing') current.current = seed
+  else if (!closing && !busy && phase === 'editing') current.current = seed
   const draft = current.current
   const snapshots = useMemo(() => {
     let map = views.get(box)
@@ -230,7 +234,6 @@ function DraftEditor(
     )
   const popped = p.poppedOut ?? localPop
   const [closed, setClosed] = useState(false),
-    [closing, setClosing] = useState(false),
     [dialog, setDialog] = useState<Dialog | null>(null),
     [date, setDate] = useState<DateMode | null>(null)
   const hinted = useRef(new Set<string>())
@@ -363,7 +366,14 @@ function DraftEditor(
       job.status !== 'failed'
     )
   }
+  const discardNotice = useRef<string | undefined>(undefined)
+  function clearDiscardNotice() {
+    if (discardNotice.current) box.dismissError(discardNotice.current)
+    discardNotice.current = undefined
+  }
+  useEffect(() => clearDiscardNotice, [box])
   function patch(changes: Partial<LocalDraft>) {
+    clearDiscardNotice()
     const next = { ...current.current, ...changes }
     current.current = next
     save(next)
@@ -450,39 +460,28 @@ function DraftEditor(
         ?.focus(),
     )
   }
-  async function detachSubject() {
-    if (closing || busy || readers.current.size) return
-    setClosing(true)
-    try {
-      await flush()
-      const clone: LocalDraft = {
-        ...current.current,
-        id: crypto.randomUUID(),
-        kind: 'new',
-        threadId: undefined,
-        inReplyToMessageId: undefined,
-        providerDraftId: undefined,
-        updatedAt: Date.now(),
-      }
-      const saved = await dispatch({
-        type: 'saveDraft',
-        accountId: account.id,
-        draft: clone,
-      }).submitted
-      if (!saved) throw Error('Sorry! Failed to save draft.')
-      if (
-        !(await dispatch({
-          type: 'discardDraft',
-          accountId: account.id,
-          draftId,
-        }).submitted)
-      )
-        throw Error('The original draft could not be discarded.')
-      p.onDetach(clone.id)
-    } catch (e) {
-      setClosing(false)
-      setToast(e instanceof Error ? e.message : 'Sorry! Failed to save draft.')
+  const detaching = useRef(false)
+  function detachSubject() {
+    if (detaching.current || readers.current.size || root.current?.closest('[hidden]')) return
+    detaching.current = true
+    const clone: LocalDraft = {
+      ...(box.state.drafts[draftId] ?? current.current),
+      id: crypto.randomUUID(),
+      kind: 'new',
+      threadId: undefined,
+      inReplyToMessageId: undefined,
+      providerDraftId: undefined,
+      updatedAt: Date.now(),
     }
+    void detachReplySubject(box, modifiers, draftId, clone, (message, retry) => {
+      box.reportRetryableError(message, () => {
+        document.getElementById('compose-form-' + clone.id)
+          ?.querySelector<HTMLInputElement>('[data-field="subject"]')
+          ?.focus()
+        void retry()
+      }, 'Try Again')
+    })
+    p.onDetach(clone.id)
   }
   async function togglePop(search = false) {
     caret.current = body.current?.selection()
@@ -494,18 +493,37 @@ function DraftEditor(
       search ? p.onRequestSearch?.() : body.current?.focus(),
     )
   }
+  const restoreDiscardFocus = useRef(false)
+  useLayoutEffect(() => {
+    if (!closing && restoreDiscardFocus.current) {
+      restoreDiscardFocus.current = false
+      body.current?.focus()
+    }
+  }, [closing])
+  useEffect(() => () => p.onDiscardPending?.(null), [p.onDiscardPending])
   async function discard() {
+    clearDiscardNotice()
+    if (root.current) p.onDiscardPending?.(draftId)
     setClosing(true)
-    await flush()
-    const id = await dispatch({
-      type: 'discardDraft',
-      accountId: account.id,
-      draftId,
-    }).submitted
-    if (id) finish('discarded')
-    else {
+    if (!(await p.session.flushForDiscard())) {
+      restoreDiscardFocus.current = true
+      p.onDiscardPending?.(null)
       setClosing(false)
-      setToast('Sorry! Failed to discard draft.')
+      return
+    }
+    const original = box.state.drafts[draftId]
+    const discarded = await modifiers.discardEditorDraft(account.id, draftId, (message) => {
+      discardNotice.current = box.reportRetryableError(message, () => {
+        // A delayed failure can arrive after navigation. Retry only the confirmed version.
+        if (box.state.drafts[draftId] === original) void discard()
+      }, 'Try Again')
+    })
+    if (!root.current) return
+    if (discarded) finish('discarded')
+    else {
+      restoreDiscardFocus.current = true
+      p.onDiscardPending?.(null)
+      setClosing(false)
     }
   }
   function confirmDiscard() {

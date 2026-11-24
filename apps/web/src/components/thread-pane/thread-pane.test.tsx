@@ -166,6 +166,17 @@ describe('reader interactions', () => {
     expect(ref.current!.messageId).toBe('proof-5')
     expect(container.querySelector('textarea')).toBeNull()
   })
+  it('hides the reply and its divider together while discard is pending', async () => {
+    const { ref, container } = await setup('proof', {
+      inlineComposeHidden: true,
+      renderInlineCompose: () => <textarea aria-label="Reply" />,
+    })
+    act(() => ref.current!.reply())
+    const slot = container.querySelector('.MessagePane-inlineCompose[hidden]')
+    expect(slot?.querySelector('textarea')).toBeTruthy()
+    expect(slot?.querySelector('.MessagePane-composeFormSeparator')).toBeTruthy()
+    expect(container.querySelector('.MessagePane-expanded.hasComposeForm')).toBeNull()
+  })
   it('archives with an undo ticket and emits completion after submission', async () => {
     const completed = vi.fn()
     const { post } = await setup('proof', {

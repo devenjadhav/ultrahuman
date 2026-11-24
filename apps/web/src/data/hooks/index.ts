@@ -432,9 +432,123 @@ type Writer = {
   timer?: ReturnType<typeof setTimeout>
   notice?: string
   tail?: Promise<string | undefined>
+  settled?: Promise<boolean>
   dirty: boolean
+  replacing?: Draft
 }
 const writers = new WeakMap<Mailbox, Map<string, Writer>>()
+function draftWriter(b: Mailbox, id: string, modifiers: Runtime['modifiers']) {
+  let group = writers.get(b)
+  if (!group) {
+    group = new Map()
+    writers.set(b, group)
+  }
+  let writer = group.get(id)
+  if (!writer) {
+    writer = { dirty: false }
+    group.set(id, writer)
+  }
+  const w = writer
+  const clearNotice = () => {
+    if (w.notice) b.dismissError(w.notice)
+    w.notice = undefined
+  }
+  const flush = (): Promise<string | undefined> | undefined => {
+    clearTimeout(w.timer)
+    if (!w.dirty) return w.tail
+    w.dirty = false
+    const draft = b.state.drafts[id]
+    w.tail = Promise.resolve(w.tail).then(() => {
+      if (!draft || b.state.drafts[id] !== draft) return
+      const ticket = modifiers.saveEditorDraft(draft, () => {
+        // A late rejection must never replace a newer edit or revive a discarded draft.
+        if (b.state.drafts[id] !== draft) return
+        if (w.replacing === draft) return
+        w.dirty = true
+        clearNotice()
+        w.notice = b.reportRetryableError(
+          'Sorry! Failed to save draft.',
+          () => void flush(),
+          'Try Again',
+        )
+      })
+      w.settled = ticket.settled
+      void ticket.settled.then((ok) => {
+        if (ok && b.state.drafts[id] === draft) clearNotice()
+      })
+      return ticket.submitted
+    })
+    return w.tail
+  }
+  return {
+    flush,
+    async saveReplacement(resubmit: boolean) {
+      // Join an edited copy's autosave, including its debounce timer. A retry
+      // of the unedited copy must resubmit it after a failed save or discard.
+      if (!w.tail || resubmit) w.dirty = true
+      w.replacing = b.state.drafts[id]
+      clearNotice()
+      try {
+        await flush()
+        return (await w.settled) === true
+      } finally {
+        w.replacing = undefined
+      }
+    },
+    async flushForDiscard() {
+      const original = b.state.drafts[id]
+      await flush()
+      await w.settled
+      if (b.state.drafts[id] !== original) return false
+      // Discard is still valid after a rejected save and supersedes its retry.
+      clearNotice()
+      return true
+    },
+    save: (d: Draft) => {
+      if (d.accountId !== b.id || d.id !== id)
+        throw Error('Draft identity mismatch')
+      b.store.setState({
+        drafts: { ...b.state.drafts, [id]: { ...d, updatedAt: Date.now() } },
+      })
+      w.dirty = true
+      clearTimeout(w.timer)
+      w.timer = setTimeout(flush, 400)
+    },
+  }
+}
+export function detachReplySubject(
+  box: Mailbox,
+  modifiers: Runtime['modifiers'],
+  originalId: string,
+  clone: Draft,
+  onFailure: (message: string, retry: () => Promise<boolean>) => void,
+) {
+  const original = box.state.drafts[originalId]
+  const reply = draftWriter(box, originalId, modifiers)
+  const replacement = draftWriter(box, clone.id, modifiers)
+  void reply.flush()
+  // Keep the copy editable even if the provider rejects its first save.
+  box.store.setState({ drafts: { ...box.state.drafts, [clone.id]: clone } })
+  let attempted: Draft | undefined
+  const persist = async (): Promise<boolean> => {
+    const latest = box.state.drafts[clone.id]
+    if (!latest || box.state.drafts[originalId] !== original) return false
+    const resubmit = latest === attempted
+    attempted = latest
+    const failed = (message: string) => onFailure(message, persist)
+    if (!(await replacement.saveReplacement(resubmit))) {
+      if (box.state.drafts[clone.id]) failed('Sorry! Failed to save draft.')
+      return false
+    }
+    if (box.state.drafts[originalId] !== original || !(await reply.flushForDiscard())) {
+      failed('Sorry! Failed to discard draft.')
+      return false
+    }
+    if (!box.state.drafts[clone.id] || box.state.drafts[originalId] !== original) return false
+    return modifiers.discardEditorDraft(box.id, originalId, failed)
+  }
+  return persist()
+}
 export function useDraft(id: string) {
   const b = useMailbox(),
     { modifiers } = useRuntime(),
@@ -464,61 +578,7 @@ export function useDraft(id: string) {
     )
     return () => controller.abort()
   }, [b, id, attempt])
-  const actions = useMemo(() => {
-    let group = writers.get(b)
-    if (!group) {
-      group = new Map()
-      writers.set(b, group)
-    }
-    let writer = group.get(id)
-    if (!writer) {
-      writer = { dirty: false }
-      group.set(id, writer)
-    }
-    const w = writer
-    const clearNotice = () => {
-      if (w.notice) b.dismissError(w.notice)
-      w.notice = undefined
-    }
-    const flush = (): Promise<string | undefined> | undefined => {
-      clearTimeout(w.timer)
-      if (!w.dirty) return w.tail
-      w.dirty = false
-      const draft = b.state.drafts[id]
-      w.tail = Promise.resolve(w.tail).then(() => {
-        if (!draft || b.state.drafts[id] !== draft) return
-        const ticket = modifiers.saveEditorDraft(draft, () => {
-          // A late rejection must never replace a newer edit or revive a discarded draft.
-          if (b.state.drafts[id] !== draft) return
-          w.dirty = true
-          clearNotice()
-          w.notice = b.reportRetryableError(
-            'Sorry! Failed to save draft.',
-            () => void flush(),
-            'Try Again',
-          )
-        })
-        void ticket.settled.then((ok) => {
-          if (ok && b.state.drafts[id] === draft) clearNotice()
-        })
-        return ticket.submitted
-      })
-      return w.tail
-    }
-    return {
-      flush,
-      save: (d: Draft) => {
-        if (d.accountId !== b.id || d.id !== id)
-          throw Error('Draft identity mismatch')
-        b.store.setState({
-          drafts: { ...b.state.drafts, [id]: { ...d, updatedAt: Date.now() } },
-        })
-        w.dirty = true
-        clearTimeout(w.timer)
-        w.timer = setTimeout(flush, 400)
-      },
-    }
-  }, [b, id, modifiers])
+  const actions = useMemo(() => draftWriter(b, id, modifiers), [b, id, modifiers])
   useEffect(
     () => () => {
       void actions.flush()
