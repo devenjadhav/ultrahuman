@@ -371,3 +371,36 @@ test('failed snooze rolls back and retries the original date and reply condition
   await expect.poll(async () => (await meta(original)).snoozedUntil).toBeFalsy()
   await expect(success).toHaveCount(0)
 })
+
+test('inbox snippet ellipsis follows visible copy after preheader padding', async ({
+  page,
+  stack,
+}) => {
+  const padding = '\u200c\u00a0'.repeat(100)
+  const samples = [
+    ['Short preview', 'Last day.' + padding],
+    ['Padding only', padding],
+    ['Long preview', 'Weekly offers and savings. '.repeat(40)],
+  ]
+  for (const [subject, snippet] of samples) {
+    const raw = Buffer.from([
+      'From: Offers <offers@example.org>',
+      'To: you@example.com',
+      'Subject: ' + subject,
+      'Content-Type: text/plain; charset=utf-8',
+      '',
+      snippet,
+    ].join('\r\n')).toString('base64url')
+    await stack.provider('messages/insert', {
+      method: 'POST',
+      body: JSON.stringify({ raw, labelIds: ['INBOX'] }),
+    })
+  }
+  await page.goto(new URL('/0/inbox', stack.web).href)
+  const snippet = (subject) => rows(page)
+    .filter({ has: page.getByText(subject, { exact: true }) })
+    .locator('.ThreadListItem-snippet')
+  await expect(snippet('Short preview')).toHaveText('Last day.', { timeout: 15000 })
+  await expect(snippet('Padding only')).toBeEmpty()
+  await expect(snippet('Long preview')).toHaveText(/^Weekly offers.*…$/)
+})
