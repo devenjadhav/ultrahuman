@@ -218,7 +218,11 @@ export class Modifiers {
     error: unknown,
     retry?: () => void,
   ) {
-    if (modifier.type === 'createLabel' && retry) {
+    if (modifier.type === 'sendDraft') {
+      box.store.setState(({ failedSends }) => ({
+        failedSends: [...new Set([...failedSends, modifier.draftId])],
+      }))
+    } else if (modifier.type === 'createLabel' && retry) {
       if (error instanceof TypeError && !navigator.onLine) {
         box.store.setState({ offlineAlert: true })
         return

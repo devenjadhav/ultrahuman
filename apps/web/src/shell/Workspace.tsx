@@ -7,7 +7,7 @@ import {
   useState,
 } from 'react'
 import { useStore } from 'zustand'
-import { MessageBar, useMessageBar } from '@ultrahuman/ui'
+import { Alert, MessageBar, useMessageBar } from '@ultrahuman/ui'
 import type { Account, ListId } from '@ultrahuman/core'
 import {
   useAccounts,
@@ -114,6 +114,7 @@ export function Workspace({
     data = useList(account.id, listId)
   const reader = useRef<ThreadPaneController | null>(null),
     editor = useRef<ComposeCommands>(null)
+  const failedSend = useStore(box.store, (s) => s.failedSends[0])
   const runtime = useRuntime()
   const calendarController = useRoutedCalendarController(index)
   const provider = useShellCalendar(account, runtime.api.base)
@@ -886,6 +887,32 @@ export function Workspace({
         </div>
       )}
       {offline && <MessageBar>Offline</MessageBar>}
+      {failedSend && (
+        <Alert
+          key={failedSend}
+          title="Sorry!"
+          text="Sending failed. Please check your connection and try again shortly."
+          actions={[
+            {
+              label: 'See Message',
+              onClick: () => {
+                if (
+                  (route.kind === 'compose' && draft === failedSend) ||
+                  (route.kind === 'thread' && inlineId === failedSend) ||
+                  windowDraft === failedSend
+                ) {
+                  requestAnimationFrame(() => editor.current?.focusBody())
+                } else compose(false, failedSend)
+              },
+            },
+          ]}
+          onClose={() =>
+            box.store.setState(({ failedSends }) => ({
+              failedSends: failedSends.filter((id) => id !== failedSend),
+            }))
+          }
+        />
+      )}
       <MailboxErrors />
     </main>
   )

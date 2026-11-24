@@ -188,6 +188,27 @@ it('coalesces edits for 400 ms, flushes the latest edit before send and cancels 
   stop()
 })
 
+it('restores each original draft and queues its alert on terminal send failure', async () => {
+  const { runtime, box, account } = await fixture()
+  for (const id of ['first', 'second']) {
+    const draft = createDraft(id, 'new', account)
+    box.store.setState({ drafts: { ...box.state.drafts, [id]: draft } })
+    vi.spyOn(box.api, 'post').mockResolvedValueOnce({ id })
+    const ticket = runtime.modifiers.dispatchModifier({
+      type: 'sendDraft', draftId: id, accountId: account.id,
+    })
+    expect(box.state.drafts[id]).toBeUndefined()
+    await ticket.submitted
+    runtime.modifiers.status({
+      type: 'modifier.status', id, status: 'failed', error: 'private provider detail',
+    })
+    expect(await ticket.settled).toBe(false)
+    expect(box.state.drafts[id]).toEqual(draft)
+  }
+  expect(box.state.failedSends).toEqual(['first', 'second'])
+  expect(box.state.error).toBeUndefined()
+})
+
 it('keeps the draft editable when flushing the save fails and never dispatches send', async () => {
   const { runtime, subject, stop, box, id } = await mount()
   const post = vi.spyOn(runtime.api, 'post').mockRejectedValue(Error('offline'))

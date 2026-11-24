@@ -157,9 +157,8 @@ export class DraftSend {
       } catch {
         await this.undoResult
         if (attempt !== this.attempt) return
-        this.error =
-          'Sending failed. Please check your connection and try again shortly.'
-        this.set('failed')
+        // The mailbox presents the failure even if the user has left this draft.
+        this.set('editing')
         return
       }
       if (attempt !== this.attempt || this.snapshot() !== 'sending') return
