@@ -1,3 +1,4 @@
+import { LoadFailure } from '../LoadFailure'
 import { MailboxErrors } from '../MailboxErrors'
 import { Dialog, QueuedMessage } from '@ultrahuman/ui'
 import {
@@ -63,39 +64,6 @@ export function ListView(props: ListViewProps) {
         {...props}
       />
     </AccountContext.Provider>
-  )
-}
-
-// A failed list remains recoverable after its notification has been dismissed.
-function ListFailure({
-  message,
-  retry,
-}: {
-  message: string
-  retry: () => void
-}) {
-  const [dismissed, setDismissed] = useState(false)
-  const restoreFocus = useRef(false)
-  return dismissed ? (
-    <p className="ThreadList-status">
-      {message}{' '}
-      <button autoFocus={restoreFocus.current} onClick={retry}>
-        Retry
-      </button>
-    </p>
-  ) : (
-    <QueuedMessage
-      type="error"
-      duration={0}
-      autoHide
-      actions={[{ label: 'Retry', onClick: retry }]}
-      onClose={() => {
-        restoreFocus.current = !!document.activeElement?.closest('.Notification')
-        setDismissed(true)
-      }}
-    >
-      {message}
-    </QueuedMessage>
   )
 }
 
@@ -685,7 +653,8 @@ function ThreadList(props: ListViewProps) {
         </div>
         {list.error ? (
           props.showLoadError !== false && (
-            <ListFailure
+            <LoadFailure
+              className="ThreadList-status"
               message={list.error}
               retry={() => {
                 scroll.current?.focus({ preventScroll: true })

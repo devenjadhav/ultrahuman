@@ -1,3 +1,4 @@
+import { LoadFailure } from '../LoadFailure'
 import { QueuedMessage, useTheme } from '@ultrahuman/ui'
 import {
   forwardRef,
@@ -57,21 +58,19 @@ type ConnectedProps = ThreadPaneProps & {
   controllerRef: ForwardedRef<ThreadPaneController>
 }
 function Connected(p: ConnectedProps) {
+  const [attempt, setAttempt] = useState(0)
+  const pane = useRef<HTMLDivElement>(null)
   const { thread: t, error } = useThread(
     p.accountId,
     p.threadId,
     p.markRead,
     true,
+    attempt,
   )
-  const failure =
-    error &&
-    (error.status === 404
-      ? 'Conversation not found.'
-      : 'Unable to load conversation.')
   const seen = useRef(false)
   if (t?.messages?.length) seen.current = true
   return (
-    <div className="ThreadPaneView isVisible">
+    <div className="ThreadPaneView isVisible" ref={pane} tabIndex={-1}>
       <aside className="ActionPane-floating">
         <button
           className="ActionPane-floating-clickable"
@@ -98,8 +97,17 @@ function Connected(p: ConnectedProps) {
             </div>
             <div className="ThreadPane-messages">
               <div className="ThreadPane-table">
-                {failure || seen.current || t?.messages ? (
-                  <p role="status">{failure || 'Conversation not found.'}</p>
+                {error && error.status !== 404 ? (
+                  <LoadFailure
+                    key={attempt}
+                    message="Sorry! Failed to load conversation."
+                    retry={() => {
+                      pane.current?.focus({ preventScroll: true })
+                      setAttempt((current) => current + 1)
+                    }}
+                  />
+                ) : error || seen.current || t?.messages ? (
+                  <p role="status">Conversation not found.</p>
                 ) : (
                   <div
                     className="PlaceholderRender"

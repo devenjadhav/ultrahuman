@@ -182,3 +182,31 @@ test('offline read failure restores unread and Retry updates the original conver
   await expect(row).toHaveClass(/\bisRead\b/)
   await expect.poll(() => hasLabel(stack, unread.id, 'UNREAD')).toBe(false)
 })
+
+test('failed conversation load can be retried from the reader after dismissal', async ({
+  inbox: page,
+}) => {
+  const cold = rows(page).nth(7)
+  const id = await rowId(cold)
+  const path = '**/threads/' + id
+  await page.route(path, (route) =>
+    route.fulfill({ status: 500, body: 'fixture transport detail' }),
+  )
+  await cold.click()
+  const toast = page.locator('.Notification-content.error')
+  await expect(toast.locator('.Notification-text')).toHaveText('Sorry! Failed to load conversation.')
+  await expect(page.getByText('fixture transport detail')).toHaveCount(0)
+  await toast.getByRole('button', { name: 'Retry' }).press('Enter')
+  await expect(toast.getByRole('button', { name: 'Dismiss' })).toBeVisible()
+  await toast.getByRole('button', { name: 'Dismiss' }).click()
+  const pane = page.locator('.ThreadPaneView')
+  const retry = pane.getByRole('button', { name: 'Retry' })
+  await expect(retry).toBeFocused()
+  await page.unroute(path)
+  await retry.press('Enter')
+  await expect(pane.locator('iframe.SandboxedRender:visible').first()).toBeVisible()
+  await expect(page).toHaveURL(new RegExp('/thread/' + id + '$'))
+  await expect(pane).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page).toHaveURL(/\/inbox$/)
+})

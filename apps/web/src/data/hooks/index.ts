@@ -122,6 +122,7 @@ export function useThread(
   id: string,
   markRead: boolean | undefined,
   withStatus: true,
+  attempt?: number,
 ): {
   thread: ReturnType<typeof useThreadRow>
   loading: boolean
@@ -132,6 +133,7 @@ export function useThread(
   id: string,
   markRead: boolean = true,
   withStatus: boolean = false,
+  attempt = 0,
 ):
   | ReturnType<typeof useThreadRow>
   | {
@@ -146,7 +148,7 @@ export function useThread(
     const c = new AbortController()
     void b.detail(id, c.signal).catch(() => {})
     return () => c.abort()
-  }, [b, id])
+  }, [b, id, attempt])
   const t = useThreadRow(id, a)
   useEffect(() => {
     if (markRead && t?.messages && t.unreadCount)
