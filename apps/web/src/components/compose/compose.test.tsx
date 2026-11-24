@@ -10,7 +10,7 @@ import {
 } from '@testing-library/react'
 import type { Draft, Message } from '@ultrahuman/core'
 import type Squire from 'squire-rte'
-import { AccountContext, DataContext } from '../../data/hooks'
+import { AccountContext, DataContext, detachReplySubject } from '../../data/hooks'
 import { fakeServer } from '../../data/dev/fakeServer'
 import { ComposeForm } from './ComposeForm'
 import {
@@ -346,22 +346,26 @@ it('keeps the original reply until the replacement save settles and restores it 
     runtime.modifiers.status({ type: 'modifier.status', id, status, error: 'private detail' })
 
   post.mockResolvedValueOnce({ id: 'first-save' })
-  const first = runtime.modifiers.detachReplySubject(reply.id, clone, failure)
+  const first = detachReplySubject(box, runtime.modifiers, reply.id, clone, failure)
   settle('first-save', 'failed')
   expect(await first).toBe(false)
   expect(post).toHaveBeenCalledTimes(1)
-  expect(box.state.drafts).toEqual({ [reply.id]: reply })
-  expect(failure).toHaveBeenLastCalledWith('Sorry! Failed to save draft.')
+  expect(box.state.drafts).toEqual({ [reply.id]: reply, [clone.id]: clone })
+  expect(failure).toHaveBeenLastCalledWith('Sorry! Failed to save draft.', expect.any(Function))
 
   post.mockResolvedValueOnce({ id: 'next-save' }).mockResolvedValueOnce({ id: 'discard' })
-  const next = runtime.modifiers.detachReplySubject(reply.id, clone, failure)
+  const next = failure.mock.lastCall![1]()
   expect(box.state.drafts[reply.id]).toEqual(reply)
   settle('next-save', 'done')
   await waitFor(() => expect(box.state.queue.discard).toBeDefined())
   settle('discard', 'failed')
   expect(await next).toBe(false)
   expect(box.state.drafts).toEqual({ [reply.id]: reply, [clone.id]: clone })
-  expect(failure).toHaveBeenLastCalledWith('Sorry! Failed to discard draft.')
+  expect(failure).toHaveBeenLastCalledWith('Sorry! Failed to discard draft.', expect.any(Function))
+  // A retry left in the global notice stack must never recreate a deleted copy.
+  box.store.setState({ drafts: { [reply.id]: reply } })
+  expect(await failure.mock.lastCall![1]()).toBe(false)
+  expect(post).toHaveBeenCalledTimes(3)
   expect(box.state.error).toBeUndefined()
 })
 

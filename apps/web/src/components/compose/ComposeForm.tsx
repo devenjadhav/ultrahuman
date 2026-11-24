@@ -26,6 +26,7 @@ import {
   useAccounts,
   useCatalog,
   useRuntime,
+  detachReplySubject,
   useDraft,
   useMailbox,
 } from '../../data/hooks'
@@ -459,48 +460,28 @@ function DraftEditor(
         ?.focus(),
     )
   }
-  const cloneId = useRef<string | undefined>(undefined)
-  const detachNotice = useRef<string | undefined>(undefined)
-  useEffect(() => () => {
-    if (detachNotice.current) box.dismissError(detachNotice.current)
-  }, [box])
-  async function detachSubject() {
-    if (root.current?.closest('[hidden]') || readers.current.size) return
-    // A notification can outlive the reply editor. Never revive a removed draft.
-    if (!root.current && !box.state.drafts[draftId]) return
-    if (detachNotice.current) box.dismissError(detachNotice.current)
-    if (root.current) setClosing(true)
-    if (!(await flushForClose())) {
-      if (root.current) setClosing(false)
-      return
-    }
-    cloneId.current ??= crypto.randomUUID()
+  const detaching = useRef(false)
+  function detachSubject() {
+    if (detaching.current || readers.current.size || root.current?.closest('[hidden]')) return
+    detaching.current = true
     const clone: LocalDraft = {
       ...(box.state.drafts[draftId] ?? current.current),
-      id: cloneId.current,
+      id: crypto.randomUUID(),
       kind: 'new',
       threadId: undefined,
       inReplyToMessageId: undefined,
       providerDraftId: undefined,
       updatedAt: Date.now(),
     }
-    const replaced = await modifiers.detachReplySubject(
-      draftId,
-      clone,
-      (message) => {
-        detachNotice.current = box.reportRetryableError(
-          message,
-          detachSubject,
-          'Try Again',
-        )
-      },
-    )
-    if (!root.current) return
-    if (replaced) p.onDetach(clone.id)
-    else {
-      setClosing(false)
-      requestAnimationFrame(() => body.current?.focus())
-    }
+    void detachReplySubject(box, modifiers, draftId, clone, (message, retry) => {
+      box.reportRetryableError(message, () => {
+        document.getElementById('compose-form-' + clone.id)
+          ?.querySelector<HTMLInputElement>('[data-field="subject"]')
+          ?.focus()
+        void retry()
+      }, 'Try Again')
+    })
+    p.onDetach(clone.id)
   }
   async function togglePop(search = false) {
     caret.current = body.current?.selection()
