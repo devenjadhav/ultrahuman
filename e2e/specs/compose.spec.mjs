@@ -320,3 +320,47 @@ test('changing a reply subject retries the replacement save before discarding th
   const replacement = saved.find((draft) => draft.id === clones[0].id)
   expect(replacement?.bodyHtml).toContain('Keep the latest edit too.')
 })
+
+test('a failed editor discard keeps the saved draft and retries that draft once', async ({
+  inbox: p,
+  stack,
+}) => {
+  const subject = 'Keep until discard succeeds'
+  await compose(p, stack, subject)
+  const saved = async () => (await stack.api('/drafts')).find((draft) => draft.subject === subject)
+  await expect.poll(async () => (await saved())?.providerDraftId).toBeTruthy()
+  const original = await saved()
+  const attempts = []
+  let firstDiscard
+  await p.route('**/api/*/modifiers', (route) => {
+    const modifier = route.request().postDataJSON()
+    if (modifier.type === 'discardDraft') {
+      attempts.push(modifier.draftId)
+      if (attempts.length === 1) {
+        firstDiscard = route
+        return
+      }
+    }
+    return route.continue()
+  })
+  await p.getByRole('button', { name: 'Discard draft', exact: true }).click()
+  await p.getByRole('button', { name: 'Discard', exact: true }).press('Enter')
+  await expect.poll(() => Boolean(firstDiscard)).toBe(true)
+  await expect(p.locator('.shell-draft')).toBeHidden()
+  await expect(rows(p).first()).toBeVisible()
+  await expect(p.locator('.ThreadList[role=grid]')).toBeFocused()
+  await firstDiscard.fulfill({ status: 500, json: { error: 'private-discard-detail' } })
+  const notice = p.locator('.Notification-content.error')
+  await expect(notice).toContainText('Sorry! Failed to discard draft.')
+  await expect(p.locator('.Notification')).toHaveCount(1)
+  await expect(p.getByText(/private-discard-detail/)).toHaveCount(0)
+  await expect(body(p)).toHaveText('Regression message body.')
+  await expect(body(p)).toBeFocused()
+  expect(await saved()).toEqual(original)
+
+  await notice.getByRole('button', { name: 'Try Again' }).press('Enter')
+  await expect(rows(p).first()).toBeVisible()
+  await expect(p).toHaveURL(/\/0\/inbox$/)
+  await expect.poll(saved).toBeUndefined()
+  expect(attempts).toEqual([original.id, original.id])
+})

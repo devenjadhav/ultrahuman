@@ -432,6 +432,7 @@ type Writer = {
   timer?: ReturnType<typeof setTimeout>
   notice?: string
   tail?: Promise<string | undefined>
+  settled?: Promise<boolean>
   dirty: boolean
 }
 const writers = new WeakMap<Mailbox, Map<string, Writer>>()
@@ -498,6 +499,7 @@ export function useDraft(id: string) {
             'Try Again',
           )
         })
+        w.settled = ticket.settled
         void ticket.settled.then((ok) => {
           if (ok && b.state.drafts[id] === draft) clearNotice()
         })
@@ -507,6 +509,15 @@ export function useDraft(id: string) {
     }
     return {
       flush,
+      async flushForDiscard() {
+        const original = b.state.drafts[id]
+        await flush()
+        await w.settled
+        if (b.state.drafts[id] !== original) return false
+        // Discard is still valid after a rejected save and supersedes its retry.
+        clearNotice()
+        return true
+      },
       save: (d: Draft) => {
         if (d.accountId !== b.id || d.id !== id)
           throw Error('Draft identity mismatch')

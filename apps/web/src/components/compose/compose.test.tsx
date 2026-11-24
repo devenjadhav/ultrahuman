@@ -364,3 +364,54 @@ it('keeps the original reply until the replacement save settles and restores it 
   expect(failure).toHaveBeenLastCalledWith('Sorry! Failed to discard draft.')
   expect(box.state.error).toBeUndefined()
 })
+
+it('waits for discard settlement and withdraws its retry when the restored draft changes', async () => {
+  const { box, runtime, id, subject, onClose, stop } = await mount()
+  fireEvent.change(subject, { target: { value: 'Confirmed version' } })
+  await waitFor(() => expect(Object.values(box.state.queue)).toContainEqual(
+    expect.objectContaining({ status: 'done', modifier: expect.objectContaining({ type: 'saveDraft' }) }),
+  ))
+  vi.spyOn(box.api, 'post').mockResolvedValueOnce({ id: 'pending-discard' })
+  fireEvent.click(screen.getByRole('button', { name: 'Discard draft' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
+  await waitFor(() => expect(box.state.queue['pending-discard']).toBeDefined())
+  expect(onClose).not.toHaveBeenCalled()
+  act(() => runtime.modifiers.status({
+    type: 'modifier.status', id: 'pending-discard', status: 'failed', error: 'private detail',
+  }))
+  await waitFor(() => expect(subject.closest('[hidden]')).toBeNull())
+  expect(subject).toHaveProperty('value', 'Confirmed version')
+  const [notice] = box.state.retryableErrors
+  expect(notice).toMatchObject({ message: 'Sorry! Failed to discard draft.', actionLabel: 'Try Again' })
+  expect(box.state.error).toBeUndefined()
+  fireEvent.change(subject, { target: { value: 'Keep newer version' } })
+  expect(box.state.retryableErrors).toHaveLength(0)
+  await act(async () => notice!.retry())
+  expect(box.state.drafts[id]?.subject).toBe('Keep newer version')
+  expect(onClose).not.toHaveBeenCalled()
+  stop()
+})
+
+it('allows a confirmed discard after autosave fails without leaving a stale save retry', async () => {
+  const { box, runtime, id, subject, stop, onClose } = await mount()
+  const post = vi.spyOn(box.api, 'post')
+    .mockRejectedValueOnce(new Error('save failed'))
+    .mockRejectedValueOnce(new Error('discard failed'))
+  fireEvent.change(subject, { target: { value: 'Local changes' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Discard draft' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
+  await waitFor(() => expect(box.state.retryableErrors.map((notice) => notice.message)).toEqual([
+    'Sorry! Failed to discard draft.',
+  ]))
+  expect(box.state.drafts[id]?.subject).toBe('Local changes')
+  expect(onClose).not.toHaveBeenCalled()
+  post.mockRejectedValueOnce(new Error('save still unavailable'))
+  post.mockResolvedValueOnce({ id: 'second-discard' })
+  await act(async () => box.state.retryableErrors[0]!.retry())
+  await waitFor(() => expect(box.state.queue['second-discard']).toBeDefined())
+  act(() => runtime.modifiers.status({ type: 'modifier.status', id: 'second-discard', status: 'done' }))
+  await waitFor(() => expect(onClose).toHaveBeenCalledWith('discarded'))
+  expect(box.state.retryableErrors).toEqual([])
+  expect(box.state.drafts[id]).toBeUndefined()
+  stop()
+})

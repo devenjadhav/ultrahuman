@@ -206,7 +206,18 @@ export function Workspace({
   const previousRoute = useRef(route)
   if (!showSettings && !isCalendar) previousRoute.current = route
   const mailRoute = previousRoute.current
-  const threadId = mailRoute.kind === 'thread' ? mailRoute.threadId : undefined
+  const [discardingId, setDiscardingId] = useState<string | null>(null)
+  const discardingCompose = mailRoute.kind === 'compose' && mailRoute.draftId === discardingId
+  const visibleMailRoute = discardingCompose
+    ? parseRoute(history.state?.composeFrom ?? '/' + index + '/inbox')
+    : mailRoute
+  const threadId = visibleMailRoute.kind === 'thread' ? visibleMailRoute.threadId : undefined
+  useLayoutEffect(() => {
+    if (discardingCompose)
+      document.querySelector<HTMLElement>(
+        threadId ? '.ThreadPaneView.isVisible:not(.shell-draft)' : '.ThreadList[role="grid"]',
+      )?.focus({ preventScroll: true })
+  }, [discardingCompose, threadId])
   const sidebarEmail = threadId
     ? sender?.email
     : search.active
@@ -585,6 +596,7 @@ export function Workspace({
       kind="new"
       draftId={draft}
       initiallyPoppedOut={!!windowDraft || !!history.state?.popped}
+      onDiscardPending={windowDraft ? undefined : setDiscardingId}
       onClose={closeDraft}
     />
   )
@@ -593,7 +605,7 @@ export function Workspace({
       ? 'dialog'
       : isCalendar
         ? 'calendar'
-        : draft || inlineId
+        : (draft && !discardingCompose) || inlineId
           ? 'compose'
           : folders
             ? 'label-switcher'
@@ -683,7 +695,7 @@ export function Workspace({
               reader={reader}
               readerRef={readerRef}
               request={request}
-              composeVisible={!!draft && !pop}
+              composeVisible={!!draft && !pop && !discardingCompose}
               list={{
                 accountId: account.id,
                 listId,
@@ -796,7 +808,8 @@ export function Workspace({
           {draft && (
             <div
               className={
-                'shell-draft ThreadPaneView isVisible' +
+                'shell-draft ThreadPaneView' +
+                (discardingCompose ? '' : ' isVisible') +
                 (pop || windowDraft ? ' shell-draft-detached' : '')
               }
             >

@@ -328,6 +328,12 @@ export class Modifiers {
   saveEditorDraft(draft: Draft, onFailure: () => void) {
     return this.submit({ type: 'saveDraft', draft, accountId: draft.accountId }, onFailure)
   }
+  discardEditorDraft(accountId: string, draftId: string, onFailure: (message: string) => void) {
+    return this.submit(
+      { type: 'discardDraft', accountId, draftId },
+      () => onFailure('Sorry! Failed to discard draft.'),
+    ).settled
+  }
   async detachReplySubject(
     originalId: string,
     clone: Draft,
@@ -346,10 +352,7 @@ export class Modifiers {
       onFailure('Sorry! Failed to discard draft.')
       return false
     }
-    return this.submit(
-      { type: 'discardDraft', accountId, draftId: originalId },
-      () => onFailure('Sorry! Failed to discard draft.'),
-    ).settled
+    return this.discardEditorDraft(accountId, originalId, onFailure)
   }
   private submit(modifier: Modifier, onFailure: (error: unknown) => void) {
     const box = this.mailbox(modifier.accountId),

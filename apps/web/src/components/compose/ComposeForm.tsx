@@ -95,6 +95,7 @@ export interface ComposeFormProps {
   onRequestSearch?: () => void
   onFocusMain?: () => void
   onPopChange?: (popped: boolean) => void
+  onDiscardPending?: (id: string | null) => void
   onClose?: (reason: 'saved' | 'discarded' | 'sent') => void
   signatures?: Signatures
   includeSignatureOnReplies?: boolean
@@ -210,8 +211,9 @@ function DraftEditor(
   const send = useMemo(() => senderFor(box, draftId), [box, draftId])
   const phase = useSyncExternalStore(send.subscribe, send.snapshot)
   const busy = ['saving', 'waiting', 'sending', 'undoing'].includes(phase)
+  const [closing, setClosing] = useState(false)
   if (stored) current.current = stored
-  else if (!busy && phase === 'editing') current.current = seed
+  else if (!closing && !busy && phase === 'editing') current.current = seed
   const draft = current.current
   const snapshots = useMemo(() => {
     let map = views.get(box)
@@ -231,7 +233,6 @@ function DraftEditor(
     )
   const popped = p.poppedOut ?? localPop
   const [closed, setClosed] = useState(false),
-    [closing, setClosing] = useState(false),
     [dialog, setDialog] = useState<Dialog | null>(null),
     [date, setDate] = useState<DateMode | null>(null)
   const hinted = useRef(new Set<string>())
@@ -364,7 +365,14 @@ function DraftEditor(
       job.status !== 'failed'
     )
   }
+  const discardNotice = useRef<string | undefined>(undefined)
+  function clearDiscardNotice() {
+    if (discardNotice.current) box.dismissError(discardNotice.current)
+    discardNotice.current = undefined
+  }
+  useEffect(() => clearDiscardNotice, [box])
   function patch(changes: Partial<LocalDraft>) {
+    clearDiscardNotice()
     const next = { ...current.current, ...changes }
     current.current = next
     save(next)
@@ -504,18 +512,37 @@ function DraftEditor(
       search ? p.onRequestSearch?.() : body.current?.focus(),
     )
   }
+  const restoreDiscardFocus = useRef(false)
+  useLayoutEffect(() => {
+    if (!closing && restoreDiscardFocus.current) {
+      restoreDiscardFocus.current = false
+      body.current?.focus()
+    }
+  }, [closing])
+  useEffect(() => () => p.onDiscardPending?.(null), [p.onDiscardPending])
   async function discard() {
+    clearDiscardNotice()
+    if (root.current) p.onDiscardPending?.(draftId)
     setClosing(true)
-    await flush()
-    const id = await dispatch({
-      type: 'discardDraft',
-      accountId: account.id,
-      draftId,
-    }).submitted
-    if (id) finish('discarded')
-    else {
+    if (!(await p.session.flushForDiscard())) {
+      restoreDiscardFocus.current = true
+      p.onDiscardPending?.(null)
       setClosing(false)
-      setToast('Sorry! Failed to discard draft.')
+      return
+    }
+    const original = box.state.drafts[draftId]
+    const discarded = await modifiers.discardEditorDraft(account.id, draftId, (message) => {
+      discardNotice.current = box.reportRetryableError(message, () => {
+        // A delayed failure can arrive after navigation. Retry only the confirmed version.
+        if (box.state.drafts[draftId] === original) void discard()
+      }, 'Try Again')
+    })
+    if (!root.current) return
+    if (discarded) finish('discarded')
+    else {
+      restoreDiscardFocus.current = true
+      p.onDiscardPending?.(null)
+      setClosing(false)
     }
   }
   function confirmDiscard() {
