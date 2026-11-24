@@ -88,11 +88,11 @@ beforeAll(() => {
 describe('sender column', () => {
   it.each([
     [[person], ['Ana Lee']],
-    [[{ email: 'ana@example.org' }], ['ana@example.org']],
+    [[{ email: 'Ana@Example.org' }], ['ana@example.org']],
     [[{ email: user.email }, { email: 'ALIAS@example.com' }], ['Me']],
     [[{ email: user.email }, person], ['Ana Lee']],
     [
-      [person, person, { email: 'lee@example.com' }],
+      [person, person, { email: 'Lee@Example.com' }],
       ['Ana', 'lee'],
     ],
   ] as const)('formats %j', (contacts, expected) =>
@@ -100,6 +100,25 @@ describe('sender column', () => {
       expected,
     ),
   )
+  it.each([
+    ['IDFC First Bank', 'rajaram'],
+    ['Costco Wholesale', 'costco'],
+    ['Skill Development Updates', 'trainers'],
+    ['Microsoft', 'me'],
+  ])('uses the From summary for %s before detail arrives', (name, recipient) => {
+    const sender = { name, email: 'updates@example.org' }
+    const to = { email: recipient + '@example.net' }
+    const summary = { ...thread, senders: [sender], recipients: [to], participants: [sender, to] }
+    expect(senderInfo(summary, 'inbox').contacts).toEqual([sender])
+    expect(senderInfo(summary, 'sent').contacts).toEqual([to])
+    expect(senderInfo({ ...summary, hasDrafts: true }, 'drafts').contacts).toEqual([to])
+    expect(senderInfo({ ...summary, senders: undefined }, 'inbox').contacts).toEqual(summary.participants)
+  })
+  it('keeps the display name when a later copy of the address has no name', () => {
+    expect(senderLabels([person, { email: person.email.toUpperCase() }], user)).toEqual([
+      { contact: person, name: 'Ana Lee' },
+    ])
+  })
   it('fits middle names starting at the end and preserves a search match', () => {
     const names = ['Ann', 'Bill', 'Chris', 'Di']
     expect(fitNames(names, 17, (s) => s.length)).toEqual([0, 2, 3])

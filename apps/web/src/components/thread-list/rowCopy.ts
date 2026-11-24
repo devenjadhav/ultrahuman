@@ -1,6 +1,18 @@
 import type { SearchRun } from '@ultrahuman/core'
 import { mailText } from '../mailText'
 
+// Promotional preheaders use repeated invisible characters interleaved with
+// spaces to pad the preview. A single joiner inside a word or emoji is text.
+const preheaderPadding = /(?:[\u00ad\u034f\u200b-\u200d\u2060]\s*){2,}/g
+
+function displayCopy(source: string, field: 'subject' | 'snippet') {
+  const text = mailText(source, field)
+  if (field === 'subject') return text
+  return text.replace(preheaderPadding, (padding) =>
+    /\s/.test(padding) ? ' ' : '',
+  )
+}
+
 export function rowCopy(
   raw: string,
   indexed: SearchRun[] | undefined,
@@ -8,17 +20,17 @@ export function rowCopy(
 ) {
   const source = indexed ? indexed.map((run) => run.text).join('') : raw
   const field = snippet ? 'snippet' : 'subject'
-  const text = mailText(source, field)
+  const text = displayCopy(source, field)
   if (!indexed) return { text }
   const parts =
     text === source
       ? indexed
       : indexed.map((run) => ({
           ...run,
-          text: mailText(run.text, field),
+          text: displayCopy(run.text, field),
         }))
-  // A search hit can split a tag or entity. In that case let RowHighlight
-  // match the query against the decoded string instead of using stale offsets.
+  // If a hit splits markup, an entity or padding, RowHighlight matches the
+  // query against the cleaned text instead of using stale offsets.
   if (parts.map((run) => run.text).join('') !== text) return { text }
   if (!snippet) return { text, runs: parts }
   let previousSpace = true

@@ -42,3 +42,24 @@ it('retains match spans around decoded text and falls back to text matching for 
     ),
   ).toEqual({ text: "Don't" })
 })
+
+it('fits visible preheader copy, including text after padding', () => {
+  const pad = '&zwnj;&nbsp;'.repeat(100)
+  const raw = 'Offer' + pad + 'ends soon'
+  expect(rowCopy(raw, undefined, true).text).toBe('Offer ends soon')
+  expect(rowCopy(pad, undefined, true).text.trim()).toBe('')
+  expect(rowCopy('می‌روم 👩‍💻 co\u00adoperate', undefined, true).text)
+    .toBe('می‌روم 👩‍💻 co\u00adoperate')
+  expect(rowCopy(raw, undefined, false).text).toContain('\u200c')
+})
+
+it('keeps indexed hits after preheader padding and handles padding split across hits', () => {
+  const hit = { text: 'sale', matched: true }
+  expect(rowCopy('', [
+    { text: 'Today\u200b \u200b ', matched: false }, hit,
+  ], true).runs).toEqual([{ text: 'Today ', matched: false }, hit])
+  expect(rowCopy('', [
+    { text: 'Today\u200b ', matched: false },
+    { text: '\u200bsale', matched: true },
+  ], true)).toEqual({ text: 'Today sale' })
+})
