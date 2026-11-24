@@ -13,6 +13,7 @@ import {
   useKeyboardCursor,
   useDispatchModifier,
 } from '../data/hooks'
+import { belongs } from '../data/local-rules'
 import { preferences } from '../data/preferences'
 import { navigate, closeThread, useRoute, parseRoute } from '../data/router'
 import { emitIntent, type CommandArgument } from './intents'
@@ -94,6 +95,7 @@ export function useCommandMailbox(
     if (m.type === 'snooze' || m.type === 'remind') {
       notice = {
         id: m.type === 'snooze' ? 'SNOOZE' : 'REMIND_WITHOUT_ARCHIVING',
+        dismissReader: m.type === 'snooze' && m.until != null,
         text: snoozeNotice(
           m.type === 'snooze' ? m.until : m.at,
           m.onlyIfNoReply,
@@ -101,10 +103,14 @@ export function useCommandMailbox(
         ),
       }
     }
+    const original = notice?.dismissReader && route.kind === 'thread'
+      ? box.state.threads[route.threadId]
+      : undefined
     const result = dispatch(m, notice ? () => send(m, notice) : undefined)
     if (result.canUndo) {
       ticket.current = result
-      if (notice && 'threadIds' in m)
+      if (notice && 'threadIds' in m) {
+        const updated = original && box.state.threads[original.id]
         emitIntent({
           type: 'command',
           id: notice.id,
@@ -114,9 +120,11 @@ export function useCommandMailbox(
           undoNotice: {
             ticket: result,
             text: notice.text,
-            dismissReader: notice.dismissReader,
+            dismissReader:
+              !!original && belongs(original, listId) && (!updated || !belongs(updated, listId)),
           },
         })
+      }
     }
     return result
   }

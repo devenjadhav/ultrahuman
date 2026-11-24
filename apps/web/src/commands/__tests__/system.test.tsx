@@ -297,6 +297,31 @@ describe('mailbox keyboard entry points', () => {
     expect(box.state.threads[other!]?.labelIds).not.toContain(name)
     expect(post.mock.calls[1]).toEqual(post.mock.calls[0])
   })
+  it.each([
+    ['inbox', true],
+    ['all', false],
+  ] as const)('dismisses a snoozed reader only when its row departs %s', async (listId, dismissReader) => {
+    const { box, ready } = setup()
+    await ready()
+    const threadId = box.list('inbox').ids[0]!
+    await act(async () => {
+      await box.load(listId)
+      navigate({ kind: 'list', accountIndex: 0, listId })
+      navigate({ kind: 'thread', accountIndex: 0, threadId })
+    })
+    const handle = vi.fn()
+    const off = onAppIntent(handle)
+    try {
+      key('h')
+      key('Enter', {}, screen.getByRole('combobox'))
+      expect(handle).toHaveBeenCalledWith(expect.objectContaining({
+        id: 'SNOOZE', threadIds: [threadId],
+        undoNotice: expect.objectContaining({ dismissReader }),
+      }))
+    } finally {
+      off()
+    }
+  })
   it('keeps the original picker target when the list cursor changes before invocation', async () => {
     const { box, ready } = setup()
     await ready()

@@ -417,3 +417,64 @@ for (const [shortcut, text] of [
     await expect.poll(() => hasLabel(stack, id, 'INBOX')).toBe(true)
   })
 }
+
+test('reader keyboard snooze advances after retry and Undo restores its original conversation', async ({ inbox: page, stack }) => {
+  const original = await rowId(focus(page))
+  const next = await rowId(rows(page).nth(1))
+  await page.keyboard.press('Enter')
+  await expect(page.locator('iframe.SandboxedRender:visible').first()).toBeVisible()
+  await page.route('**/api/*/modifiers', (route) =>
+    route.request().postDataJSON().type === 'snooze'
+      ? route.fulfill({ status: 500, json: { error: 'fixture-snooze-failure' } })
+      : route.continue(),
+  )
+  await page.keyboard.press('h')
+  const picker = page.getByRole('combobox', { name: 'Remind me' })
+  await picker.fill('tomorrow')
+  await picker.press('Enter')
+  const error = page.locator('.Notification-content.error')
+  await expect(error).toContainText('Sorry! Something went wrong.')
+  await expect(page).toHaveURL(new URL('/0/thread/' + original, stack.web).href)
+  await page.unroute('**/api/*/modifiers')
+  await error.getByRole('button', { name: 'Try Again' }).press('Enter')
+  await expect(page).toHaveURL(new URL('/0/thread/' + next, stack.web).href)
+  const notice = page.locator('.Notification')
+  await expect(notice).toHaveCount(1)
+  await expect(notice.locator('.Notification-text')).toHaveText(/^Reminder set: .+ if no reply\.$/)
+  await expect(notice.getByRole('button', { name: 'Undo' })).toBeVisible()
+  await expect.poll(() => hasLabel(stack, original, 'INBOX')).toBe(false)
+  await page.keyboard.press('z')
+  await expect(notice).toHaveCount(0)
+  await expect.poll(() => hasLabel(stack, original, 'INBOX')).toBe(true)
+  await page.getByRole('button', { name: 'Back to list' }).click()
+  await expect(page.locator('#ThreadListItem-' + original)).toBeVisible()
+})
+
+test('a pending keyboard snooze leaves the newly opened reader in place', async ({ inbox: page, stack }) => {
+  const original = await rowId(focus(page))
+  const next = await rowId(rows(page).nth(1))
+  await page.keyboard.press('Enter')
+  await expect(page.locator('iframe.SandboxedRender:visible').first()).toBeVisible()
+  let release
+  const held = new Promise((resolve) => { release = resolve })
+  await page.route('**/api/*/modifiers', async (route) => {
+    if (route.request().postDataJSON().type === 'snooze') await held
+    await route.continue()
+  })
+  await page.keyboard.press('h')
+  const picker = page.getByRole('combobox', { name: 'Remind me' })
+  await picker.fill('tomorrow')
+  await picker.press('Enter')
+  const nextURL = new URL('/0/thread/' + next, stack.web).href
+  try {
+    await expect(page.locator('.Notification-text')).toHaveText(/^Reminder set:/)
+    await page.keyboard.press('j')
+    await expect(page).toHaveURL(nextURL)
+  } finally {
+    release()
+  }
+  await expect.poll(() => hasLabel(stack, original, 'INBOX')).toBe(false)
+  await expect(page).toHaveURL(nextURL)
+  await page.keyboard.press('z')
+  await expect.poll(() => hasLabel(stack, original, 'INBOX')).toBe(true)
+})
