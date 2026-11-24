@@ -22,7 +22,6 @@
 .ThreadListView
   button:where(
     .Folder-name,
-    .ThreadListItem-checkmark-clickable,
     .ThreadLabel-clickable,
     .ThreadActions-button
   ) {

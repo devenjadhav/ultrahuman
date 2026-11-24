@@ -1,5 +1,16 @@
 import { test, expect, rows, focus, rowId, hasLabel } from '../fixture.mjs'
 
+test('clicking the inbox checkbox selects and deselects its conversation', async ({ inbox: page }) => {
+  const row = rows(page).nth(2)
+  const inbox = page.url()
+  await row.getByRole('button', { name: 'Select conversation', exact: true }).click()
+  await expect(row).toHaveAttribute('aria-selected', 'true')
+  await expect(page).toHaveURL(inbox)
+  await row.getByRole('button', { name: 'Deselect conversation', exact: true }).click()
+  await expect(row).toHaveAttribute('aria-selected', 'false')
+  await expect(page).toHaveURL(inbox)
+})
+
 test('inbox order, j/k, reader body and restored cursor @smoke', async ({
   inbox: p,
   stack,

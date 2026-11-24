@@ -120,7 +120,7 @@
   margin-right: 12px;
   overflow-wrap: anywhere;
 }
-.ThreadStatus {
+.ThreadPane-subject-label .ThreadStatus {
   position: absolute;
   left: -18px;
   top: 8px;
