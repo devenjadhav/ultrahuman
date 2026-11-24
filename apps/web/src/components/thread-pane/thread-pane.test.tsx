@@ -19,7 +19,7 @@ import {
 } from './index'
 import { account, fixtureThread, previewRuntime } from './preview/fixtures'
 import { DownloadAll } from './DownloadAll'
-import { AttachmentCard, formatSize } from './Attachments'
+import { AttachmentCard, AttachmentPreview, formatSize } from './Attachments'
 import { parseInvite } from './calendar'
 import { bodyParts, hasUnsubscribe, participants } from './model'
 import * as mailRender from './mail-render.js'
@@ -454,6 +454,25 @@ describe('reader interactions', () => {
       fireEvent.click(within(dialog).getByRole('button', { name: 'OK' }))
       expect(screen.queryByRole('alertdialog')).toBeNull()
     }
+  })
+  it('retries an offline image, keeps a decoded image, and reports an online failure', () => {
+    const file = { id: 'proof', messageId: 'letter', filename: 'proof.png', url: '/proof.png',
+      isInline: false, mimeType: 'image/png', size: 3200 }
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    render(<AttachmentPreview files={[file]} index={0} close={vi.fn()} setIndex={vi.fn()} />)
+    const image = () => screen.getByRole('img', { name: file.filename })
+    fireEvent.error(image())
+    expect(screen.getByRole('status').textContent).toBe(
+      'This image is not available offline.\nPlease check your connection and try again.',
+    )
+    online.mockReturnValue(true)
+    fireEvent(window, new Event('online'))
+    const loaded = image()
+    Object.defineProperty(loaded, 'naturalWidth', { value: 32 })
+    fireEvent(window, new Event('online'))
+    expect(image()).toBe(loaded)
+    fireEvent.error(loaded)
+    expect(screen.getByText('This file is unavailable.')).toBeTruthy()
   })
   it('drops the offline PDF retry when the preview closes', async () => {
     const thread = fixtureThread('letter', 'Receipt')

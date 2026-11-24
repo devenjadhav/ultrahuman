@@ -92,6 +92,39 @@ export function AttachmentCard({
     </div>
   )
 }
+function ImagePreview({ file, next }: { file: Attachment; next(): void }) {
+  const image = useRef<HTMLImageElement>(null)
+  const [failure, setFailure] = useState<'offline' | 'error'>()
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    function reconnect() {
+      if (image.current?.naturalWidth) return
+      setFailure(undefined)
+      setAttempt((n) => n + 1)
+    }
+    window.addEventListener('online', reconnect)
+    return () => window.removeEventListener('online', reconnect)
+  }, [])
+  if (failure === 'offline')
+    return (
+      <div className="AttachmentPreview-image-alt-text" role="status">
+        {'This image is not available offline.\nPlease check your connection and try again.'}
+      </div>
+    )
+  if (failure) return <span>This file is unavailable.</span>
+  return (
+    <img
+      key={attempt}
+      ref={image}
+      className="AttachmentPreview-image"
+      src={file.url}
+      alt={file.filename}
+      onError={() => setFailure(navigator.onLine ? 'error' : 'offline')}
+      onClick={next}
+    />
+  )
+}
+
 function TextPreview({ file }: { file: Attachment }) {
   const [value, set] = useState('Loading…')
   useEffect(() => {
@@ -249,12 +282,10 @@ export function AttachmentPreview({
         {failed ? (
           <span>This file is unavailable.</span>
         ) : type.startsWith('image/') ? (
-          <img
-            className="AttachmentPreview-image"
-            src={file.url}
-            alt={file.filename}
-            onError={() => setFailed(true)}
-            onClick={() => setIndex(Math.min(files.length - 1, index + 1))}
+          <ImagePreview
+            key={file.url}
+            file={file}
+            next={() => setIndex(Math.min(files.length - 1, index + 1))}
           />
         ) : type === 'application/pdf' ? (
           <PdfPreview key={file.url} file={file} />

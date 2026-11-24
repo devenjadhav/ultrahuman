@@ -124,6 +124,43 @@ test('download receipt attachment from thread', async ({ page: p, stack }) => {
   for await (const chunk of await file.createReadStream()) chunks.push(chunk)
   expect(Buffer.concat(chunks).toString('ascii', 0, 4)).toBe('%PDF')
 })
+test('an uncached image preview recovers on reconnect', async ({ page, context, stack }) => {
+  const raw = Buffer.from([
+    'From: Studio <studio@example.org>', 'To: you@example.com',
+    'Subject: Photo proof', 'Message-ID: <photo-proof@e2e>',
+    'Date: ' + new Date().toUTCString(), 'MIME-Version: 1.0',
+    'Content-Type: multipart/mixed; boundary=proof', '', '--proof',
+    'Content-Type: text/plain', '', 'Photo attached.', '--proof',
+    'Content-Type: image/png', 'Content-Disposition: attachment; filename="proof.png"',
+    'Content-Transfer-Encoding: base64', '',
+    'iVBORw0KGgoAAAANSUhEUgAAAEAAAAAwCAIAAAAuKetIAAAA6ElEQVR4nO2YwQ3CMBAECaITkCiAHuDFkyqgDyqgGXqgA6gFHpbywBJyfBNWlneeiWXvyGc5l2F7PC04rpcDOFsJyz+vh2MBNRZQYwE1FlBjATWr+abevV9fTx7DGl+FF8hz569AE7iEfqSvGFYCKXA/b8oHUw6YwKT0CcSBEahIn4g7AALV6RNBh+bvge4FgvWTiFRR9zsgxwJquhfY357xEJGP0+53QA4gEKyiYHPD7EC1Q7w1w0qowgFpLMkzMMmBaovhQ1wYC2zq+b8SY7hWf6uMzBE3x/eAGguosYAaC6ixgJrmBT6XvzNcJhi4NAAAAABJRU5ErkJggg==',
+    '--proof--', '',
+  ].join('\r\n')).toString('base64url')
+  const { threadId } = await stack.provider('messages/insert', {
+    method: 'POST', body: JSON.stringify({ raw, labelIds: ['INBOX'] }),
+  })
+  await expect.poll(async () => (await stack.api('/lists/inbox')).threads.map(t => t.id),
+    { timeout: 15000 }).toContain(threadId)
+
+  // A failed thumbnail leaves the photo unavailable locally when connectivity drops.
+  await page.route('**/attachments/**', route => route.abort(), { times: 1 })
+  const thumbnail = page.waitForEvent('requestfailed', r => r.url().includes('/attachments/'))
+  await page.goto(stack.web + '0/thread/' + threadId)
+  await thumbnail
+  await context.setOffline(true)
+  await page.locator('.Attachment-container').filter({ hasText: 'proof.png' }).press('Enter')
+  const dialog = page.getByRole('dialog', { name: 'Attachment preview' })
+  await expect(dialog.getByRole('status')).toHaveText(
+    'This image is not available offline. Please check your connection and try again.',
+  )
+  await context.setOffline(false)
+  const image = dialog.getByRole('img', { name: 'proof.png' })
+  await expect(image).toHaveJSProperty('naturalWidth', 64)
+  await image.evaluate(element => element.decode())
+  await expect(dialog.getByRole('status')).toHaveCount(0)
+  await context.setOffline(true)
+  await expect(image).toBeVisible()
+})
 test('an unavailable offline PDF loads in the same preview after reconnection', async ({ page, context, stack }) => {
   const { threads } = await stack.provider('threads?q=subject%3A80003')
   await page.goto(stack.web + '0/thread/' + threads[0].id)
