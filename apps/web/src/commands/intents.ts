@@ -12,6 +12,7 @@ export interface AppIntent {
   type: 'command'
   undoNotice?: {
     ticket: ReturnType<Modifiers['dispatchModifier']>
+    dismissReader?: boolean
     text: string
   }
   id: string

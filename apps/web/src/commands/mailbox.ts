@@ -13,12 +13,13 @@ import {
   useKeyboardCursor,
   useDispatchModifier,
 } from '../data/hooks'
+import { belongs } from '../data/local-rules'
 import { preferences } from '../data/preferences'
 import { navigate, closeThread, useRoute, parseRoute } from '../data/router'
 import { emitIntent, type CommandArgument } from './intents'
 import { toggleSearchFilter } from './filters'
 import { snoozeNotice } from './snooze'
-import { moveLabels } from './labels'
+import { moveLabels, moveNotice, spamNotice } from './labels'
 import { writeToggle } from './toggles'
 import { savePreferences, commandPreferences } from './preferences'
 
@@ -87,27 +88,43 @@ export function useCommandMailbox(
   const threads = threadIds
     .map((id) => entities[id])
     .filter((t): t is Thread => !!t)
-  function send(m: Modifier) {
-    const reminder = m.type === 'snooze' || m.type === 'remind'
-    const result = reminder ? dispatch(m, () => send(m)) : dispatch(m)
+  function send(
+    m: Modifier,
+    notice?: { id: string; text: string; dismissReader?: boolean },
+  ) {
+    if (m.type === 'snooze' || m.type === 'remind') {
+      notice = {
+        id: m.type === 'snooze' ? 'SNOOZE' : 'REMIND_WITHOUT_ARCHIVING',
+        dismissReader: m.type === 'snooze' && m.until != null,
+        text: snoozeNotice(
+          m.type === 'snooze' ? m.until : m.at,
+          m.onlyIfNoReply,
+          m.threadIds.length,
+        ),
+      }
+    }
+    const original = notice?.dismissReader && route.kind === 'thread'
+      ? box.state.threads[route.threadId]
+      : undefined
+    const result = dispatch(m, notice ? () => send(m, notice) : undefined)
     if (result.canUndo) {
       ticket.current = result
-      if (reminder)
+      if (notice && 'threadIds' in m) {
+        const updated = original && box.state.threads[original.id]
         emitIntent({
           type: 'command',
-          id: m.type === 'snooze' ? 'SNOOZE' : 'REMIND_WITHOUT_ARCHIVING',
+          id: notice.id,
           accountId: m.accountId,
           threadIds: m.threadIds,
           region: route.kind === 'thread' ? 'thread' : 'list',
           undoNotice: {
             ticket: result,
-            text: snoozeNotice(
-              m.type === 'snooze' ? m.until : m.at,
-              m.onlyIfNoReply,
-              m.threadIds.length,
-            ),
+            text: notice.text,
+            dismissReader:
+              !!original && belongs(original, listId) && (!updated || !belongs(updated, listId)),
           },
         })
+      }
     }
     return result
   }
@@ -131,8 +148,21 @@ export function useCommandMailbox(
         argument: arg,
       })
     const common = { accountId, threadIds }
-    const modify = (add: string[], remove: string[]) =>
-      send({ type: 'modifyLabels', ...common, add, remove })
+    const outlook = accounts[accountIndex]?.provider === 'outlook'
+    const readerNotice = (text: string) =>
+      route.kind === 'thread'
+        ? { id: command, text, dismissReader: true }
+        : undefined
+    const modify = (add: string[], remove: string[], text?: string) =>
+      send(
+        { type: 'modifyLabels', ...common, add, remove },
+        text ? readerNotice(text) : undefined,
+      )
+    const move = (dest: string, name: string) =>
+      send(
+        { type: 'modifyLabels', ...common, ...moveLabels(listId, dest) },
+        readerNotice(moveNotice(listId, dest, name, outlook)),
+      )
     const open = (tid?: string) => {
       if (tid) navigate({ kind: 'thread', accountIndex, threadId: tid })
     }
@@ -191,8 +221,8 @@ export function useCommandMailbox(
       case 'MARK_SPAM':
         if (value && value !== 'spam') return intent()
         allHave('SPAM')
-          ? modify(['INBOX'], ['SPAM', 'TRASH'])
-          : modify(['SPAM'], ['INBOX', 'TRASH'])
+          ? modify(['INBOX'], ['SPAM', 'TRASH'], spamNotice(true, outlook))
+          : modify(['SPAM'], ['INBOX', 'TRASH'], spamNotice(false, outlook))
         break
       case 'MUTE':
         allHave('MUTED') ? modify([], ['MUTED']) : modify(['MUTED'], ['INBOX'])
@@ -236,11 +266,8 @@ export function useCommandMailbox(
       case 'MOVE_TO_IMPORTANT':
       case 'MOVE_TO_OTHER':
         if (value === 'conversation') {
-          const delta = moveLabels(
-            listId,
-            command === 'MOVE_TO_IMPORTANT' ? '__important' : '__other',
-          )
-          modify(delta.add, delta.remove)
+          const important = command === 'MOVE_TO_IMPORTANT'
+          move(important ? '__important' : '__other', important ? 'Important' : 'Other')
         } else intent()
         break
       case 'OPEN':
@@ -254,8 +281,8 @@ export function useCommandMailbox(
         const apply = (label: string) => {
           if (command === 'LABEL' && allHave(label)) modify([], [label])
           else if (command === 'MOVE') {
-            const delta = moveLabels(listId, label)
-            modify(delta.add, delta.remove)
+            const name = labels.find((l) => l.id === label)?.name ?? value
+            move(label, name)
           } else modify([label], [])
           savePreferences({
             labelUsage: {
