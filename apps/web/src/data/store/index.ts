@@ -96,7 +96,7 @@ function hasBodies(thread?: Thread) {
     )
   )
 }
-type Preload = { controller: AbortController; thread?: Thread }
+type Preload = { controller: AbortController; ready: Promise<void>; thread?: Thread }
 type Entry = { modifier: Modifier; ids: Set<string>; result?: boolean }
 export class Mailbox {
   readonly store = createStore<Data>(() => ({
@@ -535,7 +535,7 @@ export class Mailbox {
     this.preloads.get(id)?.controller.abort()
     this.preloads.delete(id)
   }
-  prefetchThreads(ids: (string | undefined)[]) {
+  async prefetchThreads(ids: (string | undefined)[]) {
     for (const id of this.preloads.keys())
       if (!ids.includes(id)) this.dropPreload(id)
     for (const id of ids) {
@@ -547,9 +547,7 @@ export class Mailbox {
       )
         continue
       const controller = new AbortController()
-      const preload: Preload = { controller }
-      this.preloads.set(id, preload)
-      void this.api
+      const ready = this.api
         .get<Thread>(url.thread(this.id, id), controller.signal)
         .then((thread) => {
           if (hasBodies(thread)) preload.thread = thread
@@ -558,7 +556,15 @@ export class Mailbox {
           // Opening the thread retries normally and owns any visible failure.
           if (this.preloads.get(id) === preload) this.preloads.delete(id)
         })
+      const preload: Preload = { controller, ready }
+      this.preloads.set(id, preload)
     }
+    const focused = ids[0]
+    if (!focused) return
+    const preload = this.preloads.get(focused)
+    if (!preload) return this.state.threads[focused]
+    await preload.ready
+    if (!preload.controller.signal.aborted) return preload.thread
   }
   async detail(id: string, signal?: AbortSignal) {
     const warm = this.preloads.get(id)?.thread

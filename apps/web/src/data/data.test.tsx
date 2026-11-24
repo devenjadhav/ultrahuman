@@ -266,8 +266,7 @@ describe('mailbox', () => {
     const get = vi
       .spyOn(b.api, 'get')
       .mockImplementation(async (path) => details.get(path))
-    b.prefetchThreads(['t1', 't2'])
-    await Promise.resolve()
+    expect(await b.prefetchThreads(['t1', 't2'])).toEqual(details.get(endpoints.thread(b.id, 't1')))
     expect(b.state.threads.t1?.messages).toBeUndefined()
     expect(b.state.threads.t1?.unreadCount).toBe(1)
     b.prefetchThreads(['t1', 't3'])

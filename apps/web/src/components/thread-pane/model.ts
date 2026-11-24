@@ -1,32 +1,9 @@
 import type { Attachment, EmailAddress, Message } from '@ultrahuman/core'
-import { findUnsubscribe, splitQuotedHtml, splitQuotedText, textToHtml } from './mail-render.js'
-import type { Mailbox } from '../../data/store'
+import { findUnsubscribe } from './mail-render.js'
 import { preferences } from '../../data/preferences'
 import { endpoints } from '../../data/api/endpoints'
 
-function splitBody(m: Message) {
-  if (m.bodyHtml) return splitQuotedHtml(m.bodyHtml)
-  const { visible, quoted } = splitQuotedText(m.bodyText ?? '')
-  return {
-    visible: textToHtml(visible),
-    quoted: quoted ? textToHtml(quoted) : '',
-  }
-}
-
-// Detail refreshes can replace the message object without changing its body.
-// Keep only the most recent split per mailbox, including across reader remounts.
-const lastSplit = new WeakMap<Mailbox, {
-  html?: string
-  text?: string
-  parts: ReturnType<typeof splitBody>
-}>()
-export function bodyParts(m: Message, mailbox: Mailbox) {
-  const last = lastSplit.get(mailbox)
-  if (last && last.html === m.bodyHtml && last.text === m.bodyText) return last.parts
-  const parts = splitBody(m)
-  lastSplit.set(mailbox, { html: m.bodyHtml, text: m.bodyText, parts })
-  return parts
-}
+export { bodyParts } from './bodyParts'
 
 // The header button only needs to know whether this message offers unsubscribe.
 // A usable header suffices. Body-derived targets always come from an anchor.

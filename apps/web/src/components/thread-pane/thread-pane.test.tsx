@@ -22,6 +22,7 @@ import { DownloadAll } from './DownloadAll'
 import { AttachmentCard, AttachmentPreview, formatSize } from './Attachments'
 import { parseInvite } from './calendar'
 import { bodyParts, hasUnsubscribe, participants } from './model'
+import { prepareBodyParts } from './bodyParts'
 import * as mailRender from './mail-render.js'
 beforeAll(() => {
   vi.stubGlobal(
@@ -305,6 +306,39 @@ describe('reader interactions', () => {
     const otherMailbox = previewRuntime([thread]).mailbox(message.accountId)
     expect(bodyParts(plain, otherMailbox)).not.toBe(plainParts)
     expect(bodyParts({ ...plain, bodyText: 'Next note' }, mailbox).visible).toContain('Next note')
+  })
+  it('uses a completed background split and discards work after focus or body changes', () => {
+    const thread = fixtureThread('newsletter', 'Bulletin')
+    const mailbox = previewRuntime([thread]).mailbox(account.id)
+    const message = { ...thread.messages![0]!, bodyHtml: '<p>Newsletter</p>'.repeat(2500) }
+    const worker = { postMessage: vi.fn(), terminate: vi.fn(), onmessage: vi.fn() }
+    const prior = Object.getOwnPropertyDescriptor(globalThis, 'Worker')
+    Object.defineProperty(globalThis, 'Worker', { configurable: true, value: vi.fn(() => worker) })
+    try {
+      const split = vi.spyOn(mailRender, 'splitQuotedHtml')
+      const parts = { visible: message.bodyHtml, quoted: '' }
+      const controller = new AbortController()
+      prepareBodyParts(message, mailbox, controller.signal)
+      expect(worker.postMessage).toHaveBeenCalledWith(message.bodyHtml)
+      controller.abort()
+      expect(worker.terminate).toHaveBeenCalledTimes(1)
+      worker.onmessage({ data: parts })
+      expect(bodyParts(message, mailbox)).toEqual(expect.objectContaining(parts))
+      expect(split).toHaveBeenCalledTimes(1)
+
+      const updated = { ...message, bodyHtml: message.bodyHtml + '<p>New</p>' }
+      const current = new AbortController()
+      prepareBodyParts(updated, mailbox, current.signal)
+      const fresh = { visible: updated.bodyHtml, quoted: '' }
+      worker.onmessage({ data: fresh })
+      expect(bodyParts(updated, mailbox)).toBe(fresh)
+      expect(split).toHaveBeenCalledTimes(1)
+      expect(bodyParts(message, mailbox)).toEqual(expect.objectContaining(parts))
+      expect(split).toHaveBeenCalledTimes(2)
+    } finally {
+      if (prior) Object.defineProperty(globalThis, 'Worker', prior)
+      else Reflect.deleteProperty(globalThis, 'Worker')
+    }
   })
   it('checks image metadata once for a newsletter with no inline attachments', async () => {
     const inspect = vi.spyOn(mailRender, 'sanitizeEmailHtml')

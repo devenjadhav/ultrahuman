@@ -4,6 +4,7 @@ import {
   IconPencilSquircle181793,
   IconSearch,
 } from '@ultrahuman/ui/icons'
+import { prepareBodyParts } from '../thread-pane/bodyParts'
 import { LoadFailure } from '../LoadFailure'
 import { MailboxErrors } from '../MailboxErrors'
 import { Dialog, QueuedMessage } from '@ultrahuman/ui'
@@ -131,21 +132,29 @@ function ThreadList(props: ListViewProps) {
     labels = useLabels(accountId),
     { splits } = useCatalog(accountId)
   useEffect(() => {
+    const controller = new AbortController()
     // Superhuman schedules listPreload work during idle time (page.js 245947).
-    const warm = () =>
-      box.prefetchThreads([
+    const warm = async () => {
+      const thread = await box.prefetchThreads([
         list.ids[list.focus],
         list.ids[list.focus - 1],
         list.ids[list.focus + 1],
       ])
-    if (typeof requestIdleCallback === 'function') {
-      const task = requestIdleCallback(warm, { timeout: 100 })
-      return () => cancelIdleCallback(task)
+      const last = thread?.messages?.at(-1)
+      if (last) prepareBodyParts(last, box, controller.signal)
     }
-    const task = setTimeout(warm, 0)
-    return () => clearTimeout(task)
+    const cancel = typeof requestIdleCallback === 'function'
+      ? cancelIdleCallback
+      : clearTimeout
+    const task = typeof requestIdleCallback === 'function'
+      ? requestIdleCallback(warm, { timeout: 100 })
+      : window.setTimeout(warm, 0)
+    return () => {
+      cancel(task)
+      controller.abort()
+    }
   }, [box, list.ids, list.focus])
-  useEffect(() => () => box.prefetchThreads([]), [box])
+  useEffect(() => () => { void box.prefetchThreads([]) }, [box])
   const sync = useSyncStatus()
   const [hideEmpty, setHideEmpty] = useState(
     () => localStorage.getItem(accountId + ':hideEmptySplits') === 'true',
