@@ -328,6 +328,29 @@ export class Modifiers {
   saveEditorDraft(draft: Draft, onFailure: () => void) {
     return this.submit({ type: 'saveDraft', draft, accountId: draft.accountId }, onFailure)
   }
+  async detachReplySubject(
+    originalId: string,
+    clone: Draft,
+    onFailure: (message: string) => void,
+  ) {
+    const accountId = clone.accountId
+    const box = this.mailbox(accountId)
+    const original = box.state.drafts[originalId]
+    const save = this.saveEditorDraft(clone, () =>
+      onFailure('Sorry! Failed to save draft.'),
+    )
+    // An accepted save can still fail at the provider. Keep the reply until it succeeds.
+    if (!(await save.settled)) return false
+    if (box.state.drafts[originalId] !== original) {
+      // Another editor changed the reply while the copy was being saved.
+      onFailure('Sorry! Failed to discard draft.')
+      return false
+    }
+    return this.submit(
+      { type: 'discardDraft', accountId, draftId: originalId },
+      () => onFailure('Sorry! Failed to discard draft.'),
+    ).settled
+  }
   private submit(modifier: Modifier, onFailure: (error: unknown) => void) {
     const box = this.mailbox(modifier.accountId),
       inverse = inverses(modifier, box),

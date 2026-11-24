@@ -334,3 +334,33 @@ it('hydrates the saved draft on retry without writing the seed', async () => {
   expect(box.state.drafts[id]).toEqual(draft)
   expect(post).not.toHaveBeenCalled()
 })
+
+it('keeps the original reply until the replacement save settles and restores it if discard fails', async () => {
+  const { account, box, runtime, message } = await fixture()
+  const reply = createDraft('original', 'reply', account, message)
+  const clone = createDraft('replacement', 'new', account)
+  box.store.setState({ drafts: { [reply.id]: reply } })
+  const post = vi.spyOn(box.api, 'post')
+  const failure = vi.fn()
+  const settle = (id: string, status: 'failed' | 'done') =>
+    runtime.modifiers.status({ type: 'modifier.status', id, status, error: 'private detail' })
+
+  post.mockResolvedValueOnce({ id: 'first-save' })
+  const first = runtime.modifiers.detachReplySubject(reply.id, clone, failure)
+  settle('first-save', 'failed')
+  expect(await first).toBe(false)
+  expect(post).toHaveBeenCalledTimes(1)
+  expect(box.state.drafts).toEqual({ [reply.id]: reply })
+  expect(failure).toHaveBeenLastCalledWith('Sorry! Failed to save draft.')
+
+  post.mockResolvedValueOnce({ id: 'next-save' }).mockResolvedValueOnce({ id: 'discard' })
+  const next = runtime.modifiers.detachReplySubject(reply.id, clone, failure)
+  expect(box.state.drafts[reply.id]).toEqual(reply)
+  settle('next-save', 'done')
+  await waitFor(() => expect(box.state.queue.discard).toBeDefined())
+  settle('discard', 'failed')
+  expect(await next).toBe(false)
+  expect(box.state.drafts).toEqual({ [reply.id]: reply, [clone.id]: clone })
+  expect(failure).toHaveBeenLastCalledWith('Sorry! Failed to discard draft.')
+  expect(box.state.error).toBeUndefined()
+})

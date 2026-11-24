@@ -270,3 +270,53 @@ test('Try Again saves the latest draft after a pre-send failure and leaves deliv
   await expect.poll(saved).toBeUndefined()
   expect(sends).toEqual([original.id])
 })
+
+test('changing a reply subject retries the replacement save before discarding the original', async ({
+  inbox: p,
+  stack,
+}) => {
+  await p.keyboard.press('Enter')
+  await expect(p.locator('.ThreadPane-header')).toBeVisible()
+  await p.keyboard.press('r')
+  await body(p).fill('Keep this reply.')
+  const drafts = () => stack.api('/drafts')
+  const savedReply = async () =>
+    (await drafts()).find((draft) => draft.bodyHtml.includes('Keep this reply.'))
+  await expect.poll(async () => (await savedReply())?.providerDraftId).toBeTruthy()
+  const original = await savedReply()
+  const clones = []
+  const discards = []
+  await p.route('**/api/*/modifiers', (route) => {
+    const modifier = route.request().postDataJSON()
+    if (modifier.type === 'saveDraft' && modifier.draft.id !== original.id) {
+      clones.push(modifier.draft)
+      if (clones.length === 1)
+        return route.fulfill({ status: 500, json: { error: 'private-clone-detail' } })
+    }
+    if (modifier.type === 'discardDraft') discards.push(modifier.draftId)
+    return route.continue()
+  })
+
+  await body(p).press('Control+Shift+s')
+  const notice = p.locator('.Notification-content.error')
+  await expect(notice).toHaveText(/Sorry! Failed to save draft\./)
+  await expect(p.locator('.Notification')).toHaveCount(1)
+  await expect(p.getByText(/private-clone-detail/)).toHaveCount(0)
+  expect(discards).toEqual([])
+  expect(await savedReply()).toEqual(original)
+
+  await body(p).fill('Keep the latest edit too.')
+  await notice.getByRole('button', { name: 'Try Again' }).press('Enter')
+  await expect(p.getByPlaceholder('Subject')).toBeFocused()
+  await expect(body(p)).toHaveText('Keep the latest edit too.')
+  await expect(notice).toHaveCount(0)
+  expect(clones).toHaveLength(2)
+  expect(clones[1]).toMatchObject({ id: clones[0].id, kind: 'new', to: original.to })
+  expect(clones[1].inReplyToMessageId).toBeUndefined()
+  expect(clones[1].threadId).toBeUndefined()
+  expect(discards).toEqual([original.id])
+  const saved = await drafts()
+  expect(saved.some((draft) => draft.id === original.id)).toBe(false)
+  const replacement = saved.find((draft) => draft.id === clones[0].id)
+  expect(replacement?.bodyHtml).toContain('Keep the latest edit too.')
+})

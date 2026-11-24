@@ -25,7 +25,7 @@ import {
   AccountContext,
   useAccounts,
   useCatalog,
-  useDispatchModifier,
+  useRuntime,
   useDraft,
   useMailbox,
 } from '../../data/hooks'
@@ -180,7 +180,8 @@ function DraftEditor(
 ) {
   const { account, draftId, message } = p,
     box = useMailbox(),
-    dispatch = useDispatchModifier()
+    { modifiers } = useRuntime(),
+    dispatch = modifiers.dispatchModifier
   const { draft: stored, save, flush } = p.session
   const seed = useMemo(
     () =>
@@ -450,38 +451,47 @@ function DraftEditor(
         ?.focus(),
     )
   }
+  const cloneId = useRef<string | undefined>(undefined)
+  const detachNotice = useRef<string | undefined>(undefined)
+  useEffect(() => () => {
+    if (detachNotice.current) box.dismissError(detachNotice.current)
+  }, [box])
   async function detachSubject() {
-    if (closing || busy || readers.current.size) return
-    setClosing(true)
-    try {
-      await flush()
-      const clone: LocalDraft = {
-        ...current.current,
-        id: crypto.randomUUID(),
-        kind: 'new',
-        threadId: undefined,
-        inReplyToMessageId: undefined,
-        providerDraftId: undefined,
-        updatedAt: Date.now(),
-      }
-      const saved = await dispatch({
-        type: 'saveDraft',
-        accountId: account.id,
-        draft: clone,
-      }).submitted
-      if (!saved) throw Error('Sorry! Failed to save draft.')
-      if (
-        !(await dispatch({
-          type: 'discardDraft',
-          accountId: account.id,
-          draftId,
-        }).submitted)
-      )
-        throw Error('The original draft could not be discarded.')
-      p.onDetach(clone.id)
-    } catch (e) {
+    if (root.current?.closest('[hidden]') || readers.current.size) return
+    // A notification can outlive the reply editor. Never revive a removed draft.
+    if (!root.current && !box.state.drafts[draftId]) return
+    if (detachNotice.current) box.dismissError(detachNotice.current)
+    if (root.current) setClosing(true)
+    if (!(await flushForClose())) {
+      if (root.current) setClosing(false)
+      return
+    }
+    cloneId.current ??= crypto.randomUUID()
+    const clone: LocalDraft = {
+      ...(box.state.drafts[draftId] ?? current.current),
+      id: cloneId.current,
+      kind: 'new',
+      threadId: undefined,
+      inReplyToMessageId: undefined,
+      providerDraftId: undefined,
+      updatedAt: Date.now(),
+    }
+    const replaced = await modifiers.detachReplySubject(
+      draftId,
+      clone,
+      (message) => {
+        detachNotice.current = box.reportRetryableError(
+          message,
+          detachSubject,
+          'Try Again',
+        )
+      },
+    )
+    if (!root.current) return
+    if (replaced) p.onDetach(clone.id)
+    else {
       setClosing(false)
-      setToast(e instanceof Error ? e.message : 'Sorry! Failed to save draft.')
+      requestAnimationFrame(() => body.current?.focus())
     }
   }
   async function togglePop(search = false) {
