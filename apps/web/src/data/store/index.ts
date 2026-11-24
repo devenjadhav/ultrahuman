@@ -65,6 +65,7 @@ interface RetryableError {
   retry(): void
 }
 interface Data {
+  failedSends: string[]
   offlineAlert?: boolean
   retryableErrors: RetryableError[]
   catalogLoading: boolean
@@ -97,6 +98,7 @@ type Preload = { controller: AbortController; thread?: Thread }
 type Entry = { modifier: Modifier; ids: Set<string>; result?: boolean }
 export class Mailbox {
   readonly store = createStore<Data>(() => ({
+    failedSends: [],
     retryableErrors: [],
     catalogLoading: false,
     catalogReady: false,
@@ -629,6 +631,7 @@ export class Mailbox {
     this.store.setState((s) => ({
       retryableErrors: [...s.retryableErrors, failure],
     }))
+    return failure.id
   }
   dismissError(id: string) {
     this.store.setState((s) => ({

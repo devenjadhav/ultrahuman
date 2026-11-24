@@ -188,6 +188,27 @@ it('coalesces edits for 400 ms, flushes the latest edit before send and cancels 
   stop()
 })
 
+it('restores each original draft and queues its alert on terminal send failure', async () => {
+  const { runtime, box, account } = await fixture()
+  for (const id of ['first', 'second']) {
+    const draft = createDraft(id, 'new', account)
+    box.store.setState({ drafts: { ...box.state.drafts, [id]: draft } })
+    vi.spyOn(box.api, 'post').mockResolvedValueOnce({ id })
+    const ticket = runtime.modifiers.dispatchModifier({
+      type: 'sendDraft', draftId: id, accountId: account.id,
+    })
+    expect(box.state.drafts[id]).toBeUndefined()
+    await ticket.submitted
+    runtime.modifiers.status({
+      type: 'modifier.status', id, status: 'failed', error: 'private provider detail',
+    })
+    expect(await ticket.settled).toBe(false)
+    expect(box.state.drafts[id]).toEqual(draft)
+  }
+  expect(box.state.failedSends).toEqual(['first', 'second'])
+  expect(box.state.error).toBeUndefined()
+})
+
 it('keeps the draft editable when flushing the save fails and never dispatches send', async () => {
   const { runtime, subject, stop, box, id } = await mount()
   const post = vi.spyOn(runtime.api, 'post').mockRejectedValue(Error('offline'))
@@ -196,13 +217,51 @@ it('keeps the draft editable when flushing the save fails and never dispatches s
   fireEvent.change(to, { target: { value: 'to@example.org' } })
   fireEvent.keyDown(to, { key: 'Enter' })
   fireEvent.click(screen.getByRole('button', { name: 'Send' }))
-  expect((await screen.findByRole('alertdialog')).textContent).toContain(
-    'Failed to save draft.',
-  )
+  await waitFor(() => expect(box.state.retryableErrors).toHaveLength(1))
+  expect(box.state.retryableErrors[0]).toMatchObject({
+    message: 'Sorry! Failed to save draft.', actionLabel: 'Try Again',
+  })
+  expect(box.state.error).toBeUndefined()
+  expect(screen.queryByRole('alertdialog')).toBeNull()
   expect(box.state.drafts[id]?.subject).toBe('Keep my changes')
   expect(
     post.mock.calls.map((c) => (c[1] as { type: string }).type),
   ).not.toContain('sendDraft')
+  stop()
+})
+
+it('ignores a stale save rejection and retries the latest editor contents after a terminal failure', async () => {
+  const { runtime, subject, stop, id, box } = await mount()
+  const post = vi.spyOn(runtime.api, 'post')
+  vi.useFakeTimers()
+  post.mockResolvedValueOnce({ id: 'first-save' })
+  fireEvent.change(subject, { target: { value: 'First' } })
+  await act(() => vi.advanceTimersByTimeAsync(400))
+  post.mockResolvedValueOnce({ id: 'second-save' })
+  fireEvent.change(subject, { target: { value: 'Second' } })
+  await act(() => vi.advanceTimersByTimeAsync(400))
+  const reject = (job: string) => runtime.modifiers.status({
+    type: 'modifier.status', id: job, status: 'failed', error: 'private provider detail',
+  })
+  act(() => reject('first-save'))
+  expect(box.state.retryableErrors).toEqual([])
+  act(() => reject('second-save'))
+  expect(box.state.retryableErrors).toHaveLength(1)
+  expect(box.state.error).toBeUndefined()
+
+  const notice = box.state.retryableErrors[0]!
+  fireEvent.change(subject, { target: { value: 'Final edit' } })
+  await act(async () => notice.retry())
+  await act(() => vi.advanceTimersByTimeAsync(1000))
+  expect(post.mock.calls.map(([, modifier]) => modifier)).toEqual(
+    ['First', 'Second', 'Final edit'].map((value) =>
+      expect.objectContaining({
+        type: 'saveDraft',
+        draft: expect.objectContaining({ id, subject: value }),
+      }),
+    ),
+  )
+  expect(box.state.retryableErrors).toEqual([])
   stop()
 })
 

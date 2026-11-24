@@ -87,7 +87,7 @@ export class DraftSend {
     box: Mailbox,
     dispatch: Dispatch,
     save: (d: Draft) => void,
-    flush: () => Promise<void>,
+    flush: () => Promise<string | undefined> | undefined,
     after: Modifier[],
   ) {
     if (!['editing', 'undone', 'failed'].includes(this.phase)) return
@@ -98,19 +98,17 @@ export class DraftSend {
     this.set('saving')
     try {
       save(draft)
-      const saved = box.state.drafts[draft.id]
-      await flush()
+      const id = await flush()
       if (attempt !== this.attempt) return
-      // flush resolves after submission even on failure. Check the specific save.
-      const job = Object.values(box.state.queue).find(
-        (j) => j.modifier.type === 'saveDraft' && j.modifier.draft === saved,
-      )
-      if (!job) throw Error('Sorry! Failed to save draft.')
-      await completed(box, job.id)
+      if (id) await completed(box, id)
+      else {
+        this.set('editing')
+        return
+      }
     } catch {
       if (attempt !== this.attempt) return
-      this.error = 'Sorry! Failed to save draft.'
-      this.set('failed')
+      // The draft writer owns save failure feedback. Retry only saves the draft.
+      this.set('editing')
       return
     }
     if (attempt !== this.attempt) return
@@ -157,9 +155,8 @@ export class DraftSend {
       } catch {
         await this.undoResult
         if (attempt !== this.attempt) return
-        this.error =
-          'Sending failed. Please check your connection and try again shortly.'
-        this.set('failed')
+        // The mailbox presents the failure even if the user has left this draft.
+        this.set('editing')
         return
       }
       if (attempt !== this.attempt || this.snapshot() !== 'sending') return

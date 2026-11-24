@@ -149,3 +149,124 @@ test('retrying a failed draft read restores the saved editor', async ({
   ).toBeFocused()
   await expect(error).toHaveCount(0)
 })
+
+test('See Message recovers the original draft after a failed send away from compose', async ({
+  inbox: p,
+  stack,
+}) => {
+  const subject = 'Recover this send'
+  const recipient = await compose(p, stack, subject)
+  await p.locator('input[type=file][multiple]').setInputFiles({
+    name: 'notes.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('Meeting notes'),
+  })
+  await expect(p.getByRole('button', { name: 'Remove notes.txt' })).toBeVisible()
+  await expect(p.locator('.AttachmentList progress')).toHaveCount(0)
+  const draftURL = p.url()
+  const attempts = []
+  const saves = []
+  let held
+  await p.route('**/api/*/modifiers', async (route) => {
+    const modifier = route.request().postDataJSON()
+    if (modifier.type === 'saveDraft') saves.push(modifier.draft)
+    if (modifier.type === 'sendDraft') {
+      attempts.push(modifier)
+      if (attempts.length === 1) {
+        held = route
+        return
+      }
+    }
+    await route.continue()
+  })
+  await body(p).press('Control+Enter')
+  await p.getByRole('button', { name: 'Instant Send' }).click()
+  await expect.poll(() => !!held).toBe(true)
+  await p.goBack()
+  await expect(rows(p).first()).toBeVisible()
+  await held.fulfill({ status: 500, json: { error: 'private-send-detail' } })
+
+  const alert = p.getByRole('alertdialog', { name: 'Sorry!' })
+  await expect(alert).toContainText(
+    'Sending failed. Please check your connection and try again shortly.',
+  )
+  await expect(alert.getByRole('button')).toHaveCount(1)
+  await expect(p.getByText(/private-send-detail/)).toHaveCount(0)
+  await alert.getByRole('button', { name: 'See Message' }).press('Enter')
+  await expect(p).toHaveURL(draftURL)
+  await expect(p.getByPlaceholder('Subject')).toHaveValue(subject)
+  await expect(body(p)).toHaveText('Regression message body.')
+  await expect(p.getByRole('button', { name: 'Remove notes.txt' })).toBeVisible()
+  expect(attempts).toHaveLength(1)
+
+  await body(p).press('Control+Enter')
+  await p.getByRole('button', { name: 'Instant Send' }).click()
+  await expect.poll(() => attempts.length).toBe(2)
+  expect(attempts[1]).toEqual(attempts[0])
+  const restored = saves.at(-1)
+  expect(restored.to.map((contact) => contact.email)).toEqual([recipient])
+  expect(restored.attachments).toHaveLength(1)
+  expect(restored.attachments).toEqual(saves[0].attachments)
+  await expect.poll(async () => {
+    const found = await stack.provider(
+      'messages?q=' + encodeURIComponent('in:sent subject:"' + subject + '"'),
+    )
+    const messages = await Promise.all(
+      (found.messages ?? []).map(({ id }) => stack.provider('messages/' + id)),
+    )
+    return messages.filter(
+      (message) =>
+        message.labelIds.includes('SENT') &&
+        message.payload.headers.some(
+          (header) => header.name.toLowerCase() === 'subject' && header.value === subject,
+        ),
+    ).length
+  }).toBe(1)
+})
+
+test('Try Again saves the latest draft after a pre-send failure and leaves delivery to the user', async ({
+  inbox: p,
+  stack,
+}) => {
+  const subject = 'Recover this draft'
+  const recipient = await compose(p, stack, subject)
+  const saved = async () => (await stack.api('/drafts')).find((d) => d.subject === subject)
+  await expect.poll(async () => (await saved())?.bodyHtml).toContain('Regression message body.')
+  const original = await saved()
+  let fail = true
+  const sends = []
+  await p.route('**/api/*/modifiers', (route) => {
+    const modifier = route.request().postDataJSON()
+    if (modifier.type === 'saveDraft' && fail)
+      return route.fulfill({ status: 500, json: { error: 'private-save-detail' } })
+    if (modifier.type === 'sendDraft') sends.push(modifier.draftId)
+    return route.continue()
+  })
+
+  await body(p).fill('Last local edit.')
+  await body(p).press('Control+Enter')
+  const notice = p.locator('.Notification-content.error')
+  await expect(notice).toContainText('Sorry! Failed to save draft.')
+  await expect(p.locator('.Notification')).toHaveCount(1)
+  await expect(p.getByRole('alertdialog')).toHaveCount(0)
+  await expect(p.getByText(/private-save-detail/)).toHaveCount(0)
+  await expect(body(p)).toHaveText('Last local edit.')
+  expect((await saved()).bodyHtml).toContain('Regression message body.')
+
+  fail = false
+  await notice.getByRole('button', { name: 'Try Again' }).press('Enter')
+  await expect(body(p)).toBeFocused()
+  await expect.poll(async () => (await saved())?.bodyHtml).toContain('Last local edit.')
+  expect(await saved()).toMatchObject({ id: original.id, to: [expect.objectContaining({ email: recipient })] })
+  await expect(notice).toHaveCount(0)
+  expect(sends).toEqual([])
+  const draftURL = p.url()
+  await body(p).press('Escape')
+  await expect(rows(p).first()).toBeVisible()
+  await p.goto(draftURL)
+  await expect(body(p)).toHaveText('Last local edit.')
+  await body(p).press('Control+Enter')
+  await p.getByRole('button', { name: 'Instant Send' }).click()
+  await expect.poll(saved).toBeUndefined()
+  expect(sends).toEqual([original.id])
+})

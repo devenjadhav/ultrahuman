@@ -11,7 +11,7 @@ function focusMailbox() {
     ?.focus({ preventScroll: true })
 }
 
-export function MailboxErrors() {
+export function MailboxErrors({ returnFocus = focusMailbox }: { returnFocus?: () => void }) {
   const mailbox = useMailbox()
   const offlineAlert = useStore(mailbox.store, (s) => s.offlineAlert)
   const failures = useStore(mailbox.store, (s) => s.retryableErrors)
@@ -42,7 +42,7 @@ export function MailboxErrors() {
               ?.closest('.Notification')
               ?.contains(document.getElementById(failure.id))
           ) {
-            focusMailbox()
+            returnFocus()
           }
           mailbox.dismissError(failure.id)
         }

@@ -1,4 +1,5 @@
 import type {
+  Draft,
   Modifier,
   QueuedModifier,
   ServerEvent,
@@ -186,7 +187,7 @@ export class Modifiers {
   lastUndo?: { expires: number; undo: () => Promise<boolean> }
   private pending = new Map<
     string,
-    { box: Mailbox; finish: (ok: boolean) => void; retry?: () => void }
+    { box: Mailbox; finish: (ok: boolean) => void; onFailure: (error: unknown) => void }
   >()
   private early = new Map<string, Status>()
   constructor(private mailbox: (id: string) => Mailbox) {}
@@ -209,7 +210,7 @@ export class Modifiers {
       p.finish(e.status === 'done')
       this.pending.delete(e.id)
       if (e.status === 'failed' && e.error !== 'Cancelled')
-        this.reportFailure(p.box, item.modifier, e.error ?? 'Modifier failed', p.retry)
+        p.onFailure(e.error ?? 'Modifier failed')
     }
   }
   private reportFailure(
@@ -218,7 +219,11 @@ export class Modifiers {
     error: unknown,
     retry?: () => void,
   ) {
-    if (modifier.type === 'createLabel' && retry) {
+    if (modifier.type === 'sendDraft') {
+      box.store.setState(({ failedSends }) => ({
+        failedSends: [...new Set([...failedSends, modifier.draftId])],
+      }))
+    } else if (modifier.type === 'createLabel' && retry) {
       if (error instanceof TypeError && !navigator.onLine) {
         box.store.setState({ offlineAlert: true })
         return
@@ -316,6 +321,14 @@ export class Modifiers {
         .catch(box.error)
   }
   dispatchModifier = (modifier: Modifier, retry?: () => void) => {
+    return this.submit(modifier, (error) =>
+      this.reportFailure(this.mailbox(modifier.accountId), modifier, error, retry),
+    )
+  }
+  saveEditorDraft(draft: Draft, onFailure: () => void) {
+    return this.submit({ type: 'saveDraft', draft, accountId: draft.accountId }, onFailure)
+  }
+  private submit(modifier: Modifier, onFailure: (error: unknown) => void) {
     const box = this.mailbox(modifier.accountId),
       inverse = inverses(modifier, box),
       settle = box.begin(modifier),
@@ -354,7 +367,7 @@ export class Modifiers {
             },
           },
         })
-        this.pending.set(id, { box, finish, retry })
+        this.pending.set(id, { box, finish, onFailure })
         const early = this.early.get(id)
         if (early) {
           this.early.delete(id)
@@ -376,7 +389,7 @@ export class Modifiers {
           return 'absent:' + modifier.draftId
         }
         finish(false)
-        this.reportFailure(box, modifier, e, retry)
+        onFailure(e)
         return undefined
       })
     const cancellableSend =
