@@ -164,7 +164,10 @@ export function MessageBody(props: Props) {
   const blocked = !allowed && !props.showImages
   const hasImages = useMemo(
     () =>
+      // Only these attributes and stylesheet elements feed image URLs to the
+      // sanitizer. The iframe document itself always goes through the renderer.
       blocked && !!m.bodyHtml &&
+      /\b(?:src(?:set)?|background|style)\s*=|<style\b/i.test(m.bodyHtml) &&
       sanitizeEmailHtml(parts.visible + parts.quoted, { attachments: files })
         .blockedUrls.length > 0,
     [blocked, m.bodyHtml, parts, files],

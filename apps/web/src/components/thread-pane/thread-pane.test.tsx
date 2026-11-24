@@ -293,6 +293,26 @@ describe('reader interactions', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show images' }))
     expect(inspect).toHaveBeenCalledTimes(1)
   })
+  it('opens image-free HTML without a separate image metadata scan', async () => {
+    const thread = fixtureThread('newsletter', 'Bulletin')
+    thread.messages![0]!.bodyHtml = '<p>Read the <a href="https://letters.example">bulletin</a></p>'
+    const inspect = vi.spyOn(mailRender, 'sanitizeEmailHtml')
+    await setup('newsletter', {}, thread)
+    expect(screen.queryByRole('button', { name: 'Show images' })).toBeNull()
+    expect(document.querySelector('iframe.SandboxedRender')?.getAttribute('srcdoc')).toContain('bulletin')
+    expect(inspect).not.toHaveBeenCalled()
+  })
+  it.each([
+    '<div class="gmail_quote"><IMG SRCSET="//images.example/photo 2x"></div>',
+    '<table BACKGROUND = "//images.example/tile"><tr><td>Tile</td></tr></table>',
+    '<p style="background-image:url(//images.example/tile)">Tile</p>',
+    '<STYLE>.tile{background-image:url(//images.example/tile)}</STYLE>',
+  ])('keeps image controls for remote content in %s', async (html) => {
+    const thread = fixtureThread('newsletter', 'Bulletin')
+    thread.messages![0]!.bodyHtml = '<p>Bulletin</p>' + html
+    await setup('newsletter', {}, thread)
+    expect(screen.getByRole('button', { name: 'Show images' })).toBeTruthy()
+  })
   it('checks body links when a header has no usable unsubscribe target', () => {
     const message = fixtureThread('newsletter', 'Bulletin').messages![0]!
     message.listUnsubscribe = '<invalid>'
