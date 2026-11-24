@@ -183,7 +183,7 @@ export class Modifiers {
   lastUndo?: { expires: number; undo: () => Promise<boolean> }
   private pending = new Map<
     string,
-    { box: Mailbox; finish: (ok: boolean) => void }
+    { box: Mailbox; finish: (ok: boolean) => void; retry?: () => void }
   >()
   private early = new Map<string, Status>()
   constructor(private mailbox: (id: string) => Mailbox) {}
@@ -206,8 +206,22 @@ export class Modifiers {
       p.finish(e.status === 'done')
       this.pending.delete(e.id)
       if (e.status === 'failed' && e.error !== 'Cancelled')
-        p.box.error(e.error ?? 'Modifier failed')
+        this.reportFailure(p.box, item.modifier, e.error ?? 'Modifier failed', p.retry)
     }
+  }
+  private reportFailure(
+    box: Mailbox,
+    modifier: Modifier,
+    error: unknown,
+    retry?: () => void,
+  ) {
+    if (['markRead', 'star', 'modifyLabels'].includes(modifier.type)) {
+      box.reportRetryableError(
+        'Sorry! Something went wrong.',
+        retry ?? (() => this.dispatchModifier(modifier)),
+        modifier.type === 'markRead' ? 'Retry' : 'Try Again',
+      )
+    } else box.error(error)
   }
   cancel(accountId: string, id: string) {
     return this.mailbox(accountId).api.delete<
@@ -244,7 +258,7 @@ export class Modifiers {
         })
         .catch(box.error)
   }
-  dispatchModifier = (modifier: Modifier) => {
+  dispatchModifier = (modifier: Modifier, retry?: () => void) => {
     const box = this.mailbox(modifier.accountId),
       inverse = inverses(modifier, box),
       settle = box.begin(modifier),
@@ -255,10 +269,15 @@ export class Modifiers {
           : Date.now() + 8000
     let undone = false,
       failed = false
+    let resolveSettled!: (ok: boolean) => void
+    const settled = new Promise<boolean>((resolve) => {
+      resolveSettled = resolve
+    })
     const finish = (ok: boolean) => {
       failed = !ok
       resource(ok)
       settle(ok)
+      resolveSettled(ok)
     }
     const submitted = box.api
       .post<import('@ultrahuman/core').EnqueueResponse>(
@@ -278,7 +297,7 @@ export class Modifiers {
             },
           },
         })
-        this.pending.set(id, { box, finish })
+        this.pending.set(id, { box, finish, retry })
         const early = this.early.get(id)
         if (early) {
           this.early.delete(id)
@@ -300,16 +319,17 @@ export class Modifiers {
           return 'absent:' + modifier.draftId
         }
         finish(false)
-        box.error(e)
+        this.reportFailure(box, modifier, e, retry)
         return undefined
       })
     const cancellableSend =
       modifier.type === 'sendDraft' && !!modifier.undoUntil
     const ticket = {
       submitted,
+      settled,
       expires,
       get canUndo() {
-        return inverse.length > 0 || cancellableSend
+        return !failed && (inverse.length > 0 || cancellableSend)
       },
       undo: async () => {
         if (

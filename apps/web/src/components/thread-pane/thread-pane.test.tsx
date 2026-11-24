@@ -303,6 +303,22 @@ describe('reader interactions', () => {
     expect(screen.getByRole('button', { name: 'Back to list' })).toBe(back)
     expect(document.activeElement).toBe(back)
   })
+  it('retries a failed detail request and replaces the error with the conversation', async () => {
+    const thread = fixtureThread('proof', 'Studio correspondence')
+    const runtime = previewRuntime([thread])
+    const get = vi.spyOn(runtime.api, 'get').mockRejectedValueOnce(new Error('transport detail'))
+    const view = render(
+      <DataContext.Provider value={runtime}>
+        <ThreadPane threadId={thread.id} accountId={account.id} markRead={false} />
+      </DataContext.Provider>,
+    )
+    expect(await screen.findByText('Sorry! Failed to load conversation.')).toBeTruthy()
+    expect(screen.queryByText(/transport detail/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    await waitFor(() => expect(view.container.querySelector('.MessagePane')).toBeTruthy())
+    expect(get.mock.calls.filter(([path]) => path.endsWith('/threads/proof'))).toHaveLength(2)
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
+  })
   it('reports missing conversations after the detail response', async () => {
     const runtime = previewRuntime([])
     render(

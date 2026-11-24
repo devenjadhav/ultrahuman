@@ -1,3 +1,5 @@
+import { LoadFailure } from '../LoadFailure'
+import { MailboxErrors } from '../MailboxErrors'
 import { Dialog, QueuedMessage } from '@ultrahuman/ui'
 import {
   useCallback,
@@ -19,7 +21,6 @@ import {
   useList,
   useMailbox,
   useSyncStatus,
-  useErrorToast,
 } from '../../data/hooks'
 import { navigate } from '../../data/router'
 import { SplitTabs, useFolders } from '../split-inbox/SplitTabs'
@@ -44,6 +45,7 @@ export interface ListViewProps extends ListCallbacks {
   listId: ListId
   /** The integrated shell presents transport errors across routes. */
   externalErrorFeedback?: boolean
+  showLoadError?: boolean
   localKeys?: boolean
   unreadMode?: boolean
   hideEmptySplits?: boolean
@@ -132,8 +134,7 @@ function ThreadList(props: ListViewProps) {
     return () => clearTimeout(task)
   }, [box, list.ids, list.focus])
   useEffect(() => () => box.prefetchThreads([]), [box])
-  const sync = useSyncStatus(),
-    errors = useErrorToast()
+  const sync = useSyncStatus()
   const [hideEmpty, setHideEmpty] = useState(
     () => localStorage.getItem(accountId + ':hideEmptySplits') === 'true',
   )
@@ -288,6 +289,9 @@ function ThreadList(props: ListViewProps) {
   }, [ticket])
   useEffect(() => {
     if (ticket) {
+      void ticket.value.settled.then((ok) => {
+        if (!ok) setTicket((current) => (current === ticket ? null : current))
+      })
       const timer = setTimeout(() => setTicket(null), 8000)
       return () => clearTimeout(timer)
     }
@@ -651,9 +655,16 @@ function ThreadList(props: ListViewProps) {
           </div>
         </div>
         {list.error ? (
-          <p className="ThreadList-status" role="alert">
-            {list.error} <button onClick={list.refresh}>Retry</button>
-          </p>
+          props.showLoadError !== false && (
+            <LoadFailure
+              className="ThreadList-status"
+              message={list.error}
+              retry={() => {
+                scroll.current?.focus({ preventScroll: true })
+                void (list.retryMore ? list.loadMore() : list.refresh())
+              }}
+            />
+          )
         ) : list.pending ? (
           <div
             className="ThreadList-loading"
@@ -690,7 +701,7 @@ function ThreadList(props: ListViewProps) {
             </div>
           )
         )}
-        {sync.phase === 'offline' && list.ids.length > 0 && (
+        {sync.phase === 'offline' && !list.error && list.ids.length > 0 && (
           <div className="ThreadList-status">
             {listId.startsWith('search:')
               ? 'Search results may be partial when offline.'
@@ -740,11 +751,7 @@ function ThreadList(props: ListViewProps) {
           </div>
         </div>
       )}
-      {!props.externalErrorFeedback && errors.error && (
-        <QueuedMessage type="error" duration={0} onClose={errors.dismiss}>
-          {errors.error}
-        </QueuedMessage>
-      )}
+      {!props.externalErrorFeedback && <MailboxErrors />}
       {ticket && (
         <QueuedMessage
           duration={0}

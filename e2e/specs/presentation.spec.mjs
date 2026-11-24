@@ -83,3 +83,24 @@ for (const backend of ['web', 'fake']) {
     expect(performance.now() - start).toBeLessThan(4500)
   })
 }
+
+for (const [appearance, foreground, background] of [
+  ['snow', 'rgba(0, 0, 0, 0.7)', 'rgb(255, 255, 255)'],
+  ['carbon', 'rgba(255, 255, 255, 0.7)', 'rgb(70, 75, 83)'],
+  ['light', 'rgb(20, 20, 19)', 'rgb(255, 255, 255)'],
+  ['dark', 'rgb(255, 255, 255)', 'rgb(56, 55, 53)'],
+]) {
+  test('toast text inherits the ' + appearance + ' appearance', async ({ page, fakeURL }) => {
+    await page.addInitScript((appearance) => {
+      localStorage.setItem('ultrahuman.ui', JSON.stringify({ appearance }))
+    }, appearance)
+    await page.goto(fakeURL)
+    await expect(rows(page).first()).toBeVisible()
+    await expect(page.locator('body')).toHaveClass(new RegExp('Theme-' + appearance))
+    await page.keyboard.press('e')
+    const toast = page.locator('.Notification-content')
+    await expect(toast.locator('.Notification-text')).toHaveText('Marked Done')
+    await expect(toast.locator('.Notification-text')).toHaveCSS('color', foreground)
+    await expect(toast).toHaveCSS('background-color', background)
+  })
+}

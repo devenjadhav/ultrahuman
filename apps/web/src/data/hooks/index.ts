@@ -6,6 +6,7 @@ import {
   useLayoutEffect,
   useMemo,
   useState,
+  useSyncExternalStore,
   useRef,
 } from 'react'
 import { useStore } from 'zustand'
@@ -40,10 +41,18 @@ function useRequest(
 ) {
   useEffect(() => {
     const c = new AbortController()
-    void work(c.signal).catch((e) => {
-      if (!c.signal.aborted) box.error(e)
-    })
-    return () => c.abort()
+    const read = () => {
+      void work(c.signal).catch(() => {
+        if (c.signal.aborted) return
+        if (navigator.onLine) box.error('Sorry! Something went wrong.')
+        else window.addEventListener('online', read, { once: true })
+      })
+    }
+    read()
+    return () => {
+      c.abort()
+      window.removeEventListener('online', read)
+    }
   }, [work, box])
 }
 export function useLabels(a: string) {
@@ -113,6 +122,7 @@ export function useThread(
   id: string,
   markRead: boolean | undefined,
   withStatus: true,
+  attempt?: number,
 ): {
   thread: ReturnType<typeof useThreadRow>
   loading: boolean
@@ -123,6 +133,7 @@ export function useThread(
   id: string,
   markRead: boolean = true,
   withStatus: boolean = false,
+  attempt = 0,
 ):
   | ReturnType<typeof useThreadRow>
   | {
@@ -137,7 +148,7 @@ export function useThread(
     const c = new AbortController()
     void b.detail(id, c.signal).catch(() => {})
     return () => c.abort()
-  }, [b, id])
+  }, [b, id, attempt])
   const t = useThreadRow(id, a)
   useEffect(() => {
     if (markRead && t?.messages && t.unreadCount)
@@ -378,13 +389,26 @@ export function useAccountPreferences(accountId?: string) {
     ),
   }
 }
+function subscribeConnectivity(onChange: () => void) {
+  window.addEventListener('online', onChange)
+  window.addEventListener('offline', onChange)
+  return () => {
+    window.removeEventListener('online', onChange)
+    window.removeEventListener('offline', onChange)
+  }
+}
 export function useSyncStatus() {
   const box = useMailbox()
   useRequest(
     useCallback((signal) => box.sync(signal), [box]),
     box,
   )
-  return useStore(box.store, (s) => s.sync)
+  const sync = useStore(box.store, (s) => s.sync)
+  const online = useSyncExternalStore(
+    subscribeConnectivity,
+    () => navigator.onLine,
+  )
+  return online ? sync : { ...sync, phase: 'offline' as const }
 }
 export function useUnreadCounts() {
   const b = useMailbox(),
@@ -414,19 +438,31 @@ export function useDraft(id: string) {
   const b = useMailbox(),
     dispatch = useDispatchModifier(),
     draft = useStore(b.store, (s) => s.drafts[id])
-  useRequest(
-    useCallback(
-      async (signal) => {
-        if (b.state.drafts[id]) return
-        const drafts = await b.api.get<Draft[]>(url.drafts(b.id), signal)
-        const d = drafts.find((x) => x.id === id)
-        if (d && !b.state.drafts[id])
-          b.store.setState({ drafts: { ...b.state.drafts, [id]: d } })
-      },
-      [b, id],
-    ),
-    b,
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>(
+    draft ? 'ready' : 'loading',
   )
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    if (b.state.drafts[id]) {
+      setStatus('ready')
+      return
+    }
+    const controller = new AbortController()
+    setStatus('loading')
+    void b.api.get<Draft[]>(url.drafts(b.id), controller.signal).then(
+      (drafts) => {
+        if (controller.signal.aborted) return
+        const saved = drafts.find((item) => item.id === id)
+        if (saved && !b.state.drafts[id])
+          b.store.setState({ drafts: { ...b.state.drafts, [id]: saved } })
+        setStatus('ready')
+      },
+      () => {
+        if (!controller.signal.aborted) setStatus('error')
+      },
+    )
+    return () => controller.abort()
+  }, [b, id, attempt])
   const actions = useMemo(() => {
     let group = writers.get(b)
     if (!group) {
@@ -475,7 +511,7 @@ export function useDraft(id: string) {
     },
     [actions],
   )
-  return { draft, ...actions }
+  return { draft, status, retry: () => setAttempt((n) => n + 1), ...actions }
 }
 export function useErrorToast() {
   const b = useMailbox()

@@ -97,7 +97,10 @@ function useActions(listId: ListId, bindings: ListBindings) {
     }
     function send(m: Modifier, description: string) {
       if (!('threadIds' in m) || !m.threadIds.length) return
-      const ticket = dispatch(m)
+      const ticket = dispatch(
+        m,
+        m.type === 'modifyLabels' ? () => send(m, description) : undefined,
+      )
       latest.current.onUndoTicket?.(ticket, description)
       return ticket
     }

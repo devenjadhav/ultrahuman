@@ -66,6 +66,14 @@ function Results({ q, partial }: { q: string; partial: boolean }) {
       }}
     >
       <SearchResultHeader query={q} {...list} partial={partial} />
+      {list.error && (
+        <p role="alert">
+          {list.error}{' '}
+          <button onClick={list.retryMore ? list.loadMore : list.refresh}>
+            Retry
+          </button>
+        </p>
+      )}
       {list.ids.map((id) => (
         <Row key={id} id={id} q={q} />
       ))}

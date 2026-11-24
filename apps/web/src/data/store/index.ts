@@ -32,6 +32,7 @@ export interface ListState {
   pending: boolean
   loaded: boolean
   error?: string
+  retryMore?: boolean
   focus: number
   selectionAnchor?: string
   selected: ReadonlySet<string>
@@ -39,6 +40,8 @@ export interface ListState {
   anchor: number
   pages: number
 }
+// Spec 16 §6.4, generic error notification. Transport details stay out of list surfaces.
+const listFailure = 'Sorry! Something went wrong.'
 export const emptyList: ListState = {
   ids: [],
   unreadCount: 0,
@@ -55,7 +58,14 @@ export interface ThreadRequestState {
   loading: boolean
   error?: { status?: number; message: string }
 }
+interface RetryableError {
+  id: string
+  message: string
+  actionLabel: string
+  retry(): void
+}
 interface Data {
+  retryableErrors: RetryableError[]
   catalogLoading: boolean
   catalogReady: boolean
   catalogError?: string
@@ -86,6 +96,7 @@ type Preload = { controller: AbortController; thread?: Thread }
 type Entry = { modifier: Modifier; ids: Set<string>; result?: boolean }
 export class Mailbox {
   readonly store = createStore<Data>(() => ({
+    retryableErrors: [],
     catalogLoading: false,
     catalogReady: false,
     details: {},
@@ -327,15 +338,17 @@ export class Mailbox {
     signal?: AbortSignal,
   ) {
     const old = this.list(l)
+    // A local preview can be displayed before the first provider page completes.
+    const previewOnly = old.partial && old.pages === 0
     if (
-      (mode === 'first' && old.loaded) ||
+      (mode === 'first' && old.loaded && !previewOnly) ||
       (mode === 'more' && (old.pending || !old.cursor))
     )
       return
     const version =
       (this.generation.get(l) ?? 0) + (mode === 'first' && old.pending ? 0 : 1)
     this.generation.set(l, version)
-    this.patch(l, { pending: true, error: undefined })
+    this.patch(l, { pending: true, error: undefined, retryMore: false })
     try {
       let cursor = mode === 'more' ? old.cursor : undefined
       let ids = mode === 'more' ? [...old.ids] : []
@@ -360,9 +373,10 @@ export class Mailbox {
               (preview) => {
                 if (version !== this.generation.get(l) || signal?.aborted)
                   return
-                if (mode !== 'more' && !old.loaded) {
+                if (mode !== 'more' && (!old.loaded || previewOnly)) {
                   this.ingest(preview.threads)
                   this.patch(l, {
+                    loaded: preview.threads.length > 0,
                     ids: preview.threads.map((t) => t.id),
                     total: preview.totalEstimate ?? preview.threads.length,
                     unreadCount: preview.unreadCount ?? 0,
@@ -380,7 +394,8 @@ export class Mailbox {
         countComplete = page.countComplete
         countEstimated = page.countEstimated
         partial ||= !!page.partial
-        partialReason = page.partialReason ?? partialReason
+        if (partialReason !== 'failed' && partialReason !== 'offline')
+          partialReason = page.partialReason ?? partialReason
         if (version !== this.generation.get(l)) return
         unreadCount = page.unreadCount
         Object.assign(matches, page.matches)
@@ -436,6 +451,12 @@ export class Mailbox {
           ).length,
         loaded: true,
         pending: false,
+        error:
+          partialReason === 'failed'
+            ? listFailure
+            : partialReason === 'offline'
+              ? 'Search results may be partial when offline.'
+              : undefined,
         focus:
           sameFocus >= 0
             ? sameFocus
@@ -447,14 +468,15 @@ export class Mailbox {
             )
           : new Set([...current.selected].filter((id) => ids.includes(id))),
       })
-    } catch (e) {
+    } catch {
       if (version === this.generation.get(l))
         this.patch(l, {
           pending: false,
           ...(this.list(l).partialReason === 'pending'
-            ? { partial: true, partialReason: 'offline' as const }
+            ? { partial: true, partialReason: 'failed' as const }
             : {}),
-          error: signal?.aborted ? undefined : String(e),
+          error: signal?.aborted ? undefined : listFailure,
+          retryMore: !signal?.aborted && mode === 'more',
         })
     }
   }
@@ -596,6 +618,21 @@ export class Mailbox {
     this.store.setState({
       labels: await this.api.get<Label[]>(url.labels(this.id)),
     })
+  }
+  reportRetryableError(
+    message: string,
+    retry: () => void,
+    actionLabel = 'Retry',
+  ) {
+    const failure = { id: crypto.randomUUID(), message, retry, actionLabel }
+    this.store.setState((s) => ({
+      retryableErrors: [...s.retryableErrors, failure],
+    }))
+  }
+  dismissError(id: string) {
+    this.store.setState((s) => ({
+      retryableErrors: s.retryableErrors.filter((f) => f.id !== id),
+    }))
   }
   error = (e: unknown) => this.store.setState({ error: String(e) })
 }

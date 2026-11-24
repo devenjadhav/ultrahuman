@@ -88,6 +88,122 @@ describe('mailbox', () => {
     expect(b.state.threads.t1?.meta.snoozedUntil).toBeUndefined()
     expect(b.state.error).toContain('denied')
   })
+  it.each(['submission', 'queue'] as const)(
+    'rolls back read state after %s failure and retries the original target',
+    async (stage) => {
+      const runtime = fakeServer()
+      const box = runtime.mailbox('demo')
+      await box.load('inbox')
+      const modifier = {
+        type: 'markRead' as const,
+        accountId: box.id,
+        threadIds: ['t1'],
+        read: true,
+      }
+      const unread = box.state.threads.t1!.unreadCount
+      expect(unread).toBeGreaterThan(0)
+      const post = vi.spyOn(box.api, 'post')
+      if (stage === 'submission')
+        post.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      else post.mockResolvedValueOnce({ id: 'failed-job' })
+      const ticket = runtime.modifiers.dispatchModifier(modifier)
+      expect(box.state.threads.t1!.unreadCount).toBe(0)
+      await ticket.submitted
+      if (stage === 'queue') {
+        runtime.modifiers.status({
+          type: 'modifier.status',
+          id: 'failed-job',
+          status: 'failed',
+          error: 'provider detail',
+        })
+      }
+      expect(box.state.threads.t1!.unreadCount).toBe(unread)
+      expect(box.state.error).toBeUndefined()
+      const [failure] = box.state.retryableErrors
+      expect(failure?.message).toBe('Sorry! Something went wrong.')
+      box.dismissError(failure!.id)
+      failure!.retry()
+      expect(post).toHaveBeenCalledTimes(2)
+      expect(post.mock.calls[1]).toEqual(post.mock.calls[0])
+      expect(box.state.retryableErrors).toEqual([])
+      expect(box.state.threads.t1!.unreadCount).toBe(0)
+    },
+  )
+  it('rolls back a terminal label failure across all targets and retries the same edit', async () => {
+    const runtime = fakeServer()
+    const box = runtime.mailbox('demo')
+    await box.load('inbox')
+    const ids = box.list('inbox').ids.slice(0, 2)
+    const post = vi
+      .spyOn(box.api, 'post')
+      .mockResolvedValueOnce({ id: 'archive-job' })
+    const ticket = runtime.modifiers.dispatchModifier({
+      type: 'modifyLabels',
+      accountId: box.id,
+      threadIds: ids,
+      add: [],
+      remove: ['INBOX'],
+    })
+    expect(box.list('inbox').departing).toEqual(new Set(ids))
+    await ticket.submitted
+    runtime.modifiers.status({
+      type: 'modifier.status',
+      id: 'archive-job',
+      status: 'failed',
+      error: 'provider detail',
+    })
+    expect(await ticket.settled).toBe(false)
+    expect(ticket.canUndo).toBe(false)
+    expect(box.list('inbox').departing.size).toBe(0)
+    expect(box.state.error).toBeUndefined()
+    const [failure] = box.state.retryableErrors
+    expect(failure).toMatchObject({
+      message: 'Sorry! Something went wrong.',
+      actionLabel: 'Try Again',
+    })
+    failure!.retry()
+    expect(post.mock.calls[1]).toEqual(post.mock.calls[0])
+    expect(box.list('inbox').departing).toEqual(new Set(ids))
+  })
+  it('restores each star in a mixed selection and retries the exact failed job', async () => {
+    const runtime = fakeServer()
+    const box = runtime.mailbox('demo')
+    await box.load('inbox')
+    const rows = Object.values(box.state.threads)
+    const starred = rows.find((row) => row.isStarred)!
+    const plain = rows.find((row) => !row.isStarred)!
+    const modifier = {
+      type: 'star' as const,
+      accountId: box.id,
+      threadIds: [starred.id, plain.id],
+      starred: true,
+    }
+    const post = vi
+      .spyOn(box.api, 'post')
+      .mockResolvedValueOnce({ id: 'star-job' })
+    const ticket = runtime.modifiers.dispatchModifier(modifier)
+    expect(box.state.threads[plain.id]?.isStarred).toBe(true)
+    await ticket.submitted
+    runtime.modifiers.status({
+      type: 'modifier.status',
+      id: 'star-job',
+      status: 'failed',
+      error: 'provider detail',
+    })
+    expect(await ticket.settled).toBe(false)
+    expect(ticket.canUndo).toBe(false)
+    expect(box.state.threads[starred.id]?.isStarred).toBe(true)
+    expect(box.state.threads[plain.id]?.isStarred).toBe(false)
+    expect(box.state.error).toBeUndefined()
+    const [failure] = box.state.retryableErrors
+    expect(failure).toMatchObject({
+      message: 'Sorry! Something went wrong.',
+      actionLabel: 'Try Again',
+    })
+    failure!.retry()
+    expect(post.mock.calls[1]).toEqual(post.mock.calls[0])
+    expect(box.state.threads[plain.id]?.isStarred).toBe(true)
+  })
   it('keeps only the cursor window warm without marking messages read', async () => {
     const b = fakeServer().mailbox('demo')
     await b.load('inbox')
@@ -328,6 +444,7 @@ it('publishes partial search state and replaces preview rows with the merged pag
   })
   const request = box.load('search:race')
   expect(box.list('search:race')).toMatchObject({
+    loaded: true,
     partialReason: 'pending',
     ids: [threads[0]!.id],
   })
@@ -409,4 +526,59 @@ it('loads an exact contact profile and pages its recent threads independently of
   await waitFor(() => expect(profile.result.current.loading).toBe(false))
   expect(profile.result.current.contact).toBeUndefined()
   expect(profile.result.current.recentThreads).toHaveLength(0)
+})
+
+it('keeps preview rows on a failed search and clears the failure after retry', async () => {
+  const box = fakeServer().mailbox('demo')
+  await box.load('inbox')
+  const threads = Object.values(box.state.threads).slice(0, 1)
+  const listId = 'search:unavailable'
+  const page = { accountId: 'demo', listId, threads } as const
+  const search = vi.spyOn(box.api, 'searchPage')
+  search.mockImplementationOnce(async (_path, preview) => {
+    preview({ ...page, partial: true, partialReason: 'pending' })
+    throw new TypeError('Failed to fetch')
+  })
+  await box.load(listId)
+  expect(box.list(listId)).toMatchObject({
+    ids: [threads[0]!.id],
+    partialReason: 'failed',
+    loaded: true,
+    error: 'Sorry! Something went wrong.',
+    pending: false,
+  })
+  search.mockResolvedValueOnce({
+    ...page,
+    partial: true,
+    partialReason: 'failed',
+  })
+  // A new subscriber must still request the first complete page.
+  await box.load(listId, 'first')
+  expect(search).toHaveBeenCalledTimes(2)
+  expect(box.list(listId).error).toBe('Sorry! Something went wrong.')
+  search.mockResolvedValueOnce(page)
+  await box.load(listId, 'refresh')
+  expect(box.list(listId)).toMatchObject({
+    ids: [threads[0]!.id],
+    error: undefined,
+    partial: false,
+  })
+})
+
+it('remembers a failed next page without losing the cursor or existing rows', async () => {
+  const box = fakeServer().mailbox('demo')
+  await box.load('inbox')
+  const { ids, cursor } = box.list('inbox')
+  vi.spyOn(box.api, 'get').mockRejectedValueOnce(new Error('transport detail'))
+  await box.load('inbox', 'more')
+  expect(box.list('inbox')).toMatchObject({
+    ids,
+    cursor,
+    retryMore: true,
+    error: 'Sorry! Something went wrong.',
+  })
+  await box.load('inbox', 'more')
+  expect(box.list('inbox').ids.slice(0, ids.length)).toEqual(ids)
+  expect(box.list('inbox').ids.length).toBeGreaterThan(ids.length)
+  expect(box.list('inbox').error).toBeUndefined()
 })

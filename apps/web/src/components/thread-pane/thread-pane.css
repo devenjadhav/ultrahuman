@@ -742,7 +742,6 @@
 .CalendarInvite-rsvpButton.isSelected {
   background: var(--origin-color-button-ghost-fill-active, #54acdc20);
 }
-.MessageBar,
 .LinkPreview {
   position: absolute;
   z-index: 4;
@@ -753,9 +752,6 @@
   border-radius: 4px;
   padding: 6px 12px;
   font-size: 12px;
-}
-.MessageBar button {
-  font-weight: bold;
 }
 .LinkPreview {
   bottom: 0;

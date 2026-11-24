@@ -1,4 +1,5 @@
-import { MessageBarProvider, QueuedMessage } from '@ultrahuman/ui'
+import { MailboxErrors } from '../../MailboxErrors'
+import { MessageBarProvider } from '@ultrahuman/ui'
 import '@ultrahuman/ui/styles.css'
 import { ThemeProvider } from '@ultrahuman/ui/theme'
 import { createRoot } from 'react-dom/client'
@@ -10,7 +11,6 @@ import {
   AccountContext,
   DataContext,
   useAccounts,
-  useErrorToast,
   useKeyboardCursor,
   useList,
   useMailbox,
@@ -159,21 +159,13 @@ function Preview() {
             )}
             <footer aria-live="polite">
               {intent.replaceAll('_', ' ')}
-              <ErrorToast />
+              <MailboxErrors />
             </footer>
           </div>
         </CommandSystemProvider>
       </AccountContext.Provider>
     </ThemeProvider>
   )
-}
-function ErrorToast() {
-  const { error, dismiss } = useErrorToast()
-  return error ? (
-    <QueuedMessage type="error" duration={0} onClose={dismiss}>
-      {error}
-    </QueuedMessage>
-  ) : null
 }
 createRoot(document.getElementById('superhuman')!).render(
   <DataContext.Provider value={runtime}>

@@ -239,3 +239,39 @@ it('blocks remote image loads in an expanded quote and preserves outgoing image 
   expect(inline).toContain(data)
   expect(outgoingHtml(inline)).toContain('src="cid:image@local"')
 })
+
+it('hydrates the saved draft on retry without writing the seed', async () => {
+  const { runtime, account, box } = await fixture()
+  const id = 'interrupted'
+  const draft = {
+    ...createDraft(id, 'new', account),
+    subject: 'Keep this draft',
+  }
+  const read = runtime.api.get.bind(runtime.api)
+  let failed = true
+  vi.spyOn(runtime.api, 'get').mockImplementation((path, signal) => {
+    if (!path.endsWith('/drafts')) return read(path, signal)
+    return failed
+      ? Promise.reject(new Error('private detail'))
+      : Promise.resolve([draft])
+  })
+  const post = vi.spyOn(runtime.api, 'post')
+  render(
+    <DataContext.Provider value={runtime}>
+      <AccountContext.Provider value={account.id}>
+        <ComposeForm draftId={id} kind="new" />
+      </AccountContext.Provider>
+    </DataContext.Provider>,
+  )
+  const retry = await screen.findByRole('button', { name: 'Retry' })
+  expect(screen.queryByPlaceholderText('Subject')).toBeNull()
+  expect(box.state.error).toBeUndefined()
+  failed = false
+  fireEvent.click(retry)
+  expect(await screen.findByPlaceholderText('Subject')).toHaveProperty(
+    'value',
+    draft.subject,
+  )
+  expect(box.state.drafts[id]).toEqual(draft)
+  expect(post).not.toHaveBeenCalled()
+})

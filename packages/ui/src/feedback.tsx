@@ -70,6 +70,14 @@ export function Notification({
     <div
       className={'Notification' + (fade ? ' Notification-animate-out' : '')}
       role="status"
+      onKeyDown={(event) => {
+        // Let the focused button activate without running the underlying mailbox shortcut.
+        if (
+          (event.key === 'Enter' || event.key === ' ') &&
+          (event.target as Element).closest('button')
+        )
+          event.stopPropagation()
+      }}
       onMouseEnter={() => {
         setHover(true)
         setFade(false)
@@ -132,6 +140,8 @@ export interface MessageBarProps {
   title?: ReactNode
   color?: 'red' | 'purple' | 'slate' | 'green' | 'gradient'
   presentation?: 'banner' | 'toast'
+  /** Fade using the Notification controller instead of a countdown. */
+  autoHide?: boolean
   align?: 'left' | 'center'
   onClick?: () => void
   duration?: number
@@ -146,6 +156,7 @@ export function MessageBar({
   color,
   duration = 0,
   presentation = 'banner',
+  autoHide = false,
   align,
   onClick,
   onUndo,
@@ -195,6 +206,8 @@ export function MessageBar({
         }}
       >
         <Notification
+          autoHide={autoHide && !focus}
+          onTimeout={close}
           countdown={duration > 0 ? seconds : undefined}
           type={type}
           onClose={dismissible ? close : undefined}
@@ -306,9 +319,11 @@ export function MessageBarProvider({
   children,
   maxVisible = 3,
   undoKeys = false,
+  statusBarVisible = false,
 }: {
   children: ReactNode
   maxVisible?: number
+  statusBarVisible?: boolean
   undoKeys?: boolean
 }) {
   const [queue, setQueue] = useState<Toast[]>([]),
@@ -383,7 +398,9 @@ export function MessageBarProvider({
     <ToastContext.Provider value={enqueue}>
       {children}
       {createPortal(
-        <div className="NotificationsStack" {...darkScope}>
+        <div
+          className={'NotificationsStack' + (statusBarVisible ? ' isLayeredWithStatusBar' : '')}
+        >
           {queue.slice(0, Math.max(1, maxVisible)).map((t) => (
             <MessageBar
               {...t}

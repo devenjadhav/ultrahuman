@@ -1,3 +1,4 @@
+import { MailboxErrors } from '../components/MailboxErrors'
 import {
   useCallback,
   useEffect,
@@ -6,15 +7,13 @@ import {
   useState,
 } from 'react'
 import { useStore } from 'zustand'
-import { MessageBar, QueuedMessage, useMessageBar } from '@ultrahuman/ui'
+import { MessageBar, useMessageBar } from '@ultrahuman/ui'
 import type { Account, ListId } from '@ultrahuman/core'
 import {
   useAccounts,
   useMailbox,
   useList,
   useMessageBody,
-  useSyncStatus,
-  useErrorToast,
   useRuntime,
 } from '../data/hooks'
 import {
@@ -93,6 +92,7 @@ export interface WorkspaceProps {
   account: Account
   index: number
   listId: ListId
+  offline: boolean
   windowDraft: string | null
   contactHighlight: string | null
   setDraftId(id?: string): void
@@ -101,6 +101,7 @@ export function Workspace({
   account,
   index,
   listId,
+  offline,
   windowDraft,
   setDraftId,
   contactHighlight,
@@ -192,9 +193,12 @@ export function Workspace({
       },
     })
     lastNotice.current = { ticket, remove }
+    void ticket.settled.then((ok) => {
+      if (ok) return
+      remove()
+      if (lastNotice.current?.ticket === ticket) lastNotice.current = undefined
+    })
   }
-  const { error, dismiss } = useErrorToast(),
-    sync = useSyncStatus()
   const accountSettings = useSettings(account.id)
   const visible = settings.visibleAccounts(accounts)
   const showSettings = route.kind === 'settings'
@@ -383,7 +387,7 @@ export function Workspace({
     data.loaded &&
     !data.ids.length &&
     !data.error &&
-    emptyMessage(listId, sync.phase === 'offline', template) ===
+    emptyMessage(listId, offline, template) ===
       "You've hit Inbox Zero!"
   const calendarDate = new URLSearchParams(location.search).get('date')
   const tabCalendar = isCalendar
@@ -593,7 +597,6 @@ export function Workspace({
               : search.active
                 ? 'search'
                 : 'list'
-  const offline = sync.phase === 'offline'
   return (
     <main
       onKeyDown={(e) => {
@@ -692,7 +695,8 @@ export function Workspace({
                 },
                 onReply: reply,
                 onFolders: () => setFolders((v) => !v),
-                  externalErrorFeedback: true,
+                externalErrorFeedback: true,
+                showLoadError: primary === 'list' || primary === 'search',
                 onUndoTicket: (ticket, text) => setNotice({ ticket, text }),
                 onSplitSettings: () => openSettings('split-inbox'),
               }}
@@ -755,6 +759,7 @@ export function Workspace({
                             }}
                           />
                         ),
+                      onUndoTicket: (ticket, text) => setNotice({ ticket, text }),
                       onThreadActionCompleted: (action, ticket) => {
                         if (
                           [
@@ -874,12 +879,8 @@ export function Workspace({
           <Footer calendar={calendar} />
         </div>
       )}
-      {offline && <MessageBar color="slate">Offline</MessageBar>}
-      {error && (
-        <QueuedMessage type="error" duration={0} onClose={dismiss}>
-          {error}
-        </QueuedMessage>
-      )}
+      {offline && <MessageBar>Offline</MessageBar>}
+      <MailboxErrors />
     </main>
   )
 }

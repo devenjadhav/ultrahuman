@@ -9,7 +9,7 @@ import { migrateAppearance } from './shell/adapters/settings'
 import { AccountChooser } from './views/SettingsView'
 import { nativeApi } from './shell/platform'
 import { CommandSystemProvider } from './commands/shortcuts'
-import { AccountContext, DataContext, useAccounts } from './data/hooks'
+import { AccountContext, DataContext, useAccounts, useSyncStatus } from './data/hooks'
 import { preferences } from './data/preferences'
 import { href, parseRoute, useRoute } from './data/router'
 import type { Runtime } from './data/runtime'
@@ -30,6 +30,7 @@ function Mailbox({
 }) {
   const route = useRoute(),
     search = useSearchController()
+  const offline = useSyncStatus().phase === 'offline'
   const background = history.state?.background ?? history.state?.composeFrom
   const origin =
     (route.kind === 'thread' || route.kind === 'compose') && background
@@ -49,7 +50,7 @@ function Mailbox({
   const [draftId, setDraftId] = useState<string>()
   const [host, setHost] = useState<HTMLDivElement | null>(null)
   return (
-    <>
+    <MessageBarProvider statusBarVisible={offline}>
       <div className="shell-host" ref={setHost} />
       {host && (
         <Layer target="modal">
@@ -64,6 +65,7 @@ function Mailbox({
                   account,
                   index,
                   listId: backgroundList,
+                  offline,
                   windowDraft,
                   contactHighlight,
                   setDraftId,
@@ -74,7 +76,7 @@ function Mailbox({
           </CommandSystemProvider>
         </Layer>
       )}
-    </>
+    </MessageBarProvider>
   )
 }
 function Router({
@@ -196,7 +198,6 @@ function Router({
           />
         ) : (
           <AccountContext.Provider key={account.id} value={account.id}>
-      <MessageBarProvider>
             <SearchProvider
               onContactHighlight={setContactHighlight}
               onFocusResults={() =>
@@ -207,7 +208,6 @@ function Router({
             >
               <Mailbox {...{ account, index, windowDraft, contactHighlight }} />
             </SearchProvider>
-      </MessageBarProvider>
           </AccountContext.Provider>
         ))}{' '}
     </FirstRunGate>

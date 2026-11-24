@@ -396,13 +396,16 @@ it('routes keyboard ranges, archive, fallback focus, opening and split wraparoun
   key('K', true)
   expect([...box.list('inbox').selected]).toEqual(ids.slice(1, 2))
   key('e')
-  expect(dispatch).toHaveBeenCalledWith({
-    accountId: 'demo',
-    type: 'modifyLabels',
-    threadIds: [ids[1]],
-    add: [],
-    remove: ['INBOX'],
-  })
+  expect(dispatch).toHaveBeenCalledWith(
+    {
+      accountId: 'demo',
+      type: 'modifyLabels',
+      threadIds: [ids[1]],
+      add: [],
+      remove: ['INBOX'],
+    },
+    expect.any(Function),
+  )
   expect(box.list('inbox').ids[box.list('inbox').focus]).toBe(ids[2])
   key('Enter')
   expect(open).toHaveBeenCalledWith(ids[2])
