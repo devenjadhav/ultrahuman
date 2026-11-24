@@ -259,16 +259,19 @@ function ExpandedContent(
     !p.invite && !forwarded,
   )
   const invite = !forwarded && (p.invite ?? parsedInvite)
-  const unreferenced = useMemo(() => {
+  const inlineMetadata = useMemo(() => {
     if (!files.some((file) => file.isInline)) return
-    const { unreferencedInlineAttachments } = sanitizeEmailHtml(
+    const { blockedUrls, unreferencedInlineAttachments } = sanitizeEmailHtml(
       body.bodyHtml ?? '', { attachments: files },
     )
-    return new Set(unreferencedInlineAttachments.map((file) => file.id))
+    return {
+      unreferenced: new Set(unreferencedInlineAttachments.map((file) => file.id)),
+      hasBlockedImages: blockedUrls.length > 0,
+    }
   }, [body.bodyHtml, files])
   const cards = files.filter(
     (f) =>
-      (!f.isInline || unreferenced?.has(f.id)) &&
+      (!f.isInline || inlineMetadata?.unreferenced.has(f.id)) &&
       !(
         invite &&
         (/\.ics$/i.test(f.filename) || f.mimeType.startsWith('text/calendar'))
@@ -278,6 +281,7 @@ function ExpandedContent(
     <div className="MessagePane-iframe-wrapper">
       {invite && <CalendarInvite invite={invite} onRespond={p.onRespond} />}
       <MessageBody
+        hasBlockedImages={inlineMetadata?.hasBlockedImages}
         showImages={p.showImages}
         onShowImages={p.onShowImages}
         message={body}

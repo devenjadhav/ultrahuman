@@ -21,6 +21,7 @@ interface Props {
   message: Message
   files: Attachment[]
   dark: boolean
+  hasBlockedImages?: boolean
   showImages: boolean
   onShowImages(): void
   quoted: boolean
@@ -165,14 +166,16 @@ export function MessageBody(props: Props) {
   const parts = useMemo(() => bodyParts(m, mailbox), [mailbox, m.bodyHtml, m.bodyText])
   const blocked = !allowed && !props.showImages
   const hasImages = useMemo(
-    () =>
-      // Only these attributes and stylesheet elements feed image URLs to the
-      // sanitizer. The iframe document itself always goes through the renderer.
-      blocked && !!m.bodyHtml &&
-      /\b(?:src(?:set)?|background|style)\s*=|<style\b/i.test(m.bodyHtml) &&
-      sanitizeEmailHtml(parts.visible + parts.quoted, { attachments: files })
-        .blockedUrls.length > 0,
-    [blocked, m.bodyHtml, parts, files],
+    () => {
+      if (!blocked) return false
+      // The inline attachment scan already inspects image URLs in the full message.
+      if (props.hasBlockedImages !== undefined) return props.hasBlockedImages
+      return !!m.bodyHtml &&
+        /\b(?:src(?:set)?|background|style)\s*=|<style\b/i.test(m.bodyHtml) &&
+        sanitizeEmailHtml(parts.visible + parts.quoted, { attachments: files })
+          .blockedUrls.length > 0
+    },
+    [blocked, props.hasBlockedImages, m.bodyHtml, parts, files],
   )
   const frame = {
     files,

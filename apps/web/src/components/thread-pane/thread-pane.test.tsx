@@ -317,6 +317,22 @@ describe('reader interactions', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show images' }))
     expect(inspect).toHaveBeenCalledTimes(1)
   })
+  it.each([false, true])('shares inline attachment metadata with the image bar (remote image: %s)', async (remote) => {
+    const thread = fixtureThread('newsletter', 'Bulletin')
+    const message = thread.messages![0]!
+    message.attachments = ['logo', 'extra'].map((id) => ({
+      id, messageId: message.id, isInline: true, contentId: id,
+      filename: id + '.png', mimeType: 'image/png', size: 100,
+    }))
+    message.bodyHtml = '<p>Bulletin</p><div class="gmail_quote"><img src="cid:logo">' +
+      (remote ? '<img src="https://images.example/photo">' : '') + '</div>'
+    const inspect = vi.spyOn(mailRender, 'sanitizeEmailHtml')
+    await setup('newsletter', {}, thread)
+    expect(screen.getByText('extra.png')).toBeTruthy()
+    expect(screen.queryByText('logo.png')).toBeNull()
+    expect(Boolean(screen.queryByRole('button', { name: 'Show images' }))).toBe(remote)
+    expect(inspect).toHaveBeenCalledTimes(1)
+  })
   it('opens image-free HTML without a separate image metadata scan', async () => {
     const thread = fixtureThread('newsletter', 'Bulletin')
     thread.messages![0]!.bodyHtml = '<p>Read the <a href="https://letters.example">bulletin</a></p>'
