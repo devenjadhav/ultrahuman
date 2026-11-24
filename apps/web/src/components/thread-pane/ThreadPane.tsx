@@ -1,4 +1,5 @@
-import { isThreadLabelEdit } from '../../data/modifiers'
+import { snoozeNotice } from '../../commands/snooze'
+import { canRetryThreadAction } from '../../data/modifiers'
 import { LoadFailure } from '../LoadFailure'
 import { QueuedMessage, useTheme } from '@ultrahuman/ui'
 import {
@@ -332,7 +333,7 @@ function Reader(p: ConnectedProps & { thread: Thread; messages: Message[] }) {
   ) {
     if (mounted.current) setPanel(null)
     const retry =
-      isThreadLabelEdit(modifier)
+      canRetryThreadAction(modifier)
         ? () => submit(action, modifier, text, true)
         : undefined
     const ticket = dispatch(modifier, retry)
@@ -346,7 +347,7 @@ function Reader(p: ConnectedProps & { thread: Thread; messages: Message[] }) {
         text: id ? text : 'Unable to complete action.',
         ticket: id ? ticket : undefined,
       })
-      if (id) p.onThreadActionCompleted?.(action, ticket)
+      if (id) p.onThreadActionCompleted?.(action, ticket, text)
     })
   }
   function modify(
@@ -371,8 +372,8 @@ function Reader(p: ConnectedProps & { thread: Thread; messages: Message[] }) {
     else
       submit(
         'snooze',
-        { ...target, type: 'snooze', until: at },
-        at ? 'Snoozed.' : 'Snooze removed.',
+        { ...target, type: 'snooze', until: at, onlyIfNoReply: ifNoReply },
+        snoozeNotice(at, ifNoReply),
       )
   }
   const c: ThreadPaneController = {

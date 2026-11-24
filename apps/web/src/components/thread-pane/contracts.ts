@@ -80,7 +80,7 @@ export interface ThreadPaneProps {
   onComposeIntent?(intent: ComposeIntent): void
   onPopOutCompose?(intent: ComposeIntent): void
   onUndoTicket?(ticket: Ticket, text: string): void
-  onThreadActionCompleted?(action: ThreadAction, ticket: Ticket): void
+  onThreadActionCompleted?(action: ThreadAction, ticket: Ticket, text: string): void
   onBack?(): void
   onOpenLabel?(id: string): void
   onNavigateThread?(direction: 1 | -1): void

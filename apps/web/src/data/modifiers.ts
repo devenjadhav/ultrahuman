@@ -179,8 +179,8 @@ function applyResource(box: Mailbox, m: Modifier) {
     box.store.setState({ drafts: restored })
   }
 }
-export function isThreadLabelEdit(modifier: Modifier) {
-  return ['modifyLabels', 'trash', 'untrash'].includes(modifier.type)
+export function canRetryThreadAction(modifier: Modifier) {
+  return ['modifyLabels', 'trash', 'untrash', 'snooze'].includes(modifier.type)
 }
 
 export class Modifiers {
@@ -232,7 +232,7 @@ export class Modifiers {
     } else if (
       modifier.type === 'markRead' ||
       modifier.type === 'star' ||
-      isThreadLabelEdit(modifier)
+      canRetryThreadAction(modifier)
     ) {
       box.reportRetryableError(
         'Sorry! Something went wrong.',

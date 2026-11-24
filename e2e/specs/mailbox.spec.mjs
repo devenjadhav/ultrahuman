@@ -309,3 +309,65 @@ for (const [action, key, sourceLabel] of [
     await expect(target).toBeVisible()
   })
 }
+
+test('failed snooze rolls back and retries the original date and reply condition', async ({
+  inbox: page,
+  stack,
+}) => {
+  const original = await rowId(focus(page))
+  const target = page.locator('#ThreadListItem-' + original)
+  const attempts = []
+  let rejectSubmission
+  const hold = new Promise((resolve) => { rejectSubmission = resolve })
+  await page.route('**/api/*/modifiers', async (route) => {
+    const modifier = route.request().postDataJSON()
+    if (modifier.type === 'snooze' && modifier.until) {
+      attempts.push(modifier)
+      if (attempts.length === 1) {
+        await hold
+        return route.fulfill({ status: 500, json: { error: 'fixture-snooze-failure' } })
+      }
+    }
+    return route.continue()
+  })
+  await page.keyboard.press('h')
+  const picker = page.getByRole('combobox', { name: 'Remind me' })
+  await picker.fill('tomorrow')
+  await picker.press('Control+Shift+h')
+  await expect(page.getByRole('button', { name: 'regardless' })).toBeVisible()
+  await picker.press('Enter')
+  const success = page.locator('.Notification-content').filter({ hasText: 'Reminder set:' })
+  try {
+    await expect(target).toBeHidden()
+    await expect(success.getByText('Undo', { exact: true })).toBeVisible()
+  } finally {
+    rejectSubmission()
+  }
+  const error = page.locator('.Notification-content.error')
+  await expect(error).toContainText('Sorry! Something went wrong.')
+  await expect(page.locator('body')).not.toContainText('fixture-snooze-failure')
+  await expect(success).toHaveCount(0)
+  await expect(target).toBeVisible()
+  await expect(target).not.toHaveClass(/transition-out/)
+  await page.keyboard.press('j')
+  await expect(focus(page)).not.toHaveAttribute('id', 'ThreadListItem-' + original)
+  const neighbour = await rowId(focus(page))
+  await error.getByRole('button', { name: 'Try Again' }).press('Enter')
+  await expect(target).toBeHidden()
+  await expect(error).toHaveCount(0)
+  expect(attempts).toHaveLength(2)
+  expect(attempts[1]).toEqual(attempts[0])
+  expect(attempts[1]).toMatchObject({
+    accountId: stack.account, threadIds: [original], onlyIfNoReply: false,
+  })
+  const meta = async (id) => (await stack.api('/threads/' + id)).meta
+  await expect.poll(() => meta(original)).toMatchObject({
+    snoozedUntil: attempts[0].until, snoozeOnlyIfNoReply: false,
+  })
+  expect((await meta(neighbour)).snoozedUntil).toBeFalsy()
+  await expect(success.getByText('Undo', { exact: true })).toBeVisible()
+  await page.keyboard.press('z')
+  await expect(target).toBeVisible()
+  await expect.poll(async () => (await meta(original)).snoozedUntil).toBeFalsy()
+  await expect(success).toHaveCount(0)
+})

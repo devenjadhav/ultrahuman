@@ -1,3 +1,5 @@
+import type { Modifiers } from '../data/modifiers'
+
 export interface CommandArgument {
   value?: string
   at?: number | null
@@ -8,6 +10,10 @@ export interface CommandArgument {
 }
 export interface AppIntent {
   type: 'command'
+  undoNotice?: {
+    ticket: ReturnType<Modifiers['dispatchModifier']>
+    text: string
+  }
   id: string
   accountId: string
   threadIds: readonly string[]

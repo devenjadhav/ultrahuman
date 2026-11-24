@@ -54,7 +54,9 @@ export function ThreadActionDialog({
 }: Props) {
   const [when, setWhen] = useState('')
   const [ifNoReply, setIfNoReply] = useState(
-    t.meta.reminder?.onlyIfNoReply ?? true,
+    (panel === 'snooze'
+      ? t.meta.snoozeOnlyIfNoReply
+      : t.meta.reminder?.onlyIfNoReply) ?? true,
   )
   const menuActions = [
     [
