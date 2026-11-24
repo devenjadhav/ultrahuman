@@ -375,3 +375,45 @@ test('a failed editor discard keeps the saved draft and retries that draft once'
   await expect.poll(saved).toBeUndefined()
   expect(attempts).toEqual([original.id, original.id])
 })
+
+test('discard hands the keyboard back to the thread while a reply is pending', async ({
+  inbox: p,
+  stack,
+}) => {
+  await p.keyboard.press('Enter')
+  const reader = p.locator('.ThreadPaneView.isVisible')
+  await expect(reader.locator('.ThreadPane-header')).toBeVisible()
+  await p.keyboard.press('r')
+  await body(p).fill('First pending reply.')
+  const drafts = () => stack.api('/drafts')
+  const first = async () => (await drafts()).find((d) => d.bodyHtml.includes('First pending reply.'))
+  await expect.poll(async () => (await first())?.providerDraftId).toBeTruthy()
+  const originalId = (await first()).id
+
+  let pending
+  await p.route('**/api/*/modifiers', (route) => {
+    if (route.request().postDataJSON().type === 'discardDraft' && !pending) {
+      pending = route
+      return
+    }
+    return route.continue()
+  })
+  await p.getByRole('button', { name: 'Discard draft', exact: true }).click()
+  await p.getByRole('button', { name: 'Discard', exact: true }).press('Enter')
+  await expect(reader).toBeFocused()
+  await expect(p.locator('body')).toHaveClass(/Focus-THREAD_MESSAGES/)
+  await p.keyboard.press('r')
+  await expect(body(p)).toBeFocused()
+  await body(p).fill('Keep this second reply.')
+  await expect.poll(() => pending?.request().postDataJSON().draftId).toBe(originalId)
+  await pending.fulfill({ status: 500, json: { error: 'fixture-private-detail' } })
+  const notice = p.locator('.Notification-content.error')
+  await expect(notice).toContainText('Sorry! Failed to discard draft.')
+  await expect(body(p)).toHaveText('Keep this second reply.')
+  await notice.getByRole('button', { name: 'Try Again' }).click()
+  await expect.poll(first).toBeUndefined()
+  await expect(body(p)).toHaveText('Keep this second reply.')
+  await expect.poll(async () => (await drafts()).some((d) =>
+    d.id !== originalId && d.bodyHtml.includes('Keep this second reply.'),
+  )).toBe(true)
+})

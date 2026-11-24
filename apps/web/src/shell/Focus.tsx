@@ -35,7 +35,9 @@ export function Focus({ primary }: { primary: string }) {
                 ? 'list'
                 : target.closest('.LeftPane-content')
                   ? 'label-switcher'
-                  : primary,
+                  : target.closest('.ThreadPaneView:not(.shell-draft)')
+                    ? 'thread'
+                    : primary,
       )
     }
     // Native dialogs and the editor consume keys locally. Keep unhandled

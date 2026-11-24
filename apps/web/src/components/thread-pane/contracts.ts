@@ -76,6 +76,7 @@ export interface ThreadPaneProps {
   sourceList?: ListId
   markRead?: boolean
   standaloneKeys?: boolean
+  inlineComposeHidden?: boolean
   renderInlineCompose?(intent: ComposeIntent): ReactNode
   onComposeIntent?(intent: ComposeIntent): void
   onPopOutCompose?(intent: ComposeIntent): void
