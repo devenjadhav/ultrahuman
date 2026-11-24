@@ -18,6 +18,7 @@ import {
   type ThreadPaneProps,
 } from './index'
 import { account, fixtureThread, previewRuntime } from './preview/fixtures'
+import { EmailFrame } from './MessageBody'
 import { DownloadAll } from './DownloadAll'
 import { AttachmentCard, AttachmentPreview, formatSize } from './Attachments'
 import { parseInvite } from './calendar'
@@ -74,6 +75,48 @@ describe('reader interactions', () => {
     const snippet = container.querySelector('.MessagePane-snippet')!
     expect(snippet.textContent).toBe("Don't miss the <b>final</b> proof.")
     expect(snippet.childElementCount).toBe(0)
+  })
+  it('refits a wide message for column, content-height and image changes', () => {
+    const callbacks = new Map<Element, () => void>()
+    vi.spyOn(globalThis, 'ResizeObserver').mockImplementation((callback) => {
+      const observer: ResizeObserver = {
+        observe: element => callbacks.set(element, () => callback([], observer)),
+        unobserve: element => callbacks.delete(element),
+        disconnect: () => {},
+      }
+      return observer
+    })
+    const { container } = render(
+      <EmailFrame html="<p>Newsletter</p>" files={[]} blocked dark={false}
+        title="Newsletter" onFocus={vi.fn()} onPreview={vi.fn()} onLinkHover={vi.fn()} />,
+    )
+    const frame = container.querySelector('iframe')!
+    let column = 640
+    Object.defineProperty(container, 'clientWidth', { get: () => column })
+    const body = frame.contentDocument!.body
+    const width = vi.fn(() => 960)
+    Object.defineProperty(body, 'scrollWidth', { get: width })
+    fireEvent.load(frame)
+    const resize = callbacks.get(container)!
+    resize()
+    expect(frame.style.width).toBe('960px')
+    width.mockClear()
+    resize()
+    expect(width).not.toHaveBeenCalled()
+
+    column = 500
+    width.mockReturnValue(600)
+    resize()
+    expect(frame.style.width).toBe('500px')
+    expect(body.style.zoom).toBe(String(500 / 600))
+    frame.style.height = '80px'
+    width.mockReturnValue(960)
+    resize()
+    expect(frame.style.width).toBe('960px')
+    width.mockReturnValue(400)
+    fireEvent.load(body.appendChild(frame.contentDocument!.createElement('img')))
+    expect(frame.classList.contains('hasWideEmailContent')).toBe(false)
+    expect(frame.style.width).toBe('500px')
   })
   it('renders email in the applied document color mode and updates the open message on a switch', async () => {
     const { container } = await setup()

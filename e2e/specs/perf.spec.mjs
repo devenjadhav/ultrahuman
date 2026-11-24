@@ -194,3 +194,41 @@ test('a late split summary keeps the highlighted body available offline', async 
     page.locator('iframe.SandboxedRender:visible').last().contentFrame().locator('body'),
   ).toHaveText(/\S/)
 })
+
+test('expanding a quote keeps the wide message fitted to its original width', async ({ page, stack }) => {
+  const { threads: [first] } = await stack.api('/lists/inbox')
+  const detail = await stack.api('/threads/' + first.id)
+  const message = detail.messages.at(-1)
+  message.bodyHtml = '<table width="960"><tr><td>Field Notes</td></tr></table>' +
+    '<p>Newsletter paragraph</p>'.repeat(200) + '<div class="gmail_quote">Last edition</div>'
+  await page.route('**/threads/' + first.id, route => route.fulfill({ json: detail }))
+  await page.goto(stack.web + '0/thread/' + first.id)
+  const article = page.locator(`.MessagePane[data-message-id="${message.id}"]`)
+  const frame = article.locator('iframe[title^="Message from"]')
+  await expect(frame).toHaveCSS('width', '960px')
+  const toggle = article.getByRole('button', { name: 'Show trimmed content' })
+  await toggle.scrollIntoViewIfNeeded()
+  const watch = await frame.evaluateHandle(async node => {
+    await node.contentDocument.fonts.ready
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    const widths = []
+    const observer = new MutationObserver(records => {
+      for (const record of records) {
+        widths.push(record.oldValue?.match(/(?:^|;)\s*width:\s*([^;]+)/)?.[1])
+      }
+    })
+    observer.observe(node, { attributes: true, attributeFilter: ['style'], attributeOldValue: true })
+    return { widths, observer }
+  })
+  await toggle.click()
+  await expect(article.frameLocator('iframe[title="Trimmed content"]').locator('body')).toHaveText('Last edition')
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await frame.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  await expect(frame).toHaveCSS('width', '960px')
+  const widths = await watch.evaluate(({ widths, observer }) => {
+    observer.disconnect()
+    return widths
+  })
+  expect(widths).not.toContain('640px')
+})

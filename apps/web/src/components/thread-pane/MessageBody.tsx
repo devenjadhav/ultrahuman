@@ -91,8 +91,8 @@ export function EmailFrame({
         const wrapper = frame.parentElement!
         // Measure at the reading column before deciding whether a newsletter needs
         // a wider card. Observing the parent also catches shell resizes.
-        const measure = () => {
-          const column = Math.min(640, wrapper.clientWidth)
+        const columnWidth = () => Math.min(640, wrapper.clientWidth)
+        const fitColumn = (column: number) => {
           if (!column) return
           content.body.style.zoom = '1'
           frame.style.width = column + 'px'
@@ -103,7 +103,19 @@ export function EmailFrame({
           else if (width > column && width <= column * 1.25 + 2)
             content.body.style.zoom = String(column / width)
         }
-        const observer = new ResizeObserver(measure)
+        const measure = () => fitColumn(columnWidth())
+        let previousColumn = 0
+        let previousHeight = ''
+        const observer = new ResizeObserver(() => {
+          const column = columnWidth()
+          // Opening a quote changes the wrapper height. Only refit this message
+          // if its reading column or its own measured content height changed.
+          const height = frame.style.height
+          if (column === previousColumn && height === previousHeight) return
+          previousColumn = column
+          previousHeight = height
+          fitColumn(column)
+        })
         observer.observe(wrapper)
         content.addEventListener('load', measure, true)
         measure()
