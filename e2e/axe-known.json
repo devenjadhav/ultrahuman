@@ -1,11 +1,5 @@
 {
   "compose": {},
-  "thread": {
-    "color-contrast": [
-      [
-        ".ThreadLabel"
-      ]
-    ]
-  },
+  "thread": {},
   "inbox": {}
 }

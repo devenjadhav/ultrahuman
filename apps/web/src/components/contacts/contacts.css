@@ -105,6 +105,10 @@
 .ContactPane .ContactThread {
   color: var(--origin-color-text-base-subdued);
 }
+/* Spec 12 contact insights and recent threads, AA text on classic panels. */
+:is(.Theme-snow:not(.Theme-light), .Theme-carbon:not(.Theme-dark)) .ContactPane :is(.ContactInsights, .ContactThread) {
+  color: var(--origin-color-neutral-contrast-high);
+}
 .ContactInsights div + div {
   margin-top: 8px;
 }

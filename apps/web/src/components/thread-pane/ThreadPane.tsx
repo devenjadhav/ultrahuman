@@ -1,3 +1,4 @@
+import { customLabelStyle, threadLabelClass } from '../threadLabel'
 import { DraftHeaderText } from '../compose/DraftHeaderText'
 import { mailText } from '../mailText'
 import { moveLabels, moveNotice, spamNotice } from '../../commands/labels'
@@ -14,6 +15,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type CSSProperties,
   type ForwardedRef,
 } from 'react'
 import { ThreadActionDialog, type Panel } from './ThreadActionDialog'
@@ -573,7 +575,15 @@ function Reader(
                 >
                   {subject || '-'}
                 </span>
-                <span className="ThreadPane-header-labels">
+                <span
+                  className="ThreadPane-header-labels"
+                  onKeyDown={(event) => {
+                    // Let the focused label button handle native activation.
+                    if ((event.key === 'Enter' || event.key === ' ') &&
+                        !event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey)
+                      event.stopPropagation()
+                  }}
+                >
                   {labels
                     .filter(
                       (l) =>
@@ -583,12 +593,10 @@ function Reader(
                     )
                     .map((l) => (
                       <button
-                        className="ThreadLabel"
+                        className={threadLabelClass(l)}
+                        title={l.name}
+                        style={customLabelStyle(l.color) as CSSProperties}
                         key={l.id}
-                        style={{
-                          background: l.color?.background,
-                          color: l.color?.text,
-                        }}
                         onClick={() =>
                           p.onOpenLabel
                             ? p.onOpenLabel(l.id)

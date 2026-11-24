@@ -141,6 +141,10 @@
   background: var(--pane-fill);
   vertical-align: middle;
 }
+.ThreadPane-header-labels .ThreadLabel {
+  background: var(--label-background-color, var(--reader-label-background, var(--pane-fill)));
+  color: var(--label-foreground-color, var(--reader-label-foreground, var(--origin-color-text-base-default)));
+}
 .ThreadActions {
   float: right;
   display: flex;
@@ -370,13 +374,13 @@
   --message-subdued: rgba(0, 0, 0, 0.6);
   --message-foreground: rgba(0, 0, 0, 0.8);
   --message-action-ink: rgba(0, 0, 0, 0.7);
-  --message-time: rgba(0, 0, 0, 0.5);
+  --message-time: var(--origin-color-neutral-contrast-high);
 }
 .Theme-carbon:not(.Theme-dark) .MessagePane {
   --message-subdued: rgba(255, 255, 255, 0.6);
   --message-foreground: rgba(255, 255, 255, 0.8);
   --message-action-ink: rgba(255, 255, 255, 0.7);
-  --message-time: rgba(255, 255, 255, 0.5);
+  --message-time: var(--origin-color-neutral-contrast-high);
 }
 /* web_style.page.css 113483–113489. Keep the time outside the forward hitbox. */
 .MessagePane-header:not(.headerExpanded) > .MessagePane-datetime {

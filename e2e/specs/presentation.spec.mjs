@@ -25,6 +25,14 @@ for (const theme of ['light', 'dark']) {
     })
   }
 }
+test('Enter and Space open the focused reader label', async ({ page, fakeURL }) => {
+  for (const key of ['Enter', 'Space']) {
+    await page.goto(new URL('/0/thread/t4', fakeURL).href)
+    await page.getByRole('button', { name: 'Work', exact: true }).press(key)
+    await expect(page).toHaveURL(/\/0\/list\/label%3AWork$/i)
+  }
+})
+
 test('responsive rem ladder @smoke', async ({ inbox: page }) => {
   for (const [width, size] of [
     [1280, '13.5px'],
