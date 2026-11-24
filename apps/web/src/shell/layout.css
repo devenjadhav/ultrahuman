@@ -158,15 +158,9 @@ body {
 .hasPoppedOutDraft .layout-ContentPane {
   min-width: 720px;
 }
-.shell-draft {
-  padding: 32px 4rem;
-  box-sizing: border-box;
-  overflow: auto;
-  background: var(--origin-color-background-base-default);
-}
-.shell-draft > .ThreadPane-container {
-  max-width: calc(640px + 8rem);
-  margin: 0 auto;
+/* web_style.page.css 116895: the single editable draft uses the reader header. */
+.ThreadPane-header.isSingleEditableDraft {
+  margin-bottom: 4px;
 }
 .RightPane {
   position: relative;

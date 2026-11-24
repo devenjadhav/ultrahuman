@@ -98,7 +98,7 @@ function frameSource(base: string) {
     nonce +
     "'; style-src 'unsafe-inline'; font-src 'self' data:; img-src data: blob: 'self' " +
     origin +
-    '; base-uri \'none\'; form-action \'none\'"><style>html,body{margin:0;background:transparent}body{overflow:hidden}.Squire{outline:none;min-height:20px;font-size:12px;line-height:20px;overflow-wrap:anywhere;position:relative}.Squire[data-empty="true"]:focus:before{content:attr(placeholder);position:absolute;opacity:.55;pointer-events:none}blockquote{border-left:2px solid #aaa;margin:0 0 0 4px;padding-left:12px}img{max-width:100%;height:auto}a{color:#4a8fe1}@media(max-resolution:1dppx){.Squire{font-size:13px}}</style><div class="Squire" role="textbox" aria-multiline="true" aria-label="Message body"></div><script nonce="' +
+    '; base-uri \'none\'; form-action \'none\'"><style>html,body{margin:0;background:transparent}body{overflow:hidden}.Squire{outline:none;min-height:20px;font-size:12px;line-height:20px;overflow-wrap:anywhere;position:relative}.Squire[data-empty="true"]:before{content:attr(placeholder);position:absolute;opacity:.45;white-space:pre-wrap;word-break:break-word;pointer-events:none}blockquote{border-left:2px solid #aaa;margin:0 0 0 4px;padding-left:12px}img{max-width:100%;height:auto}a{color:#4a8fe1}@media(max-resolution:1dppx){.Squire{font-size:13px}}</style><div class="Squire" role="textbox" aria-multiline="true" aria-label="Message body"></div><script nonce="' +
     nonce +
     '">' +
     squireScript.replace(/<\/script/gi, '<\\/script') +

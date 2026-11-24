@@ -31,12 +31,7 @@ export function usePaneProfile(email: string) {
   const list = useSearch(query)
   return useProfileDetails(email, box, query, list)
 }
-function useProfileDetails(
-  email: string,
-  box: ReturnType<typeof useMailbox>,
-  query: string,
-  list: ReturnType<typeof useList>,
-) {
+export function useAddressContact(email: string, box: ReturnType<typeof useMailbox>) {
   const address = email.trim().toLowerCase()
   const cache = profiles.get(box) ?? new Map<string, Entry>()
   profiles.set(box, cache)
@@ -65,24 +60,30 @@ function useProfileDetails(
       })
     return () => controller.abort()
   }, [address, box, cache])
+  const contact = cache.get(address)?.contact
+  const error = result?.box === box && result.address === address ? result.error : undefined
+  return { contact, error, loading: !cache.has(address) && !error }
+}
+function useProfileDetails(
+  email: string,
+  box: ReturnType<typeof useMailbox>,
+  query: string,
+  list: ReturnType<typeof useList>,
+) {
+  const { contact, loading, error } = useAddressContact(email, box)
   const threads = useStore(box.store, (s) => s.threads)
   const recentThreads = list.ids
     .slice(0, 5)
     .flatMap((id) => (threads[id] ? [threads[id]!] : []))
-  const contact = cache.get(address)?.contact
-  const error =
-    (result?.box === box && result.address === address
-      ? result.error
-      : undefined) || list.error
   return {
     contact,
     recentThreads,
     threadCount: list.total,
     lastInteractionAt:
       contact?.lastInteractionAt ?? recentThreads[0]?.lastMessageAt,
-    loading: !cache.has(address) && !error,
+    loading: loading && !list.error,
     mailLoading: !list.loaded && !list.error,
-    error,
+    error: error || list.error,
     query,
   }
 }

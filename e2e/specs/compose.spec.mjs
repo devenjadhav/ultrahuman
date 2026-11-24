@@ -478,3 +478,33 @@ test('an idle offline reply keeps its text and shows only the Offline bar on ref
   await expect(page.locator('.Notification')).toContainText('Sorry! Failed to save draft.')
   await expect(page.getByRole('button', { name: 'Try Again' })).toBeVisible()
 })
+
+test('new message shows the sender card and availability action and saves on header navigation', async ({
+  inbox: p, stack,
+}) => {
+  await p.keyboard.press('c')
+  await expect(p.getByRole('heading', { name: 'New Message' })).toBeVisible()
+  await expect(p.getByRole('combobox', { name: 'To', exact: true })).toBeFocused()
+  const profile = p.getByRole('complementary', { name: 'Contact profile' })
+  const accounts = await (await p.request.get(stack.server + '/api/accounts')).json()
+  const sender = accounts.find((account) => account.id === stack.account)
+  await expect(profile.locator('.ContactPane-name bdi')).toHaveText(sender.displayName || sender.email)
+  await expect(profile.locator('.ContactEmail bdi')).toHaveText(sender.email)
+  await expect(profile.getByRole('button', { name: 'Edit Profile' })).toBeVisible()
+  const editor = body(p)
+  const placeholder = () => editor.evaluate((el) => getComputedStyle(el, '::before').content)
+  await expect.poll(placeholder).toMatch(/Tip: Hit .*J for AI/)
+  await p.getByRole('button', { name: 'Share availability', exact: true }).click()
+  const dialog = p.getByRole('dialog', { name: 'Share Availability' })
+  await expect(dialog).toBeVisible()
+  await p.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  const subject = 'Save before leaving New Message'
+  await p.getByPlaceholder('Subject').fill(subject)
+  await editor.fill('Keep this draft.')
+  await expect.poll(placeholder).toBe('none')
+  await p.getByRole('button', { name: 'Next thread' }).click()
+  await expect(rows(p).first()).toBeVisible()
+  await expect.poll(async () => (await stack.api('/drafts')).find((d) => d.subject === subject)?.bodyHtml)
+    .toContain('Keep this draft.')
+})

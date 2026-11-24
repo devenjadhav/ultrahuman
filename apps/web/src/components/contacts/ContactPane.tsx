@@ -1,11 +1,11 @@
 import { useEffect, useId, useState } from 'react'
-import type { Contact, Thread } from '@ultrahuman/core'
+import type { Account, Contact, Thread } from '@ultrahuman/core'
 import { formatRelative } from '@ultrahuman/core/dates'
-import { AccountContext, useAccounts, useRuntime } from '../../data/hooks'
+import { AccountContext, useAccounts, useMailbox, useRuntime } from '../../data/hooks'
 import { navigate, useRoute } from '../../data/router'
 import { Avatar } from '@ultrahuman/ui'
 import { Icon } from './ContactGlyph'
-import { usePaneProfile } from './profile'
+import { recentThreadsQuery, useAddressContact, usePaneProfile } from './profile'
 
 import domains from './popular-domains.json'
 const popularDomains = new Set(domains)
@@ -118,6 +118,28 @@ function ActiveContactPane(props: PaneProps) {
     />
   )
 }
+export function SenderProfile({
+  account, onIntent, onSearch,
+}: {
+  account: Account
+  onIntent(intent: ContactIntent): void
+  onSearch(query: string): void
+}) {
+  const profile = useAddressContact(account.email, useMailbox(account.id))
+  return (
+    <ContactPaneView
+      {...profile}
+      accountId={account.id}
+      email={account.email}
+      recentThreads={[]}
+      displayName={account.displayName}
+      avatarUrl={account.avatarUrl}
+      isMe
+      onIntent={onIntent}
+      onSearch={() => onSearch(recentThreadsQuery(account.email))}
+    />
+  )
+}
 export interface PaneViewProps extends PaneProps {
   contact?: Contact & {
     website?: string
@@ -132,13 +154,15 @@ export interface PaneViewProps extends PaneProps {
   loading?: boolean
   mailLoading?: boolean
   error?: string
-  onThread: (id: string) => void
+  displayName?: string
+  avatarUrl?: string
+  onThread?: (id: string) => void
   onSearch: () => void
 }
 export function ContactPaneView(p: PaneViewProps) {
   const aliasesId = useId()
   const c = p.contact,
-    name = c?.name || p.email.toLowerCase(),
+    name = p.displayName || c?.name || p.email.toLowerCase(),
     domain = p.email.split('@')[1]
   const [scrolled, setScrolled] = useState(false),
     [expanded, setExpanded] = useState(false),
@@ -225,8 +249,8 @@ export function ContactPaneView(p: PaneViewProps) {
         onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 0)}
       >
         <section className="ContactHeader">
-          {hasHeader && (
-            <Avatar email={p.email} name={c?.name} src={c?.avatarUrl} />
+          {(hasHeader || p.isMe) && (
+            <Avatar email={p.email} name={name} src={p.avatarUrl || c?.avatarUrl} />
           )}
           <div>
             {email}
@@ -258,6 +282,13 @@ export function ContactPaneView(p: PaneViewProps) {
             )}
           </div>
         </section>
+        {p.isMe && (
+          <div className="ContactPane-button-container">
+            <button className="ContactPane-edit-profile-button" onClick={() => intent('edit-profile')}>
+              Edit Profile
+            </button>
+          </div>
+        )}
         {p.loading && <section role="status">Searching contacts</section>}
         {p.error && (
           <section role="status">
@@ -274,7 +305,10 @@ export function ContactPaneView(p: PaneViewProps) {
             )}
           </section>
         )}
-        {c && (
+        {p.isMe && (c?.title || c?.company) && (
+          <section>{[c.title, c.company].filter(Boolean).join(', ')}</section>
+        )}
+        {c && !p.isMe && (
           <section className="ContactInsights">
             {[c.title, c.company].filter(Boolean).join(' · ')}
             {p.lastInteractionAt !== undefined && (
@@ -296,7 +330,7 @@ export function ContactPaneView(p: PaneViewProps) {
               <button
                 className="ContactThread"
                 key={t.id}
-                onClick={() => p.onThread(t.id)}
+                onClick={() => p.onThread?.(t.id)}
               >
                 <span>{t.subject || '(no subject)'}</span>
                 <time>{formatRelative(t.lastMessageAt)}</time>
@@ -320,11 +354,9 @@ export function ContactPaneView(p: PaneViewProps) {
               'AppsX',
             )}
         </section>
-        <button
-          onClick={() => intent(p.isMe ? 'edit-profile' : 'instant-intro')}
-        >
-          {p.isMe ? 'Edit Profile' : 'Instant Intro'}
-        </button>
+        {!p.isMe && (
+          <button onClick={() => intent('instant-intro')}>Instant Intro</button>
+        )}
         <div role="status">{notice}</div>
       </div>
     </aside>

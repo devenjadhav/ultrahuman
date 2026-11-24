@@ -32,8 +32,7 @@ import { bodyParts, nativeReader, resolveFiles } from './model'
 import { LinkPreview } from './LinkPreview'
 import { MessagePane } from './MessagePane'
 import { ThreadBanners, ThreadSummary } from './Cards'
-import { Icon } from './ThreadGlyph'
-import { Tool } from './primitives'
+import { PaneBack, Tool } from './primitives'
 import { AttachmentPreview } from './Attachments'
 import { useReaderKeys } from './shortcuts'
 import type {
@@ -80,18 +79,7 @@ function Connected(p: ConnectedProps) {
   if (t?.messages?.length) seen.current = true
   return (
     <div className="ThreadPaneView isVisible" ref={pane} tabIndex={-1}>
-      <aside className="ActionPane-floating">
-        <button
-          className="ActionPane-floating-clickable"
-          aria-label="Back to list"
-          title="Back to list (Esc)"
-          onClick={p.onBack ?? closeThread}
-        >
-          <span className="ActionPane-floating-back-button">
-            <Icon name="ArrowLeft" />
-          </span>
-        </button>
-      </aside>
+      <PaneBack onBack={p.onBack ?? closeThread} />
       {t?.messages?.length ? (
         <Reader {...p} subject={subject} thread={t} messages={t.messages} />
       ) : (
