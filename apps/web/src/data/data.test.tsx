@@ -381,7 +381,17 @@ it('keeps a local rollback baseline across a projected server page and a late WS
   })
   expect(b.state.threads.t1?.isInInbox).toBe(true)
   expect(b.state.threads.t2?.isInTrash).toBe(false)
-  expect(b.state.error).toBe('Permission denied')
+  expect(b.state.error).toBeUndefined()
+  const [failure] = b.state.retryableErrors
+  expect(failure).toMatchObject({
+    message: 'Sorry! Something went wrong.',
+    actionLabel: 'Try Again',
+  })
+  expect(ticket.canUndo).toBe(false)
+  failure!.retry()
+  expect(post.mock.calls[1]).toEqual(post.mock.calls[0])
+  expect(b.state.threads.t1?.isInTrash).toBe(true)
+  expect(b.state.threads.t2?.isInTrash).toBe(true)
   stop()
 })
 it('retries transient reads and sends a failed mutation once', async () => {

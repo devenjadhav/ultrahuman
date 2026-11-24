@@ -1,3 +1,4 @@
+import { isThreadLabelEdit } from '../../data/modifiers'
 import { LoadFailure } from '../LoadFailure'
 import { QueuedMessage, useTheme } from '@ultrahuman/ui'
 import {
@@ -331,7 +332,7 @@ function Reader(p: ConnectedProps & { thread: Thread; messages: Message[] }) {
   ) {
     if (mounted.current) setPanel(null)
     const retry =
-      modifier.type === 'modifyLabels'
+      isThreadLabelEdit(modifier)
         ? () => submit(action, modifier, text, true)
         : undefined
     const ticket = dispatch(modifier, retry)
