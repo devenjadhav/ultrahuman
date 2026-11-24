@@ -215,7 +215,17 @@ export class Modifiers {
     error: unknown,
     retry?: () => void,
   ) {
-    if (['markRead', 'star', 'modifyLabels'].includes(modifier.type)) {
+    if (modifier.type === 'createLabel' && retry) {
+      if (error instanceof TypeError && !navigator.onLine) {
+        box.store.setState({ offlineAlert: true })
+        return
+      }
+      box.reportRetryableError(
+        'Sorry! Failed to create label.',
+        retry,
+        'Try Again',
+      )
+    } else if (['markRead', 'star', 'modifyLabels'].includes(modifier.type)) {
       box.reportRetryableError(
         'Sorry! Something went wrong.',
         retry ?? (() => this.dispatchModifier(modifier)),

@@ -65,6 +65,7 @@ interface RetryableError {
   retry(): void
 }
 interface Data {
+  offlineAlert?: boolean
   retryableErrors: RetryableError[]
   catalogLoading: boolean
   catalogReady: boolean

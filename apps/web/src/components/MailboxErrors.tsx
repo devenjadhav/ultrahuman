@@ -1,13 +1,35 @@
-import { QueuedMessage } from '@ultrahuman/ui'
+import { Alert, QueuedMessage } from '@ultrahuman/ui'
 import { useStore } from 'zustand'
 import { useMailbox, useErrorToast } from '../data/hooks'
 
+function focusMailbox() {
+  const targets = document.querySelectorAll<HTMLElement>(
+    '.ActionPane-floating-clickable, .ThreadList[role="grid"]',
+  )
+  Array.from(targets)
+    .find((target) => target.getClientRects().length)
+    ?.focus({ preventScroll: true })
+}
+
 export function MailboxErrors() {
   const mailbox = useMailbox()
+  const offlineAlert = useStore(mailbox.store, (s) => s.offlineAlert)
   const failures = useStore(mailbox.store, (s) => s.retryableErrors)
   const { error, dismiss } = useErrorToast()
   return (
     <>
+      {offlineAlert && (
+        <Alert
+          title="Sorry!"
+          text="We're working hard to make Superhuman Mail fully function offline. In the meantime, please check your internet connection and try again."
+          onClose={() => {
+            mailbox.store.setState({ offlineAlert: false })
+            requestAnimationFrame(() => {
+              if (document.activeElement === document.body) focusMailbox()
+            })
+          }}
+        />
+      )}
       {error && (
         <QueuedMessage type="error" duration={0} onClose={dismiss}>
           {error}
@@ -20,12 +42,7 @@ export function MailboxErrors() {
               ?.closest('.Notification')
               ?.contains(document.getElementById(failure.id))
           ) {
-            const targets = document.querySelectorAll<HTMLElement>(
-              '.ActionPane-floating-clickable, .ThreadList[role="grid"]',
-            )
-            Array.from(targets)
-              .find((target) => target.getClientRects().length)
-              ?.focus({ preventScroll: true })
+            focusMailbox()
           }
           mailbox.dismissError(failure.id)
         }

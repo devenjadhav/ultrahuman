@@ -238,29 +238,30 @@ export function useCommandMailbox(
           })
         }
         if (arg.create) {
-          void send({ type: 'createLabel', accountId, name: value })
-            .submitted.then(async (job) => {
-              if (!job) return
-              // A job acknowledgement may precede creation of the provider label.
-              const completed = await new Promise<boolean>((resolve) => {
-                const settle = () => {
-                  const status = box.state.queue[job]?.status
-                  if (status !== 'done' && status !== 'failed') return
-                  unsubscribe()
-                  resolve(status === 'done')
-                }
-                const unsubscribe = box.store.subscribe(settle)
-                settle()
-              })
-              if (!completed) return
+          const applyCreatedLabel = async () => {
+            try {
               await box.labels()
               const label = box.state.labels.find(
                 (l) => l.name === value && !l.id.startsWith('pending:'),
               )
-              if (label) apply(label.id)
-              else box.error(new Error('Sorry! Failed to create label.'))
-            })
-            .catch(box.error)
+              if (label) return apply(label.id)
+            } catch {
+              // Creation already succeeded. Retry only the lookup and apply.
+            }
+            box.reportRetryableError(
+              'Sorry! Failed to create label.',
+              applyCreatedLabel,
+              'Try Again',
+            )
+          }
+          const createAndApply = async () => {
+            const creation = dispatch(
+              { type: 'createLabel', accountId, name: value },
+              createAndApply,
+            )
+            if (await creation.settled) await applyCreatedLabel()
+          }
+          void createAndApply()
         } else apply(value)
         break
       }

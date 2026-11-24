@@ -255,6 +255,46 @@ describe('mailbox keyboard entry points', () => {
       expect(box.state.threads[id]?.labelIds).toContain('Projects/November'),
     )
   })
+  it('retries a failed create job from Move with the original selection and destination', async () => {
+    const { box, runtime, ready } = setup()
+    await ready()
+    const [first, second, other] = box.list('inbox').ids
+    const name = 'Project review'
+    const post = vi.spyOn(box.api, 'post').mockResolvedValueOnce({ id: 'job' })
+    act(() => box.patch('inbox', { selected: new Set([first!, second!]) }))
+    key('v')
+    const input = screen.getByRole('combobox')
+    fireEvent.change(input, { target: { value: name } })
+    key('Enter', {}, input)
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }))
+    await waitFor(() => expect(box.state.queue.job).toBeDefined())
+    expect(box.state.labels.some((l) => l.name === name)).toBe(true)
+    act(() => {
+      box.patch('inbox', { selected: new Set(), focus: 2 })
+      runtime.modifiers.status({
+        type: 'modifier.status',
+        id: 'job',
+        status: 'failed',
+        error: 'internal failure',
+      })
+    })
+    expect(box.state.labels.some((l) => l.name === name)).toBe(false)
+    expect(box.state.error).toBeUndefined()
+    const [failure] = box.state.retryableErrors
+    expect(failure?.message).toBe('Sorry! Failed to create label.')
+    expect(failure?.actionLabel).toBe('Try Again')
+    await act(async () => {
+      await failure!.retry()
+    })
+    await waitFor(() => {
+      for (const id of [first!, second!]) {
+        expect(box.state.threads[id]?.labelIds).toContain(name)
+        expect(box.state.threads[id]?.isInInbox).toBe(false)
+      }
+    })
+    expect(box.state.threads[other!]?.labelIds).not.toContain(name)
+    expect(post.mock.calls[1]).toEqual(post.mock.calls[0])
+  })
   it('keeps the original picker target when the list cursor changes before invocation', async () => {
     const { box, ready } = setup()
     await ready()
