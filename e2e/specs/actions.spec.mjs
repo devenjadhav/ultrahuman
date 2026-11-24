@@ -124,6 +124,26 @@ test('download receipt attachment from thread', async ({ page: p, stack }) => {
   for await (const chunk of await file.createReadStream()) chunks.push(chunk)
   expect(Buffer.concat(chunks).toString('ascii', 0, 4)).toBe('%PDF')
 })
+test('an unavailable offline PDF loads in the same preview after reconnection', async ({ page, context, stack }) => {
+  const { threads } = await stack.provider('threads?q=subject%3A80003')
+  await page.goto(stack.web + '0/thread/' + threads[0].id)
+  const attachment = page.locator('.Attachment-container').filter({ hasText: 'receipt.pdf' })
+  await expect(attachment).toBeVisible()
+  await context.setOffline(true)
+  await attachment.press('Enter')
+  const dialog = page.getByRole('dialog', { name: 'Attachment preview' })
+  await expect(dialog.getByRole('status')).toHaveText(
+    'This PDF is not available offline. Please check your connection and try again.',
+  )
+  await context.setOffline(false)
+  const pdf = dialog.locator('iframe[title="receipt.pdf"]')
+  await expect(pdf).toHaveAttribute('src', /^blob:/)
+  await expect(dialog.getByRole('status')).toHaveCount(0)
+  await context.setOffline(true)
+  await expect(pdf).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+})
 test('Download all recovers in the open reader after attachment data was unavailable offline', async ({ page, context, stack }) => {
   const raw = Buffer.from([
     'From: Studio <studio@example.org>', 'To: you@example.com',

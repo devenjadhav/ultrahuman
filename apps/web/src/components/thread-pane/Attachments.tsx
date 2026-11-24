@@ -60,6 +60,11 @@ export function AttachmentCard({
         target="_blank"
         rel="noreferrer"
         title={file.filename + ' · ' + formatSize(file.size)}
+        onKeyDown={(event) => {
+          // Let the focused preview link activate before the reader's Enter shortcut.
+          if (event.key === 'Enter' && !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey)
+            event.stopPropagation()
+        }}
         onClick={(e) => {
           if (!e.ctrlKey && !e.metaKey) {
             e.preventDefault()
@@ -120,34 +125,52 @@ function TextPreview({ file }: { file: Attachment }) {
 // PDF viewer a typed blob URL only after checking the actual file signature.
 function PdfPreview({ file }: { file: Attachment }) {
   const [url, setUrl] = useState('')
-  const [failed, setFailed] = useState(false)
+  const [status, setStatus] = useState<'loading' | 'offline' | 'error'>('loading')
   useEffect(() => {
     const abort = new AbortController()
     let objectUrl = ''
     async function load() {
-      const response = await fetch(file.url!, { signal: abort.signal })
-      if (!response.ok) throw Error()
-      const blob = await response.blob()
-      if ((await blob.slice(0, 5).text()) !== '%PDF-') throw Error()
-      if (abort.signal.aborted) return
-      objectUrl = URL.createObjectURL(
-        blob.slice(0, blob.size, 'application/pdf'),
-      )
-      setUrl(objectUrl)
+      setStatus('loading')
+      const startedOffline = !navigator.onLine
+      try {
+        const response = await fetch(file.url!, { signal: abort.signal })
+        if (!response.ok) throw Error()
+        const blob = await response.blob()
+        if ((await blob.slice(0, 5).text()) !== '%PDF-') {
+          if (!abort.signal.aborted) setStatus('error')
+          return
+        }
+        if (abort.signal.aborted) return
+        objectUrl = URL.createObjectURL(
+          blob.slice(0, blob.size, 'application/pdf'),
+        )
+        setUrl(objectUrl)
+      } catch {
+        if (abort.signal.aborted) return
+        if (!navigator.onLine) {
+          setStatus('offline')
+          window.addEventListener('online', load, { once: true })
+        } else if (startedOffline) {
+          // The connection returned before the offline request rejected.
+          void load()
+        } else setStatus('error')
+      }
     }
-    void load().catch(() => {
-      if (!abort.signal.aborted) setFailed(true)
-    })
+    void load()
     return () => {
       abort.abort()
+      window.removeEventListener('online', load)
       if (objectUrl) URL.revokeObjectURL(objectUrl)
     }
   }, [file.url])
-  return url ? (
-    <iframe title={file.filename} src={url} />
-  ) : (
-    <span>{failed ? 'This PDF is unavailable.' : 'Loading…'}</span>
-  )
+  if (url) return <iframe title={file.filename} src={url} />
+  if (status === 'offline')
+    return (
+      <div className="AttachmentPreview-image-alt-text" role="status">
+        {'This PDF is not available offline.\nPlease check your connection and try again.'}
+      </div>
+    )
+  return <span>{status === 'error' ? 'This PDF is unavailable.' : 'Loading…'}</span>
 }
 export function AttachmentPreview({
   files,
@@ -234,7 +257,7 @@ export function AttachmentPreview({
             onClick={() => setIndex(Math.min(files.length - 1, index + 1))}
           />
         ) : type === 'application/pdf' ? (
-          <PdfPreview key={file.id} file={file} />
+          <PdfPreview key={file.url} file={file} />
         ) : type.startsWith('video/') ? (
           <video controls src={file.url} onError={() => setFailed(true)} />
         ) : type.startsWith('audio/') ? (

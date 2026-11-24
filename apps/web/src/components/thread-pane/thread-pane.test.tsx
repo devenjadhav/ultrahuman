@@ -431,6 +431,26 @@ describe('reader interactions', () => {
       expect(screen.queryByRole('alertdialog')).toBeNull()
     }
   })
+  it('drops the offline PDF retry when the preview closes', async () => {
+    const thread = fixtureThread('letter', 'Receipt')
+    const message = thread.messages![0]!
+    message.attachments = [{
+      id: 'receipt', filename: 'receipt.pdf', messageId: message.id,
+      mimeType: 'application/pdf', isInline: false, size: 1200,
+    }]
+    const { ref } = await setup('letter', {}, thread)
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    const fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError())
+    act(() => ref.current!.openAttachment())
+    const preview = await screen.findByRole('dialog', { name: 'Attachment preview' })
+    expect((await within(preview).findByRole('status')).textContent).toBe(
+      'This PDF is not available offline.\nPlease check your connection and try again.',
+    )
+    fireEvent.keyDown(window, { key: 'Escape' })
+    online.mockReturnValue(true)
+    fireEvent(window, new Event('online'))
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
   it('navigates the attachment carousel with arrows and returns to the same thread', async () => {
     const t = fixtureThread('letter', 'Files')
     const m = t.messages![0]!
