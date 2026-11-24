@@ -1,33 +1,5 @@
 import type { SearchRun } from '@ultrahuman/core'
-
-// Decode at the display boundary so cached rows and indexed search results use
-// the same text for measurement and paint (spec 03 §4, "Snippet").
-const entity = /&(?:#[0-9]+|#x[\da-f]+|[a-z][a-z0-9]*);/i
-const snippetMarkup =
-  /<!--|<\/?(?:a|b|blockquote|br|div|em|font|i|img|li|ol|p|pre|script|span|strong|style|table|td|tr|ul)(?=[\s/>])/i
-
-function plainCopy(text: string, snippet: boolean) {
-  if (snippet && snippetMarkup.test(text)) {
-    // Template contents stay inert, including images and custom elements.
-    const template = document.createElement('template')
-    template.innerHTML = text
-    template.content
-      .querySelectorAll('script,style')
-      .forEach((el) => el.remove())
-    template.content
-      .querySelectorAll('br,p,div,li,tr,td,blockquote,pre')
-      .forEach((el) => {
-        el.before(' ')
-        el.after(' ')
-      })
-    return template.content.textContent ?? ''
-  }
-  if (!entity.test(text)) return text
-  // RCDATA decodes entities but a subject is literal text, including brackets.
-  const decoder = document.createElement('textarea')
-  decoder.innerHTML = text.replace(/</g, '&lt;')
-  return decoder.value
-}
+import { mailText } from '../mailText'
 
 export function rowCopy(
   raw: string,
@@ -35,14 +7,15 @@ export function rowCopy(
   snippet: boolean,
 ) {
   const source = indexed ? indexed.map((run) => run.text).join('') : raw
-  const text = plainCopy(source, snippet)
+  const field = snippet ? 'snippet' : 'subject'
+  const text = mailText(source, field)
   if (!indexed) return { text }
   const parts =
     text === source
       ? indexed
       : indexed.map((run) => ({
           ...run,
-          text: plainCopy(run.text, snippet),
+          text: mailText(run.text, field),
         }))
   // A search hit can split a tag or entity. In that case let RowHighlight
   // match the query against the decoded string instead of using stale offsets.

@@ -1,3 +1,4 @@
+import { mailText } from '../mailText'
 import { snoozeNotice } from '../../commands/snooze'
 import { canRetryThreadAction } from '../../data/modifiers'
 import { LoadFailure } from '../LoadFailure'
@@ -68,6 +69,10 @@ function Connected(p: ConnectedProps) {
     true,
     attempt,
   )
+  const subject = useMemo(
+    () => mailText(t?.subject ?? '', 'subject'),
+    [t?.subject],
+  )
   const seen = useRef(false)
   if (t?.messages?.length) seen.current = true
   return (
@@ -85,14 +90,14 @@ function Connected(p: ConnectedProps) {
         </button>
       </aside>
       {t?.messages?.length ? (
-        <Reader {...p} thread={t} messages={t.messages} />
+        <Reader {...p} subject={subject} thread={t} messages={t.messages} />
       ) : (
         <section className="ThreadPane-container layout-ThreadPane">
           <div className="ThreadPane">
             <div className="ThreadPane-header-container">
               <header className="ThreadPane-header">
                 <div className="ThreadPane-subject-label">
-                  <span className="ThreadPane-subject">{t?.subject}</span>
+                  <span className="ThreadPane-subject">{subject}</span>
                 </div>
               </header>
             </div>
@@ -133,8 +138,10 @@ function Connected(p: ConnectedProps) {
     </div>
   )
 }
-function Reader(p: ConnectedProps & { thread: Thread; messages: Message[] }) {
-  const { thread: t, messages } = p
+function Reader(
+  p: ConnectedProps & { thread: Thread; messages: Message[]; subject: string },
+) {
+  const { thread: t, messages, subject } = p
   const runtime = useRuntime()
   const dispatch = useDispatchModifier()
   const labels = useLabels(p.accountId)
@@ -556,9 +563,9 @@ function Reader(p: ConnectedProps & { thread: Thread; messages: Message[] }) {
                 <span
                   className={
                     'ThreadPane-subject' +
-                    (t.subject.length > 140
+                    (subject.length > 140
                       ? ' veryLong'
-                      : t.subject.length > 96
+                      : subject.length > 96
                         ? ' long'
                         : '')
                   }
@@ -566,7 +573,7 @@ function Reader(p: ConnectedProps & { thread: Thread; messages: Message[] }) {
                     .map((a) => a.name || a.email)
                     .join(', ')}
                 >
-                  {t.subject || '-'}
+                  {subject || '-'}
                 </span>
                 <span className="ThreadPane-header-labels">
                   {labels

@@ -1,3 +1,4 @@
+import { mailText } from '../mailText'
 import { Avatar } from '@ultrahuman/ui'
 import { useMemo, useState, type ReactNode } from 'react'
 import type { Message, Thread } from '@ultrahuman/core'
@@ -127,7 +128,7 @@ export function MessagePane(p: Props) {
           />
           <span className="MessagePane-from">{label}</span>
           {indicator}
-          <span className="MessagePane-snippet">{m.snippet}</span>
+          <span className="MessagePane-snippet">{mailText(m.snippet, 'snippet')}</span>
           {m.hasAttachments && <Icon name="Paperclip" />}
           {time}
         </button>
