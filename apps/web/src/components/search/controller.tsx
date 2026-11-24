@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
+import { useStore } from 'zustand'
 import {
   AccountContext,
   useContactsAutocomplete,
@@ -163,8 +164,17 @@ function useController({
     current && !current.ai && !historyMode
       ? activeToken(draft).prefix + current.replacement
       : draft
+  const previewList = useStore(mailbox.store, (s) => s.searchPreview)
+  const resultQuery =
+    active && editing && previewList === `search:${candidate.trim()}`
+      ? candidate.trim()
+      : instant
   useEffect(() => {
-    if (!editing || !draft.trim() || /\b\w+:\s*$/.test(draft)) {
+    const bareModifier = /\b\w+:\s*$/
+    if (
+      !active || !editing || !draft.trim() ||
+      bareModifier.test(draft) || bareModifier.test(candidate)
+    ) {
       setInstant(editing ? '' : committed)
       return
     }
@@ -175,9 +185,21 @@ function useController({
       setInstant(query)
       return
     }
-    const timer = setTimeout(() => setInstant(query), 300)
-    return () => clearTimeout(timer)
-  }, [candidate, committed, draft, editing, mailbox])
+    const local = new AbortController()
+    // Spec 07 §4.9: display disk hits while the provider debounce runs.
+    // A missed disk read falls through to the normal streamed search.
+    void mailbox.previewSearch(query, local.signal).catch(() => {})
+    const timer = setTimeout(() => {
+      local.abort()
+      mailbox.endSearchPreview(query, true)
+      setInstant(query)
+    }, 300)
+    return () => {
+      clearTimeout(timer)
+      local.abort()
+      mailbox.endSearchPreview(query, false)
+    }
+  }, [active, candidate, committed, draft, editing, mailbox])
   function close() {
     if (semantic) {
       setSemantic(false)
@@ -200,6 +222,7 @@ function useController({
     )
       recordSearch(account, q, 'contact')
     if (q !== committed) pendingScope.current = q === trimmed ? value : q
+    mailbox.endSearchPreview(q, true)
     writeRoute(q)
     setDraft(value)
     setInstant(q)
@@ -288,7 +311,7 @@ function useController({
     semantic,
     setSemantic,
     aiEnabled: offerAI,
-    resultQuery: instant,
+    resultQuery,
     committed,
     escape: () => {
       if (!historyMode && items.length) {
@@ -296,7 +319,10 @@ function useController({
         setPosition(null)
       } else close()
     },
-    recordResultOpen: () => recordSearch(account, instant),
+    recordResultOpen: () => {
+      mailbox.endSearchPreview(resultQuery, true)
+      recordSearch(account, resultQuery)
+    },
   }
 }
 export type SearchController = ReturnType<typeof useController>

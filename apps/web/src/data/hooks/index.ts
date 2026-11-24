@@ -84,13 +84,14 @@ export function useCatalog(a: string) {
 }
 export function useList(a: string, l: ListId) {
   const b = useMailbox(a)
+  const preview = useStore(b.store, (s) => s.searchPreview === l)
   const owner = useRef<AbortController>()
   useEffect(() => {
     const c = new AbortController()
     owner.current = c
-    void b.load(l, 'first', c.signal)
+    if (!preview) void b.load(l, 'first', c.signal)
     return () => c.abort()
-  }, [b, l])
+  }, [b, l, preview])
   const list = useStore(b.store, () => b.list(l))
   const actions = useMemo(
     () => ({

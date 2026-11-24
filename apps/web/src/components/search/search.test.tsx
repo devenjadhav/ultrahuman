@@ -153,6 +153,33 @@ it('only skips the backend debounce for completed results in the active mailbox'
   expect(c.resultQuery).toBe('')
   await waitFor(() => expect(c.resultQuery).toBe('cold'))
 })
+it('discards superseded disk hits and preserves the selected query on submit', async () => {
+  const runtime = fakeServer()
+  const mailbox = runtime.mailbox('demo')
+  const input = mount(false, runtime)
+  const type = (value: string) => fireEvent.change(input, { target: { value } })
+
+  type('quarterly')
+  await waitFor(() => expect(mailbox.state.searchPreview).toBe('search:quarterly'))
+  expect(c.resultQuery).toBe('quarterly')
+  expect(mailbox.list('search:quarterly')).toMatchObject({ partial: true, pages: 0 })
+  type('fro')
+  expect(c.current?.replacement).toBe('from:')
+  expect(mailbox.state.searchPreview).toBeUndefined()
+  expect(mailbox.state.lists['search:quarterly']).toBeUndefined()
+  await act(() => new Promise(resolve => setTimeout(resolve, 350)))
+  expect(c.resultQuery).toBe('')
+  expect(mailbox.state.lists['search:from:']).toBeUndefined()
+
+  type('quarterly')
+  await waitFor(() => expect(mailbox.state.searchPreview).toBe('search:quarterly'))
+  const ids = mailbox.list('search:quarterly').ids
+  expect(ids.length).toBeGreaterThan(0)
+  fireEvent.keyDown(input, { key: 'Enter' })
+  expect(c.committed).toBe('quarterly')
+  expect(mailbox.state.searchPreview).toBeUndefined()
+  expect(mailbox.list('search:quarterly').ids).toEqual(ids)
+})
 it('loads matching contacts and accepts a name as an address', async () => {
   const box = mount()
   fireEvent.change(box, { target: { value: 'from:mina' } })

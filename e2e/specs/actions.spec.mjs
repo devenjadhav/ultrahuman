@@ -180,6 +180,35 @@ test('429 during history sync recovers and incoming unread mail appears at top',
   await expect(p).toHaveTitle(new RegExp('Inbox \\(' + (unread + 1) + '\\)'))
 })
 
+test('typing shows local search hits while the provider request is held', async ({ inbox: p, stack }) => {
+  const disk = await stack.api('/search?q=Saturday')
+  const inbox = await stack.api('/lists/inbox')
+  const extra = inbox.threads.find(t => !disk.threads.some(hit => hit.id === t.id))
+  expect(extra).toBeTruthy()
+  const threads = [...disk.threads, extra]
+  const merged = { ...disk, threads, totalEstimate: threads.length }
+  let release
+  const gate = new Promise((resolve) => { release = resolve })
+  const provider = (url) => url.pathname.endsWith('/search') &&
+    url.searchParams.get('q') === 'Saturday' && url.searchParams.has('remote')
+  await p.route(provider, async (route) => {
+    await gate
+    await route.fulfill({ json: merged })
+  })
+  try {
+    await p.keyboard.press('/')
+    const request = p.waitForRequest((r) => provider(new URL(r.url())))
+    await p.locator('textarea.SearchBar-input').fill('Saturday')
+    await request
+    await expect(rows(p).first()).toContainText(/Saturday/i)
+    await expect(p.locator('.SearchResults-header')).toContainText('Searching Gmail…')
+  } finally {
+    release()
+  }
+  await expect(p.locator('.SearchResults-header p')).toHaveCount(0)
+  await expect(p.locator('#ThreadListItem-' + extra.id)).toBeVisible()
+})
+
 test('failed search stream keeps local results and Retry repeats the current query', async ({
   inbox: p,
   stack,

@@ -78,6 +78,7 @@ interface Data {
   drafts: Record<string, Draft>
   threads: Record<string, Thread>
   messages: Record<string, Message>
+  searchPreview?: ListId
   lists: Partial<Record<ListId, ListState>>
   labels: Label[]
   contacts: Record<string, Contact>
@@ -141,6 +142,41 @@ export class Mailbox {
     this.store.setState({
       lists: { ...this.state.lists, [l]: { ...this.list(l), ...p } },
     })
+  }
+  async previewSearch(query: string, signal: AbortSignal) {
+    const list = `search:${query}` as const
+    if (this.state.lists[list]) return
+    const path = url.search(this.id, query, undefined, false)
+    const page = await this.api.get<ListPage>(path, signal)
+    if (signal.aborted || this.state.lists[list] || !page.threads.length) return
+    this.ingest(page.threads, true)
+    this.store.setState({
+      searchPreview: list,
+      lists: {
+        ...this.state.lists,
+        [list]: {
+          ...emptyList,
+          loaded: true,
+          ids: page.threads.map((thread) => thread.id),
+          total: page.totalEstimate ?? page.threads.length,
+          unreadCount: page.unreadCount ?? 0,
+          matches: page.matches,
+          partial: true,
+          partialReason: 'pending',
+        },
+      },
+    })
+  }
+  endSearchPreview(query: string, keep: boolean) {
+    const list = this.state.searchPreview
+    if (!list || list !== `search:${query}`) return
+    if (keep) {
+      this.store.setState({ searchPreview: undefined })
+    } else {
+      const lists = { ...this.state.lists }
+      delete lists[list]
+      this.store.setState({ lists, searchPreview: undefined })
+    }
   }
   bulkMembers(target: BulkSelectionTarget, ids: string[]) {
     const include = new Set(target.include),
@@ -351,6 +387,7 @@ export class Mailbox {
     mode: 'first' | 'more' | 'refresh' = 'first',
     signal?: AbortSignal,
   ) {
+    if (l === 'search:' || this.state.searchPreview === l) return
     const old = this.list(l)
     // A local preview can be displayed before the first provider page completes.
     const previewOnly = old.partial && old.pages === 0
