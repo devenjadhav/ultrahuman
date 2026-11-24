@@ -124,6 +124,44 @@ test('download receipt attachment from thread', async ({ page: p, stack }) => {
   for await (const chunk of await file.createReadStream()) chunks.push(chunk)
   expect(Buffer.concat(chunks).toString('ascii', 0, 4)).toBe('%PDF')
 })
+test('Download all recovers in the open reader after attachment data was unavailable offline', async ({ page, context, stack }) => {
+  const raw = Buffer.from([
+    'From: Studio <studio@example.org>', 'To: you@example.com',
+    'Subject: Cover proofs', 'Message-ID: <cover-proofs@e2e>',
+    'Date: ' + new Date().toUTCString(), 'MIME-Version: 1.0',
+    'Content-Type: multipart/mixed; boundary=files', '',
+    '--files', 'Content-Type: text/plain', '', 'Attached are both proofs.',
+    ...['front', 'back'].flatMap(name => [
+      '--files', 'Content-Type: text/plain',
+      'Content-Disposition: attachment; filename="' + name + '.txt"', '', name + ' proof',
+    ]),
+    '--files--', '',
+  ].join('\r\n')).toString('base64url')
+  const { threadId } = await stack.provider('messages/insert', {
+    method: 'POST', body: JSON.stringify({ raw, labelIds: ['INBOX'] }),
+  })
+  await expect.poll(async () => (await stack.api('/lists/inbox')).threads.map(t => t.id),
+    { timeout: 15000 }).toContain(threadId)
+  await page.goto(stack.web + '0/thread/' + threadId)
+  const button = page.getByRole('button', { name: 'Download all' })
+  await expect(button).toBeVisible()
+  await context.setOffline(true)
+  await button.click()
+  const alert = page.getByRole('alertdialog', { name: 'Sorry!' })
+  await expect(alert).toContainText('These attachments are not available offline.')
+  await expect(alert).toContainText('Please check your connection and try again.')
+  await expect(alert.getByRole('button', { name: 'OK' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(alert).toBeHidden()
+  await expect(button).toBeFocused()
+  await context.setOffline(false)
+  const download = page.waitForEvent('download')
+  await button.press('Space')
+  const zip = await download
+  expect(zip.suggestedFilename()).toBe('Cover proofs.zip')
+  expect(await zip.failure()).toBeNull()
+})
+
 test('429 during history sync recovers and incoming unread mail appears at top', async ({
   page: p,
   stack,

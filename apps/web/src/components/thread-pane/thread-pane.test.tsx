@@ -18,6 +18,7 @@ import {
   type ThreadPaneProps,
 } from './index'
 import { account, fixtureThread, previewRuntime } from './preview/fixtures'
+import { DownloadAll } from './DownloadAll'
 import { AttachmentCard, formatSize } from './Attachments'
 import { parseInvite } from './calendar'
 import { hasUnsubscribe, participants } from './model'
@@ -390,6 +391,25 @@ describe('reader interactions', () => {
     )
     expect(frame.getAttribute('srcdoc')).not.toContain('broken()')
     expect(screen.queryByText('proof.png')).toBeNull()
+  })
+  it.each([true, false])('reports ZIP read failures for the current connectivity (online=%s)', async (online) => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(online)
+    const fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('transport details'))
+    const file = {
+      id: 'front', messageId: 'proof', filename: 'front.txt', mimeType: 'text/plain',
+      size: 4, isInline: false, url: 'https://example.test/front',
+    }
+    render(<DownloadAll files={[file, { ...file, id: 'back', filename: 'back.txt' }]} subject="Proof" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Download all' }))
+    expect(fetch).toHaveBeenCalledTimes(1)
+    if (online) {
+      expect((await screen.findByRole('alert')).textContent).toBe('An error occurred. Please try again later.')
+    } else {
+      const dialog = await screen.findByRole('alertdialog', { name: 'Sorry!' })
+      expect(dialog.textContent).toContain('These attachments are not available offline.')
+      fireEvent.click(within(dialog).getByRole('button', { name: 'OK' }))
+      expect(screen.queryByRole('alertdialog')).toBeNull()
+    }
   })
   it('navigates the attachment carousel with arrows and returns to the same thread', async () => {
     const t = fixtureThread('letter', 'Files')
