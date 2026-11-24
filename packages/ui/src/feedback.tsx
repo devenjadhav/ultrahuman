@@ -400,7 +400,6 @@ export function MessageBarProvider({
       {createPortal(
         <div
           className={'NotificationsStack' + (statusBarVisible ? ' isLayeredWithStatusBar' : '')}
-          {...darkScope}
         >
           {queue.slice(0, Math.max(1, maxVisible)).map((t) => (
             <MessageBar
