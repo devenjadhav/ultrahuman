@@ -309,3 +309,42 @@ test('offline label creation shows the offline alert and returns focus to the li
   await expect(alert).toHaveCount(0)
   await expect(p.getByRole('grid')).toBeFocused()
 })
+
+test('reader mute retries label creation on the original conversation', async ({
+  inbox: p,
+  stack,
+}) => {
+  const id = await rowId(focus(p))
+  const other = await rowId(rows(p).nth(1))
+  await p.keyboard.press('Enter')
+  await expect(p.locator('iframe.SandboxedRender:visible').first()).toBeVisible()
+  const route = '**/api/*/modifiers'
+  await p.route(route, (r) =>
+    r.request().postDataJSON().type === 'createLabel'
+      ? r.fulfill({ status: 500, json: { error: 'fixture-mute-label-failure' } })
+      : r.continue(),
+  )
+  await p.keyboard.press('Shift+m')
+  const toast = p.locator('.Notification')
+  await expect(toast).toHaveCount(1)
+  await expect(toast).toContainText('Sorry! Failed to create label.')
+  await expect(p.locator('body')).not.toContainText('fixture-mute-label-failure')
+  expect(await hasLabel(stack, id, 'INBOX')).toBe(true)
+  await p.keyboard.press('Escape')
+  await p.keyboard.press('j')
+  await expect(focus(p)).toHaveAttribute('id', 'ThreadListItem-' + other)
+  await p.unroute(route)
+  await toast.getByRole('button', { name: 'Try Again' }).press('Enter')
+  const matches = async () =>
+    (await stack.provider('labels')).labels.filter((l) => l.name === '[Superhuman]/Muted')
+  await expect.poll(async () => (await matches()).length).toBe(1)
+  const label = (await matches())[0].id
+  await expect.poll(() => hasLabel(stack, id, label)).toBe(true)
+  await expect.poll(() => hasLabel(stack, id, 'INBOX')).toBe(false)
+  expect(await hasLabel(stack, other, label)).toBe(false)
+  expect(await hasLabel(stack, other, 'INBOX')).toBe(true)
+  await expect(toast.getByRole('button', { name: 'Undo' })).toBeVisible()
+  await p.keyboard.press('z')
+  await expect.poll(() => hasLabel(stack, id, 'INBOX')).toBe(true)
+  await expect.poll(() => hasLabel(stack, id, label)).toBe(false)
+})

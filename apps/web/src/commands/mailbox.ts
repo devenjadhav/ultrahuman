@@ -5,6 +5,7 @@ import type { ListId, Modifier, Thread } from '@ultrahuman/core'
 import {
   useAccounts,
   useMailbox,
+  useRuntime,
   useLabels,
   useCatalog,
   useList,
@@ -40,6 +41,7 @@ export function useCommandMailbox(
   activeDraftId?: string,
   messageId?: string,
 ) {
+  const { modifiers } = useRuntime()
   const box = useMailbox(),
     accountId = box.id,
     route = useRoute(),
@@ -258,32 +260,8 @@ export function useCommandMailbox(
             },
           })
         }
-        if (arg.create) {
-          const applyCreatedLabel = async () => {
-            try {
-              await box.labels()
-              const label = box.state.labels.find(
-                (l) => l.name === value && !l.id.startsWith('pending:'),
-              )
-              if (label) return apply(label.id)
-            } catch {
-              // Creation already succeeded. Retry only the lookup and apply.
-            }
-            box.reportRetryableError(
-              'Sorry! Failed to create label.',
-              applyCreatedLabel,
-              'Try Again',
-            )
-          }
-          const createAndApply = async () => {
-            const creation = dispatch(
-              { type: 'createLabel', accountId, name: value },
-              createAndApply,
-            )
-            if (await creation.settled) await applyCreatedLabel()
-          }
-          void createAndApply()
-        } else apply(value)
+        if (arg.create) void modifiers.createLabelAndApply(accountId, value, apply)
+        else apply(value)
         break
       }
       case 'REMOVE_ALL_LABELS':
