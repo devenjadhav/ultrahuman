@@ -144,6 +144,12 @@ test('retrying a failed draft read restores the saved editor', async ({
   await error.getByRole('button', { name: 'Retry' }).press('Enter')
   await expect(p.getByPlaceholder('Subject')).toHaveValue(draft.subject)
   await expect(body(p)).toHaveText('Keep my paragraph.')
+  const paragraph = body(p).locator('p')
+  await expect.poll(() => paragraph.evaluate((el) => {
+    const doc = el.ownerDocument
+    const rect = el.getBoundingClientRect()
+    return rect.top >= 0 && rect.bottom <= doc.defaultView.frameElement.clientHeight
+  })).toBe(true)
   await expect(
     p.getByRole('combobox', { name: 'To', exact: true }),
   ).toBeFocused()

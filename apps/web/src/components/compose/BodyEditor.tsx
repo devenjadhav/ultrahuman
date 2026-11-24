@@ -152,9 +152,9 @@ export const BodyEditor = forwardRef<BodyApi, Props>(
           !root.querySelector('img'),
       )
       if (root.dataset.empty !== empty) root.dataset.empty = empty
-      frame.current.style.height =
-        Math.max(20, Math.ceil(root.getBoundingClientRect().height / 4) * 4) +
-        'px'
+      // Spec 05 §3, _adjustSandboxHeight: include collapsed paragraph margins.
+      const height = root.ownerDocument.documentElement.getBoundingClientRect().height
+      frame.current.style.height = Math.max(20, Math.ceil(height / 4) * 4) + 'px'
     }
     function position() {
       const ed = editor.current
@@ -317,7 +317,7 @@ export const BodyEditor = forwardRef<BodyApi, Props>(
       doc.addEventListener('selectionchange', position)
       ed.addEventListener('input', notify)
       const size = new ResizeObserver(resize)
-      size.observe(root)
+      size.observe(doc.documentElement)
       const outside = (e: PointerEvent) => {
         if (!(e.target as Element).closest('.TextFormatter-tooltip')) {
           setMode(null)
