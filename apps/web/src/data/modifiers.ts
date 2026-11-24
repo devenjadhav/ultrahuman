@@ -206,8 +206,15 @@ export class Modifiers {
       p.finish(e.status === 'done')
       this.pending.delete(e.id)
       if (e.status === 'failed' && e.error !== 'Cancelled')
-        p.box.error(e.error ?? 'Modifier failed')
+        this.reportFailure(p.box, item.modifier, e.error ?? 'Modifier failed')
     }
+  }
+  private reportFailure(box: Mailbox, modifier: Modifier, error: unknown) {
+    if (modifier.type === 'markRead') {
+      box.reportRetryableError('Sorry! Something went wrong.', () => {
+        this.dispatchModifier(modifier)
+      })
+    } else box.error(error)
   }
   cancel(accountId: string, id: string) {
     return this.mailbox(accountId).api.delete<
@@ -300,7 +307,7 @@ export class Modifiers {
           return 'absent:' + modifier.draftId
         }
         finish(false)
-        box.error(e)
+        this.reportFailure(box, modifier, e)
         return undefined
       })
     const cancellableSend =

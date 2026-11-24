@@ -146,3 +146,39 @@ test('offline navigation keeps cached rows and reconnects to the same mailbox', 
   ).toHaveText(/\S/)
   await expect(p).toHaveURL(stack.web + '0/thread/' + id)
 })
+
+test('offline read failure restores unread and Retry updates the original conversation', async ({
+  page,
+  context,
+  stack,
+}) => {
+  const threads = (await stack.api('/lists/inbox')).threads
+  const unread = threads.find((thread) => thread.unreadCount > 0)
+  const row = page.locator('#ThreadListItem-' + unread.id)
+  const warm = page.waitForEvent('requestfinished', (r) =>
+    r.url().endsWith('/threads/' + unread.id),
+  )
+  await page.goto(stack.web + '0/inbox')
+  await row.hover()
+  await warm
+  await context.setOffline(true)
+  await row.dblclick()
+  const error = page.locator('.Notification-content.error')
+  await expect(error).toContainText('Sorry! Something went wrong.')
+  await expect(page.getByText('TypeError: Failed to fetch')).toHaveCount(0)
+  await expect(
+    page.locator('.MessageBar').filter({ hasText: 'Offline' }),
+  ).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(row).toBeVisible()
+  await expect(row).not.toHaveClass(/\bisRead\b/)
+  await context.setOffline(false)
+  await expect.poll(() => hasLabel(stack, unread.id, 'UNREAD')).toBe(true)
+  const retry = error.getByRole('button', { name: 'Retry' })
+  await retry.focus()
+  await retry.press('Enter')
+  await expect(page.getByRole('grid')).toBeFocused()
+  await expect(error).toHaveCount(0)
+  await expect(row).toHaveClass(/\bisRead\b/)
+  await expect.poll(() => hasLabel(stack, unread.id, 'UNREAD')).toBe(false)
+})

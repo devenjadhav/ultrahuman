@@ -1,3 +1,4 @@
+import { MailboxErrors } from '../components/MailboxErrors'
 import {
   useCallback,
   useEffect,
@@ -6,7 +7,7 @@ import {
   useState,
 } from 'react'
 import { useStore } from 'zustand'
-import { MessageBar, QueuedMessage, useMessageBar } from '@ultrahuman/ui'
+import { MessageBar, useMessageBar } from '@ultrahuman/ui'
 import type { Account, ListId } from '@ultrahuman/core'
 import {
   useAccounts,
@@ -14,7 +15,6 @@ import {
   useList,
   useMessageBody,
   useSyncStatus,
-  useErrorToast,
   useRuntime,
 } from '../data/hooks'
 import {
@@ -193,8 +193,7 @@ export function Workspace({
     })
     lastNotice.current = { ticket, remove }
   }
-  const { error, dismiss } = useErrorToast(),
-    sync = useSyncStatus()
+  const sync = useSyncStatus()
   const accountSettings = useSettings(account.id)
   const visible = settings.visibleAccounts(accounts)
   const showSettings = route.kind === 'settings'
@@ -876,11 +875,7 @@ export function Workspace({
         </div>
       )}
       {offline && <MessageBar>Offline</MessageBar>}
-      {error && (
-        <QueuedMessage type="error" duration={0} onClose={dismiss}>
-          {error}
-        </QueuedMessage>
-      )}
+      <MailboxErrors />
     </main>
   )
 }

@@ -88,6 +88,47 @@ describe('mailbox', () => {
     expect(b.state.threads.t1?.meta.snoozedUntil).toBeUndefined()
     expect(b.state.error).toContain('denied')
   })
+  it.each(['submission', 'queue'] as const)(
+    'rolls back read state after %s failure and retries the original target',
+    async (stage) => {
+      const runtime = fakeServer()
+      const box = runtime.mailbox('demo')
+      await box.load('inbox')
+      const modifier = {
+        type: 'markRead' as const,
+        accountId: box.id,
+        threadIds: ['t1'],
+        read: true,
+      }
+      const unread = box.state.threads.t1!.unreadCount
+      expect(unread).toBeGreaterThan(0)
+      const post = vi.spyOn(box.api, 'post')
+      if (stage === 'submission')
+        post.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      else post.mockResolvedValueOnce({ id: 'failed-job' })
+      const ticket = runtime.modifiers.dispatchModifier(modifier)
+      expect(box.state.threads.t1!.unreadCount).toBe(0)
+      await ticket.submitted
+      if (stage === 'queue') {
+        runtime.modifiers.status({
+          type: 'modifier.status',
+          id: 'failed-job',
+          status: 'failed',
+          error: 'provider detail',
+        })
+      }
+      expect(box.state.threads.t1!.unreadCount).toBe(unread)
+      expect(box.state.error).toBeUndefined()
+      const [failure] = box.state.retryableErrors
+      expect(failure?.message).toBe('Sorry! Something went wrong.')
+      box.dismissError(failure!.id)
+      failure!.retry()
+      expect(post).toHaveBeenCalledTimes(2)
+      expect(post.mock.calls[1]).toEqual(post.mock.calls[0])
+      expect(box.state.retryableErrors).toEqual([])
+      expect(box.state.threads.t1!.unreadCount).toBe(0)
+    },
+  )
   it('keeps only the cursor window warm without marking messages read', async () => {
     const b = fakeServer().mailbox('demo')
     await b.load('inbox')

@@ -70,6 +70,14 @@ export function Notification({
     <div
       className={'Notification' + (fade ? ' Notification-animate-out' : '')}
       role="status"
+      onKeyDown={(event) => {
+        // Let the focused button activate without running the underlying mailbox shortcut.
+        if (
+          (event.key === 'Enter' || event.key === ' ') &&
+          (event.target as Element).closest('button')
+        )
+          event.stopPropagation()
+      }}
       onMouseEnter={() => {
         setHover(true)
         setFade(false)

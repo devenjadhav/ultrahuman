@@ -1,3 +1,4 @@
+import { MailboxErrors } from '../MailboxErrors'
 import { Dialog, QueuedMessage } from '@ultrahuman/ui'
 import {
   useCallback,
@@ -19,7 +20,6 @@ import {
   useList,
   useMailbox,
   useSyncStatus,
-  useErrorToast,
 } from '../../data/hooks'
 import { navigate } from '../../data/router'
 import { SplitTabs, useFolders } from '../split-inbox/SplitTabs'
@@ -166,8 +166,7 @@ function ThreadList(props: ListViewProps) {
     return () => clearTimeout(task)
   }, [box, list.ids, list.focus])
   useEffect(() => () => box.prefetchThreads([]), [box])
-  const sync = useSyncStatus(),
-    errors = useErrorToast()
+  const sync = useSyncStatus()
   const [hideEmpty, setHideEmpty] = useState(
     () => localStorage.getItem(accountId + ':hideEmptySplits') === 'true',
   )
@@ -780,11 +779,7 @@ function ThreadList(props: ListViewProps) {
           </div>
         </div>
       )}
-      {!props.externalErrorFeedback && errors.error && (
-        <QueuedMessage type="error" duration={0} onClose={errors.dismiss}>
-          {errors.error}
-        </QueuedMessage>
-      )}
+      {!props.externalErrorFeedback && <MailboxErrors />}
       {ticket && (
         <QueuedMessage
           duration={0}

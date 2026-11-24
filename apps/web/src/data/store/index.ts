@@ -58,7 +58,13 @@ export interface ThreadRequestState {
   loading: boolean
   error?: { status?: number; message: string }
 }
+interface RetryableError {
+  id: string
+  message: string
+  retry(): void
+}
 interface Data {
+  retryableErrors: RetryableError[]
   catalogLoading: boolean
   catalogReady: boolean
   catalogError?: string
@@ -89,6 +95,7 @@ type Preload = { controller: AbortController; thread?: Thread }
 type Entry = { modifier: Modifier; ids: Set<string>; result?: boolean }
 export class Mailbox {
   readonly store = createStore<Data>(() => ({
+    retryableErrors: [],
     catalogLoading: false,
     catalogReady: false,
     details: {},
@@ -607,6 +614,17 @@ export class Mailbox {
     this.store.setState({
       labels: await this.api.get<Label[]>(url.labels(this.id)),
     })
+  }
+  reportRetryableError(message: string, retry: () => void) {
+    const failure = { id: crypto.randomUUID(), message, retry }
+    this.store.setState((s) => ({
+      retryableErrors: [...s.retryableErrors, failure],
+    }))
+  }
+  dismissError(id: string) {
+    this.store.setState((s) => ({
+      retryableErrors: s.retryableErrors.filter((f) => f.id !== id),
+    }))
   }
   error = (e: unknown) => this.store.setState({ error: String(e) })
 }
