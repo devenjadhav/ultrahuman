@@ -7,6 +7,7 @@
 - Stuck snooze: if the wake `modifyLabels` fails permanently (thread deleted remotely), the thread stays in `snoozed`.
 - History 400 with a page token triggers a full rescan; reset `cp.page` and restart from the retained watermark instead.
 - `Gmail.draftId()` interpolates the raw Message-ID header into a Gmail `q=` (perf only).
+- Sync status flaps between `initial` and `error: "Sync failed. Retrying automatically."` during a large backfill (observed 2026-11-24 on a 4.5k-thread inbox) while progress keeps advancing; engine.ts:875 swallows the cause. Log the underlying error (HTTP status, Gmail reason, backoff delay) at warn level and expose `retryAt`/`attempt` in `/api/:account/sync` so the UI can say "Rate limited, retrying in 30 s" instead of a generic failure.
 
 ## packages/mail-render
 - Add an input size cap (a few MB) at the sync/host layer: parse5 is quadratic on nesting depth (20k divs → 2.2 s) and attribute count (40k attrs → 3.3 s).
