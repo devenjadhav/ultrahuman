@@ -104,3 +104,40 @@ for (const [appearance, foreground, background] of [
     await expect(toast).toHaveCSS('background-color', background)
   })
 }
+
+for (const [appearance, fill] of [
+  ['snow', 'rgb(0, 0, 0)'],
+  ['carbon', 'rgb(255, 255, 255)'],
+  ['light', 'rgb(141, 138, 134)'],
+  ['dark', 'rgb(141, 138, 134)'],
+]) {
+  test('inbox header actions in ' + appearance, async ({ page, stack }) => {
+    await page.addInitScript((appearance) => {
+      localStorage.setItem('ultrahuman.ui', JSON.stringify({ appearance }))
+    }, appearance)
+    await page.goto(stack.web)
+    await expect(rows(page).first()).toBeVisible()
+    await expect(page.locator('body')).toHaveClass(new RegExp('Theme-' + appearance))
+
+    const header = page.locator('.ThreadList-header-actions')
+    const compose = header.getByRole('button', { name: 'Compose' })
+    const search = header.getByRole('button', { name: 'Search' })
+    const pencil = compose.locator('svg:visible')
+    const glass = search.locator('svg:visible')
+    const classic = appearance === 'snow' || appearance === 'carbon'
+    for (const icon of [pencil, glass]) {
+      await expect(icon).toHaveCSS('width', classic ? '14px' : '16px')
+      for (const path of await icon.locator('path').all()) {
+        await expect(path).toHaveCSS('fill', fill)
+      }
+    }
+    const left = await pencil.boundingBox()
+    expect(left.x + left.width).toBeLessThan((await glass.boundingBox()).x)
+    await search.click()
+    await expect(page.locator('textarea.SearchBar-input')).toBeFocused()
+    await page.keyboard.press('Escape')
+    await compose.focus()
+    await page.keyboard.press('Enter')
+    await expect(page.locator('.ComposeForm:visible')).toBeVisible()
+  })
+}

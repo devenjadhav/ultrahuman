@@ -5,6 +5,7 @@ import {
   IconLegacyHeaderSearch204703,
 } from '@ultrahuman/ui/icons'
 import { activeToken, queryChips } from './model'
+import './search-icon.css'
 import './search.css'
 
 function Underlay({

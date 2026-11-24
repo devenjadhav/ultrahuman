@@ -229,12 +229,47 @@
   font-size: 9px;
   font-weight: bold;
 }
-.ThreadList-search-button {
+/* Keep the source offsets while laying the buttons out in keyboard order. */
+.ThreadList-header-actions {
   float: right;
-  position: relative;
-  top: 34px;
-  right: calc(2rem + 26px);
-  padding: 0;
+  display: flex;
+}
+.ThreadList-header-actions span,
+.ThreadList-header-actions svg {
+  display: block;
+}
+/* MigratedIcon, page.js 359684 and 363468. */
+.ThreadList-header-actions .origin-icon,
+:is(.Theme-light, .Theme-dark) .ThreadList-header-actions svg:not(.origin-icon) {
+  display: none;
+}
+:is(.Theme-light, .Theme-dark) .ThreadList-header-actions .origin-icon {
+  display: block;
+}
+/* Classic compose geometry and opacity, extracted CSS 159047–159055,
+   159200–159204 and 159247–159276. */
+@media screen {
+  :is(.Theme-snow:not(.Theme-light), .Theme-carbon:not(.Theme-dark)) {
+    .ThreadListView-compose {
+      top: 35px;
+      right: calc(2rem + 15px);
+      padding: 10px 6px 10px 10px;
+      margin: -10px;
+    }
+    .ThreadListView-compose-icon {
+      opacity: .3;
+      transition: opacity 150ms ease;
+    }
+    .ThreadListView-compose:hover .ThreadListView-compose-icon {
+      opacity: .5;
+    }
+    .isInboxZero .ThreadListView-compose-icon {
+      opacity: .8;
+    }
+    .isInboxZero .ThreadListView-compose:hover .ThreadListView-compose-icon {
+      opacity: 1;
+    }
+  }
 }
 .ThreadListView .ThreadList-split-settings-clickable {
   opacity: 0;
