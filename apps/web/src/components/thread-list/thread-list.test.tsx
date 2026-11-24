@@ -21,6 +21,7 @@ import {
 import {
   dateInfo,
   emptyMessage,
+  reminderTooltip,
   fitNames,
   listEntries,
   senderLabels,
@@ -125,6 +126,26 @@ describe('sender column', () => {
     })
   })
 })
+it('describes reminder date, non-default time and reply condition on the action bar', () => {
+  const defaults = { hour: 8, minute: 0 }
+  const when = (month: number, day: number, hour = 8) =>
+    +new Date(2026, month, day, hour)
+  expect(reminderTooltip(when(10, 23, 12), now, defaults, true)).toBe(
+    'Returning: today at 12:00 PM if no reply',
+  )
+  expect(reminderTooltip(when(10, 24), now, defaults)).toBe(
+    'Returning: tomorrow',
+  )
+  expect(reminderTooltip(when(10, 25), now, defaults)).toBe(
+    'Returning: Wednesday',
+  )
+  expect(reminderTooltip(when(11, 11), now, defaults)).toBe(
+    'Returning: December 11th',
+  )
+  expect(reminderTooltip(when(12, 21, 16), now, defaults)).toBe(
+    'Returning: Jan 21st, 2027 at 4:00 PM',
+  )
+})
 it('prioritizes scheduled send over reminder and snooze, then the standard date', () => {
   const meta = {
     scheduledSendAt: 4e12,
@@ -206,7 +227,7 @@ it.each([
           labels={[]}
           c={{} as ThreadListController}
           selected={state === 'selected'}
-          highlighted={state === 'highlighted'}
+          highlighted={['highlighted', 'draft', 'selected'].includes(state)}
           departing={state === 'departing'}
           multi={false}
           unreadMode={false}

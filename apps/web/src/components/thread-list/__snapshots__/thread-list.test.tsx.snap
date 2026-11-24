@@ -32,17 +32,14 @@ exports[`row structure – departing 1`] = `
     </button>
     <span
       class="ThreadStatus"
-      title="Conversation is Unread"
     >
       <span
         aria-hidden="true"
         class="ThreadStatus-unread"
       />
-      <button
-        aria-label="Star"
-        aria-pressed="false"
-        class="ThreadStatus-star isUnreadAndStarred"
-        type="button"
+      <span
+        aria-hidden="true"
+        class="ThreadStatus-star-frame"
       />
     </span>
     <button
@@ -110,7 +107,7 @@ exports[`row structure – draft 1`] = `
 <div
   aria-disabled="false"
   aria-selected="false"
-  class="ThreadListItem"
+  class="ThreadListItem isHighlighted"
   id="ThreadListItem-a"
   rank="2"
   role="row"
@@ -144,11 +141,9 @@ exports[`row structure – draft 1`] = `
         aria-hidden="true"
         class="ThreadStatus-unread"
       />
-      <button
-        aria-label="Star"
-        aria-pressed="false"
-        class="ThreadStatus-star isUnreadAndStarred"
-        type="button"
+      <span
+        aria-hidden="true"
+        class="ThreadStatus-star-frame"
       />
     </span>
     <button
@@ -257,11 +252,9 @@ exports[`row structure – highlighted 1`] = `
         aria-hidden="true"
         class="ThreadStatus-unread"
       />
-      <button
-        aria-label="Star"
-        aria-pressed="false"
-        class="ThreadStatus-star isUnreadAndStarred"
-        type="button"
+      <span
+        aria-hidden="true"
+        class="ThreadStatus-star-frame"
       />
     </span>
     <button
@@ -319,13 +312,24 @@ exports[`row structure – highlighted 1`] = `
           type="button"
         >
           <span
-            class="ThreadActions-icon ThreadActions-icon-done"
+            class="ThreadActions-icon ThreadActions-icon-archive"
           >
             <svg
               aria-hidden="true"
+              class="ThreadActions-origin-icon"
               fill="none"
               focusable="false"
               height="16"
+              stroke="transparent"
+              viewBox="0 0 20 20"
+              width="16"
+            />
+            <svg
+              aria-hidden="true"
+              class="ThreadActions-legacy-icon"
+              fill="none"
+              focusable="false"
+              height="14"
               viewBox="0 0 16 14"
               width="16"
             />
@@ -343,11 +347,22 @@ exports[`row structure – highlighted 1`] = `
           >
             <svg
               aria-hidden="true"
+              class="ThreadActions-origin-icon"
               fill="none"
               focusable="false"
               height="16"
-              viewBox="0 0 14 14"
+              stroke="transparent"
+              viewBox="0 0 20 20"
               width="16"
+            />
+            <svg
+              aria-hidden="true"
+              class="ThreadActions-legacy-icon"
+              fill="none"
+              focusable="false"
+              height="14"
+              viewBox="0 0 14 14"
+              width="14"
             />
           </span>
         </button>
@@ -363,11 +378,21 @@ exports[`row structure – highlighted 1`] = `
           >
             <svg
               aria-hidden="true"
+              class="ThreadActions-origin-icon"
               fill="none"
               focusable="false"
               height="16"
-              viewBox="0 0 14 14"
+              viewBox="0 0 16 16"
               width="16"
+            />
+            <svg
+              aria-hidden="true"
+              class="ThreadActions-legacy-icon"
+              fill="none"
+              focusable="false"
+              height="14"
+              viewBox="0 0 14 14"
+              width="14"
             />
           </span>
         </button>
@@ -414,11 +439,9 @@ exports[`row structure – read 1`] = `
         aria-hidden="true"
         class="ThreadStatus-unread ThreadStatus-exit"
       />
-      <button
-        aria-label="Star"
-        aria-pressed="false"
-        class="ThreadStatus-star"
-        type="button"
+      <span
+        aria-hidden="true"
+        class="ThreadStatus-star-frame"
       />
     </span>
     <button
@@ -514,17 +537,14 @@ exports[`row structure – scheduled 1`] = `
     </button>
     <span
       class="ThreadStatus"
-      title="Conversation is Unread"
     >
       <span
         aria-hidden="true"
         class="ThreadStatus-unread"
       />
-      <button
-        aria-label="Star"
-        aria-pressed="false"
-        class="ThreadStatus-star isUnreadAndStarred"
-        type="button"
+      <span
+        aria-hidden="true"
+        class="ThreadStatus-star-frame"
       />
     </span>
     <button
@@ -592,7 +612,7 @@ exports[`row structure – selected 1`] = `
 <div
   aria-disabled="false"
   aria-selected="true"
-  class="ThreadListItem isSelected"
+  class="ThreadListItem isSelected isHighlighted"
   id="ThreadListItem-a"
   rank="2"
   role="row"
@@ -626,11 +646,9 @@ exports[`row structure – selected 1`] = `
         aria-hidden="true"
         class="ThreadStatus-unread"
       />
-      <button
-        aria-label="Unstar"
-        aria-pressed="true"
-        class="ThreadStatus-star ThreadStatus-starred isUnreadAndStarred"
-        type="button"
+      <span
+        aria-hidden="true"
+        class="ThreadStatus-star-frame ThreadStatus-starred isUnreadAndStarred"
       />
     </span>
     <button
@@ -726,17 +744,14 @@ exports[`row structure – unread 1`] = `
     </button>
     <span
       class="ThreadStatus"
-      title="Conversation is Unread"
     >
       <span
         aria-hidden="true"
         class="ThreadStatus-unread"
       />
-      <button
-        aria-label="Star"
-        aria-pressed="false"
-        class="ThreadStatus-star isUnreadAndStarred"
-        type="button"
+      <span
+        aria-hidden="true"
+        class="ThreadStatus-star-frame"
       />
     </span>
     <button

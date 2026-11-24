@@ -1,4 +1,18 @@
-import { Tooltip } from '@ultrahuman/ui'
+import { Keys, Tooltip } from '@ultrahuman/ui'
+import { formatRelative } from '@ultrahuman/core/dates'
+import {
+  IconBolt,
+  IconCheck,
+  IconClock,
+  IconClockSnooze,
+  IconEnvelopeDot,
+  IconLegacyThreadActionsCommand,
+  IconLegacyThreadActionsDone,
+  IconLegacyThreadActionsMarkUnread,
+  IconLegacyThreadActionsRemind,
+  IconLegacyThreadActionsRemind204852,
+} from '@ultrahuman/ui/icons'
+import { settings } from '../settings/store'
 import { Fragment, memo, useMemo, useEffect, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
 import type {
@@ -16,6 +30,7 @@ import { measure, fitCopy } from './textMetrics'
 import { CheckBox, Icon } from './ListGlyph'
 import {
   dateInfo,
+  reminderTooltip,
   fitNames,
   senderInfo,
   senderLabels,
@@ -163,32 +178,67 @@ function AttachmentCards({
 
 export function ThreadActions({
   c,
-  id,
-  done,
-  unread,
+  thread,
+  now = Date.now(),
   unreadMode,
 }: {
   c: ThreadListController
-  id?: string
-  done?: boolean
-  unread?: boolean
+  thread?: Thread
+  now?: number
   unreadMode?: boolean
 }) {
+  const id = thread?.id
+  const done = thread?.meta.isDone
+  const at = thread?.meta.reminder?.at ?? thread?.meta.snoozedUntil
+  const snoozed = at != null && at > now
+  const remindLabel =
+    snoozed && thread?.meta.autoReminder ? 'Auto Reminder' : 'Remind Me'
+  let reminderStatus: string | undefined
+  if (at != null && thread) {
+    reminderStatus = snoozed
+      ? reminderTooltip(
+          at,
+          now,
+          settings.reminderDefaults(thread.accountId),
+          thread.meta.reminder?.onlyIfNoReply ??
+            thread.meta.snoozeOnlyIfNoReply,
+        )
+      : 'Returned: ' + formatRelative(at, now)
+  }
+  // MigratedIcon and ThreadActions, page.js 201454 and 324253–324349.
   function action(
-    name: Parameters<typeof Icon>[0]['name'],
+    iconClass: string,
+    Origin: typeof IconCheck,
+    Legacy: typeof IconCheck,
     label: string,
+    shortcut: string,
     run: () => void,
+    status?: string,
   ) {
     return (
-      <Tooltip content={label}>
+      <Tooltip
+        placement="bottom"
+        content={
+          <>
+            {label} <Keys shortcut={shortcut} />
+            {status && <div className="Tooltip-reminder-status">{status}</div>}
+          </>
+        }
+      >
         <button
           type="button"
           className="ThreadActions-button"
           aria-label={label}
           onClick={run}
         >
-          <span className={'ThreadActions-icon ThreadActions-icon-' + name}>
-            <Icon name={name} />
+          <span
+            className={'ThreadActions-icon ThreadActions-icon-' + iconClass}
+          >
+            <Origin
+              className="ThreadActions-origin-icon"
+              size={snoozed && iconClass.startsWith('snooze') ? 18 : 16}
+            />
+            <Legacy className="ThreadActions-legacy-icon" />
           </span>
         </button>
       </Tooltip>
@@ -196,26 +246,55 @@ export function ThreadActions({
   }
   return (
     <span className="ThreadActions" onClick={(e) => e.stopPropagation()}>
-      {action('done', done ? 'Mark not Done' : 'Mark Done', () =>
-        c.archiveFocusedOrSelected(id, !done),
+      {action(
+        done ? 'archive isArchived' : 'archive',
+        IconCheck,
+        IconLegacyThreadActionsDone,
+        done ? 'Mark not Done' : 'Mark Done',
+        done ? 'shift+e' : 'e',
+        () => c.archiveFocusedOrSelected(id, !done),
       )}
       {unreadMode &&
-        action('unread', unread ? 'Mark Read' : 'Mark Unread', () =>
-          c.toggleRead(id),
+        !thread?.hasDrafts &&
+        action(
+          'unread',
+          IconEnvelopeDot,
+          IconLegacyThreadActionsMarkUnread,
+          thread?.unreadCount ? 'Mark Read' : 'Mark Unread',
+          'u',
+          () => c.toggleRead(id),
         )}
-      {action('snooze', 'Remind Me', () => c.snooze(id))}
-      {action('command', 'Superhuman Command', () => c.command(id))}
+      {!thread?.hasDrafts &&
+        action(
+          snoozed ? 'snooze isSnoozed' : 'snooze',
+          snoozed ? IconClockSnooze : IconClock,
+          snoozed
+            ? IconLegacyThreadActionsRemind
+            : IconLegacyThreadActionsRemind204852,
+          remindLabel,
+          'h',
+          () => c.snooze(id),
+          reminderStatus,
+        )}
+      {action(
+        'command',
+        IconBolt,
+        IconLegacyThreadActionsCommand,
+        'Superhuman Command',
+        'mod+k',
+        () => c.command(id),
+      )}
     </span>
   )
 }
 
 function Status({
   t,
-  c,
+  highlighted,
   now,
 }: {
   t: Thread
-  c: ThreadListController
+  highlighted: boolean
   now: number
 }) {
   const unread = t.unreadCount > 0
@@ -227,7 +306,7 @@ function Status({
   return (
     <span
       className="ThreadStatus"
-      title={unread || t.isStarred ? title : undefined}
+      title={highlighted && (unread || t.isStarred) ? title : undefined}
     >
       <span
         aria-hidden="true"
@@ -237,20 +316,14 @@ function Status({
           (unread || reminder ? '' : ' ThreadStatus-exit')
         }
       />
-      <button
-        type="button"
+      <span
+        aria-hidden="true"
         className={
-          'ThreadStatus-star' +
+          'ThreadStatus-star-frame' +
           (t.isStarred ? ' ThreadStatus-starred' : '') +
-          (unread ? ' isUnreadAndStarred' : '')
+          (unread && t.isStarred ? ' isUnreadAndStarred' : '')
         }
-        aria-label={t.isStarred ? 'Unstar' : 'Star'}
-        aria-pressed={t.isStarred}
-        onClick={(e) => {
-          e.stopPropagation()
-          c.toggleStar(t.id)
-        }}
-      ></button>
+      />
     </span>
   )
 }
@@ -392,7 +465,7 @@ export const ThreadListItem = memo(function ThreadListItem({
             <CheckBox checked={selected} />
           </span>
         </button>
-        <Status t={t} c={c} now={now} />
+        <Status t={t} highlighted={highlighted} now={now} />
         <button
           type="button"
           className="ThreadListItem-from"
@@ -473,14 +546,11 @@ export const ThreadListItem = memo(function ThreadListItem({
             {truncated && <span className="Snippet-ellipsis">…</span>}
           </div>
         </div>
-        {highlighted && !selected && !t.hasDrafts && listId !== 'spam' ? (
-          <ThreadActions
-            c={c}
-            id={id}
-            done={t.meta.isDone}
-            unread={!!t.unreadCount}
-            unreadMode={unreadMode}
-          />
+        {highlighted &&
+        !selected &&
+        (!t.hasDrafts || t.meta.sharedDraft) &&
+        listId !== 'spam' ? (
+          <ThreadActions c={c} thread={t} now={now} unreadMode={unreadMode} />
         ) : (
           <span className="ThreadListItem-metadata">
             {t.hasAttachments ? (

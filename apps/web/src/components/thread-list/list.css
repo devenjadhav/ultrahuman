@@ -24,8 +24,7 @@
     .Folder-name,
     .ThreadListItem-checkmark-clickable,
     .ThreadLabel-clickable,
-    .ThreadActions-button,
-    .ThreadStatus-star
+    .ThreadActions-button
   ) {
   padding: 0;
 }
@@ -64,40 +63,102 @@
 .ThreadListItem-snippet {
   flex-shrink: 1000;
 }
-.ThreadListItem .ThreadActions,
-.ThreadList-bulk-actions .ThreadActions {
-  display: inline-flex;
-  align-items: center;
-  margin-left: 12px;
+/* web_style.page.css 115838–115920, 116053–116279. */
+.ThreadListItem .ThreadActions {
+  align-items: flex-start;
+  margin: -8px -4px -3px 0;
+}
+.ThreadListItem .ThreadActions > span {
+  margin-block: 4px;
+}
+.ThreadListView .ThreadActions-icon {
+  display: grid;
+  place-content: center;
   color: var(--origin-color-icon-base-default);
 }
-.ThreadListView button.ThreadActions-button:hover {
-  background: var(--origin-color-background-base-accent);
-  color: var(--origin-color-icon-base-hover);
+.ThreadListView .ThreadActions-legacy-icon {
+  display: none;
+}
+.ThreadListView .ThreadActions-button:is(:hover, :focus-visible) .isArchived {
+  --origin-color-icon-base-default: var(--origin-color-actions-done-hover);
+}
+.ThreadListView .ThreadActions-button:is(:hover, :focus-visible) .isSnoozed {
+  --origin-color-icon-base-default: var(--origin-color-actions-reminder-hover);
+}
+:is(.Theme-snow:not(.Theme-light), .Theme-carbon:not(.Theme-dark))
+  .ThreadListView {
+  --tl-action-ink: black;
+  --tl-action-gap: 5px;
+}
+.Theme-carbon:not(.Theme-dark) .ThreadListView {
+  --tl-action-ink: white;
+}
+.ThreadListView .ThreadActions {
+  gap: var(--tl-action-gap, 8px);
+}
+:is(.Theme-snow:not(.Theme-light), .Theme-carbon:not(.Theme-dark))
+  .ThreadListItem
+  .ThreadActions
+  > span {
+  margin-block: 3px 5px;
+}
+:is(.Theme-snow:not(.Theme-light), .Theme-carbon:not(.Theme-dark))
+  .ThreadListView
+  .ThreadActions-origin-icon {
+  display: none;
+}
+:is(.Theme-snow:not(.Theme-light), .Theme-carbon:not(.Theme-dark))
+  .ThreadListView
+  .ThreadActions-legacy-icon {
+  display: block;
+  color: var(--tl-action-ink);
+  opacity: 0.3;
+  transition: opacity 150ms ease;
+}
+.ThreadListView
+  .ThreadActions-button:is(:hover, :focus-visible)
+  .ThreadActions-legacy-icon {
+  opacity: 0.5;
+}
+.ThreadListView .isArchived .ThreadActions-legacy-icon path {
+  opacity: 1;
+  stroke: #8892b9;
+  stroke-width: 2;
+}
+.ThreadListView .isSnoozed .ThreadActions-legacy-icon path {
+  fill: #e0bfe0;
+}
+.ThreadListView
+  .ThreadActions-button:is(:hover, :focus-visible)
+  .isArchived
+  path {
+  stroke: var(--origin-color-actions-done-hover);
+}
+.ThreadListView
+  .ThreadActions-button:is(:hover, :focus-visible)
+  .isArchived
+  .ThreadActions-legacy-icon
+  path {
+  stroke: #5f74aa;
+}
+.ThreadListView
+  .ThreadActions-button:is(:hover, :focus-visible)
+  .isSnoozed
+  .ThreadActions-legacy-icon
+  path {
+  fill: #cd7acf;
+}
+.ThreadListView
+  .ThreadActions-button
+  :is(.isArchived, .isSnoozed)
+  .ThreadActions-legacy-icon {
+  opacity: 1;
 }
 .ThreadListItem-metadata {
   color: var(--origin-color-icon-base-default);
 }
 .ThreadListItem-doneIcon {
   color: var(--origin-color-actions-done-default);
-}
-.ThreadListItem .ThreadStatus-star {
-  position: absolute;
-  left: -17px;
-  width: 15px;
-  height: 15px;
-  line-height: 15px;
-  opacity: 0;
-  color: #ffae33;
-  font-size: 12px;
-}
-.ThreadListItem .ThreadStatus-starred,
-.ThreadStatus-star:hover,
-.ThreadStatus-star:focus-visible {
-  opacity: 1;
-}
-.ThreadStatus-starred::before {
-  display: none;
 }
 .ThreadStatus-unread::before {
   transform-origin: 11px 7.5px;
@@ -263,7 +324,24 @@
     animation-duration: 0s !important;
   }
 }
-.ThreadStatus-star::before {
+/* web_style.page.css 116400–116450. Keep the sprite clipped on entry and exit. */
+.ThreadStatus-star-frame {
+  position: absolute;
+  left: -17px;
+  width: 15px;
+  height: 15px;
+  overflow: hidden;
+  pointer-events: none;
+  visibility: hidden;
+  transition:
+    visibility 0s 704ms,
+    transform 300ms cubic-bezier(0.38, 0.87, 0.64, 1.65);
+}
+.ThreadStatus-star-frame.ThreadStatus-starred {
+  visibility: visible;
+  transition-delay: 0s;
+}
+.ThreadStatus-star-frame::before {
   content: '';
   display: block;
   height: 15px;
@@ -272,13 +350,8 @@
   transform: translateX(0);
   transition: transform 704ms steps(101);
 }
-.ThreadListItem .ThreadStatus-starred::before {
-  display: block;
+.ThreadStatus-star-frame.ThreadStatus-starred::before {
   transform: translateX(-1515px);
-}
-.ThreadStatus-star:not(.ThreadStatus-starred):hover::before {
-  transform: translateX(-1515px);
-  opacity: 0.5;
 }
 .ThreadListItem-transition-in {
   animation: tl-arrival 400ms cubic-bezier(0.525, 0.0825, 0.215, 1.18);
