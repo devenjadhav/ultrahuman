@@ -57,6 +57,18 @@ async function setup(
   return { ...result, ref, thread, post, runtime }
 }
 describe('reader interactions', () => {
+  it('renders decoded subject and collapsed snippet text and measures the visible subject', async () => {
+    const subject = 'Maps <v2> &amp; '.repeat(7).trimEnd()
+    const thread = fixtureThread('proof', subject)
+    thread.messages![0]!.snippet = 'Don&#39;t miss the &lt;b&gt;final&lt;/b&gt; proof.'
+    const { container } = await setup('proof', {}, thread)
+    const heading = container.querySelector('.ThreadPane-subject')!
+    expect(heading.textContent).toBe('Maps <v2> & '.repeat(7).trimEnd())
+    expect(heading.classList.contains('long')).toBe(false)
+    const snippet = container.querySelector('.MessagePane-snippet')!
+    expect(snippet.textContent).toBe("Don't miss the <b>final</b> proof.")
+    expect(snippet.childElementCount).toBe(0)
+  })
   it('opens unread messages and drafts, retaining them after the automatic mark-read. The last message stays expanded.', async () => {
     const t = fixtureThread('proof', 'Unread thread')
     t.messages![1]!.isUnread = true
