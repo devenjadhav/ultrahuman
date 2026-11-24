@@ -69,6 +69,22 @@ describe('reader interactions', () => {
     expect(snippet.textContent).toBe("Don't miss the <b>final</b> proof.")
     expect(snippet.childElementCount).toBe(0)
   })
+  it('renders email in the applied document color mode and updates the open message on a switch', async () => {
+    const { container } = await setup()
+    const frame = container.querySelector('iframe.SandboxedRender')!
+    const previous = document.body.dataset.originMode
+    try {
+      document.body.dataset.originMode = 'dark'
+      await waitFor(() => expect(frame.classList.contains('isDark')).toBe(true))
+      expect(frame.getAttribute('srcdoc')).toContain('class="uh-dark"')
+      document.body.dataset.originMode = 'light'
+      await waitFor(() => expect(frame.classList.contains('isDark')).toBe(false))
+      expect(frame.getAttribute('srcdoc')).not.toContain('class="uh-dark"')
+    } finally {
+      if (previous) document.body.dataset.originMode = previous
+      else delete document.body.dataset.originMode
+    }
+  })
   it('opens unread messages and drafts, retaining them after the automatic mark-read. The last message stays expanded.', async () => {
     const t = fixtureThread('proof', 'Unread thread')
     t.messages![1]!.isUnread = true

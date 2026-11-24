@@ -12,6 +12,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ForwardedRef,
 } from 'react'
 import { ThreadActionDialog, type Panel } from './ThreadActionDialog'
@@ -139,6 +140,12 @@ function Connected(p: ConnectedProps) {
     </div>
   )
 }
+// Account settings apply the appearance to the document, including OS changes in auto mode.
+function subscribeToColorMode(notify: () => void) {
+  const observer = new MutationObserver(notify)
+  observer.observe(document.body, { attributes: true, attributeFilter: ['data-origin-mode'] })
+  return () => observer.disconnect()
+}
 function Reader(
   p: ConnectedProps & { thread: Thread; messages: Message[]; subject: string },
 ) {
@@ -153,7 +160,8 @@ function Reader(
     ...(account?.aliases.map((a) => a.email) ?? []),
   ].flatMap((s) => (s ? [s.toLowerCase()] : []))
   const { theme } = useTheme()
-  const dark = theme === 'dark' || theme === 'carbon'
+  const mode = useSyncExternalStore(subscribeToColorMode, () => document.body.dataset.originMode)
+  const dark = mode ? mode === 'dark' : theme === 'dark' || theme === 'carbon'
   const last = messages[messages.length - 1]!
   const trashMarker = (m: Message) =>
     m.labelIds.includes('TRASH') &&

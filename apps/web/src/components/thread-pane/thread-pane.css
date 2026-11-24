@@ -1031,7 +1031,7 @@
   font-weight: bold;
   margin-top: 16px;
 }
-.Theme-dark .SandboxedRender:not(.isDark) {
+:is(.Theme-carbon, .Theme-dark) .SandboxedRender:not(.isDark) {
   background: white;
 }
 .LinkPreview {

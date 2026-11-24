@@ -141,3 +141,20 @@ for (const [appearance, fill] of [
     await expect(page.locator('.ComposeForm:visible')).toBeVisible()
   })
 }
+
+for (const appearance of ['snow', 'carbon', 'light', 'dark']) {
+  test('reader email follows the ' + appearance + ' appearance', async ({ page, fakeURL }) => {
+    await page.addInitScript((appearance) => {
+      localStorage.setItem('ultrahuman.ui', JSON.stringify({ appearance }))
+    }, appearance)
+    await page.goto(fakeURL)
+    await openView(page, 'thread')
+    const frame = page.locator('iframe.SandboxedRender:visible').first()
+    const dark = appearance === 'carbon' || appearance === 'dark'
+    await expect(frame).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    await expect(frame.contentFrame().locator('.uh-simple')).toHaveCount(dark ? 1 : 0)
+    if (dark) {
+      await expect(frame.contentFrame().locator('.uh-simple')).toHaveCSS('color', 'rgb(232, 234, 237)')
+    }
+  })
+}
