@@ -88,20 +88,24 @@ export function useCommandMailbox(
     .map((id) => entities[id])
     .filter((t): t is Thread => !!t)
   function send(m: Modifier) {
-    const result =
-      m.type === 'snooze' ? dispatch(m, () => send(m)) : dispatch(m)
+    const reminder = m.type === 'snooze' || m.type === 'remind'
+    const result = reminder ? dispatch(m, () => send(m)) : dispatch(m)
     if (result.canUndo) {
       ticket.current = result
-      if (m.type === 'snooze')
+      if (reminder)
         emitIntent({
           type: 'command',
-          id: 'SNOOZE',
+          id: m.type === 'snooze' ? 'SNOOZE' : 'REMIND_WITHOUT_ARCHIVING',
           accountId: m.accountId,
           threadIds: m.threadIds,
           region: route.kind === 'thread' ? 'thread' : 'list',
           undoNotice: {
             ticket: result,
-            text: snoozeNotice(m.until, m.onlyIfNoReply, m.threadIds.length),
+            text: snoozeNotice(
+              m.type === 'snooze' ? m.until : m.at,
+              m.onlyIfNoReply,
+              m.threadIds.length,
+            ),
           },
         })
     }
