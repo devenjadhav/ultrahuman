@@ -7,13 +7,13 @@ export function Tool({
   keys,
   icon,
   onClick,
-  pressed,
+  legacy,
 }: {
   label: string
   keys?: string
   icon: IconName
   onClick(): void
-  pressed?: boolean
+  legacy?: IconName
 }) {
   return (
     <Tooltip
@@ -27,13 +27,12 @@ export function Tool({
         type="button"
         className="ThreadActions-button"
         aria-label={label}
-        aria-pressed={pressed}
         onClick={(e) => {
           e.stopPropagation()
           onClick()
         }}
       >
-        <Icon name={icon} />
+        <Icon name={icon} legacy={legacy} />
       </button>
     </Tooltip>
   )

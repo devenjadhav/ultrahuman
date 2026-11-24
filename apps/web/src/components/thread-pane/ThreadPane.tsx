@@ -498,8 +498,9 @@ function Reader(
     },
   }
   useImperativeHandle(p.controllerRef, () => c)
+  const standaloneReader = !!p.standaloneKeys && !panel && !preview
   useReaderKeys(
-    !!p.standaloneKeys && !panel && !preview,
+    standaloneReader,
     c,
     p.onNavigateThread,
     (kind) =>
@@ -507,7 +508,10 @@ function Reader(
   )
   return (
     <>
-      <section className="ThreadPane-container layout-ThreadPane">
+      <section
+        className={'ThreadPane-container layout-ThreadPane' +
+          (standaloneReader && !compose ? ' Focus-THREAD_MESSAGES' : '')}
+      >
         <div className="ThreadPane">
           <div className="ThreadPane-header-container">
             <header ref={header} className="ThreadPane-header">

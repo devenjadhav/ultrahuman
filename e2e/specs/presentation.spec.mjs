@@ -158,3 +158,39 @@ for (const appearance of ['snow', 'carbon', 'light', 'dark']) {
     }
   })
 }
+
+for (const appearance of ['snow', 'carbon', 'light', 'dark']) {
+  test('reader card and message focus in ' + appearance, async ({ page, fakeURL }) => {
+    await page.addInitScript((appearance) => {
+      localStorage.setItem('ultrahuman.ui', JSON.stringify({ appearance }))
+    }, appearance)
+    await page.goto(fakeURL)
+    await openView(page, 'thread')
+    const card = page.locator('.MessagePane-expanded.isFocus')
+    const stripe = card.locator('.MessagePane-focus-corners')
+    const classic = ['snow', 'carbon'].includes(appearance)
+    await expect(stripe).toHaveCSS('width', classic ? '3px' : '4px')
+    const color = classic ? 'rgb(190, 193, 228)' : await page.locator('.ThreadPaneView').evaluate(el => {
+      const probe = document.createElement('span')
+      probe.style.color = 'var(--origin-color-border-base-active)'
+      el.append(probe)
+      const color = getComputedStyle(probe).color
+      probe.remove()
+      return color
+    })
+    await expect(stripe).toHaveCSS('background-color', color)
+    await expect(card).toHaveCSS('border-radius', '4px')
+    const actions = card.locator('.MessagePane-action-buttons')
+    await expect(actions.getByRole('button')).toHaveCount(2)
+    for (const name of ['Reply', 'Forward']) {
+      const icon = actions.getByRole('button', { name, exact: true }).locator('svg:visible')
+      await expect(icon).toHaveCount(1)
+      await expect(icon).toHaveCSS('width', classic ? '13px' : '14px')
+    }
+    await page.keyboard.press('Control+k')
+    await expect(page.locator('.Command-inner')).toBeVisible()
+    await expect(stripe).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    await page.keyboard.press('Escape')
+    await expect(stripe).toHaveCSS('background-color', color)
+  })
+}

@@ -4,6 +4,7 @@
   --pane-ink: var(--origin-color-text-base-default, #242425);
   --pane-muted: var(--origin-color-text-base-subdued, #737478);
   --pane-fill: var(--origin-color-fill-active-default, #f2f4fa);
+  --message-focus-color: var(--origin-color-border-base-active);
   --pane-radius: var(--origin-radius-small, 4px);
   display: none;
   height: 100%;
@@ -231,7 +232,7 @@
   text-align: start;
 }
 .MessagePane-collapsed:hover,
-.MessagePane-collapsed.isFocus {
+:is(.Focus-THREAD_MESSAGES, .Focus-THREAD_MESSAGES_NEW_MESSAGES, .Focus-SIDEBAR_AI_AGENT, .Focus-AI_AGENT) .MessagePane-collapsed.isFocus {
   background: var(--card-bg);
   box-shadow:
     0 1px 4px rgba(0, 0, 0, 0.2),
@@ -246,21 +247,38 @@
     0 0 0.5px rgba(0, 0, 0, 0.1);
   transition: box-shadow 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
 }
-.Theme-dark .MessagePane-expanded {
+:is(.Theme-carbon, .Theme-dark) .MessagePane-expanded {
   box-shadow:
     0 0 20px rgba(0, 0, 0, 0.03),
     0 6px 32px rgba(0, 0, 0, 0.1),
     0.15px 0.5px 0 rgba(255, 255, 255, 0.1) inset;
 }
+/* web_style.page.css 112884–113000, 113128–113208: classic cards and the reader focus stripe. */
+:is(.Theme-carbon, .Theme-dark) .MessagePane-collapsed:is(:hover, .isFocus) {
+  background: var(--card-bg);
+  box-shadow: 0 2px 20px rgba(0, 0, 0, 0.2), 0.15px 0.5px 0 rgba(255, 255, 255, 0.1) inset;
+}
+.MessagePane-expanded.hasComposeForm {
+  box-shadow: 0 6px 15px rgba(0, 0, 0, 0.1), 0 16px 45px rgba(0, 0, 0, 0.05), 0 0 0.5px rgba(0, 0, 0, 0.1);
+}
+:is(.Theme-carbon, .Theme-dark) .MessagePane-expanded.hasComposeForm {
+  box-shadow: 0 0 12px rgba(0, 0, 0, 0.03), 0 12px 24px rgba(0, 0, 0, 0.1), 0.15px 0.5px 0 rgba(255, 255, 255, 0.1) inset;
+}
+:is(.Theme-snow:not(.Theme-light), .Theme-carbon:not(.Theme-dark)) .ThreadPaneView {
+  --message-focus-color: rgb(190.2, 192.6, 227.8);
+  --message-focus-width: 3px;
+  --pane-radius: 4px;
+}
 .MessagePane-focus-corners {
   position: absolute;
   inset: 0 auto 0 0;
-  width: 4px;
+  width: var(--message-focus-width, 4px);
   border-radius: var(--pane-radius) 0 0 var(--pane-radius);
   pointer-events: none;
 }
-.isFocus > .MessagePane-focus-corners {
-  background: var(--origin-color-border-base-active, #aeb1dd);
+:is(.Focus-THREAD_MESSAGES, .Focus-THREAD_MESSAGES_NEW_MESSAGES, .Focus-SIDEBAR_AI_AGENT, .Focus-AI_AGENT) .isFocus > .MessagePane-focus-corners {
+  background: var(--message-focus-color);
+  transition: background 66ms linear;
 }
 .MessagePane-from,
 .MessagePane-snippet,
@@ -272,32 +290,37 @@
 .MessagePane-snippet {
   overflow: hidden;
   text-overflow: ellipsis;
-  color: var(--pane-muted);
+  color: var(--message-subdued, var(--pane-muted));
 }
 .MessagePane-from {
-  font-weight: 600;
+  font-weight: bold;
   min-width: 85px;
   max-width: 45%;
   padding-right: 15px;
 }
-.MessagePane-collapsed .Avatar {
-  margin-right: 8px;
-  flex-shrink: 0;
+.MessagePane-collapsed .MessagePane-from {
+  flex: 0 0 auto;
 }
 .MessagePane-snippet {
-  flex: 1;
-  min-width: 0;
+  flex: 1 1 0;
+  width: 0;
   margin-right: 0.5rem;
+  padding-top: 2px;
+  margin-top: -2px;
 }
 .MessagePane-collapsed > svg {
   margin-right: 8px;
   color: var(--pane-muted);
 }
 .MessagePane-datetime {
+  position: relative;
+  top: 1px;
+  text-align: right;
+  white-space: pre;
   flex: none;
   font-size: 12px;
   letter-spacing: 0.017em;
-  color: var(--pane-muted);
+  color: var(--message-time, var(--pane-muted));
 }
 .MessagePane-header {
   display: flex;
@@ -306,7 +329,7 @@
   container-type: inline-size;
 }
 .MessagePane-header .MessagePane-from {
-  color: var(--pane-ink);
+  color: var(--message-foreground, var(--pane-ink));
   display: flex;
   align-items: center;
   gap: 4px;
@@ -335,13 +358,95 @@
 .MessagePane-action-buttons {
   display: flex;
   opacity: 0;
-  margin-right: 6px;
-  transition: opacity 66ms;
+  transition: opacity 66ms linear;
 }
 .MessagePane-expanded:hover .MessagePane-action-buttons,
 .MessagePane-expanded:focus-within .MessagePane-action-buttons,
 .MessagePane-expanded.isFocus .MessagePane-action-buttons {
   opacity: 1;
+}
+/* web_style.page.css 113013–113128, 113279–113328: classic participant and snippet contrast. */
+.Theme-snow:not(.Theme-light) .MessagePane {
+  --message-subdued: rgba(0, 0, 0, 0.6);
+  --message-foreground: rgba(0, 0, 0, 0.8);
+  --message-action-ink: rgba(0, 0, 0, 0.7);
+  --message-time: rgba(0, 0, 0, 0.5);
+}
+.Theme-carbon:not(.Theme-dark) .MessagePane {
+  --message-subdued: rgba(255, 255, 255, 0.6);
+  --message-foreground: rgba(255, 255, 255, 0.8);
+  --message-action-ink: rgba(255, 255, 255, 0.7);
+  --message-time: rgba(255, 255, 255, 0.5);
+}
+/* web_style.page.css 113483–113489. Keep the time outside the forward hitbox. */
+.MessagePane-header:not(.headerExpanded) > .MessagePane-datetime {
+  padding-left: 14px;
+}
+.MessagePane-header.headerExpanded .MessagePane-action-buttons {
+  display: none;
+}
+/* MessageHeader in page.js 317271–317351. Classic glyph dimensions, hitboxes and
+   opacity from web_style.page.css 113921–114061, 114138–114211, 114288–114361. */
+.MessagePane-classic-icon {
+  display: none;
+}
+.MessagePane-action-buttons .ThreadActions-button {
+  width: auto;
+  height: auto;
+  padding: 9px;
+  margin: -9px -10px -9px 8px;
+}
+.MessagePane-action-buttons .ThreadActions-button:last-child {
+  margin-right: -9px;
+}
+.MessagePane-action-buttons .MessagePane-origin-icon {
+  width: 14px;
+  height: 14px;
+}
+:is(.Theme-snow:not(.Theme-light), .Theme-carbon:not(.Theme-dark)) .MessagePane-origin-icon {
+  display: none;
+}
+:is(.Theme-snow:not(.Theme-light), .Theme-carbon:not(.Theme-dark)) .MessagePane-classic-icon {
+  display: inline-block;
+}
+:is(.Theme-snow:not(.Theme-light), .Theme-carbon:not(.Theme-dark)) .MessagePane-action-buttons .ThreadActions-button {
+  padding: 10px 8px;
+  margin: -10px -9px -10px 8px;
+}
+:is(.Theme-snow:not(.Theme-light), .Theme-carbon:not(.Theme-dark)) .MessagePane-action-buttons .ThreadActions-button:last-child {
+  margin-right: -8px;
+}
+.MessagePane-action-buttons .MessagePane-classic-icon {
+  width: 13px;
+  height: 9px;
+  opacity: 0.5;
+  color: var(--message-action-ink);
+}
+.MessagePane-action-buttons .ThreadActions-button:is(:hover, :focus-visible) .MessagePane-classic-icon {
+  opacity: 0.7;
+}
+.MessagePane-header .MessagePane-from > svg {
+  opacity: 0;
+  width: 0;
+}
+.MessagePane-expanded:is(:hover, :focus-within) .MessagePane-from > svg,
+.MessagePane-header.headerExpanded .MessagePane-from > svg {
+  opacity: 1;
+  width: 14px;
+}
+.ReadStatus {
+  display: inline-flex;
+  flex: none;
+  vertical-align: middle;
+  padding-inline: 6px;
+}
+.ReadStatus .MessagePane-classic-icon {
+  width: 8px;
+  height: 10px;
+  opacity: 0.4;
+}
+.ReadStatus.isOpened {
+  --origin-color-icon-base-subdued: var(--origin-color-icon-base-default);
 }
 .MessagePane-emailHeader {
   font-size: 14px;
@@ -850,9 +955,6 @@
   .MessagePane-header.headerExpanded time {
     white-space: normal;
   }
-  .MessagePane-action-buttons {
-    margin-right: 0;
-  }
   .MessagePane-action-buttons button {
     width: 18px;
   }
@@ -998,7 +1100,8 @@
   line-height: 24px;
   font-weight: 700;
   color: var(--origin-color-text-base-accent, #888);
-  padding-bottom: 28px;
+  padding: 0 2rem 28px;
+  margin-top: -16px;
   text-align: right;
 }
 @media print {

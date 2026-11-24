@@ -142,6 +142,29 @@ describe('reader interactions', () => {
       participants({ ...self, bcc: self.to }, [account.email], true, false),
     ).toBe('Me to Bcc: Me')
   })
+  it('shows message-specific reply actions and places read receipts outside the card body', async () => {
+    const thread = fixtureThread('proof', 'Group thread')
+    // This message is a direct reply within a conversation that has other participants.
+    thread.messages![0]!.cc = []
+    const { container, ref } = await setup('proof', {
+      messageStatus: () => ({ readStatus: 'Opened at least once', openedBy: ['Maya', 'Ben'] }),
+    }, thread)
+    const last = container.querySelector<HTMLElement>('article:last-of-type')!
+    expect(within(last).getByRole('button', { name: 'Reply all' })).toBeTruthy()
+    expect(last.querySelector('.MessagePane-from .ReadStatus')).toBeTruthy()
+    expect(last.querySelector('.MessagePane-expanded + .MessageFooterIndicators')?.textContent)
+      .toContain('Opened by Maya and Ben')
+    act(() => {
+      ref.current!.firstMessage()
+    })
+    act(() => ref.current!.expand())
+    const first = container.querySelector<HTMLElement>('article')!
+    expect(within(first).queryByRole('button', { name: 'Reply all' })).toBeNull()
+    expect(within(first).getByRole('button', { name: 'Forward' })).toBeTruthy()
+    expect(within(first).queryByRole('button', { name: 'Star message' })).toBeNull()
+    act(() => ref.current!.toggleDetails())
+    expect(within(first).getByRole('button', { name: 'Star message' })).toBeTruthy()
+  })
   it('shows address details and cycles trimmed content via keyboard', async () => {
     await setup()
     fireEvent.keyDown(window, { key: 'H', shiftKey: true })

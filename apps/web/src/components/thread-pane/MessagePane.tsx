@@ -1,5 +1,5 @@
 import { mailText } from '../mailText'
-import { Avatar } from '@ultrahuman/ui'
+import { buildReplyRecipients } from '@ultrahuman/mail-render'
 import { useMemo, useState, type ReactNode } from 'react'
 import type { Message, Thread } from '@ultrahuman/core'
 import {
@@ -72,7 +72,6 @@ export function MessagePane(p: Props) {
   const m = p.message
   const [original, setOriginal] = useState(false)
   const [showImages, setShowImages] = useState(false)
-  const [more, setMore] = useState(false)
   const group =
     p.thread.participants.filter((a) => !p.own.includes(a.email.toLowerCase()))
       .length > 1
@@ -85,9 +84,18 @@ export function MessagePane(p: Props) {
     m.to.every((a) => p.own.includes(a.email.toLowerCase()))
   const readStatus =
     p.status?.readStatus ?? (self ? "You're reading this right now" : undefined)
+  const replyAll = buildReplyRecipients(m, 'replyAll', p.own)
   const indicator = readStatus && (
-    <span className="ReadStatus" aria-label={readStatus} title={readStatus}>
-      {p.status?.opened === false ? '✓' : '✓✓'}
+    <span
+      className={'ReadStatus' + (p.status?.opened === false ? '' : ' isOpened')}
+      aria-label={readStatus}
+      title={readStatus}
+    >
+      <Icon
+        name="SingleCheck"
+        size={14}
+        legacy={p.status?.opened === false ? 'LegacySingleCheck' : 'LegacyDoubleCheck'}
+      />
     </span>
   )
   const date = m.date ?? m.internalDate
@@ -120,14 +128,7 @@ export function MessagePane(p: Props) {
           aria-expanded={false}
         >
           <span className="MessagePane-focus-corners" />
-          <Avatar
-            small
-            name={m.from.name}
-            email={m.from.email}
-            fallback={{ initial: {} }}
-          />
-          <span className="MessagePane-from">{label}</span>
-          {indicator}
+          <span className="MessagePane-from">{label}{indicator}</span>
           <span className="MessagePane-snippet">{mailText(m.snippet, 'snippet')}</span>
           {m.hasAttachments && <Icon name="Paperclip" />}
           {time}
@@ -161,24 +162,26 @@ export function MessagePane(p: Props) {
                   {participants(m, p.own, true, group, true)}
                 </span>
               </span>
+              {indicator}
               <Icon
                 name={p.details ? 'CaretSmallUp' : 'CaretSmallDown'}
                 size={14}
               />
             </button>
-            {indicator}
             <div className="MessagePane-action-buttons">
               <Tool
                 label="Reply"
                 keys="R"
                 icon="ArrowReply"
+                legacy="LegacyReply"
                 onClick={() => p.compose('reply')}
               />
-              {group && (
+              {replyAll.to.length + replyAll.cc.length > 1 && (
                 <Tool
                   label="Reply all"
                   keys="A"
                   icon="ArrowsReplyAll"
+                  legacy="LegacyReplyAll"
                   onClick={() => p.compose('replyAll')}
                 />
               )}
@@ -186,53 +189,30 @@ export function MessagePane(p: Props) {
                 label="Forward"
                 keys="F"
                 icon="ArrowForward"
+                legacy="LegacyForward"
                 onClick={() => p.compose('forward')}
-              />
-              <Tool
-                label={m.isStarred ? 'Unstar message' : 'Star message'}
-                pressed={m.isStarred}
-                icon={m.isStarred ? 'StarFill' : 'Star'}
-                onClick={p.star}
-              />
-              <Tool
-                label="More message actions"
-                icon="DotsThreeHorizontal"
-                onClick={() => setMore(!more)}
               />
             </div>
             {time}
           </div>
-          {more && (
-            <div className="MessagePane-more">
-              <button
-                onClick={() => {
-                  p.toggleDetails()
-                  setMore(false)
-                }}
-              >
-                Details
-              </button>
-              {p.dark && (
-                <button
-                  onClick={() => {
-                    setOriginal(!original)
-                    setMore(false)
-                  }}
-                >
-                  {original ? 'Use dark appearance' : 'Show original colors'}
+          {p.details && (
+            <>
+              <Details m={m} />
+              <div className="MessagePane-more">
+                <button aria-pressed={m.isStarred} onClick={p.star}>
+                  {m.isStarred ? 'Unstar message' : 'Star message'}
                 </button>
-              )}
-              <button
-                onClick={() => {
-                  p.toggle()
-                  setMore(false)
-                }}
-              >
-                Collapse message
-              </button>
-            </div>
+                {m.id !== p.thread.messages?.at(-1)?.id && !m.isDraft && !p.inline && (
+                  <button onClick={p.toggle}>Collapse message</button>
+                )}
+                {p.dark && (
+                  <button onClick={() => setOriginal(!original)}>
+                    {original ? 'Use dark appearance' : 'Show original colors'}
+                  </button>
+                )}
+              </div>
+            </>
           )}
-          {p.details && <Details m={m} />}
           {p.status?.via && (
             <span className="MessagePane-via">Sent via {p.status.via}</span>
           )}
@@ -242,16 +222,6 @@ export function MessagePane(p: Props) {
             showImages={showImages}
             onShowImages={() => setShowImages(true)}
           />
-          {p.thread.messages?.at(-1)?.id === m.id &&
-            !!p.status?.openedBy?.length && (
-              <div className="MessageFooterHint MessageFooterIndicators">
-                Opened by{' '}
-                {p.status.openedBy.join(
-                  p.status.openedBy.length === 2 ? ' and ' : ' & ',
-                )}{' '}
-                {p.status.openedAt && formatRelative(p.status.openedAt)}
-              </div>
-            )}
           {p.inline && (
             <div className="MessagePane-inlineCompose" hidden={p.inlineHidden}>
               <div className="MessagePane-composeFormSeparator" />
@@ -260,6 +230,16 @@ export function MessagePane(p: Props) {
           )}
         </div>
       )}
+      {p.expanded && p.thread.messages?.at(-1)?.id === m.id &&
+        !!p.status?.openedBy?.length && (
+          <div className="MessageFooterHint MessageFooterIndicators">
+            Opened by{' '}
+            {p.status.openedBy.join(
+              p.status.openedBy.length === 2 ? ' and ' : ' & ',
+            )}{' '}
+            {p.status.openedAt && formatRelative(p.status.openedAt)}
+          </div>
+        )}
     </article>
   )
 }
