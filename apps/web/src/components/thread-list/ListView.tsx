@@ -289,6 +289,9 @@ function ThreadList(props: ListViewProps) {
   }, [ticket])
   useEffect(() => {
     if (ticket) {
+      void ticket.value.settled.then((ok) => {
+        if (!ok) setTicket((current) => (current === ticket ? null : current))
+      })
       const timer = setTimeout(() => setTicket(null), 8000)
       return () => clearTimeout(timer)
     }

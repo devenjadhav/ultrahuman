@@ -61,6 +61,7 @@ export interface ThreadRequestState {
 interface RetryableError {
   id: string
   message: string
+  actionLabel: string
   retry(): void
 }
 interface Data {
@@ -618,8 +619,12 @@ export class Mailbox {
       labels: await this.api.get<Label[]>(url.labels(this.id)),
     })
   }
-  reportRetryableError(message: string, retry: () => void) {
-    const failure = { id: crypto.randomUUID(), message, retry }
+  reportRetryableError(
+    message: string,
+    retry: () => void,
+    actionLabel = 'Retry',
+  ) {
+    const failure = { id: crypto.randomUUID(), message, retry, actionLabel }
     this.store.setState((s) => ({
       retryableErrors: [...s.retryableErrors, failure],
     }))

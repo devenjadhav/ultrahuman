@@ -129,6 +129,45 @@ describe('mailbox', () => {
       expect(box.state.threads.t1!.unreadCount).toBe(0)
     },
   )
+  it('restores each star in a mixed selection and retries the exact failed job', async () => {
+    const runtime = fakeServer()
+    const box = runtime.mailbox('demo')
+    await box.load('inbox')
+    const rows = Object.values(box.state.threads)
+    const starred = rows.find((row) => row.isStarred)!
+    const plain = rows.find((row) => !row.isStarred)!
+    const modifier = {
+      type: 'star' as const,
+      accountId: box.id,
+      threadIds: [starred.id, plain.id],
+      starred: true,
+    }
+    const post = vi
+      .spyOn(box.api, 'post')
+      .mockResolvedValueOnce({ id: 'star-job' })
+    const ticket = runtime.modifiers.dispatchModifier(modifier)
+    expect(box.state.threads[plain.id]?.isStarred).toBe(true)
+    await ticket.submitted
+    runtime.modifiers.status({
+      type: 'modifier.status',
+      id: 'star-job',
+      status: 'failed',
+      error: 'provider detail',
+    })
+    expect(await ticket.settled).toBe(false)
+    expect(ticket.canUndo).toBe(false)
+    expect(box.state.threads[starred.id]?.isStarred).toBe(true)
+    expect(box.state.threads[plain.id]?.isStarred).toBe(false)
+    expect(box.state.error).toBeUndefined()
+    const [failure] = box.state.retryableErrors
+    expect(failure).toMatchObject({
+      message: 'Sorry! Something went wrong.',
+      actionLabel: 'Try Again',
+    })
+    failure!.retry()
+    expect(post.mock.calls[1]).toEqual(post.mock.calls[0])
+    expect(box.state.threads[plain.id]?.isStarred).toBe(true)
+  })
   it('keeps only the cursor window warm without marking messages read', async () => {
     const b = fakeServer().mailbox('demo')
     await b.load('inbox')

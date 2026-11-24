@@ -193,6 +193,11 @@ export function Workspace({
       },
     })
     lastNotice.current = { ticket, remove }
+    void ticket.settled.then((ok) => {
+      if (ok) return
+      remove()
+      if (lastNotice.current?.ticket === ticket) lastNotice.current = undefined
+    })
   }
   const accountSettings = useSettings(account.id)
   const visible = settings.visibleAccounts(accounts)

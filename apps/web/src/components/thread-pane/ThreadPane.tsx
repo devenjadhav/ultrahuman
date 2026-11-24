@@ -191,6 +191,9 @@ function Reader(p: ConnectedProps & { thread: Thread; messages: Message[] }) {
   useEffect(() => nativeReader()?.onHideLinkPreview?.(() => setHover('')), [])
   useEffect(() => {
     if (!notice) return
+    void notice.ticket?.settled.then((ok) => {
+      if (!ok) setNotice((current) => (current === notice ? null : current))
+    })
     const timer = setTimeout(
       () => setNotice(null),
       Math.max(0, (notice.ticket?.expires ?? Date.now() + 5000) - Date.now()),
@@ -324,7 +327,7 @@ function Reader(p: ConnectedProps & { thread: Thread; messages: Message[] }) {
     setPanel(null)
     const ticket = dispatch(modifier)
     void ticket.submitted.then((id) => {
-      if (mounted.current) {
+      if (mounted.current && (id || modifier.type !== 'star')) {
         setNotice({
           text: id ? text : 'Unable to complete action.',
           ticket: id ? ticket : undefined,

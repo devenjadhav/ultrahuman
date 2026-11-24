@@ -38,7 +38,7 @@ export function MailboxErrors() {
             onClose={close}
             actions={[
               {
-                label: 'Retry',
+                label: failure.actionLabel,
                 onClick: () => {
                   close()
                   failure.retry()

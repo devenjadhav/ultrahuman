@@ -210,3 +210,45 @@ test('failed conversation load can be retried from the reader after dismissal', 
   await page.keyboard.press('Escape')
   await expect(page).toHaveURL(/\/inbox$/)
 })
+
+test('failed star change rolls back and Try Again acts on the original row', async ({
+  inbox: p,
+  stack,
+}) => {
+  const id = await rowId(focus(p))
+  const initial = await hasLabel(stack, id, 'STARRED')
+  const indicator = p.locator('#ThreadListItem-' + id + ' .ThreadStatus-starred')
+  const path = '**/api/*/modifiers'
+  let releaseResponse
+  const responseReady = new Promise((resolve) => {
+    releaseResponse = resolve
+  })
+  await p.route(path, async (route) => {
+    await responseReady
+    await route.fulfill({ status: 500, json: { error: 'fixture-star-failure' } })
+  })
+  await p.keyboard.press('s')
+  try {
+    await expect(indicator).toHaveCount(Number(!initial))
+  } finally {
+    releaseResponse()
+  }
+  const toast = p.locator('.Notification-content.error')
+  await expect(toast).toContainText('Sorry! Something went wrong.')
+  await expect(indicator).toHaveCount(Number(initial))
+  await expect(p.locator('.Notification-content')).toHaveCount(1)
+  await expect(p.locator('body')).not.toContainText('fixture-star-failure')
+  await p.keyboard.press('j')
+  const next = await rowId(focus(p))
+  expect(next).not.toBe(id)
+  const nextStar = await hasLabel(stack, next, 'STARRED')
+  await p.unroute(path)
+  const retry = toast.getByRole('button', { name: 'Try Again' })
+  await retry.focus()
+  await retry.press('Enter')
+  await expect.poll(() => hasLabel(stack, id, 'STARRED')).toBe(!initial)
+  expect(await hasLabel(stack, next, 'STARRED')).toBe(nextStar)
+  await expect(indicator).toHaveCount(Number(!initial))
+  await expect(toast).toHaveCount(0)
+  await expect(p.getByRole('grid')).toBeFocused()
+})

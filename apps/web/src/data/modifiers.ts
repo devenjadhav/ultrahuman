@@ -210,10 +210,12 @@ export class Modifiers {
     }
   }
   private reportFailure(box: Mailbox, modifier: Modifier, error: unknown) {
-    if (modifier.type === 'markRead') {
-      box.reportRetryableError('Sorry! Something went wrong.', () => {
-        this.dispatchModifier(modifier)
-      })
+    if (modifier.type === 'markRead' || modifier.type === 'star') {
+      box.reportRetryableError(
+        'Sorry! Something went wrong.',
+        () => this.dispatchModifier(modifier),
+        modifier.type === 'star' ? 'Try Again' : 'Retry',
+      )
     } else box.error(error)
   }
   cancel(accountId: string, id: string) {
@@ -262,10 +264,15 @@ export class Modifiers {
           : Date.now() + 8000
     let undone = false,
       failed = false
+    let resolveSettled!: (ok: boolean) => void
+    const settled = new Promise<boolean>((resolve) => {
+      resolveSettled = resolve
+    })
     const finish = (ok: boolean) => {
       failed = !ok
       resource(ok)
       settle(ok)
+      resolveSettled(ok)
     }
     const submitted = box.api
       .post<import('@ultrahuman/core').EnqueueResponse>(
@@ -314,9 +321,10 @@ export class Modifiers {
       modifier.type === 'sendDraft' && !!modifier.undoUntil
     const ticket = {
       submitted,
+      settled,
       expires,
       get canUndo() {
-        return inverse.length > 0 || cancellableSend
+        return !failed && (inverse.length > 0 || cancellableSend)
       },
       undo: async () => {
         if (
