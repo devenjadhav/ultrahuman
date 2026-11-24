@@ -66,18 +66,6 @@ export function addressHit(
   return false
 }
 
-// fitCopy collapses snippet whitespace; do the same across run boundaries
-// before measuring so that indices refer to the text actually on screen.
-export function cleanSnippetRuns(runs: SearchRun[]) {
-  let previousSpace = true
-  return runs.map((run) => {
-    let text = run.text.replace(/\s+/g, ' ')
-    if (previousSpace) text = text.replace(/^ /, '')
-    if (text) previousSpace = text.endsWith(' ')
-    return { ...run, text }
-  })
-}
-
 export function RowHighlight({
   text,
   query,

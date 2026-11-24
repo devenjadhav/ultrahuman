@@ -8,10 +8,7 @@ import {
   IconLegacyPaperclip,
   IconLegacySearch,
   IconLegacySettings,
-  IconLegacyThreadActionsCommand,
   IconLegacyThreadActionsDone,
-  IconLegacyThreadActionsMarkUnread,
-  IconLegacyThreadActionsRemind,
   IconVideo,
 } from '@ultrahuman/ui/icons'
 
@@ -19,9 +16,6 @@ const glyphs = {
   camera: IconVideo,
   clip: IconLegacyPaperclip,
   done: IconLegacyThreadActionsDone,
-  snooze: IconLegacyThreadActionsRemind,
-  unread: IconLegacyThreadActionsMarkUnread,
-  command: IconLegacyThreadActionsCommand,
   calendar: IconLegacyCalendar,
   folders: IconLegacyHamburgerMenu,
   compose: IconLegacyHeaderCompose204740,

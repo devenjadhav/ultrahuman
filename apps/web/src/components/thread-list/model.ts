@@ -103,6 +103,44 @@ export function senderInfo(t: Thread, listId: ListId) {
   }
 }
 
+// Reminder dates in ThreadActions._getReminder (page.js 324127–324141).
+export function reminderTooltip(
+  at: number,
+  now: number,
+  defaults: { hour: number; minute: number },
+  onlyIfNoReply?: boolean,
+) {
+  const date = new Date(at)
+  const today = new Date(now)
+  const tomorrow = new Date(now)
+  tomorrow.setDate(today.getDate() + 1)
+  const week = new Date(now)
+  week.setDate(today.getDate() + 7)
+  const defaultTime =
+    date.getHours() === defaults.hour && date.getMinutes() === defaults.minute
+  let day: string
+  if (date.toDateString() === today.toDateString()) day = 'today'
+  else if (date.toDateString() === tomorrow.toDateString()) day = 'tomorrow'
+  else if (date < week) day = date.toLocaleString('en-US', { weekday: 'long' })
+  else {
+    const n = date.getDate()
+    const suffix =
+      n >= 11 && n <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')
+    day =
+      date.toLocaleString('en-US', { month: defaultTime ? 'long' : 'short' }) +
+      ' ' +
+      n +
+      suffix
+    if (date.getFullYear() !== today.getFullYear())
+      day += ', ' + date.getFullYear()
+  }
+  const time = defaultTime
+    ? ''
+    : ' at ' +
+      date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+  return 'Returning: ' + day + time + (onlyIfNoReply ? ' if no reply' : '')
+}
+
 export function dateInfo(t: Thread, listId: ListId, now = Date.now()) {
   const { scheduledSendAt, reminder, snoozedUntil } = t.meta
   const at = scheduledSendAt ?? reminder?.at ?? snoozedUntil
