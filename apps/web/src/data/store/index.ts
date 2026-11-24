@@ -337,8 +337,10 @@ export class Mailbox {
     signal?: AbortSignal,
   ) {
     const old = this.list(l)
+    // A local preview can be displayed before the first provider page completes.
+    const previewOnly = old.partial && old.pages === 0
     if (
-      (mode === 'first' && old.loaded) ||
+      (mode === 'first' && old.loaded && !previewOnly) ||
       (mode === 'more' && (old.pending || !old.cursor))
     )
       return
@@ -370,9 +372,10 @@ export class Mailbox {
               (preview) => {
                 if (version !== this.generation.get(l) || signal?.aborted)
                   return
-                if (mode !== 'more' && !old.loaded) {
+                if (mode !== 'more' && (!old.loaded || previewOnly)) {
                   this.ingest(preview.threads)
                   this.patch(l, {
+                    loaded: preview.threads.length > 0,
                     ids: preview.threads.map((t) => t.id),
                     total: preview.totalEstimate ?? preview.threads.length,
                     unreadCount: preview.unreadCount ?? 0,

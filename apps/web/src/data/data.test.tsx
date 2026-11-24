@@ -369,6 +369,7 @@ it('publishes partial search state and replaces preview rows with the merged pag
   })
   const request = box.load('search:race')
   expect(box.list('search:race')).toMatchObject({
+    loaded: true,
     partialReason: 'pending',
     ids: [threads[0]!.id],
   })
@@ -467,6 +468,7 @@ it('keeps preview rows on a failed search and clears the failure after retry', a
   expect(box.list(listId)).toMatchObject({
     ids: [threads[0]!.id],
     partialReason: 'failed',
+    loaded: true,
     error: 'Sorry! Something went wrong.',
     pending: false,
   })
@@ -475,7 +477,9 @@ it('keeps preview rows on a failed search and clears the failure after retry', a
     partial: true,
     partialReason: 'failed',
   })
-  await box.load(listId, 'refresh')
+  // A new subscriber must still request the first complete page.
+  await box.load(listId, 'first')
+  expect(search).toHaveBeenCalledTimes(2)
   expect(box.list(listId).error).toBe('Sorry! Something went wrong.')
   search.mockResolvedValueOnce(page)
   await box.load(listId, 'refresh')

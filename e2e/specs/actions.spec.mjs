@@ -213,6 +213,9 @@ test('failed search stream keeps local results and Retry repeats the current que
   const toast = p.locator('.Notification-content.error')
   await expect(toast).toHaveText(/Sorry! Something went wrong\./)
   await expect(rows(p).first()).toContainText('Field Notes')
+  const subject = rows(p).first().locator('.ThreadListItem-subject')
+  await expect(subject).toBeVisible()
+  await expect(p.locator('.SearchResults-header')).toContainText(preview.threads.length + ' conversations')
   await expect(p.locator('body')).not.toContainText('Search stream interrupted')
   fault = '500'
   await toast.getByRole('button', { name: 'Retry' }).click()
@@ -222,6 +225,7 @@ test('failed search stream keeps local results and Retry repeats the current que
   await toast.getByRole('button', { name: 'Dismiss' }).click()
   const retry = p.getByRole('button', { name: 'Retry' })
   await expect(retry).toBeFocused()
+  await expect(subject).toBeVisible()
   fault = 'recovered'
   await retry.press('Enter')
   await expect(retry).toHaveCount(0)
@@ -236,7 +240,11 @@ test('offline folder load recovers with Retry after reconnection', async ({
   context,
 }) => {
   await context.setOffline(true)
-  await expect(p.locator('.MessageBar')).toHaveText('Offline')
+  const bar = p.locator('.MessageBar')
+  await expect(bar).toHaveText('Offline')
+  await expect(bar).toHaveCSS('height', '32px')
+  await expect(bar).toHaveCSS('width', (await p.locator('.Main').boundingBox()).width + 'px')
+  await expect(p.locator('.NotificationsStack')).toHaveCSS('bottom', '64px')
   await p.keyboard.press('g')
   await p.keyboard.press('t')
   const toast = p.locator('.Notification-content.error')

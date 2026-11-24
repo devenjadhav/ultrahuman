@@ -319,9 +319,11 @@ export function MessageBarProvider({
   children,
   maxVisible = 3,
   undoKeys = false,
+  statusBarVisible = false,
 }: {
   children: ReactNode
   maxVisible?: number
+  statusBarVisible?: boolean
   undoKeys?: boolean
 }) {
   const [queue, setQueue] = useState<Toast[]>([]),
@@ -396,7 +398,10 @@ export function MessageBarProvider({
     <ToastContext.Provider value={enqueue}>
       {children}
       {createPortal(
-        <div className="NotificationsStack" {...darkScope}>
+        <div
+          className={'NotificationsStack' + (statusBarVisible ? ' isLayeredWithStatusBar' : '')}
+          {...darkScope}
+        >
           {queue.slice(0, Math.max(1, maxVisible)).map((t) => (
             <MessageBar
               {...t}

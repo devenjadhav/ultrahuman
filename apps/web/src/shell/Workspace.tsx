@@ -14,7 +14,6 @@ import {
   useMailbox,
   useList,
   useMessageBody,
-  useSyncStatus,
   useRuntime,
 } from '../data/hooks'
 import {
@@ -93,6 +92,7 @@ export interface WorkspaceProps {
   account: Account
   index: number
   listId: ListId
+  offline: boolean
   windowDraft: string | null
   contactHighlight: string | null
   setDraftId(id?: string): void
@@ -101,6 +101,7 @@ export function Workspace({
   account,
   index,
   listId,
+  offline,
   windowDraft,
   setDraftId,
   contactHighlight,
@@ -193,7 +194,6 @@ export function Workspace({
     })
     lastNotice.current = { ticket, remove }
   }
-  const sync = useSyncStatus()
   const accountSettings = useSettings(account.id)
   const visible = settings.visibleAccounts(accounts)
   const showSettings = route.kind === 'settings'
@@ -382,7 +382,7 @@ export function Workspace({
     data.loaded &&
     !data.ids.length &&
     !data.error &&
-    emptyMessage(listId, sync.phase === 'offline', template) ===
+    emptyMessage(listId, offline, template) ===
       "You've hit Inbox Zero!"
   const calendarDate = new URLSearchParams(location.search).get('date')
   const tabCalendar = isCalendar
@@ -592,7 +592,6 @@ export function Workspace({
               : search.active
                 ? 'search'
                 : 'list'
-  const offline = sync.phase === 'offline'
   return (
     <main
       onKeyDown={(e) => {
