@@ -36,6 +36,7 @@ export function MailView({
   const readerVisible = !!thread
   const previousReader = useRef(readerVisible)
   useLayoutEffect(() => {
+    if (listPane.current) listPane.current.inert = readerVisible || composeVisible
     if (
       previousReader.current &&
       !readerVisible &&
@@ -63,7 +64,12 @@ export function MailView({
   }, [request, thread?.threadId, messages, reader])
   return (
     <>
-      <div ref={listPane} className="shell-list" hidden={!!thread || composeVisible}>
+      <div
+        ref={listPane}
+        className="shell-list"
+        data-behind-reader={readerVisible && !composeVisible ? '' : undefined}
+        hidden={readerVisible || composeVisible}
+      >
         {search.active && <SearchBar />}
         {search.active && search.resultQuery && (
           <SearchView query={search.resultQuery} accountId={list.accountId} />

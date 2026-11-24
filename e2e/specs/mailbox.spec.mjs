@@ -21,6 +21,7 @@ test('inbox order, j/k, reader body and restored cursor @smoke', async ({
     await p.keyboard.press(key)
     await expect(focus(p)).toHaveAttribute('id', 'ThreadListItem-' + ids[index])
   }
+  const cursorRow = await focus(p).elementHandle()
   await p.keyboard.press('Enter')
   await expect(p).toHaveURL(new RegExp('/thread/' + ids[1]))
   const frame = p.locator('iframe[sandbox="allow-same-origin"]:visible').last()
@@ -32,9 +33,13 @@ test('inbox order, j/k, reader body and restored cursor @smoke', async ({
     .slice(0, 4)
     .join(' ')
   await expect(frame.contentFrame().locator('body')).toContainText(opening)
+  expect(await cursorRow.evaluate((row) => row.isConnected)).toBe(true)
+  await expect(p.getByRole('grid', { name: /conversations/i })).toHaveCount(0)
   await p.keyboard.press('End')
   await p.keyboard.press('Escape')
   await expect(focus(p)).toHaveAttribute('id', 'ThreadListItem-' + ids[1])
+  expect(await cursorRow.evaluate((row) => row === document.querySelector('.ThreadListItem.isHighlighted'))).toBe(true)
+  await cursorRow.dispose()
 })
 
 test('Escape and Backspace on the reader back arrow restore the list cursor', async ({

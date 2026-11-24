@@ -132,6 +132,15 @@ body {
 .shell-list[hidden] {
   display: none;
 }
+/* Spec 01, web_style.page.css:159826. Preserve the virtual list viewport
+   beneath the reader so returning can reveal the same mounted rows. */
+.shell-list[data-behind-reader] {
+  display: flex;
+  visibility: hidden;
+}
+.shell-list[data-behind-reader] .ThreadListItem {
+  content-visibility: hidden;
+}
 .shell-list > .ThreadListView {
   flex: 1;
   min-height: 0;
