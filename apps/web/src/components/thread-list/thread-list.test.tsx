@@ -221,6 +221,20 @@ it('shares older day labels while keeping same-day times and exact tooltips per 
   expect(formatDate(5e12)).toBe('Never')
   expect(listDateFormatter(+new Date(2026, 10, 24))(now)).toBe('NOV 23')
 })
+it('uses local midnight boundaries and a 12-hour clock on short and long days', () => {
+  for (const [month, day] of [[2, 8], [10, 1]] as const) {
+    const format = listDateFormatter(+new Date(2026, month, day, 12))
+    const start = +new Date(2026, month, day)
+    const end = +new Date(2026, month, day + 1)
+    for (let at = start; at < end; at += 15 * 60000) {
+      expect(format(at)).toBe(new Date(at).toLocaleTimeString('en-US', {
+        hour: 'numeric', minute: '2-digit', hour12: true,
+      }))
+    }
+    expect(format(end)).toBe(month === 2 ? 'MAR 9' : 'NOV 2')
+    expect(format(start - 1)).toBe(month === 2 ? 'MAR 7' : 'OCT 31')
+  }
+})
 it('segments dated folders, drops leading headings and sizes search attachments', () => {
   const rows = [
     thread,

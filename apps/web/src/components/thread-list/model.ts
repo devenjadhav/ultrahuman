@@ -150,11 +150,18 @@ export function reminderTooltip(
 // usually share a local calendar day, even across a daylight-saving change.
 export function listDateFormatter(now: number) {
   const midnight = new Date(now).setHours(0, 0, 0, 0)
+  const tomorrow = new Date(now).setHours(24, 0, 0, 0)
   let cachedDay: number | undefined
   let label = ''
   return (date: number) => {
-    if (date >= midnight || date === 4e12 || date === 5e12)
+    if (date === 4e12 || date === 5e12 || date >= tomorrow)
       return formatListDate(date, now)
+    if (date >= midnight) {
+      const local = new Date(date)
+      const hours = local.getHours()
+      const minutes = String(local.getMinutes()).padStart(2, '0')
+      return (hours % 12 || 12) + ':' + minutes + (hours < 12 ? ' AM' : ' PM')
+    }
     const day = new Date(date).setHours(0, 0, 0, 0)
     if (day !== cachedDay) {
       label = formatListDate(date, now)
