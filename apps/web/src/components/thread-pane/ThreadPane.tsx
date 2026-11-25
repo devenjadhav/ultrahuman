@@ -156,10 +156,18 @@ function Reader(
   const labels = useLabels(p.accountId)
   const accounts = useAccounts()
   const account = accounts.find((a) => a.id === p.accountId)
-  const own = [
+  const own = useMemo(() => [
     account?.email,
     ...(account?.aliases.map((a) => a.email) ?? []),
-  ].flatMap((s) => (s ? [s.toLowerCase()] : []))
+  ].flatMap((s) => (s ? [s.toLowerCase()] : [])), [account?.email, account?.aliases])
+  const group = useMemo(() => {
+    let others = 0
+    for (const person of t.participants) {
+      if (!own.includes(person.email.toLowerCase())) others++
+      if (others > 1) return true
+    }
+    return false
+  }, [t.participants, own])
   const { theme } = useTheme()
   const mode = useSyncExternalStore(subscribeToColorMode, () => document.body.dataset.originMode)
   const dark = mode ? mode === 'dark' : theme === 'dark' || theme === 'carbon'
@@ -761,6 +769,7 @@ function Reader(
                       today={today}
                       exactDate={exactDate}
                       own={own}
+                      group={group}
                       expanded={expanded(m)}
                       focused={active.id === m.id}
                       dark={dark}

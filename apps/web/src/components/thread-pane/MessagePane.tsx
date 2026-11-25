@@ -16,7 +16,7 @@ import { DownloadAll } from './DownloadAll'
 import { inlineAttachmentMetadata } from './blockedImages'
 import { cidAttachmentKey } from './attachmentUrls'
 import { AttachmentCard } from './Attachments'
-import { bodyParts, participants, resolveFiles } from './model'
+import { addressName, bodyParts, expandedParticipants, resolveFiles } from './model'
 import { CalendarInvite, type Invite, type RSVP } from './Cards'
 import type { ComposeKind, PreviewState, MessageStatus } from './contracts'
 
@@ -26,6 +26,7 @@ interface Props {
   exactDate: Intl.DateTimeFormat
   thread: Thread
   own: string[]
+  group: boolean
   expanded: boolean
   focused: boolean
   details: boolean
@@ -75,10 +76,14 @@ export function MessagePane(p: Props) {
   const m = p.message
   const [original, setOriginal] = useState(false)
   const [showImages, setShowImages] = useState(false)
-  const group = p.expanded &&
-    p.thread.participants.filter((a) => !p.own.includes(a.email.toLowerCase()))
-      .length > 1
-  const label = participants(m, p.own, p.expanded, group)
+  const header = useMemo(() => {
+    if (!p.expanded) return
+    const replyAll = buildReplyRecipients(m, 'replyAll', p.own)
+    return {
+      ...expandedParticipants(m, p.own, p.group),
+      showReplyAll: replyAll.to.length + replyAll.cc.length > 1,
+    }
+  }, [p.expanded, m, p.own, p.group])
   const self =
     p.own.includes(m.from.email.toLowerCase()) &&
     !m.cc.length &&
@@ -87,7 +92,6 @@ export function MessagePane(p: Props) {
     m.to.every((a) => p.own.includes(a.email.toLowerCase()))
   const readStatus =
     p.status?.readStatus ?? (self ? "You're reading this right now" : undefined)
-  const replyAll = p.expanded && buildReplyRecipients(m, 'replyAll', p.own)
   const indicator = readStatus && (
     <span
       className={'ReadStatus' + (p.status?.opened === false ? '' : ' isOpened')}
@@ -131,14 +135,14 @@ export function MessagePane(p: Props) {
       onFocus={p.focus}
       onMouseDown={p.focus}
     >
-      {!p.expanded ? (
+      {!header ? (
         <button
           className={'MessagePane-collapsed' + (p.focused ? ' isFocus' : '')}
           onClick={p.toggle}
           aria-expanded={false}
         >
           <span className="MessagePane-focus-corners" />
-          <span className="MessagePane-from">{label}{indicator}</span>
+          <span className="MessagePane-from">{addressName(m.from, p.own)}{indicator}</span>
           <span className="MessagePane-snippet">{snippet}</span>
           {m.hasAttachments && <Icon name="Paperclip" />}
           {time}
@@ -167,9 +171,9 @@ export function MessagePane(p: Props) {
               title="Details (Shift H)"
             >
               <span className="MessageParticipantList">
-                <span className="MessageParticipantList-full">{label}</span>
+                <span className="MessageParticipantList-full">{header.full}</span>
                 <span className="MessageParticipantList-condensed">
-                  {participants(m, p.own, true, group, true)}
+                  {header.condensed}
                 </span>
               </span>
               {indicator}
@@ -186,7 +190,7 @@ export function MessagePane(p: Props) {
                 legacy="LegacyReply"
                 onClick={() => p.compose('reply')}
               />
-              {replyAll && replyAll.to.length + replyAll.cc.length > 1 && (
+              {header.showReplyAll && (
                 <Tool
                   label="Reply all"
                   keys="A"

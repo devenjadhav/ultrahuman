@@ -8,28 +8,19 @@ export function addressName(person: EmailAddress, own: string[]) {
   if (own.includes(person.email.toLowerCase())) return 'Me'
   return person.name || person.email || 'Unknown'
 }
-export function participants(
-  m: Message,
-  own: string[],
-  expanded: boolean,
-  group: boolean,
-  condensed = false,
-) {
+export function expandedParticipants(m: Message, own: string[], group: boolean) {
   const sender = addressName(m.from, own)
-  if (!expanded) return sender
-  const recipients = [...m.to, ...m.cc, ...m.bcc].map((p) =>
-    addressName(p, own),
-  )
-  if (sender === 'Me' && recipients.every((r) => r === 'Me'))
-    return m.bcc.length ? 'Me to Bcc: Me' : 'Note to self'
-  if (!recipients.length || !(group || sender === 'Me')) return sender
-  return (
-    sender +
-    ' to ' +
-    (condensed && recipients.length > 1
-      ? recipients[0] + ' +' + (recipients.length - 1)
-      : recipients.join(', '))
-  )
+  if (!group && sender !== 'Me') return { full: sender, condensed: sender }
+  const recipients = [...m.to, ...m.cc, ...m.bcc].map(person => addressName(person, own))
+  if (sender === 'Me' && recipients.every(name => name === 'Me')) {
+    const label = m.bcc.length ? 'Me to Bcc: Me' : 'Note to self'
+    return { full: label, condensed: label }
+  }
+  if (!recipients.length) return { full: sender, condensed: sender }
+  const full = sender + ' to ' + recipients.join(', ')
+  const condensed = recipients.length === 1 ? full :
+    sender + ' to ' + recipients[0] + ' +' + (recipients.length - 1)
+  return { full, condensed }
 }
 export function allowImages(account: string, sender: string) {
   const state = preferences.getState()

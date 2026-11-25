@@ -25,7 +25,7 @@ import { EmailFrame } from './MessageBody'
 import { DownloadAll } from './DownloadAll'
 import { AttachmentCard, AttachmentPreview, formatSize } from './Attachments'
 import { parseInvite } from './calendar'
-import { bodyParts, hasUnsubscribe, participants } from './model'
+import { bodyParts, hasUnsubscribe, expandedParticipants } from './model'
 import { hasEarlierUnsubscribe, prepareBodyParts } from './bodyParts'
 import * as mailCopy from '../mailText'
 import * as readerModel from './model'
@@ -312,16 +312,17 @@ describe('reader interactions', () => {
   })
   it('formats group, self and condensed recipient names', () => {
     const m = fixtureThread('proof', 'test').messages![0]!
-    expect(participants(m, [account.email], false, true)).toBe('Maya Lin')
-    expect(participants(m, [account.email], true, true, true)).toBe(
-      'Maya Lin to Me +1',
-    )
+    expect(expandedParticipants(m, [account.email], false)).toEqual({ full: 'Maya Lin', condensed: 'Maya Lin' })
+    expect(expandedParticipants(m, [account.email], true)).toEqual({
+      full: 'Maya Lin to Me, Ben Ortiz',
+      condensed: 'Maya Lin to Me +1',
+    })
     const self = { ...m, from: m.to[0]!, cc: [] }
-    expect(participants(self, [account.email], true, false)).toBe(
+    expect(expandedParticipants(self, [account.email], false).full).toBe(
       'Note to self',
     )
     expect(
-      participants({ ...self, bcc: self.to }, [account.email], true, false),
+      expandedParticipants({ ...self, bcc: self.to }, [account.email], false).full,
     ).toBe('Me to Bcc: Me')
   })
   it('starts resolving reply-all recipients when a collapsed message expands', async () => {
@@ -329,10 +330,28 @@ describe('reader interactions', () => {
     const { container, thread } = await setup()
     const first = thread.messages![0]!
     const row = container.querySelector<HTMLElement>(`article[data-message-id="${first.id}"]`)!
+    expect(row.querySelector('.MessagePane-from')?.textContent).toBe('Maya Lin')
     expect(build.mock.calls.some(([message]) => message.id === first.id)).toBe(false)
     fireEvent.click(within(row).getByRole('button'))
     expect(build.mock.calls.some(([message]) => message.id === first.id)).toBe(true)
     expect(within(row).getByRole('button', { name: 'Reply all' })).toBeTruthy()
+  })
+  it('reuses the expanded recipient header when opening details, and refreshes it after an alias change', async () => {
+    const build = vi.spyOn(replyModel, 'buildReplyRecipients')
+    const { container, ref, runtime } = await setup('proof', { markRead: false })
+    const card = container.querySelector<HTMLElement>('.MessagePane-expanded')!
+    const label = card.querySelector('.MessageParticipantList-full')!
+    const initial = label.textContent
+    const calls = build.mock.calls.length
+    act(() => ref.current!.toggleDetails())
+    expect(build).toHaveBeenCalledTimes(calls)
+    const message = runtime.mailbox(account.id).state.messages[ref.current!.messageId]!
+    act(() => runtime.accounts.setState({
+      items: [{ ...account, aliases: [{ email: message.from.email, name: 'Alias' }] }],
+    }))
+    expect(label.textContent).not.toBe(initial)
+    expect(label.textContent).toMatch(/^Me/)
+    expect(build.mock.calls.length).toBeGreaterThan(calls)
   })
   it('shows message-specific reply actions and places read receipts outside the card body', async () => {
     const thread = fixtureThread('proof', 'Group thread')
