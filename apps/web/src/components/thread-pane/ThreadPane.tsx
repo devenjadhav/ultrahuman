@@ -30,6 +30,7 @@ import {
 } from '../../data/hooks'
 import { closeThread, navigate } from '../../data/router'
 import { bodyParts, hasUnsubscribe, nativeReader, resolveFiles } from './model'
+import { headerHasUnsubscribe, scanReaderLinks, unsubscribeStatus } from './bodyParts'
 import { LinkPreview } from './LinkPreview'
 import { MessagePane } from './MessagePane'
 import { ThreadBanners, ThreadSummary } from './Cards'
@@ -216,12 +217,36 @@ function Reader(
     )
     return () => clearTimeout(timer)
   }, [notice])
-  const source = useMemo(
-    () => [...messages].reverse().find((message) =>
-      hasUnsubscribe(message, runtime.mailbox(message.accountId)),
-    ),
-    [messages, runtime],
-  )
+  const [linkRevision, setLinkRevision] = useState(0)
+  const mailbox = runtime.mailbox(p.accountId)
+  const { source, pending } = useMemo(() => {
+    let headerIndex: number | undefined
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const message = messages[i]!
+      const status = unsubscribeStatus(message, mailbox)
+      if (status === undefined) {
+        // An older header guarantees the button's position even if this body
+        // contains a newer target. Otherwise determine availability before paint.
+        headerIndex ??= messages.findIndex(headerHasUnsubscribe)
+        if (headerIndex >= 0 && headerIndex < i) return { pending: message }
+        if (hasUnsubscribe(message, mailbox)) return { source: message }
+      }
+      if (status) return { source: message }
+    }
+    return {}
+  }, [messages, mailbox, linkRevision])
+  const confirming = panel === 'unsubscribe'
+  const confirmationSource = useMemo(() => {
+    if (!confirming || !pending) return source
+    // A shortcut or click can arrive before the worker replies.
+    return [...messages].reverse().find(message => hasUnsubscribe(message, mailbox))
+  }, [confirming, pending, source, messages, mailbox])
+  useEffect(() => {
+    if (!pending) return
+    const controller = new AbortController()
+    scanReaderLinks(pending, controller.signal, () => setLinkRevision(value => value + 1))
+    return () => controller.abort()
+  }, [pending])
   const expanded = (m: Message) =>
     m.id === last.id ||
     m.isDraft ||
@@ -615,7 +640,7 @@ function Reader(
                     ))}
                 </span>
               </div>
-              {source && !summaryOpen ? (
+              {(source || pending) && !summaryOpen ? (
                 <button
                   className="ThreadPane-header-status"
                   onClick={c.unsubscribe}
@@ -782,7 +807,7 @@ function Reader(
           active={active}
           base={runtime.api.base}
           controller={c}
-          source={source}
+          source={confirmationSource}
           labels={labels}
           canMute={account?.provider !== 'outlook'}
           muted={muted}

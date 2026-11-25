@@ -500,6 +500,41 @@ describe('reader interactions', () => {
       vi.unstubAllGlobals()
     }
   })
+  it.each(['pending', 'match', 'miss', 'worker error'] as const)(
+    'shows the guaranteed unsubscribe action and confirms the newest eligible sender (%s)',
+    async (result) => {
+      const thread = fixtureThread('newsletter', 'Bulletin')
+      const welcome = thread.messages![0]!
+      const edition = {
+        ...welcome, id: 'edition', from: { name: 'Later edition', email: 'later@example.org' },
+        listUnsubscribe: undefined,
+        bodyHtml: '<p>Newsletter</p>'.repeat(2400) +
+          '<a href="https://example.org/leave">Manage preferences</a>',
+      }
+      thread.messages!.push(edition, { ...edition, id: 'reply', bodyHtml: '<p>Thanks!</p>' })
+      const worker = { postMessage: vi.fn(), terminate: vi.fn(), onerror: vi.fn(), onmessage: vi.fn() }
+      const original = Object.getOwnPropertyDescriptor(globalThis, 'Worker')
+      Object.defineProperty(globalThis, 'Worker', { configurable: true, value: vi.fn(() => worker) })
+      try {
+        const detect = vi.spyOn(mailRender, 'findUnsubscribe')
+        const { ref } = await setup(thread.id, {}, thread)
+        expect(worker.postMessage).toHaveBeenCalledWith({ linkScanHtml: edition.bodyHtml })
+        expect(detect.mock.calls.every(([message]) => !message.bodyHtml)).toBe(true)
+        const button = screen.getByRole('button', { name: 'Unsubscribe' })
+        if (result === 'worker error') act(() => worker.onerror())
+        else if (result !== 'pending') act(() => worker.onmessage({ data: { bodyHasUnsubscribe: result === 'match' } }))
+        expect(screen.getByRole('button', { name: 'Unsubscribe' })).toBe(button)
+        act(() => ref.current!.unsubscribe())
+        expect(screen.getByRole('dialog').textContent).toContain(
+          result === 'miss' ? 'unsubscribe from Sunday Editions?' : 'unsubscribe from Later edition?',
+        )
+        if (result !== 'pending') expect(worker.terminate).toHaveBeenCalled()
+      } finally {
+        if (original) Object.defineProperty(globalThis, 'Worker', original)
+        else Reflect.deleteProperty(globalThis, 'Worker')
+      }
+    },
+  )
   it('prepares large text-only messages and prioritizes HTML for multipart mail', () => {
     const thread = fixtureThread('plain', 'Minutes')
     const mailbox = previewRuntime([thread]).mailbox(account.id)

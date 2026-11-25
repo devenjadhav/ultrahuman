@@ -33,11 +33,14 @@ const preparedSplit = new WeakMap<Mailbox, CachedSplit & { messageId: string; co
 
 const collapsedLinks = new WeakMap<Mailbox, { html: string; hasUnsubscribe: boolean }>()
 
-function headerHasUnsubscribe(message: Message) {
+export function headerHasUnsubscribe(message: Message) {
   return Object.keys(findUnsubscribe({ ...message, bodyHtml: undefined })).length > 0
 }
 
-export function hasUnsubscribe(message: Message, mailbox?: Mailbox) {
+// Keep completed reader scans only while the corresponding message is in memory.
+const readerLinks = new WeakMap<Message, { html: string; hasLink: boolean }>()
+
+export function unsubscribeStatus(message: Message, mailbox?: Mailbox): boolean | undefined {
   if (headerHasUnsubscribe(message)) return true
   const html = message.bodyHtml
   if (!html) return false
@@ -46,7 +49,31 @@ export function hasUnsubscribe(message: Message, mailbox?: Mailbox) {
     return cached.parts.bodyHasUnsubscribe
   const collapsed = mailbox && collapsedLinks.get(mailbox)
   if (collapsed?.html === html) return collapsed.hasUnsubscribe
-  return /<a\b/i.test(html) && Object.keys(findUnsubscribe({ bodyHtml: html })).length > 0
+  const scanned = readerLinks.get(message)
+  if (scanned?.html === html) return scanned.hasLink
+  if (!/<a\b/i.test(html)) return false
+  if (largeBody(message)) return undefined
+  return Object.keys(findUnsubscribe({ bodyHtml: html })).length > 0
+}
+
+export function hasUnsubscribe(message: Message, mailbox?: Mailbox) {
+  return unsubscribeStatus(message, mailbox) ?? Object.keys(findUnsubscribe({ bodyHtml: message.bodyHtml })).length > 0
+}
+
+export function scanReaderLinks(message: Message, signal: AbortSignal, notify: () => void) {
+  const html = message.bodyHtml!
+  const task = startWorker(signal)
+  function finish(hasLink: boolean) {
+    if (signal.aborted) return
+    readerLinks.set(message, { html, hasLink })
+    task?.stop()
+    notify()
+  }
+  const fallback = () => finish(Object.keys(findUnsubscribe({ bodyHtml: html })).length > 0)
+  if (!task) return fallback()
+  task.worker.onerror = fallback
+  task.worker.onmessage = ({ data }: MessageEvent<{ bodyHasUnsubscribe: boolean }>) => finish(data.bodyHasUnsubscribe)
+  task.worker.postMessage({ linkScanHtml: html })
 }
 
 export function bodyParts(m: Message, mailbox: Mailbox): BodyParts {
