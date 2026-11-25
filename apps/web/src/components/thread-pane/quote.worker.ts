@@ -3,13 +3,13 @@ import { buildEmailDocument } from './mail-render.js'
 import { containsBlockedImages } from './blockedImages'
 import type { PreparedBodyUpdate } from './bodyParts'
 
-self.onmessage = ({ data }: MessageEvent<{ html: string; attachmentFree: boolean; dark: boolean }>) => {
+self.onmessage = ({ data }: MessageEvent<{ html: string; prepareDocument: boolean; dark: boolean }>) => {
   const parts = splitQuotedHtml(data.html)
-  const hasBlockedImages = data.attachmentFree
+  const hasBlockedImages = data.prepareDocument
     ? containsBlockedImages(data.html, parts)
     : undefined
   self.postMessage({ parts: { ...parts, hasBlockedImages } } satisfies PreparedBodyUpdate)
-  if (data.attachmentFree) {
+  if (data.prepareDocument) {
     self.postMessage({
       blockedDocument: {
         dark: data.dark,

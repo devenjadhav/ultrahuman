@@ -6,6 +6,7 @@ import {
   buildEmailDocument,
   observeEmailFrame,
 } from './mail-render.js'
+import { needsAttachmentUrls } from './bodyParts'
 import { containsBlockedImages } from './blockedImages'
 import { useMailbox } from '../../data/hooks'
 import { preferences } from '../../data/preferences'
@@ -186,15 +187,16 @@ export function MessageBody(props: Props) {
   const mailbox = useMailbox(m.accountId)
   const parts = useMemo(() => bodyParts(m, mailbox), [mailbox, m.bodyHtml, m.bodyText])
   const blocked = !allowed && !props.showImages
+  const needsUrls = needsAttachmentUrls(files)
   const hasImages = useMemo(
     () => {
       if (!blocked) return false
       // The inline attachment scan already inspects image URLs in the full message.
       if (props.hasBlockedImages !== undefined) return props.hasBlockedImages
-      if (!files.length && parts.hasBlockedImages !== undefined) return parts.hasBlockedImages
+      if (!needsUrls && parts.hasBlockedImages !== undefined) return parts.hasBlockedImages
       return !!m.bodyHtml && containsBlockedImages(m.bodyHtml, parts, files)
     },
-    [blocked, props.hasBlockedImages, m.bodyHtml, parts, files],
+    [blocked, props.hasBlockedImages, m.bodyHtml, parts, files, needsUrls],
   )
   const frame = {
     files,
@@ -226,7 +228,7 @@ export function MessageBody(props: Props) {
         title={'Message from ' + (m.from.name || m.from.email)}
         html={parts.visible}
         preparedDocument={
-          blocked && files.length === 0 && parts.blockedDocument?.dark === dark
+          blocked && !needsUrls && parts.blockedDocument?.dark === dark
             ? parts.blockedDocument.srcDoc
             : undefined
         }

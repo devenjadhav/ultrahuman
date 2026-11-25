@@ -374,7 +374,7 @@ describe('reader interactions', () => {
       const controller = new AbortController()
       prepareBodyParts(message, mailbox, controller.signal)
       expect(worker.postMessage).toHaveBeenCalledWith({
-        html: message.bodyHtml, attachmentFree: true, dark: document.body.dataset.originMode === 'dark',
+        html: message.bodyHtml, prepareDocument: true, dark: document.body.dataset.originMode === 'dark',
       })
       controller.abort()
       expect(worker.terminate).toHaveBeenCalledTimes(1)
@@ -420,14 +420,22 @@ describe('reader interactions', () => {
     expect(Boolean(screen.queryByRole('button', { name: 'Show images' }))).toBe(remote)
     expect(inspect).not.toHaveBeenCalled()
   })
-  it('reuses only the blocked document for the matching color mode and attachment policy', async () => {
-    const visible = '<img src="https://images.example/photo">'
+  it.each([false, true])('reuses the prepared document for matching colors and image policy (PDF attached: %s)', async (hasPdf) => {
+    const visible = '<img src="https://images.example/photo"><img src="cid:logo">'
     const srcDoc = mailRender.buildEmailDocument(visible, { blockRemoteImages: true })
     vi.spyOn(readerModel, 'bodyParts').mockReturnValue({
       visible, quoted: '', hasBlockedImages: true, blockedDocument: { dark: false, srcDoc },
     })
+    const inspect = vi.spyOn(mailRender, 'sanitizeEmailHtml')
     const build = vi.spyOn(mailRender, 'buildEmailDocument')
     const thread = fixtureThread('newsletter', 'Bulletin')
+    if (hasPdf) {
+      const message = thread.messages![0]!
+      message.attachments.push({
+        id: 'notes', filename: 'notes.pdf', messageId: message.id,
+        isInline: false, mimeType: 'application/pdf', size: 100,
+      })
+    }
     const previous = document.body.dataset.originMode
     try {
       document.body.dataset.originMode = 'light'
@@ -435,6 +443,7 @@ describe('reader interactions', () => {
       const frame = container.querySelector('iframe.SandboxedRender')!
       expect(frame.getAttribute('srcdoc')).toBe(srcDoc)
       expect(build).not.toHaveBeenCalled()
+      expect(inspect).not.toHaveBeenCalled()
       document.body.dataset.originMode = 'dark'
       await waitFor(() => expect(frame.getAttribute('srcdoc')).toContain('class="uh-dark"'))
       document.body.dataset.originMode = 'light'
@@ -442,12 +451,14 @@ describe('reader interactions', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Show images' }))
       expect(frame.getAttribute('srcdoc')).toContain('src="https://images.example/photo"')
       unmount()
+      build.mockClear()
       const message = thread.messages![0]!
       message.attachments = [{
         id: 'logo', filename: 'logo.png', messageId: message.id,
-        contentId: 'logo', isInline: true, mimeType: 'image/png', size: 100,
+        contentId: 'logo', isInline: !hasPdf, mimeType: 'image/png', size: 100,
       }]
-      await setup('newsletter', {}, thread)
+      const withLogo = await setup('newsletter', {}, thread)
+      expect(withLogo.container.querySelector('iframe.SandboxedRender')?.getAttribute('srcdoc')).toContain(`/attachments/${message.id}/logo`)
       expect(build.mock.calls.some(([, opts]) => opts.attachments?.length)).toBe(true)
     } finally {
       if (previous) document.body.dataset.originMode = previous

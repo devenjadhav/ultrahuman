@@ -1,4 +1,4 @@
-import type { Message } from '@ultrahuman/core'
+import type { Attachment, Message } from '@ultrahuman/core'
 import type { Mailbox } from '../../data/store'
 import { splitQuotedHtml, splitQuotedText, textToHtml } from './mail-render.js'
 
@@ -12,6 +12,11 @@ type BodyParts = {
 export type PreparedBodyUpdate =
   | { parts: BodyParts }
   | { blockedDocument: NonNullable<BodyParts['blockedDocument']> }
+
+// Only a content ID lets an attachment URL affect the sanitized email body.
+export function needsAttachmentUrls(files: readonly Attachment[]) {
+  return files.some(file => Boolean(file.contentId))
+}
 
 function splitBody(m: Message): BodyParts {
   if (m.bodyHtml) return splitQuotedHtml(m.bodyHtml)
@@ -56,7 +61,7 @@ export function prepareBodyParts(message: Message, mailbox: Mailbox, signal: Abo
   }
   signal.addEventListener('abort', stop, { once: true })
   worker.onerror = stop
-  const attachmentFree = message.attachments.length === 0
+  const prepareDocument = !needsAttachmentUrls(message.attachments)
   let expected = previous
   worker.onmessage = ({ data }: MessageEvent<PreparedBodyUpdate>) => {
     if (signal.aborted || lastSplit.get(mailbox) !== expected) {
@@ -66,7 +71,7 @@ export function prepareBodyParts(message: Message, mailbox: Mailbox, signal: Abo
     if ('parts' in data) {
       expected = { html, text: message.bodyText, parts: data.parts }
       lastSplit.set(mailbox, expected)
-      if (attachmentFree) return // The document follows the cheaper metadata.
+      if (prepareDocument) return // The document follows the cheaper metadata.
     } else if (expected) {
       lastSplit.set(mailbox, {
         ...expected,
@@ -77,7 +82,7 @@ export function prepareBodyParts(message: Message, mailbox: Mailbox, signal: Abo
   }
   worker.postMessage({
     html,
-    attachmentFree,
+    prepareDocument,
     dark: document.body.dataset.originMode === 'dark',
   })
 }
