@@ -6,19 +6,19 @@ import {
   buildEmailDocument,
   observeEmailFrame,
 } from './mail-render.js'
-import { needsAttachmentUrls } from './bodyParts'
+import type { BodyParts } from './bodyParts'
 import { containsBlockedImages } from './blockedImages'
-import { useMailbox } from '../../data/hooks'
 import { imageAllowed, preferences } from '../../data/preferences'
 import {
   allowImages,
-  bodyParts,
   nativeReader,
   openExternal,
 } from './model'
 
 interface Props {
   message: Message
+  parts: BodyParts
+  preparedMatchesFiles: boolean
   files: Attachment[]
   dark: boolean
   hasBlockedImages?: boolean
@@ -183,19 +183,17 @@ export function MessageBody(props: Props) {
   const allowed = useStore(preferences, (s) =>
     imageAllowed(s, m.accountId, m.from.email),
   )
-  const mailbox = useMailbox(m.accountId)
-  const parts = useMemo(() => bodyParts(m, mailbox), [mailbox, m.bodyHtml, m.bodyText])
+  const { parts, preparedMatchesFiles } = props
   const blocked = !allowed && !props.showImages
-  const needsUrls = needsAttachmentUrls(files)
   const hasImages = useMemo(
     () => {
       if (!blocked) return false
       // The inline attachment scan already inspects image URLs in the full message.
       if (props.hasBlockedImages !== undefined) return props.hasBlockedImages
-      if (!needsUrls && parts.hasBlockedImages !== undefined) return parts.hasBlockedImages
+      if (preparedMatchesFiles && parts.hasBlockedImages !== undefined) return parts.hasBlockedImages
       return !!m.bodyHtml && containsBlockedImages(m.bodyHtml, parts, files)
     },
-    [blocked, props.hasBlockedImages, m.bodyHtml, parts, files, needsUrls],
+    [blocked, props.hasBlockedImages, m.bodyHtml, parts, files, preparedMatchesFiles],
   )
   const frame = {
     files,
@@ -227,7 +225,8 @@ export function MessageBody(props: Props) {
         title={'Message from ' + (m.from.name || m.from.email)}
         html={parts.visible}
         preparedDocument={
-          !needsUrls && parts.preparedDocument?.blocked === blocked && parts.preparedDocument.dark === dark
+          parts.preparedDocument?.blocked === blocked &&
+          parts.preparedDocument.dark === dark && preparedMatchesFiles
             ? parts.preparedDocument.srcDoc
             : undefined
         }

@@ -8,15 +8,16 @@ import {
   formatRelative,
   formatSnoozeBadge,
 } from '@ultrahuman/core/dates'
-import { useMessageBody, useRuntime } from '../../data/hooks'
+import { useMailbox, useMessageBody, useRuntime } from '../../data/hooks'
 import { useCalendarAttachment } from './calendar'
 import { Icon } from './ThreadGlyph'
 import { Tool } from './primitives'
 import { MessageBody } from './MessageBody'
 import { DownloadAll } from './DownloadAll'
-import { sanitizeEmailHtml } from './mail-render.js'
+import { inlineAttachmentMetadata } from './blockedImages'
+import { cidAttachmentKey } from './attachmentUrls'
 import { AttachmentCard } from './Attachments'
-import { participants, resolveFiles } from './model'
+import { bodyParts, participants, resolveFiles } from './model'
 import { CalendarInvite, type Invite, type RSVP } from './Cards'
 import type { ComposeKind, PreviewState, MessageStatus } from './contracts'
 
@@ -259,17 +260,15 @@ function ExpandedContent(
     !p.invite && !forwarded,
   )
   const invite = !forwarded && (p.invite ?? parsedInvite)
+  const mailbox = useMailbox(body.accountId)
+  const parts = useMemo(() => bodyParts(body, mailbox), [mailbox, body.bodyHtml, body.bodyText])
+  const attachmentKey = useMemo(() => cidAttachmentKey(files), [files])
+  const preparedMatchesFiles = parts.attachmentKey === attachmentKey
   const inlineMetadata = useMemo(() => {
-    // A MIME part may have inline disposition without a CID to resolve.
-    if (!files.some((file) => file.isInline && file.contentId)) return
-    const { blockedUrls, unreferencedInlineAttachments } = sanitizeEmailHtml(
-      body.bodyHtml ?? '', { attachments: files },
-    )
-    return {
-      unreferenced: new Set(unreferencedInlineAttachments.map((file) => file.id)),
-      hasBlockedImages: blockedUrls.length > 0,
-    }
-  }, [body.bodyHtml, files])
+    if (preparedMatchesFiles && parts.inlineMetadata) return parts.inlineMetadata
+    if (files.some(file => file.isInline && file.contentId))
+      return inlineAttachmentMetadata(body.bodyHtml ?? '', files)
+  }, [body.bodyHtml, files, parts.inlineMetadata, preparedMatchesFiles])
   const cards = files.filter(
     (f) =>
       (!f.isInline || !f.contentId || inlineMetadata?.unreferenced.has(f.id)) &&
@@ -282,6 +281,8 @@ function ExpandedContent(
     <div className="MessagePane-iframe-wrapper">
       {invite && <CalendarInvite invite={invite} onRespond={p.onRespond} />}
       <MessageBody
+        parts={parts}
+        preparedMatchesFiles={preparedMatchesFiles}
         hasBlockedImages={inlineMetadata?.hasBlockedImages}
         showImages={p.showImages}
         onShowImages={p.onShowImages}

@@ -374,7 +374,7 @@ describe('reader interactions', () => {
       const controller = new AbortController()
       prepareBodyParts(message, mailbox, controller.signal)
       expect(worker.postMessage).toHaveBeenCalledWith({
-        body: { bodyHtml: message.bodyHtml }, prepareDocument: true, scanBodyLinks: false, blocked: true, dark: document.body.dataset.originMode === 'dark',
+        body: { bodyHtml: message.bodyHtml }, attachments: [], scanBodyLinks: false, blocked: true, dark: document.body.dataset.originMode === 'dark',
       })
       controller.abort()
       expect(worker.terminate).toHaveBeenCalledTimes(1)
@@ -420,7 +420,7 @@ describe('reader interactions', () => {
       expect(worker.postMessage).not.toHaveBeenCalled()
       prepareBodyParts(message, mailbox, signal)
       expect(worker.postMessage).toHaveBeenCalledWith(expect.objectContaining({
-        body: { bodyText }, prepareDocument: true, scanBodyLinks: false,
+        body: { bodyText }, attachments: [], scanBodyLinks: false,
       }))
     } finally {
       if (prior) Object.defineProperty(globalThis, 'Worker', prior)
@@ -516,6 +516,48 @@ describe('reader interactions', () => {
     } finally {
       if (previous) document.body.dataset.originMode = previous
       else delete document.body.dataset.originMode
+    }
+  })
+  it('reuses a prepared CID document only while its resolved attachment URLs match', async () => {
+    const thread = fixtureThread('newsletter', 'Bulletin')
+    const message = thread.messages![0]!
+    const html = '<p>Edition</p>'.repeat(3000) + '<img src="cid:cover">'
+    message.bodyHtml = html
+    message.attachments = [{
+      id: 'first', filename: 'cover.png', messageId: message.id,
+      mimeType: 'image/png', size: 100, isInline: true, contentId: 'cover',
+    }]
+    const mailbox = previewRuntime([thread]).mailbox(account.id)
+    const worker = { postMessage: vi.fn(), terminate: vi.fn(), onmessage: vi.fn() }
+    const prior = Object.getOwnPropertyDescriptor(globalThis, 'Worker')
+    Object.defineProperty(globalThis, 'Worker', { configurable: true, value: vi.fn(() => worker) })
+    try {
+      prepareBodyParts(message, mailbox, new AbortController().signal)
+      const { attachments, blocked, dark } = worker.postMessage.mock.calls[0]![0]
+      expect(attachments[0].url).toContain('/attachments/' + message.id + '/first')
+      const srcDoc = mailRender.buildEmailDocument(html, { attachments, blockRemoteImages: blocked, darkMode: dark })
+      const inlineMetadata = { unreferenced: new Set<string>(), hasBlockedImages: false }
+      worker.onmessage({ data: { parts: { visible: html, quoted: '', inlineMetadata } } })
+      worker.onmessage({ data: { preparedDocument: { blocked, dark, srcDoc } } })
+      const prepared = bodyParts(message, mailbox)
+      vi.spyOn(readerModel, 'bodyParts').mockReturnValue(prepared)
+      const build = vi.spyOn(mailRender, 'buildEmailDocument')
+      const scan = vi.spyOn(mailRender, 'sanitizeEmailHtml')
+      const reader = await setup('newsletter', {}, thread)
+      expect(reader.container.querySelector('iframe')?.getAttribute('srcdoc')).toBe(srcDoc)
+      expect(build).not.toHaveBeenCalled()
+      expect(scan).not.toHaveBeenCalled()
+      reader.unmount()
+
+      message.attachments[0]!.id = 'replacement'
+      const refreshed = await setup('newsletter', {}, thread)
+      const current = refreshed.container.querySelector('iframe')?.getAttribute('srcdoc')
+      expect(current).toContain('/attachments/' + message.id + '/replacement')
+      expect(current).not.toContain(attachments[0].url)
+      expect(scan).toHaveBeenCalledTimes(1)
+    } finally {
+      if (prior) Object.defineProperty(globalThis, 'Worker', prior)
+      else Reflect.deleteProperty(globalThis, 'Worker')
     }
   })
   it('rechecks sender approval before displaying a prepared unblocked document', async () => {

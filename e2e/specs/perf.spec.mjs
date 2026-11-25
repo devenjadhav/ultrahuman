@@ -124,6 +124,41 @@ for (const images of ['none', 'quoted', 'visible and quoted']) {
   })
 }
 
+test('opens a prefetched CID newsletter with its linked artwork and file card', async ({ page, stack }) => {
+  const { threads: [first] } = await stack.api('/lists/inbox')
+  await page.route('**/threads/' + first.id, async route => {
+    const response = await route.fetch()
+    const thread = await response.json()
+    const message = thread.messages.at(-1)
+    message.bodyHtml = '<p>Current edition</p>'.repeat(2200) + '<img src="cid:logo">' +
+      '<div class="gmail_quote"><img src="cid:logo">Previous edition</div>'
+    message.attachments = [
+      { id: 'logo', contentId: 'logo', filename: 'logo.gif', mimeType: 'image/gif' },
+      { id: 'notes', contentId: 'notes', filename: 'notes.pdf', mimeType: 'application/pdf' },
+    ].map(file => ({ ...file, messageId: message.id, isInline: true, size: 100 }))
+    await route.fulfill({ response, json: thread })
+  })
+  await page.route('**/attachments/*/logo', route => route.fulfill({
+    contentType: 'image/gif',
+    body: Buffer.from('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==', 'base64'),
+  }))
+  const prepared = page.waitForEvent('worker', worker => worker.url().includes('quote.worker'))
+    .then(worker => new Promise(resolve => worker.once('close', resolve)))
+  await page.goto(stack.web + '0/inbox')
+  await prepared
+  await page.keyboard.press('Enter')
+  const visible = page.frameLocator('iframe[title^="Message from"]').last()
+  await expect(visible.locator('img')).toHaveAttribute('src', /\/attachments\/[^/]+\/logo$/)
+  await expect.poll(() => visible.locator('img').evaluate(img => img.naturalWidth)).toBe(1)
+  await expect(visible.locator('body')).not.toContainText('Previous edition')
+  await expect(page.locator('.Attachment-name', { hasText: 'notes.pdf' })).toBeVisible()
+  await expect(page.locator('.Attachment-name', { hasText: 'logo.gif' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Show trimmed content' }).last().click()
+  const quoted = page.frameLocator('iframe[title="Trimmed content"]')
+  await expect(quoted.locator('img')).toHaveAttribute('src', /\/attachments\/[^/]+\/logo$/)
+  await expect(quoted.locator('body')).toContainText('Previous edition')
+})
+
 test('opens a prepared plain-text body and expands its trimmed reply', async ({ page, stack }) => {
   const { threads: [first] } = await stack.api('/lists/inbox')
   await page.route('**/threads/' + first.id, async route => {

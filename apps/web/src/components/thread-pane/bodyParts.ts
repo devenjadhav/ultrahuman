@@ -1,10 +1,14 @@
-import type { Attachment, Message } from '@ultrahuman/core'
+import type { Message } from '@ultrahuman/core'
 import { imageAllowed, preferences } from '../../data/preferences'
 import type { Mailbox } from '../../data/store'
 import { findUnsubscribe } from './mail-render.js'
+import type { inlineAttachmentMetadata } from './blockedImages'
+import { resolveFiles, cidAttachmentKey } from './attachmentUrls'
 import { splitMessageBody } from './splitMessageBody'
 
-type BodyParts = {
+export type BodyParts = {
+  attachmentKey?: string
+  inlineMetadata?: ReturnType<typeof inlineAttachmentMetadata>
   visible: string
   quoted: string
   bodyHasUnsubscribe?: boolean
@@ -16,11 +20,6 @@ export type PreparedBodyUpdate =
   | { parts: BodyParts }
   | { bodyHasUnsubscribe: boolean }
   | { preparedDocument: NonNullable<BodyParts['preparedDocument']> }
-
-// Only a content ID lets an attachment URL affect the sanitized email body.
-export function needsAttachmentUrls(files: readonly Attachment[]) {
-  return files.some(file => Boolean(file.contentId))
-}
 
 // Detail refreshes can replace the message object without changing its body.
 // Keep only the most recent split per mailbox, including across reader remounts.
@@ -71,7 +70,10 @@ export function prepareBodyParts(message: Message, mailbox: Mailbox, signal: Abo
   }
   signal.addEventListener('abort', stop, { once: true })
   worker.onerror = stop
-  const prepareDocument = !needsAttachmentUrls(message.attachments)
+  const attachments = message.attachments.some(file => file.contentId)
+    ? resolveFiles(message, mailbox.api.base).filter(file => file.contentId)
+    : []
+  const attachmentKey = cidAttachmentKey(attachments)
   const scanBodyLinks = !!html && !headerHasUnsubscribe(message) && /<a\b/i.test(html)
   let expected = previous
   worker.onmessage = ({ data }: MessageEvent<PreparedBodyUpdate>) => {
@@ -80,9 +82,9 @@ export function prepareBodyParts(message: Message, mailbox: Mailbox, signal: Abo
       return
     }
     if ('parts' in data) {
-      expected = { html, text: message.bodyText, parts: data.parts }
+      expected = { html, text: message.bodyText, parts: attachmentKey ? { ...data.parts, attachmentKey } : data.parts }
       lastSplit.set(mailbox, expected)
-      if (prepareDocument || scanBodyLinks) return
+      return
     } else if (expected) {
       expected = { ...expected, parts: { ...expected.parts, ...data } }
       lastSplit.set(mailbox, expected)
@@ -92,7 +94,7 @@ export function prepareBodyParts(message: Message, mailbox: Mailbox, signal: Abo
   }
   worker.postMessage({
     body: html ? { bodyHtml: html } : { bodyText: message.bodyText },
-    prepareDocument,
+    attachments,
     scanBodyLinks,
     blocked: !imageAllowed(preferences.getState(), message.accountId, message.from.email),
     dark: document.body.dataset.originMode === 'dark',
