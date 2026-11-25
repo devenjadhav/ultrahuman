@@ -30,6 +30,10 @@ interface Props {
   onPreview(file: Attachment): void
   onLinkHover(url: string): void
 }
+type PreparedDocument = NonNullable<BodyParts['preparedDocument']>
+// Keep the last policy/theme variant only as long as its worker-prepared source.
+const renderedVariants = new WeakMap<PreparedDocument, PreparedDocument>()
+
 export function EmailFrame({
   html,
   preparedDocument,
@@ -42,19 +46,28 @@ export function EmailFrame({
   onLinkHover,
 }: {
   html: string
-  preparedDocument?: string
+  preparedDocument?: PreparedDocument
   files: Attachment[]
   blocked: boolean
   dark: boolean
   title: string
 } & Pick<Props, 'onFocus' | 'onPreview' | 'onLinkHover'>) {
   const doc = useMemo(
-    () =>
-      preparedDocument ?? buildEmailDocument(html, {
+    () => {
+      if (preparedDocument) {
+        if (preparedDocument.blocked === blocked && preparedDocument.dark === dark)
+          return preparedDocument.srcDoc
+        const variant = renderedVariants.get(preparedDocument)
+        if (variant?.blocked === blocked && variant.dark === dark) return variant.srcDoc
+      }
+      const srcDoc = buildEmailDocument(html, {
         attachments: files,
         blockRemoteImages: blocked,
         darkMode: dark,
-      }),
+      })
+      if (preparedDocument) renderedVariants.set(preparedDocument, { blocked, dark, srcDoc })
+      return srcDoc
+    },
     [preparedDocument, html, files, blocked, dark],
   )
   const frameRef = useRef<HTMLIFrameElement>(null)
@@ -224,12 +237,7 @@ export function MessageBody(props: Props) {
         {...frame}
         title={'Message from ' + (m.from.name || m.from.email)}
         html={parts.visible}
-        preparedDocument={
-          parts.preparedDocument?.blocked === blocked &&
-          parts.preparedDocument.dark === dark && preparedMatchesFiles
-            ? parts.preparedDocument.srcDoc
-            : undefined
-        }
+        preparedDocument={preparedMatchesFiles ? parts.preparedDocument : undefined}
       />
       {parts.quoted && (
         <button

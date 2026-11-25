@@ -621,6 +621,35 @@ describe('reader interactions', () => {
       else Reflect.deleteProperty(globalThis, 'Worker')
     }
   })
+  it('reopens a newly approved newsletter without rebuilding and honors later revocation', async () => {
+    const thread = fixtureThread('newsletter', 'Bulletin')
+    const visible = '<img src="https://images.example/photo">'
+    const blockedDoc = mailRender.buildEmailDocument(visible, { blockRemoteImages: true })
+    vi.spyOn(readerModel, 'bodyParts').mockReturnValue({
+      visible, quoted: '', hasBlockedImages: true,
+      preparedDocument: { dark: false, blocked: true, srcDoc: blockedDoc },
+    })
+    const saved = preferences.getState().threadImageSenders
+    try {
+      preferences.setState({ threadImageSenders: {} })
+      const build = vi.spyOn(mailRender, 'buildEmailDocument')
+      const reader = await setup('newsletter', {}, thread)
+      fireEvent.click(screen.getByRole('button', { name: 'Always show from sender' }))
+      const approved = reader.container.querySelector('iframe')!.getAttribute('srcdoc')
+      expect(approved).toContain('src="https://images.example/photo"')
+      expect(build).toHaveBeenCalledTimes(1)
+      reader.unmount()
+      const reopened = await setup('newsletter', {}, thread)
+      const frame = reopened.container.querySelector('iframe')!
+      expect(frame.getAttribute('srcdoc')).toBe(approved)
+      expect(build).toHaveBeenCalledTimes(1)
+      act(() => preferences.setState({ threadImageSenders: {} }))
+      expect(frame.getAttribute('srcdoc')).toBe(blockedDoc)
+      expect(screen.getByRole('button', { name: 'Show images' })).toBeTruthy()
+    } finally {
+      act(() => preferences.setState({ threadImageSenders: saved }))
+    }
+  })
   it('rechecks sender approval before displaying a prepared unblocked document', async () => {
     const thread = fixtureThread('newsletter', 'Bulletin')
     const message = thread.messages![0]!
