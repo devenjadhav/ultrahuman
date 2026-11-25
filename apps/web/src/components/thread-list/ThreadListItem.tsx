@@ -409,6 +409,15 @@ export const ThreadListItem = memo(function ThreadListItem({
     measure,
     matched,
   )
+  const senderParts = visible.map((index, i) => {
+    const separator = i === 0 ? '' : index === visible[i - 1]! + 1 ? ', ' : ' .. '
+    if (!matched.has(index)) return separator + names[index]
+    return (
+      <Fragment key={senders[index]!.contact.email}>
+        {separator}<span className="Snippet-highlight">{names[index]}</span>
+      </Fragment>
+    )
+  })
   const chips = labelsForRow(t)
   const { title, preview, truncated } = fitCopy(
     subject,
@@ -482,16 +491,7 @@ export const ThreadListItem = memo(function ThreadListItem({
                 {names.length > 0 && 'to '}
               </>
             )}
-            {visible.map((index, i) => (
-              <Fragment key={senders[index]!.contact.email}>
-                {i > 0 && (index === visible[i - 1]! + 1 ? ', ' : ' .. ')}
-                {matched.has(index) ? (
-                  <span className="Snippet-highlight">{names[index]}</span>
-                ) : (
-                  names[index]
-                )}
-              </Fragment>
-            ))}
+            {matched.size ? senderParts : senderParts.join('')}
           </span>
           {count && (
             <span className="ThreadListItem-message-count">{count}</span>

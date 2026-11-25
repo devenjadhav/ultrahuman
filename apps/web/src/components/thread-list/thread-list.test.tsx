@@ -324,6 +324,32 @@ it.each([
   container.querySelector('.ThreadListItem-datetime')?.removeAttribute('title')
   expect(container.firstElementChild).toMatchSnapshot()
 })
+it('updates the fitted sender text in place when a virtual slot changes thread', () => {
+  const runtime = fakeServer()
+  const contacts = ['Ann', 'Bill', 'Chris', 'Di'].map(name => ({ name, email: name + '@example.net' }))
+  runtime.mailbox('demo').ingest([thread, { ...thread, id: 'group', senders: contacts }])
+  const slot = (id: string, senderWidth: number) => (
+    <DataContext.Provider value={runtime}>
+      <AccountContext.Provider value="demo">
+        <ThreadListItem
+          id={id} rank={0} listId="inbox" labelsForRow={() => []}
+          c={{} as ThreadListController} senderWidth={senderWidth} now={now}
+          selected={false} highlighted={false} departing={false} multi={false} unreadMode={false}
+        />
+      </AccountContext.Provider>
+    </DataContext.Provider>
+  )
+  const view = render(slot(thread.id, 180))
+  const label = view.container.querySelector('.ThreadListItem-from-label')!
+  const text = label.firstChild
+  expect(text?.textContent).toBe('Ana Lee')
+  view.rerender(slot('group', 20))
+  expect(text?.textContent).toBe('Ann .. Di')
+  view.rerender(slot('group', 180))
+  expect(label.firstChild).toBe(text)
+  expect(label.childNodes).toHaveLength(1)
+  expect(text?.textContent).toBe('Ann, Bill, Chris, Di')
+})
 it('exposes independent row controls and routes each click to its own action', () => {
   const runtime = fakeServer()
   runtime.mailbox('demo').ingest([thread])
