@@ -124,6 +124,33 @@ for (const images of ['none', 'quoted', 'visible and quoted']) {
   })
 }
 
+test('prepares an expanded unread newsletter before a short final reply', async ({ page, stack }) => {
+  const { threads: [first] } = await stack.api('/lists/inbox')
+  const threadDetail = await stack.api('/threads/' + first.id)
+  const newsletterId = threadDetail.messages.at(-1).id
+  await page.route('**/threads/' + first.id, async route => {
+    const response = await route.fetch()
+    const thread = await response.json()
+    const newsletter = thread.messages.at(-1)
+    newsletter.bodyHtml = '<p>Field notes</p>'.repeat(2200)
+    newsletter.isUnread = true
+    thread.messages.push({
+      ...newsletter, id: 'latest-note', isUnread: false, bodyHtml: '<p>Thanks!</p>',
+      internalDate: newsletter.internalDate + 1000, date: newsletter.internalDate + 1000,
+    })
+    await route.fulfill({ response, json: thread })
+  })
+  const prepared = page.waitForEvent('worker', worker => worker.url().includes('quote.worker'))
+    .then(worker => new Promise(resolve => worker.once('close', resolve)))
+  await page.goto(stack.web + '0/inbox')
+  await expect(page.locator('.ThreadListItem.isHighlighted')).toHaveAttribute('id', 'ThreadListItem-' + first.id)
+  await prepared
+  await page.keyboard.press('Enter')
+  const newsletter = page.locator(`[data-message-id="${newsletterId}"]`)
+  await expect(newsletter.frameLocator('iframe').locator('p')).toHaveCount(2200)
+  await expect(page.frameLocator('[data-message-id="latest-note"] iframe').locator('body')).toHaveText('Thanks!')
+})
+
 test('opens a prefetched CID newsletter with its linked artwork and file card', async ({ page, stack }) => {
   const { threads: [first] } = await stack.api('/lists/inbox')
   await page.route('**/threads/' + first.id, async route => {

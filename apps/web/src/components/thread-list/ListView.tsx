@@ -140,8 +140,7 @@ function ThreadList(props: ListViewProps) {
         list.ids[list.focus - 1],
         list.ids[list.focus + 1],
       ])
-      const last = thread?.messages?.at(-1)
-      if (last) prepareBodyParts(last, box, controller.signal)
+      if (thread?.messages) prepareBodyParts(thread.messages, box, controller.signal)
     }
     const cancel = typeof requestIdleCallback === 'function'
       ? cancelIdleCallback

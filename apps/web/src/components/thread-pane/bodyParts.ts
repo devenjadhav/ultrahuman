@@ -58,12 +58,20 @@ export function bodyParts(m: Message, mailbox: Mailbox): BodyParts {
   return parts
 }
 
-// Parsing a large newsletter on Enter can consume several frames. Prepare only
-// the highlighted last message off-thread. Opening early uses the synchronous path.
-export function prepareBodyParts(message: Message, mailbox: Mailbox, signal: AbortSignal) {
+function largeBody(message: Message) {
+  return (message.bodyHtml || message.bodyText || '').length >= 32 * 1024
+}
+
+// Budget one worker per highlight. If the last body is small, prepare the first
+// large unread message the reader will expand (spec 04 §4.1).
+export function prepareBodyParts(messages: readonly Message[], mailbox: Mailbox, signal: AbortSignal) {
+  if (signal.aborted || typeof Worker === 'undefined') return
+  const last = messages.at(-1)
+  const message = last && largeBody(last) ? last : messages.find(m =>
+    m.isUnread && !m.isDraft && !m.labelIds.includes('TRASH') && largeBody(m),
+  )
+  if (!message) return
   const html = message.bodyHtml
-  const source = html || message.bodyText
-  if (!source || source.length < 32 * 1024 || signal.aborted || typeof Worker === 'undefined') return
   const previous = preparedSplit.get(mailbox)
   if (
     previous?.messageId === message.id &&

@@ -372,7 +372,7 @@ describe('reader interactions', () => {
       const split = vi.spyOn(mailRender, 'splitQuotedHtml')
       const parts = { visible: message.bodyHtml, quoted: '' }
       const controller = new AbortController()
-      prepareBodyParts(message, mailbox, controller.signal)
+      prepareBodyParts([message], mailbox, controller.signal)
       expect(worker.postMessage).toHaveBeenCalledWith({
         body: { bodyHtml: message.bodyHtml }, attachments: [], scanBodyLinks: false, blocked: true, dark: document.body.dataset.originMode === 'dark',
       })
@@ -384,7 +384,7 @@ describe('reader interactions', () => {
 
       const updated = { ...message, bodyHtml: message.bodyHtml + '<p>New</p>' }
       const current = new AbortController()
-      prepareBodyParts(updated, mailbox, current.signal)
+      prepareBodyParts([updated], mailbox, current.signal)
       const fresh = { visible: updated.bodyHtml, quoted: '', hasBlockedImages: false }
       worker.onmessage({ data: { parts: fresh } })
       expect(bodyParts(updated, mailbox)).toBe(fresh)
@@ -395,7 +395,7 @@ describe('reader interactions', () => {
       expect(bodyParts(updated, mailbox)).toEqual({ ...fresh, preparedDocument })
       expect(split).toHaveBeenCalledTimes(2)
 
-      prepareBodyParts(message, mailbox, current.signal)
+      prepareBodyParts([message], mailbox, current.signal)
       worker.onmessage({ data: { parts } })
       const replacement = { ...updated, bodyHtml: '<p>Replacement</p>' }
       const newParts = bodyParts(replacement, mailbox)
@@ -403,6 +403,34 @@ describe('reader interactions', () => {
       expect(bodyParts(replacement, mailbox)).toBe(newParts)
       expect(newParts.preparedDocument).toBeUndefined()
       expect(split).toHaveBeenCalledTimes(3)
+    } finally {
+      if (prior) Object.defineProperty(globalThis, 'Worker', prior)
+      else Reflect.deleteProperty(globalThis, 'Worker')
+    }
+  })
+  it('uses spare prefetch capacity for the first expanded unread body before a short reply', () => {
+    const thread = fixtureThread('prefetch', 'Bulletin')
+    const mailbox = previewRuntime([thread]).mailbox(account.id)
+    const large = { ...thread.messages![0]!, isUnread: true, isDraft: false, bodyHtml: 'newsletter'.repeat(4000) }
+    const reply = { ...large, id: 'reply', isUnread: false, bodyHtml: 'Thanks!' }
+    const skipped = [
+      { ...large, isUnread: false },
+      { ...large, labelIds: ['TRASH'] },
+      { ...large, isDraft: true },
+    ]
+    const postMessage = vi.fn()
+    const prior = Object.getOwnPropertyDescriptor(globalThis, 'Worker')
+    Object.defineProperty(globalThis, 'Worker', { configurable: true, value: vi.fn(() => ({ postMessage })) })
+    try {
+      const signal = new AbortController().signal
+      prepareBodyParts([...skipped, reply], mailbox, signal)
+      expect(postMessage).not.toHaveBeenCalled()
+      prepareBodyParts([...skipped, large, reply], mailbox, signal)
+      expect(postMessage).toHaveBeenCalledTimes(1)
+      expect(postMessage).toHaveBeenCalledWith(expect.objectContaining({ body: { bodyHtml: large.bodyHtml } }))
+      const latest = { ...reply, bodyHtml: 'latest edition'.repeat(4000) }
+      prepareBodyParts([large, latest], mailbox, signal)
+      expect(postMessage).toHaveBeenLastCalledWith(expect.objectContaining({ body: { bodyHtml: latest.bodyHtml } }))
     } finally {
       if (prior) Object.defineProperty(globalThis, 'Worker', prior)
       else Reflect.deleteProperty(globalThis, 'Worker')
@@ -418,9 +446,9 @@ describe('reader interactions', () => {
     Object.defineProperty(globalThis, 'Worker', { configurable: true, value: vi.fn(() => worker) })
     try {
       const signal = new AbortController().signal
-      prepareBodyParts({ ...message, bodyHtml: '<p>Minutes</p>' }, mailbox, signal)
+      prepareBodyParts([{ ...message, bodyHtml: '<p>Minutes</p>' }], mailbox, signal)
       expect(worker.postMessage).not.toHaveBeenCalled()
-      prepareBodyParts(message, mailbox, signal)
+      prepareBodyParts([message], mailbox, signal)
       expect(worker.postMessage).toHaveBeenCalledWith(expect.objectContaining({
         body: { bodyText }, attachments: [], scanBodyLinks: false,
       }))
@@ -442,7 +470,7 @@ describe('reader interactions', () => {
     const prior = Object.getOwnPropertyDescriptor(globalThis, 'Worker')
     Object.defineProperty(globalThis, 'Worker', { configurable: true, value: vi.fn(() => worker) })
     try {
-      prepareBodyParts(message, mailbox, new AbortController().signal)
+      prepareBodyParts([message], mailbox, new AbortController().signal)
       expect(worker.postMessage).toHaveBeenCalledWith(expect.objectContaining({ scanBodyLinks: true }))
       worker.onmessage({ data: { parts: { visible: message.bodyHtml, quoted: '' } } })
       worker.onmessage({ data: { preparedDocument: { blocked: true, dark: false, srcDoc: 'prepared' } } })
@@ -534,7 +562,7 @@ describe('reader interactions', () => {
     const prior = Object.getOwnPropertyDescriptor(globalThis, 'Worker')
     Object.defineProperty(globalThis, 'Worker', { configurable: true, value: vi.fn(() => worker) })
     try {
-      prepareBodyParts(message, mailbox, new AbortController().signal)
+      prepareBodyParts([message], mailbox, new AbortController().signal)
       const { attachments, blocked, dark } = worker.postMessage.mock.calls[0]![0]
       expect(attachments[0].url).toContain('/attachments/' + message.id + '/first')
       const srcDoc = mailRender.buildEmailDocument(html, { attachments, blockRemoteImages: blocked, darkMode: dark })
