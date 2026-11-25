@@ -98,7 +98,11 @@ export function EmailFrame({
           else if (width > column && width <= column * 1.25 + 2)
             content.body.style.zoom = String(column / width)
         }
-        const measure = () => fitColumn(columnWidth())
+        const measureOnLoad = (event: Event) => {
+          // The initial fit already includes our inline stylesheet. Its load
+          // event arrives later, even though its rules applied synchronously.
+          if (event.target !== style) fitColumn(columnWidth())
+        }
         // Measure height at the fitted width. The first wrapper notification can
         // then reuse both dimensions, including for paragraphs reflowed by wide mode.
         content.body.style.display = 'flow-root'
@@ -121,7 +125,7 @@ export function EmailFrame({
           fitColumn(column)
         })
         observer.observe(wrapper)
-        content.addEventListener('load', measure, true)
+        content.addEventListener('load', measureOnLoad, true)
         const focus = () => current.current.onFocus()
         const click = (event: MouseEvent) => {
           const image = (event.target as Element)?.closest?.('img')
@@ -163,7 +167,7 @@ export function EmailFrame({
         cleanup.current = () => {
           stop()
           observer.disconnect()
-          content.removeEventListener('load', measure, true)
+          content.removeEventListener('load', measureOnLoad, true)
           content.removeEventListener('keydown', key)
           content.removeEventListener('pointerdown', focus)
           content.removeEventListener('click', click)

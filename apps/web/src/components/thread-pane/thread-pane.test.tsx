@@ -109,6 +109,8 @@ describe('reader interactions', () => {
     expect(heightAtWidth[0]).toBe('960px')
     expect(width).toHaveBeenCalledTimes(1)
     width.mockClear()
+    fireEvent.load(frame.contentDocument!.head.querySelector('style')!)
+    expect(width).not.toHaveBeenCalled()
     resize()
     expect(width).not.toHaveBeenCalled()
 
