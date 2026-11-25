@@ -48,6 +48,30 @@ it('strips markup without activating content or joining words across blocks', ()
   ).toBe('Hi Sam  A & B')
 })
 
+it('reads plain lines separated by bare HTML breaks without building a fragment', () => {
+  const create = vi.spyOn(document, 'createElement')
+  try {
+    const raw = '<BR/>one<br \t/>two<br\n>three<br>'
+    expect(rowCopy(raw, undefined, true).text).toBe('  one  two  three  ')
+    expect(rowCopy(raw, undefined, false).text).toBe(raw)
+    expect(create).not.toHaveBeenCalled()
+  } finally {
+    create.mockRestore()
+  }
+})
+
+it('keeps HTML parser semantics for breaks mixed with other HTML tokens', () => {
+  for (const [raw, expected] of [
+    ['A<br/>B&amp;C', 'A  B&C'],
+    ['A\r\nB<br>C\0D', 'A\nB  CD'],
+    ['A<!-- <br> -->B<br class="hidden">C', 'AB  C'],
+    ['A<script>"<br>"</script>B<br>C', 'AB  C'],
+    ['A<br\u00a0>B<br>C', 'AB  C'],
+  ] as const) {
+    expect(rowCopy(raw, undefined, true).text).toBe(expected)
+  }
+})
+
 it('keeps nested block boundaries, inline copy and inert template semantics', () => {
   const html = 'A<div><p>B<i>C</i></p><br></div><table><tr><td>D</td>' +
     '<td>E</td></tr></table><script>omit</script><style>omit</style>' +

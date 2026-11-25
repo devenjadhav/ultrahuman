@@ -32,6 +32,10 @@ function snippetText(parent: Node): string {
 
 export function mailText(text: string, field: 'subject' | 'snippet') {
   if (field === 'snippet' && snippetMarkup.test(text)) {
+    // A bare break contributes both boundaries of an empty spaced element.
+    // Keep HTML tokenization and input preprocessing for all other markup.
+    const lines = text.replace(/<br[\t\n\f\r ]*\/?>/gi, '  ')
+    if (!/[<&\r\0]/.test(lines)) return lines
     // Template contents stay inert, including images and custom elements.
     const template = document.createElement('template')
     template.innerHTML = text
