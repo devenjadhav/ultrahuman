@@ -682,10 +682,23 @@ export class Mailbox {
     const sync = await this.api.get<SyncStatus>(url.sync(this.id), signal)
     if (this.state.sync === previous) this.store.setState({ sync })
   }
-  async labels() {
-    this.store.setState({
-      labels: await this.api.get<Label[]>(url.labels(this.id)),
-    })
+  private labelsLoaded = false
+  private labelsRevision = 0
+  async loadLabels(signal?: AbortSignal): Promise<void> {
+    if (this.labelsLoaded) return
+    const revision = this.labelsRevision
+    const labels = await this.api.get<Label[]>(url.labels(this.id), signal)
+    if (revision !== this.labelsRevision) return this.loadLabels(signal)
+    if (this.labelsLoaded) return
+    this.labelsLoaded = true
+    this.store.setState({ labels })
+  }
+  // A server change or reconnect supersedes any older catalog read.
+  refreshLabels() {
+    this.labelsLoaded = false
+    this.labelsRevision++
+    this.api.invalidate(url.labels(this.id))
+    return this.loadLabels()
   }
   // A background read can recur before its previous notification expires.
   // Keep its retry scoped to this resource, independent of user actions.

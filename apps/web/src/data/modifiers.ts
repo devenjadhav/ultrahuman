@@ -257,7 +257,7 @@ export class Modifiers {
       )
     const applyCreatedLabel = async () => {
       try {
-        await box.labels()
+        await box.refreshLabels()
       } catch {
         // A successful creation needs only a fresh catalog lookup on retry.
       }

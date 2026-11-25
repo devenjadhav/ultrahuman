@@ -6,6 +6,7 @@ import {
   AccountContext,
   DataContext,
   useList,
+  useLabels,
   useThread,
   useContactProfile,
   useMessageBody,
@@ -424,6 +425,48 @@ it('shares GET requests while allowing one consumer to cancel', async () => {
   resolve(Response.json(['ok']))
   expect(await other).toEqual(['ok'])
   expect(f).toHaveBeenCalledOnce()
+})
+it('shares a loaded label catalog with the reader, including an empty catalog, and follows server changes', async () => {
+  const runtime = fakeServer()
+  const box = runtime.mailbox('demo')
+  const stop = runtime.start(false)
+  const get = vi.spyOn(box.api, 'get')
+  const wrapper = ({ children }: PropsWithChildren) => (
+    <DataContext.Provider value={runtime}>{children}</DataContext.Provider>
+  )
+  try {
+    get.mockResolvedValueOnce([])
+    const list = renderHook(() => useLabels(box.id), { wrapper })
+    const initial = list.result.current
+    await waitFor(() => expect(list.result.current).not.toBe(initial))
+    const reader = renderHook(() => useLabels(box.id), { wrapper })
+    const reads = () => get.mock.calls.filter(([path]) => path === endpoints.labels(box.id))
+    expect(reader.result.current).toBe(list.result.current)
+    expect(reads()).toHaveLength(1)
+    act(() => runtime.bus.emit({ type: 'labels.changed', accountId: box.id }))
+    await waitFor(() => expect(reader.result.current.some(label => label.name === 'Work')).toBe(true))
+    expect(list.result.current).toBe(reader.result.current)
+    expect(reads()).toHaveLength(2)
+  } finally {
+    stop()
+  }
+})
+it('keeps a newer label refresh when the first read finishes late and retries after failure', async () => {
+  const box = fakeServer().mailbox('demo')
+  const get = vi.spyOn(box.api, 'get')
+  get.mockRejectedValueOnce(new Error('offline'))
+  await expect(box.loadLabels()).rejects.toThrow('offline')
+  let finish!: (labels: []) => void
+  get.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+  const initial = box.loadLabels()
+  await box.refreshLabels()
+  const fresh = box.state.labels
+  expect(fresh.length).toBeGreaterThan(0)
+  finish([])
+  await initial
+  expect(box.state.labels).toBe(fresh)
+  await box.loadLabels()
+  expect(get).toHaveBeenCalledTimes(3)
 })
 it('renders a list, opens a thread, fetches its body and autosaves a draft on unmount', async () => {
   const r = fakeServer(),
