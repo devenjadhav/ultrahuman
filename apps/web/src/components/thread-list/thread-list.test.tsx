@@ -538,6 +538,26 @@ it('publishes one account-scoped controller and resolves select-all across every
   expect(controller).toBeUndefined()
 })
 
+it('persists the last scroll offset on settle and when leaving before the debounce', async () => {
+  const runtime = fakeServer()
+  const box = runtime.mailbox('demo')
+  const view = render(
+    <DataContext.Provider value={runtime}>
+      <ListView accountId="demo" listId="all" />
+    </DataContext.Provider>,
+  )
+  const grid = await screen.findByRole('grid')
+  const shadow = view.container.querySelector('.ThreadListView-header-gradient')!
+  fireEvent.scroll(grid, { target: { scrollTop: 180 } })
+  expect(shadow.classList.contains('show')).toBe(true)
+  await waitFor(() => expect(box.list('all').anchor).toBe(180))
+  fireEvent.scroll(grid, { target: { scrollTop: 0 } })
+  expect(shadow.classList.contains('show')).toBe(false)
+  fireEvent.scroll(grid, { target: { scrollTop: 72 } })
+  view.unmount()
+  expect(box.list('all').anchor).toBe(72)
+})
+
 it('offers new messages when mail arrives above a scrolled viewport', async () => {
   const runtime = fakeServer(),
     box = runtime.mailbox('demo')

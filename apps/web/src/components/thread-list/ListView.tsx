@@ -17,7 +17,7 @@ import {
   useState,
 } from 'react'
 import type { ReactNode } from 'react'
-import { useVirtualizer } from '@tanstack/react-virtual'
+import { observeElementOffset, useVirtualizer } from '@tanstack/react-virtual'
 import type { ListId, Attachment } from '@ultrahuman/core'
 import { getSnoozePresets } from '@ultrahuman/core/dates'
 import {
@@ -201,6 +201,9 @@ function ThreadList(props: ListViewProps) {
   const scroll = useRef<HTMLDivElement>(null)
   const estimateSize = useCallback((i: number) => entries[i]!.height, [entries])
   const getItemKey = useCallback((i: number) => entries[i]!.id, [entries])
+  const offset = useRef(list.anchor)
+  const anchorTimer = useRef<ReturnType<typeof setTimeout>>()
+  const setAnchor = list.setAnchor
   const v = useVirtualizer({
     count: entries.length,
     getScrollElement: () => scroll.current,
@@ -209,6 +212,20 @@ function ThreadList(props: ListViewProps) {
     overscan: 6,
     scrollMargin: listInset,
     initialOffset: list.anchor,
+    // Share the native offset read. Reading scrollTop after the virtual window
+    // commits would force layout of the newly recycled rows.
+    observeElementOffset: (instance, notify) =>
+      observeElementOffset(instance, (top, scrolling) => {
+        if (scrolling) {
+          offset.current = top
+          setShadow(top > 0)
+          if (!top) setShowBanner(false)
+          setContext(null)
+          clearTimeout(anchorTimer.current)
+          anchorTimer.current = setTimeout(() => setAnchor(offset.current), 100)
+        }
+        notify(top, scrolling)
+      }),
   })
   const items = v.getVirtualItems()
   const committedKeys = useRef(new Map<string, number>())
@@ -244,8 +261,7 @@ function ThreadList(props: ListViewProps) {
     if (end !== undefined && list.cursor && !list.error && !list.pending)
       list.onRangeEnd(end)
   }, [end, list.cursor, list.onRangeEnd, list.pending, list.error])
-  const startId = useRef(list.ids[0]),
-    offset = useRef(list.anchor)
+  const startId = useRef(list.ids[0])
   useLayoutEffect(() => {
     const head = list.ids[0],
       previous = startId.current
@@ -296,25 +312,9 @@ function ThreadList(props: ListViewProps) {
       return () => clearTimeout(timer)
     }
   }, [arrivals])
-  const setAnchor = list.setAnchor
-  useEffect(() => {
-    const el = scroll.current
-    if (!el) return
-    let timer: ReturnType<typeof setTimeout>
-    const onScroll = () => {
-      setContext(null)
-      offset.current = el.scrollTop
-      setShadow(el.scrollTop > 0)
-      if (!el.scrollTop) setShowBanner(false)
-      clearTimeout(timer)
-      timer = setTimeout(() => setAnchor(offset.current), 100)
-    }
-    el.addEventListener('scroll', onScroll, { passive: true })
-    return () => {
-      clearTimeout(timer)
-      el.removeEventListener('scroll', onScroll)
-      setAnchor(offset.current)
-    }
+  useEffect(() => () => {
+    clearTimeout(anchorTimer.current)
+    setAnchor(offset.current)
   }, [setAnchor])
   const go =
     props.onListChange ??
