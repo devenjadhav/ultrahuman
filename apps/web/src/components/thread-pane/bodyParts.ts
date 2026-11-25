@@ -149,20 +149,22 @@ function startWorker(signal: AbortSignal) {
 
 // The header also considers links in collapsed messages (spec 04 §4.14).
 // Walk newest first, using one idle worker until a link or header settles the target.
-function prepareCollapsedLinks(messages: readonly Message[], mailbox: Mailbox, signal: AbortSignal) {
-  if (!messages.some(message => message.bodyHtml && largeBody(message))) return
+function prepareCollapsedLinks(
+  messages: readonly Message[], mailbox: Mailbox, signal: AbortSignal,
+  task?: ReturnType<typeof startWorker>,
+) {
+  if (!messages.some(message => message.bodyHtml && largeBody(message))) return task?.stop()
   const previous = collapsedLinks.get(mailbox)
   const results = new Map<string, boolean>()
   collapsedLinks.set(mailbox, results)
   let index = messages.length
-  let task: ReturnType<typeof startWorker>
   function next() {
     while (index > 0) {
       const message = messages[--index]!
       if (headerHasUnsubscribe(message)) break
       const html = message.bodyHtml
       if (!html || !largeBody(message) || !/<a\b/i.test(html)) continue
-      const known = results.get(html) ?? previous?.get(html) ?? scannedLink(message)
+      const known = previous?.get(html) ?? cachedBodyLink(message, mailbox)
       if (known !== undefined) {
         results.set(html, known)
         if (known) break
@@ -198,7 +200,10 @@ export function prepareBodyParts(messages: readonly Message[], mailbox: Mailbox,
   const sameBody = previous?.messageId === message.id &&
     previous.html === html &&
     previous.text === message.bodyText
-  if (sameBody && previous.complete) return
+  if (sameBody && previous.complete) {
+    if (messages.length > 1) prepareCollapsedLinks(messages, mailbox, signal)
+    return
+  }
   const task = startWorker(signal)
   if (!task) return
   const { worker, stop } = task
@@ -231,7 +236,10 @@ export function prepareBodyParts(messages: readonly Message[], mailbox: Mailbox,
       preparedSplit.set(mailbox, expected)
       if (!complete) return
     }
-    stop()
+    // The focused document is ready. Use the same worker for any remaining
+    // header metadata from other messages before the user presses Enter.
+    if (messages.length > 1) prepareCollapsedLinks(messages, mailbox, signal, task)
+    else stop()
   }
   worker.postMessage({
     body: html ? { bodyHtml: html } : { bodyText: message.bodyText },

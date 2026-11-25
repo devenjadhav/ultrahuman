@@ -539,6 +539,45 @@ describe('reader interactions', () => {
       vi.unstubAllGlobals()
     }
   })
+  it.each([true, false])('continues a prepared document’s worker only when older link metadata is needed (latest match: %s)', (latestMatch) => {
+    const thread = fixtureThread('newsletter', 'Bulletin')
+    const mailbox = previewRuntime([thread]).mailbox(account.id)
+    const newsletter = { ...thread.messages![0]!, listUnsubscribe: undefined,
+      bodyHtml: '<a href="https://example.org">Manage preferences</a>'.repeat(1000) }
+    const reply = { ...newsletter, id: 'reply',
+      bodyHtml: '<p>Thanks</p>'.repeat(3000) + '<a href="https://example.org">Archive</a>' }
+    const messages = [newsletter, reply]
+    const makeWorker = vi.fn(() => ({ postMessage: vi.fn(), terminate: vi.fn(), onmessage: vi.fn() }))
+    vi.stubGlobal('Worker', makeWorker)
+    try {
+      const controller = new AbortController()
+      prepareBodyParts(messages, mailbox, controller.signal)
+      const worker = makeWorker.mock.results[0]!.value
+      worker.onmessage({ data: { parts: { visible: reply.bodyHtml, quoted: '' } } })
+      worker.onmessage({ data: { preparedDocument: { srcDoc: 'prepared', dark: false, blocked: true } } })
+      expect(worker.postMessage).toHaveBeenCalledTimes(1)
+      worker.onmessage({ data: { bodyHasUnsubscribe: latestMatch } })
+      expect(makeWorker).toHaveBeenCalledTimes(1)
+      if (latestMatch) {
+        expect(worker.postMessage).toHaveBeenCalledTimes(1)
+        expect(worker.terminate).toHaveBeenCalledOnce()
+        return
+      }
+      expect(worker.postMessage).toHaveBeenLastCalledWith({ linkScanHtml: newsletter.bodyHtml })
+      controller.abort()
+      worker.onmessage({ data: { bodyHasUnsubscribe: false } })
+      prepareBodyParts(messages, mailbox, new AbortController().signal)
+      const retry = makeWorker.mock.results[1]!.value
+      expect(retry.postMessage.mock.calls).toEqual([[{ linkScanHtml: newsletter.bodyHtml }]])
+      retry.onmessage({ data: { bodyHasUnsubscribe: true } })
+      const detect = vi.spyOn(mailRender, 'findUnsubscribe')
+      expect(hasUnsubscribe(newsletter, mailbox)).toBe(true)
+      expect(hasUnsubscribe(reply, mailbox)).toBe(false)
+      expect(detect.mock.calls.every(([input]) => !input.bodyHtml)).toBe(true)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
   it('skips the worker scan already completed by immediate Enter', () => {
     const thread = fixtureThread('collapsed', 'Bulletin')
     const mailbox = previewRuntime([thread]).mailbox(account.id)
