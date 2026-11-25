@@ -256,6 +256,29 @@ describe('mailbox', () => {
     expect(post.mock.calls[1]).toEqual(post.mock.calls[0])
     expect(box.state.threads[plain.id]?.isStarred).toBe(true)
   })
+  it('publishes updated summaries without replacing hydrated message snapshots', async () => {
+    const box = fakeServer().mailbox('demo')
+    await box.load('inbox')
+    const summary = box.state.threads.t1!
+    await box.detail(summary.id)
+    const hydrated = box.state.messages
+    box.ingest([{ ...summary, subject: 'Updated subject' }])
+    expect(box.state.threads.t1?.subject).toBe('Updated subject')
+    expect(box.state.messages).toBe(hydrated)
+
+    const original = hydrated.m1!
+    const settle = box.begin({
+      type: 'modifyMessageLabels', accountId: box.id,
+      messageIds: [original.id], add: ['STARRED'], remove: [],
+    })
+    expect(box.state.messages.m1?.labelIds).toContain('STARRED')
+    settle(false)
+    expect(box.state.messages.m1).toEqual(original)
+    const restored = box.state.messages
+    box.remove(summary.id)
+    expect(box.state.messages.m1).toBeUndefined()
+    expect(restored.m1).toEqual(original)
+  })
   it('opens a warmed row before navigation and consumes that preload once', async () => {
     const box = fakeServer().mailbox('demo')
     await box.load('inbox')

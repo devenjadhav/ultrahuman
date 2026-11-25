@@ -202,19 +202,25 @@ export class Mailbox {
     })
   }
   private project(ids: string[]) {
-    const threads = { ...this.state.threads },
-      messages = { ...this.state.messages }
+    const threads = { ...this.state.threads }
+    let messages = this.state.messages
     for (const id of ids) {
       let t = this.base.get(id)
       for (const j of this.journal)
         if (t && j.result !== false) t = apply(t, j.modifier)
-      if (t) {
-        threads[id] = t
-        for (const m of t.messages ?? [])
-          messages[m.id] = { ...messages[m.id], ...m }
-      } else {
-        for (const m of threads[id]?.messages ?? []) delete messages[m.id]
-        delete threads[id]
+      const previous = threads[id]?.messages
+      if (t) threads[id] = t
+      else delete threads[id]
+
+      // Summary pages retain the hydrated array. Only publish message changes
+      // when a detail, modifier, or removal actually touches the index.
+      if (previous === t?.messages) continue
+      const affected = t ? t.messages : previous
+      if (!affected?.length) continue
+      if (messages === this.state.messages) messages = { ...messages }
+      for (const m of affected) {
+        if (t) messages[m.id] = { ...messages[m.id], ...m }
+        else delete messages[m.id]
       }
     }
     return { threads, messages }
