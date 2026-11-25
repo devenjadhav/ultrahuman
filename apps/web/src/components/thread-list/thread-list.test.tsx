@@ -9,7 +9,7 @@ import {
   waitFor,
 } from '@testing-library/react'
 import { useState } from 'react'
-import type { Account, ListId, Thread } from '@ultrahuman/core'
+import type { Account, Label, ListId, Thread } from '@ultrahuman/core'
 import { fakeServer } from '../../data/dev/fakeServer'
 import { AccountContext, DataContext } from '../../data/hooks'
 import { ListView } from './ListView'
@@ -349,6 +349,38 @@ it('updates the fitted sender text in place when a virtual slot changes thread',
   expect(label.firstChild).toBe(text)
   expect(label.childNodes).toHaveLength(1)
   expect(text?.textContent).toBe('Ann, Bill, Chris, Di')
+})
+it('keeps label controls current when their row slot and catalog are reused', () => {
+  const runtime = fakeServer()
+  runtime.mailbox('demo').ingest([thread, { ...thread, id: 'second' }])
+  const actions = { goToList: vi.fn(), toggleSelect: vi.fn(), focus: vi.fn() }
+  const work: Label = { accountId: 'demo', id: 'Work', name: 'Work', type: 'user' }
+  const slot = (id: string, label: Label, multi = false) => (
+    <DataContext.Provider value={runtime}>
+      <AccountContext.Provider value="demo">
+        <ThreadListItem
+          id={id} rank={0} listId="inbox" labelsForRow={rowLabelSelector([label], 'inbox')}
+          c={actions as unknown as ThreadListController} senderWidth={180} now={now}
+          selected={false} highlighted={false} departing={false} multi={multi} unreadMode={false}
+        />
+      </AccountContext.Provider>
+    </DataContext.Provider>
+  )
+  const view = render(slot(thread.id, work))
+  const chip = screen.getByRole('button', { name: 'Work' })
+  view.rerender(slot('second', work, true))
+  fireEvent.click(chip)
+  expect(actions.toggleSelect).toHaveBeenCalledWith('second')
+  expect(actions.goToList).not.toHaveBeenCalled()
+
+  view.rerender(slot('second', {
+    ...work, name: 'Renamed', color: { background: '#4986E7', text: '#ffffff' },
+  }))
+  expect(screen.getByRole('button', { name: 'Renamed' })).toBe(chip)
+  expect(chip.title).toBe('Renamed')
+  expect(chip.firstElementChild?.classList.contains('text-4986e7')).toBe(true)
+  fireEvent.click(chip)
+  expect(actions.goToList).toHaveBeenCalledWith('label:Work')
 })
 it('exposes independent row controls and routes each click to its own action', () => {
   const runtime = fakeServer()

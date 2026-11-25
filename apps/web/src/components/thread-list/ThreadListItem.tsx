@@ -19,6 +19,7 @@ import type { MouseEvent } from 'react'
 import type {
   Account,
   Attachment,
+  Label,
   ListId,
   Thread,
   SearchMatch,
@@ -323,6 +324,35 @@ function Status({
   )
 }
 
+const RowLabel = memo(function RowLabel({
+  label,
+  outlook,
+  multi,
+  goToList,
+}: {
+  label: Label
+  outlook: boolean
+  multi: boolean
+  goToList: ThreadListController['goToList']
+}) {
+  return (
+    <button
+      className="ThreadLabel-clickable"
+      title={label.name}
+      onClick={(e) => {
+        if (!multi && !e.shiftKey && !e.metaKey && !e.ctrlKey) {
+          e.stopPropagation()
+          goToList(`label:${label.id}`)
+        }
+      }}
+    >
+      <span className={threadLabelClass(label)} title={label.name}>
+        {label.id === 'SPAM' && outlook ? 'Junk' : label.name}
+      </span>
+    </button>
+  )
+})
+
 export interface RowProps {
   match?: SearchMatch
   onPreviewAttachment?(threadId: string, attachment: Attachment): void
@@ -498,30 +528,15 @@ export const ThreadListItem = memo(function ThreadListItem({
           )}
         </button>
         <div className="ThreadListItem-subject-snippet">
-          {chips.map((l) => {
-            return (
-              <button
-                className="ThreadLabel-clickable"
-                key={l.id}
-                title={l.name}
-                onClick={(e) => {
-                  if (!multi && !e.shiftKey && !e.metaKey && !e.ctrlKey) {
-                    e.stopPropagation()
-                    c.goToList(`label:${l.id}`)
-                  }
-                }}
-              >
-                <span
-                  className={threadLabelClass(l)}
-                  title={l.name}
-                >
-                  {l.id === 'SPAM' && account?.provider === 'outlook'
-                    ? 'Junk'
-                    : l.name}
-                </span>
-              </button>
-            )
-          })}
+          {chips.map((label) => (
+            <RowLabel
+              key={label.id}
+              label={label}
+              multi={multi}
+              outlook={account?.provider === 'outlook'}
+              goToList={c.goToList}
+            />
+          ))}
           {subject && (
             <div className="ThreadListItem-subject" dir="auto">
               <RowHighlight
