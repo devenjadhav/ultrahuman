@@ -108,13 +108,12 @@ export function parseInvite(ics: string, own: string[]): Invite | undefined {
 }
 export function useCalendarAttachment(
   files: Attachment[],
-  own: string[],
   enabled: boolean,
 ) {
   const file = enabled
     ? files.find(
         (f) =>
-          f.mimeType.split(';')[0] === 'text/calendar' ||
+          f.mimeType.split(';')[0]?.toLowerCase() === 'text/calendar' ||
           /\.ics$/i.test(f.filename),
       )
     : undefined
@@ -133,5 +132,5 @@ export function useCalendarAttachment(
     void read().catch(() => {})
     return () => ac.abort()
   }, [file?.url, file?.size])
-  return ics && ics.url === file?.url ? parseInvite(ics.text, own) : undefined
+  return ics && ics.url === file?.url ? ics.text : undefined
 }

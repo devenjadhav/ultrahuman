@@ -790,6 +790,7 @@ function Reader(
                           m.isStarred ? 'Star removed.' : 'Starred.',
                         )
                       }
+                      renderCalendarInvite={p.renderCalendarInvite}
                       invite={p.invites?.[m.id]}
                       onRespond={
                         p.onRsvp ? (r) => p.onRsvp?.(m.id, r) : undefined

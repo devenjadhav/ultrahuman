@@ -68,6 +68,25 @@ async function setup(
   return { ...result, ref, thread, post, runtime, updateProps }
 }
 describe('reader interactions', () => {
+  it('uses the expanded invitation attachment for the calendar card and its reader fallback', async () => {
+    const thread = fixtureThread('proof', 'Proof review')
+    const message = thread.messages![0]!
+    message.attachments = [{
+      id: 'event', messageId: message.id, filename: 'review.ics',
+      mimeType: 'text/calendar', size: 90, isInline: false,
+    }]
+    const ics = 'BEGIN:VEVENT\nDTSTART:20261126T120000Z\nSUMMARY:Proof review\nEND:VEVENT'
+    const read = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(ics))
+    const { container, updateProps } = await setup('proof', { markRead: false }, thread)
+    const article = container.querySelector('[data-message-id="' + message.id + '"]')!
+    expect(read).not.toHaveBeenCalled()
+    fireEvent.click(within(article as HTMLElement).getByRole('button'))
+    await screen.findByRole('region', { name: 'Proof review' })
+    updateProps({ renderCalendarInvite: text => <div role="note">{text}</div> })
+    expect(screen.getByRole('note').textContent).toBe(ics)
+    expect(screen.queryByRole('region', { name: 'Proof review' })).toBeNull()
+    expect(read).toHaveBeenCalledTimes(1)
+  })
   it('renders decoded subject and collapsed snippet text and measures the visible subject', async () => {
     const subject = 'Maps <v2> &amp; '.repeat(7).trimEnd()
     const thread = fixtureThread('proof', subject)

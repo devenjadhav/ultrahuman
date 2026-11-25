@@ -382,12 +382,6 @@ body:has(.LayerTarget-modal > .Command, .LayerTarget-modal > .ShortcutsHelp)
   display: flex;
   flex-direction: column;
 }
-.shell-calendar-invite {
-  order: -1;
-}
-.MessagePane-iframe-wrapper:has(.shell-calendar-invite) > .CalendarInvite {
-  display: none;
-}
 .isBrowser .MainContainer > .SeeYourWeekPage {
   margin-top: 0;
 }

@@ -24,13 +24,12 @@ import {
   useRoute,
 } from '../data/router'
 import { preferences } from '../data/preferences'
-import { useRoutedCalendarController, validDay } from '../components/calendar'
+import { CalendarInvite, useRoutedCalendarController, validDay } from '../components/calendar'
 import {
   routeCalendar,
   useShellCalendar,
   calendarTitle,
 } from './adapters/calendar'
-import { InviteCards } from './adapters/InviteCards'
 import {
   composeFrame,
   AvailabilityDialog,
@@ -789,9 +788,11 @@ export function Workspace({
                       threadId,
                       sourceList: listId,
                       onNavigateThread: adjacent,
-                      renderNudge: provider && (
-                        <InviteCards provider={provider} threadId={threadId} />
-                      ),
+                      renderCalendarInvite: provider ? (ics) => (
+                        <div className="shell-calendar-invite">
+                          <CalendarInvite provider={provider} ics={ics} />
+                        </div>
+                      ) : undefined,
                       onComposeIntent: (intent) => {
                         const id = intent.draftId ?? crypto.randomUUID()
                         if (intro.current) {

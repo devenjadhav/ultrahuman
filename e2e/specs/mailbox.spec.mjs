@@ -510,3 +510,39 @@ test('opening a long read conversation leaves four rows above the final reply', 
   await page.setViewportSize({ width: 1280, height: 800 })
   await expect.poll(() => pane.evaluate(el => el.scrollTop)).toBe(40)
 })
+
+test('expanding a calendar invitation loads one attachment into its message', async ({ page, stack }) => {
+  const { threads: [first] } = await stack.api('/lists/inbox')
+  await page.route('**/threads/' + first.id, async route => {
+    const response = await route.fetch()
+    const thread = await response.json()
+    const last = thread.messages.at(-1)
+    thread.messages = [
+      { ...last, id: 'invite-note', subject: 'Review', isUnread: false, isDraft: false,
+        attachments: [{ id: 'event', messageId: 'invite-note', filename: 'review.ics',
+          mimeType: 'text/calendar', size: 200, isInline: false }] },
+      { ...last, attachments: [], isUnread: false },
+    ]
+    await route.fulfill({ response, json: thread })
+  })
+  let reads = 0
+  await page.route('**/attachments/invite-note/event', route => {
+    reads++
+    return route.fulfill({
+      contentType: 'text/calendar',
+      body: ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'UID:design-review',
+        'DTSTART:20261126T120000Z', 'DTEND:20261126T123000Z', 'SUMMARY:Design review',
+        'END:VEVENT', 'END:VCALENDAR'].join('\r\n'),
+    })
+  })
+  await page.goto(stack.web + '0/inbox')
+  await expect(rows(page).first()).toHaveAttribute('id', 'ThreadListItem-' + first.id)
+  await page.keyboard.press('Enter')
+  const message = page.locator('[data-message-id="invite-note"]')
+  await expect(message.locator('.MessagePane-collapsed')).toBeVisible()
+  expect(reads).toBe(0)
+  await message.locator('.MessagePane-collapsed').click()
+  await expect(message.getByRole('article', { name: 'Design review' }).getByRole('button', { name: 'Add To Calendar' })).toBeVisible()
+  await expect(message.getByText('review.ics')).toHaveCount(0)
+  expect(reads).toBe(1)
+})

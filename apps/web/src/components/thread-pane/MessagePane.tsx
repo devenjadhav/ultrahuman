@@ -8,7 +8,7 @@ import {
   formatSnoozeBadge,
 } from '@ultrahuman/core/dates'
 import { useMailbox, useMessageBody, useRuntime } from '../../data/hooks'
-import { useCalendarAttachment } from './calendar'
+import { parseInvite, useCalendarAttachment } from './calendar'
 import { Icon } from './ThreadGlyph'
 import { Tool } from './primitives'
 import { MessageBody } from './MessageBody'
@@ -39,6 +39,7 @@ interface Props {
   star(): void
   onPreview(state: PreviewState): void
   onLinkHover(url: string): void
+  renderCalendarInvite?(ics: string): ReactNode
   invite?: Invite
   onRespond?: (r: RSVP) => void
   inlineHidden?: boolean
@@ -262,12 +263,9 @@ function ExpandedContent(
     [body.attachments, body.accountId, body.id, base],
   )
   const forwarded = /^fwd:/i.test(body.subject)
-  const parsedInvite = useCalendarAttachment(
-    files,
-    p.own,
-    !p.invite && !forwarded,
-  )
-  const invite = !forwarded && (p.invite ?? parsedInvite)
+  const ics = useCalendarAttachment(files, !forwarded && (!p.invite || !!p.renderCalendarInvite))
+  const invite = !forwarded && (p.invite ?? (ics && parseInvite(ics, p.own)))
+  const calendarCard = ics && p.renderCalendarInvite?.(ics)
   const mailbox = useMailbox(body.accountId)
   const parts = useMemo(() => bodyParts(body, mailbox), [mailbox, body.bodyHtml, body.bodyText])
   const attachmentKey = useMemo(() => cidAttachmentKey(files), [files])
@@ -287,7 +285,7 @@ function ExpandedContent(
   )
   return (
     <div className="MessagePane-iframe-wrapper">
-      {invite && <CalendarInvite invite={invite} onRespond={p.onRespond} />}
+      {calendarCard || (invite && <CalendarInvite invite={invite} onRespond={p.onRespond} />)}
       <MessageBody
         parts={parts}
         preparedMatchesFiles={preparedMatchesFiles}
