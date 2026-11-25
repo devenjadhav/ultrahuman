@@ -170,7 +170,7 @@ export function listDateFormatter(now: number) {
   const tomorrow = new Date(now).setHours(24, 0, 0, 0)
   let cachedDay: number | undefined
   let label = ''
-  return (date: number) => {
+  function formatDate(date: number) {
     if (date === 4e12 || date === 5e12 || date >= tomorrow)
       return formatListDate(date, now)
     if (date >= midnight) {
@@ -186,24 +186,36 @@ export function listDateFormatter(now: number) {
     }
     return label
   }
+
+  // Bulk reminders and scheduled sends can share the same instant. Keep just
+  // the last formatted deadline for this list clock, independent of its prefix.
+  let deadline: { at: number; label: string; title: string } | undefined
+  function formatDeadline(at: number) {
+    if (deadline?.at !== at)
+      deadline = { at, label: formatDate(at), title: formatSnoozeBadge(at, now) }
+    return deadline
+  }
+  return { formatDate, formatDeadline }
 }
 
 export function dateInfo(
   t: Thread,
   listId: ListId,
   now = Date.now(),
-  formatDate = (date: number) => formatListDate(date, now),
+  formatter = listDateFormatter(now),
 ) {
   const { scheduledSendAt, reminder, snoozedUntil } = t.meta
   const at = scheduledSendAt ?? reminder?.at ?? snoozedUntil
-  if (at != null)
+  if (at != null) {
+    const deadline = formatter.formatDeadline(at)
     return {
       text:
         (scheduledSendAt != null ? 'Scheduled: ' : 'Remind me: ') +
-        formatDate(at),
+        deadline.label,
       modifier: scheduledSendAt != null ? 'scheduled' : 'snoozed',
-      title: formatSnoozeBadge(at, now),
+      title: deadline.title,
     }
+  }
   const message = t.messages
     ?.filter((m) =>
       listId === 'sent'
@@ -216,7 +228,7 @@ export function dateInfo(
   const date =
     (!listId.startsWith('search:') && message?.internalDate) || t.lastMessageAt
   return {
-    text: date ? formatDate(date) : '',
+    text: date ? formatter.formatDate(date) : '',
     modifier: '',
     title: date ? new Date(date).toLocaleString() : '',
   }

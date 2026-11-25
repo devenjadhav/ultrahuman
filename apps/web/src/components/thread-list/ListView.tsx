@@ -186,7 +186,7 @@ function ThreadList(props: ListViewProps) {
     const timer = setInterval(() => setNow(Date.now()), 60000)
     return () => clearInterval(timer)
   }, [])
-  const formatDate = useMemo(() => listDateFormatter(now), [now])
+  const dateFormatter = useMemo(() => listDateFormatter(now), [now])
   const today = new Date(now).toDateString()
   const entries = useMemo(
     () => listEntries(list.ids, list.getThreadAt, listId, new Date(today)),
@@ -701,7 +701,7 @@ function ThreadList(props: ListViewProps) {
                     unreadMode,
                     senderWidth,
                     centerWidth,
-                    formatDate,
+                    dateFormatter,
                     now,
                   }}
                   selected={list.selected.has(row.id)}

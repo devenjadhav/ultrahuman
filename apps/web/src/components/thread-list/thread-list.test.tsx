@@ -227,12 +227,29 @@ it('prioritizes scheduled send over reminder and snooze, then the standard date'
       .text,
   ).toBe('3/21/2025')
 })
+it('reuses a bulk deadline across row types and refreshes it when the list clock changes', () => {
+  const tomorrow = +new Date(2026, 10, 24, 9)
+  const formatter = listDateFormatter(now)
+  const reminder = { ...thread, meta: { snoozedUntil: tomorrow } }
+  const scheduled = { ...thread, meta: { scheduledSendAt: tomorrow } }
+  const first = formatter.formatDeadline(tomorrow)
+  expect(dateInfo(reminder, 'inbox', now, formatter)).toEqual({
+    text: 'Remind me: NOV 24', title: 'Tomorrow, 9:00 AM', modifier: 'snoozed',
+  })
+  expect(dateInfo(scheduled, 'scheduled', now, formatter)).toEqual({
+    text: 'Scheduled: NOV 24', title: 'Tomorrow, 9:00 AM', modifier: 'scheduled',
+  })
+  expect(formatter.formatDeadline(tomorrow)).toBe(first)
+  expect(formatter.formatDeadline(tomorrow + 60000).title).toBe('Tomorrow, 9:01 AM')
+  expect(listDateFormatter(tomorrow).formatDeadline(tomorrow).title).toBe('Today, 9:00 AM')
+})
 it('shares older day labels while keeping same-day times and exact tooltips per message', () => {
-  const formatDate = listDateFormatter(now)
+  const formatter = listDateFormatter(now)
+  const { formatDate } = formatter
   const first = +new Date(2026, 10, 22, 0, 5)
   const last = +new Date(2026, 10, 22, 23, 55)
   for (const at of [first, last]) {
-    const row = dateInfo({ ...thread, lastMessageAt: at }, 'search:', now, formatDate)
+    const row = dateInfo({ ...thread, lastMessageAt: at }, 'search:', now, formatter)
     expect(row.text).toBe('NOV 22')
     expect(row.title).toBe(new Date(at).toLocaleString())
   }
@@ -241,11 +258,11 @@ it('shares older day labels while keeping same-day times and exact tooltips per 
   expect(formatDate(now + 60000)).toBe('9:06 AM')
   expect(formatDate(4e12)).toBe('Someday')
   expect(formatDate(5e12)).toBe('Never')
-  expect(listDateFormatter(+new Date(2026, 10, 24))(now)).toBe('NOV 23')
+  expect(listDateFormatter(+new Date(2026, 10, 24)).formatDate(now)).toBe('NOV 23')
 })
 it('uses local midnight boundaries and a 12-hour clock on short and long days', () => {
   for (const [month, day] of [[2, 8], [10, 1]] as const) {
-    const format = listDateFormatter(+new Date(2026, month, day, 12))
+    const format = listDateFormatter(+new Date(2026, month, day, 12)).formatDate
     const start = +new Date(2026, month, day)
     const end = +new Date(2026, month, day + 1)
     for (let at = start; at < end; at += 15 * 60000) {

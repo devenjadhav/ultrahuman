@@ -32,6 +32,7 @@ import { measure, fitCopy } from './textMetrics'
 import { CheckBox, Icon } from './ListGlyph'
 import {
   dateInfo,
+  type listDateFormatter,
   reminderTooltip,
   fitNames,
   senderInfo,
@@ -428,7 +429,7 @@ export interface RowProps {
   multi: boolean
   unreadMode: boolean
   senderWidth: number
-  formatDate?: (date: number) => string
+  dateFormatter?: ReturnType<typeof listDateFormatter>
   centerWidth?: number
   now: number
 }
@@ -447,7 +448,7 @@ export const ThreadListItem = memo(function ThreadListItem({
   unreadMode,
   senderWidth,
   centerWidth = 600,
-  formatDate,
+  dateFormatter,
   onPreviewAttachment,
   match,
   now,
@@ -468,7 +469,7 @@ export const ThreadListItem = memo(function ThreadListItem({
   const interactiveStatus = highlighted || selected
   const withAttachments = search && t.hasAttachments
   const { contacts, prefix } = senderInfo(t, listId)
-  const date = dateInfo(t, listId, now, formatDate)
+  const date = dateInfo(t, listId, now, dateFormatter)
   const count = search && t.messageCount > 1 ? ' (' + t.messageCount + ')' : ''
   const { names, display } = rowSender(
     t, contacts, account, terms, match,
