@@ -127,8 +127,10 @@ export function hasEarlierUnsubscribe(messages: readonly Message[], end: number,
   return false
 }
 
+const preparationThreshold = 32 * 1024
+
 function largeBody(message: Message) {
-  return (message.bodyHtml || message.bodyText || '').length >= 32 * 1024
+  return (message.bodyHtml || message.bodyText || '').length >= preparationThreshold
 }
 
 function startWorker(signal: AbortSignal) {
@@ -153,7 +155,16 @@ function prepareCollapsedLinks(
   messages: readonly Message[], mailbox: Mailbox, signal: AbortSignal,
   task?: ReturnType<typeof startWorker>,
 ) {
-  if (!messages.some(message => message.bodyHtml && largeBody(message))) return task?.stop()
+  // Enter may need every newer edition before it reaches a matching link.
+  // Count that work together, stopping where a header already supplies the target.
+  let linkedLength = 0
+  for (let i = messages.length - 1; i >= 0 && linkedLength < preparationThreshold; i--) {
+    const message = messages[i]!
+    if (headerHasUnsubscribe(message)) break
+    const html = message.bodyHtml
+    if (html && /<a\b/i.test(html)) linkedLength += html.length
+  }
+  if (linkedLength < preparationThreshold) return task?.stop()
   const previous = collapsedLinks.get(mailbox)
   const results = new Map<string, boolean>()
   collapsedLinks.set(mailbox, results)
@@ -163,7 +174,7 @@ function prepareCollapsedLinks(
       const message = messages[--index]!
       if (headerHasUnsubscribe(message)) break
       const html = message.bodyHtml
-      if (!html || !largeBody(message) || !/<a\b/i.test(html)) continue
+      if (!html || !/<a\b/i.test(html)) continue
       const known = previous?.get(html) ?? cachedBodyLink(message, mailbox)
       if (known !== undefined) {
         results.set(html, known)

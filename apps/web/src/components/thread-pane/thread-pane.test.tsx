@@ -500,6 +500,33 @@ describe('reader interactions', () => {
       vi.unstubAllGlobals()
     }
   })
+  it('prepares individually short editions when their combined link scans are large', () => {
+    const thread = fixtureThread('digest', 'Bulletin')
+    const mailbox = previewRuntime([thread]).mailbox(account.id)
+    const html = '<a href="https://example.org/archive">View edition</a>'.repeat(400)
+    const older = { ...thread.messages![0]!, isUnread: false, listUnsubscribe: undefined, bodyHtml: html + 'Older' }
+    const newer = { ...older, id: 'newer', bodyHtml: html + 'Newer' }
+    const reply = { ...older, id: 'reply', bodyHtml: '<p>Thanks!</p>' }
+    const worker = { postMessage: vi.fn(), terminate: vi.fn(), onmessage: vi.fn() }
+    vi.stubGlobal('Worker', vi.fn(() => worker))
+    try {
+      const signal = new AbortController().signal
+      prepareBodyParts([older, reply], mailbox, signal)
+      prepareBodyParts([older, { ...newer, listUnsubscribe: '<https://example.org/out>' }, reply], mailbox, signal)
+      expect(worker.postMessage).not.toHaveBeenCalled()
+      prepareBodyParts([older, newer, reply], mailbox, signal)
+      expect(worker.postMessage).toHaveBeenLastCalledWith({ linkScanHtml: newer.bodyHtml })
+      worker.onmessage({ data: { bodyHasUnsubscribe: false } })
+      expect(worker.postMessage).toHaveBeenLastCalledWith({ linkScanHtml: older.bodyHtml })
+      worker.onmessage({ data: { bodyHasUnsubscribe: false } })
+      const detect = vi.spyOn(mailRender, 'findUnsubscribe')
+      expect(hasUnsubscribe({ ...older }, mailbox)).toBe(false)
+      expect(hasUnsubscribe({ ...newer }, mailbox)).toBe(false)
+      expect(detect.mock.calls.every(([message]) => !message.bodyHtml)).toBe(true)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
   it('continues past a collapsed link miss, reuses the results and resumes after cancellation', () => {
     const thread = fixtureThread('collapsed', 'Bulletin')
     const mailbox = previewRuntime([thread]).mailbox(account.id)
