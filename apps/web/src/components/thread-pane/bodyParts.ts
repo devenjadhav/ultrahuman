@@ -31,7 +31,7 @@ const lastSplit = new WeakMap<Mailbox, CachedSplit>()
 // Their synchronous splits must not evict its worker-prepared document.
 const preparedSplit = new WeakMap<Mailbox, CachedSplit & { messageId: string; complete: boolean }>()
 
-const collapsedLinks = new WeakMap<Mailbox, { html: string; hasUnsubscribe: boolean }>()
+const collapsedLinks = new WeakMap<Mailbox, Map<string, boolean>>()
 
 export function headerHasUnsubscribe(message: Message) {
   return Object.keys(findUnsubscribe({ ...message, bodyHtml: undefined })).length > 0
@@ -40,6 +40,11 @@ export function headerHasUnsubscribe(message: Message) {
 // Keep completed reader scans only while the corresponding message is in memory.
 const readerLinks = new WeakMap<Message, { html: string; hasLink: boolean }>()
 
+function scannedLink(message: Message) {
+  const scanned = readerLinks.get(message)
+  return scanned && scanned.html === message.bodyHtml ? scanned.hasLink : undefined
+}
+
 export function unsubscribeStatus(message: Message, mailbox?: Mailbox): boolean | undefined {
   if (headerHasUnsubscribe(message)) return true
   const html = message.bodyHtml
@@ -47,17 +52,23 @@ export function unsubscribeStatus(message: Message, mailbox?: Mailbox): boolean 
   const cached = mailbox && preparedSplit.get(mailbox)
   if (cached?.html === html && cached.parts.bodyHasUnsubscribe !== undefined)
     return cached.parts.bodyHasUnsubscribe
-  const collapsed = mailbox && collapsedLinks.get(mailbox)
-  if (collapsed?.html === html) return collapsed.hasUnsubscribe
-  const scanned = readerLinks.get(message)
-  if (scanned?.html === html) return scanned.hasLink
+  const collapsed = mailbox && collapsedLinks.get(mailbox)?.get(html)
+  if (collapsed !== undefined) return collapsed
+  const scanned = scannedLink(message)
+  if (scanned !== undefined) return scanned
   if (!/<a\b/i.test(html)) return false
   if (largeBody(message)) return undefined
   return Object.keys(findUnsubscribe({ bodyHtml: html })).length > 0
 }
 
 export function hasUnsubscribe(message: Message, mailbox?: Mailbox) {
-  return unsubscribeStatus(message, mailbox) ?? Object.keys(findUnsubscribe({ bodyHtml: message.bodyHtml })).length > 0
+  const known = unsubscribeStatus(message, mailbox)
+  if (known !== undefined) return known
+  // Immediate Enter can finish a scan while the idle worker is on a newer edition.
+  const html = message.bodyHtml!
+  const hasLink = Object.keys(findUnsubscribe({ bodyHtml: html })).length > 0
+  readerLinks.set(message, { html, hasLink })
+  return hasLink
 }
 
 export function scanReaderLinks(message: Message, signal: AbortSignal, notify: () => void) {
@@ -110,23 +121,40 @@ function startWorker(signal: AbortSignal) {
 }
 
 // The header also considers links in collapsed messages (spec 04 §4.14).
-// With no expanded body to prepare, spend the idle worker on the newest large
-// candidate. A newer usable header already supplies the action.
+// Walk newest first, using one idle worker until a link or header settles the target.
 function prepareCollapsedLinks(messages: readonly Message[], mailbox: Mailbox, signal: AbortSignal) {
-  for (let index = messages.length - 1; index >= 0; index--) {
-    const message = messages[index]!
-    const html = message.bodyHtml
-    if (!html || !largeBody(message) || !/<a\b/i.test(html)) continue
-    if (collapsedLinks.get(mailbox)?.html === html || messages.slice(index).some(headerHasUnsubscribe)) return
-    const task = startWorker(signal)
-    if (!task) return
-    task.worker.onmessage = ({ data }: MessageEvent<{ bodyHasUnsubscribe: boolean }>) => {
-      if (!signal.aborted) collapsedLinks.set(mailbox, { html, hasUnsubscribe: data.bodyHasUnsubscribe })
-      task.stop()
+  if (!messages.some(message => message.bodyHtml && largeBody(message))) return
+  const previous = collapsedLinks.get(mailbox)
+  const results = new Map<string, boolean>()
+  collapsedLinks.set(mailbox, results)
+  let index = messages.length
+  let task: ReturnType<typeof startWorker>
+  function next() {
+    while (index > 0) {
+      const message = messages[--index]!
+      if (headerHasUnsubscribe(message)) break
+      const html = message.bodyHtml
+      if (!html || !largeBody(message) || !/<a\b/i.test(html)) continue
+      const known = results.get(html) ?? previous?.get(html) ?? scannedLink(message)
+      if (known !== undefined) {
+        results.set(html, known)
+        if (known) break
+        continue
+      }
+      task ??= startWorker(signal)
+      if (!task) return
+      task.worker.onmessage = ({ data }: MessageEvent<{ bodyHasUnsubscribe: boolean }>) => {
+        if (signal.aborted || collapsedLinks.get(mailbox) !== results) return task?.stop()
+        results.set(html, data.bodyHasUnsubscribe)
+        if (data.bodyHasUnsubscribe) task?.stop()
+        else next()
+      }
+      task.worker.postMessage({ linkScanHtml: html })
+      return
     }
-    task.worker.postMessage({ linkScanHtml: html })
-    return
+    task?.stop()
   }
+  next()
 }
 
 // Budget one worker per highlight. If the last body is small, prepare the first

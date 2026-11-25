@@ -500,6 +500,65 @@ describe('reader interactions', () => {
       vi.unstubAllGlobals()
     }
   })
+  it('continues past a collapsed link miss, reuses the results and resumes after cancellation', () => {
+    const thread = fixtureThread('collapsed', 'Bulletin')
+    const mailbox = previewRuntime([thread]).mailbox(account.id)
+    const edition = (id: string) => ({
+      ...thread.messages![0]!, id, isUnread: false, listUnsubscribe: undefined,
+      bodyHtml: ('<p><a href="https://letters.example">' + id + '</a></p>').repeat(1200),
+    })
+    const older = edition('Unsubscribe')
+    const newer = edition('Archive')
+    const reply = { ...newer, id: 'reply', bodyHtml: 'Thanks!' }
+    const messages = [edition('earliest'), older, newer, reply]
+    const worker = { postMessage: vi.fn(), terminate: vi.fn(), onmessage: vi.fn() }
+    const createWorker = vi.fn(() => worker)
+    vi.stubGlobal('Worker', createWorker)
+    try {
+      const controller = new AbortController()
+      prepareBodyParts(messages, mailbox, controller.signal)
+      worker.onmessage({ data: { bodyHasUnsubscribe: false } })
+      expect(worker.postMessage.mock.calls).toEqual([
+        [{ linkScanHtml: newer.bodyHtml }], [{ linkScanHtml: older.bodyHtml }],
+      ])
+      expect(createWorker).toHaveBeenCalledTimes(1)
+      controller.abort()
+      worker.onmessage({ data: { bodyHasUnsubscribe: false } })
+      prepareBodyParts(messages, mailbox, new AbortController().signal)
+      expect(worker.postMessage).toHaveBeenCalledTimes(3)
+      expect(worker.postMessage).toHaveBeenLastCalledWith({ linkScanHtml: older.bodyHtml })
+      worker.onmessage({ data: { bodyHasUnsubscribe: true } })
+      const detect = vi.spyOn(mailRender, 'findUnsubscribe')
+      expect(hasUnsubscribe({ ...older }, mailbox)).toBe(true)
+      expect(hasUnsubscribe({ ...newer }, mailbox)).toBe(false)
+      expect(detect.mock.calls.every(([message]) => !message.bodyHtml)).toBe(true)
+      prepareBodyParts(messages, mailbox, new AbortController().signal)
+      expect(createWorker).toHaveBeenCalledTimes(2)
+      expect(worker.postMessage).toHaveBeenCalledTimes(3)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+  it('skips the worker scan already completed by immediate Enter', () => {
+    const thread = fixtureThread('collapsed', 'Bulletin')
+    const mailbox = previewRuntime([thread]).mailbox(account.id)
+    const edition = { ...thread.messages![0]!, isUnread: false, listUnsubscribe: undefined,
+      bodyHtml: '<p>Newsletter</p>'.repeat(2400) + '<a href="https://letters.example/out">Unsubscribe</a>' }
+    const newer = { ...edition, id: 'newer', bodyHtml: '<a href="https://letters.example">Archive</a>'.repeat(1000) }
+    const worker = { postMessage: vi.fn(), terminate: vi.fn(), onmessage: vi.fn() }
+    vi.stubGlobal('Worker', vi.fn(() => worker))
+    try {
+      prepareBodyParts([edition, newer, { ...newer, id: 'reply', bodyHtml: 'Thanks!' }], mailbox, new AbortController().signal)
+      expect(hasUnsubscribe(edition, mailbox)).toBe(true)
+      worker.onmessage({ data: { bodyHasUnsubscribe: false } })
+      expect(worker.postMessage.mock.calls).toEqual([[{ linkScanHtml: newer.bodyHtml }]])
+      expect(worker.terminate).toHaveBeenCalledOnce()
+      edition.bodyHtml = newer.bodyHtml
+      expect(hasUnsubscribe(edition, mailbox)).toBe(false)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
   it.each(['pending', 'match', 'miss', 'worker error'] as const)(
     'shows the guaranteed unsubscribe action and confirms the newest eligible sender (%s)',
     async (result) => {
