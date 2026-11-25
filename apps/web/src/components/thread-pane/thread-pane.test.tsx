@@ -94,12 +94,20 @@ describe('reader interactions', () => {
     let column = 640
     Object.defineProperty(container, 'clientWidth', { get: () => column })
     const body = frame.contentDocument!.body
+    const heightAtWidth: string[] = []
+    const measureHeight = body.getBoundingClientRect.bind(body)
+    vi.spyOn(body, 'getBoundingClientRect').mockImplementation(() => {
+      heightAtWidth.push(frame.style.width)
+      return measureHeight()
+    })
     const width = vi.fn(() => 960)
     Object.defineProperty(body, 'scrollWidth', { get: width })
     fireEvent.load(frame)
     const resize = callbacks.get(container)!
     resize()
     expect(frame.style.width).toBe('960px')
+    expect(heightAtWidth[0]).toBe('960px')
+    expect(width).toHaveBeenCalledTimes(1)
     width.mockClear()
     resize()
     expect(width).not.toHaveBeenCalled()

@@ -83,11 +83,6 @@ export function EmailFrame({
           'body{font-size:14px;line-height:24px}@media(max-resolution:1dppx){body{font-size:15px}}.uh-dark{background:transparent}'
         content.head.append(style)
         syncEmailFonts(frame)
-        const stop = observeEmailFrame(frame, (url) => {
-          if (url.startsWith('#'))
-            content.getElementById(url.slice(1))?.scrollIntoView()
-          else openExternal(url)
-        })
         const wrapper = frame.parentElement!
         // Measure at the reading column before deciding whether a newsletter needs
         // a wider card. Observing the parent also catches shell resizes.
@@ -104,8 +99,17 @@ export function EmailFrame({
             content.body.style.zoom = String(column / width)
         }
         const measure = () => fitColumn(columnWidth())
-        let previousColumn = 0
-        let previousHeight = ''
+        // Measure height at the fitted width. The first wrapper notification can
+        // then reuse both dimensions, including for paragraphs reflowed by wide mode.
+        content.body.style.display = 'flow-root'
+        let previousColumn = columnWidth()
+        fitColumn(previousColumn)
+        const stop = observeEmailFrame(frame, (url) => {
+          if (url.startsWith('#'))
+            content.getElementById(url.slice(1))?.scrollIntoView()
+          else openExternal(url)
+        })
+        let previousHeight = frame.style.height
         const observer = new ResizeObserver(() => {
           const column = columnWidth()
           // Opening a quote changes the wrapper height. Only refit this message
@@ -118,7 +122,6 @@ export function EmailFrame({
         })
         observer.observe(wrapper)
         content.addEventListener('load', measure, true)
-        measure()
         const focus = () => current.current.onFocus()
         const click = (event: MouseEvent) => {
           const image = (event.target as Element)?.closest?.('img')
