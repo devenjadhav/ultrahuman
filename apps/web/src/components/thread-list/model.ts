@@ -37,6 +37,12 @@ function accountAddresses(account?: Account) {
   return addresses
 }
 
+// Spec 03 §4.6: a single contact uses the full display name or address.
+export function singleSenderName(contact: EmailAddress, account?: Account) {
+  const email = contact.email.toLowerCase()
+  return accountAddresses(account).has(email) ? 'Me' : contact.name?.trim() || email
+}
+
 export function senderLabels(
   contacts: EmailAddress[],
   account?: Account,
@@ -63,18 +69,18 @@ export function senderLabels(
   const visible = unique.filter(
     (c) => !me.has(c.email.toLowerCase()) || keep.has(c.email.toLowerCase()),
   )
+  if (visible.length === 1) {
+    const contact = visible[0]!
+    return [{ contact, name: singleSenderName(contact, account) }]
+  }
   return visible.map((c) => {
     const name = c.name?.trim()
     const email = c.email.toLowerCase()
     const label = me.has(email)
       ? 'Me'
       : name
-        ? visible.length === 1
-          ? name
-          : name.split(/\s+/)[0]!
-        : visible.length === 1
-          ? email
-          : email.split('@')[0]!
+        ? name.split(/\s+/)[0]!
+        : email.split('@')[0]!
     return { contact: c, name: label }
   })
 }

@@ -36,6 +36,7 @@ import {
   fitNames,
   senderInfo,
   senderLabels,
+  singleSenderName,
   type rowLabelSelector,
 } from './model'
 
@@ -353,6 +354,57 @@ const RowLabel = memo(function RowLabel({
   )
 })
 
+function rowSender(
+  t: Thread,
+  contacts: Thread['participants'],
+  account: Account | undefined,
+  terms: ReturnType<typeof rowTerms>,
+  match: SearchMatch | undefined,
+  width: number,
+) {
+  if (contacts.length === 1 && !terms.from && !terms.to) {
+    const name = singleSenderName(contacts[0]!, account)
+    return { names: [name], display: name }
+  }
+  const hitEmails = new Set<string>()
+  const hits = [
+    ...(terms.from
+      ? (t.messages?.map((m) => m.from) ?? t.senders ?? contacts).filter((c) =>
+          addressHit(c, terms.from, match?.from),
+        )
+      : []),
+    ...(terms.to
+      ? (t.messages?.flatMap((m) => m.to) ?? t.recipients ?? contacts).filter(
+          (c) => addressHit(c, terms.to, match?.to),
+        )
+      : []),
+  ]
+  for (const contact of hits) hitEmails.add(contact.email.toLowerCase())
+  const senders = senderLabels([...contacts, ...hits], account, hitEmails)
+  const names = senders.map((s) => s.name)
+  const matched = new Set(
+    senders.flatMap(({ contact }, i) =>
+      hitEmails.has(contact.email.toLowerCase()) ? [i] : [],
+    ),
+  )
+  const visible = fitNames(
+    names,
+    width,
+    measure,
+    matched,
+  )
+  const senderParts = visible.map((index, i) => {
+    const separator = i === 0 ? '' : index === visible[i - 1]! + 1 ? ', ' : ' .. '
+    if (!matched.has(index)) return separator + names[index]
+    return (
+      <Fragment key={senders[index]!.contact.email}>
+        {separator}<span className="Snippet-highlight">{names[index]}</span>
+      </Fragment>
+    )
+  })
+  return { names, display: matched.size ? senderParts : senderParts.join('') }
+}
+
 export interface RowProps {
   match?: SearchMatch
   onPreviewAttachment?(threadId: string, attachment: Attachment): void
@@ -408,46 +460,12 @@ export const ThreadListItem = memo(function ThreadListItem({
   if (!t) return <div className="ThreadListItem ThreadListItem-empty" />
   const withAttachments = search && t.hasAttachments
   const { contacts, prefix } = senderInfo(t, listId)
-  const hitEmails = new Set<string>()
-  const hits = [
-    ...(terms.from
-      ? (t.messages?.map((m) => m.from) ?? t.senders ?? contacts).filter((c) =>
-          addressHit(c, terms.from, match?.from),
-        )
-      : []),
-    ...(terms.to
-      ? (t.messages?.flatMap((m) => m.to) ?? t.recipients ?? contacts).filter(
-          (c) => addressHit(c, terms.to, match?.to),
-        )
-      : []),
-  ]
-  for (const contact of hits) hitEmails.add(contact.email.toLowerCase())
-  const senders = senderLabels([...contacts, ...hits], account, hitEmails)
-  const names = senders.map((s) => s.name)
-  const matched = new Set(
-    senders.flatMap(({ contact }, i) =>
-      hitEmails.has(contact.email.toLowerCase()) ? [i] : [],
-    ),
-  )
   const date = dateInfo(t, listId, now, formatDate)
   const count = search && t.messageCount > 1 ? ' (' + t.messageCount + ')' : ''
-  const visible = fitNames(
-    names,
-    prefix || listId === 'sent'
-      ? Infinity
-      : senderWidth - (count ? measure(count) : 0),
-    measure,
-    matched,
+  const { names, display } = rowSender(
+    t, contacts, account, terms, match,
+    prefix || listId === 'sent' ? Infinity : senderWidth - (count ? measure(count) : 0),
   )
-  const senderParts = visible.map((index, i) => {
-    const separator = i === 0 ? '' : index === visible[i - 1]! + 1 ? ', ' : ' .. '
-    if (!matched.has(index)) return separator + names[index]
-    return (
-      <Fragment key={senders[index]!.contact.email}>
-        {separator}<span className="Snippet-highlight">{names[index]}</span>
-      </Fragment>
-    )
-  })
   const chips = labelsForRow(t)
   const { title, preview, truncated } = fitCopy(
     subject,
@@ -521,7 +539,7 @@ export const ThreadListItem = memo(function ThreadListItem({
                 {names.length > 0 && 'to '}
               </>
             )}
-            {matched.size ? senderParts : senderParts.join('')}
+            {display}
           </span>
           {count && (
             <span className="ThreadListItem-message-count">{count}</span>

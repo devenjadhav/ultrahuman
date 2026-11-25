@@ -102,6 +102,8 @@ it('keeps catalog order and filters folder, hidden and system chips on recycled 
 describe('sender column', () => {
   it.each([
     [[person], ['Ana Lee']],
+    [[{ email: 'Alias@Example.com', name: 'Alex Smith' }], ['Me']],
+    [[{ email: 'Ana@Example.org', name: '  ' }], ['ana@example.org']],
     [[{ email: 'Ana@Example.org' }], ['ana@example.org']],
     [[{ email: user.email }, { email: 'ALIAS@example.com' }], ['Me']],
     [[{ email: user.email }, person], ['Ana Lee']],
@@ -348,11 +350,11 @@ it('updates the fitted sender text in place when a virtual slot changes thread',
   const runtime = fakeServer()
   const contacts = ['Ann', 'Bill', 'Chris', 'Di'].map(name => ({ name, email: name + '@example.net' }))
   runtime.mailbox('demo').ingest([thread, { ...thread, id: 'group', senders: contacts }])
-  const slot = (id: string, senderWidth: number) => (
+  const slot = (id: string, senderWidth: number, listId: ListId = 'inbox') => (
     <DataContext.Provider value={runtime}>
       <AccountContext.Provider value="demo">
         <ThreadListItem
-          id={id} rank={0} listId="inbox" labelsForRow={() => []}
+          id={id} rank={0} listId={listId} labelsForRow={() => []}
           c={{} as ThreadListController} senderWidth={senderWidth} now={now}
           selected={false} highlighted={false} departing={false} multi={false} unreadMode={false}
         />
@@ -369,6 +371,11 @@ it('updates the fitted sender text in place when a virtual slot changes thread',
   expect(label.firstChild).toBe(text)
   expect(label.childNodes).toHaveLength(1)
   expect(text?.textContent).toBe('Ann, Bill, Chris, Di')
+  view.rerender(slot(thread.id, 20, 'search:from:ana@example.org'))
+  expect(label.querySelector('.Snippet-highlight')?.textContent).toBe('Ana Lee')
+  view.rerender(slot(thread.id, 20, 'search:notes'))
+  expect(label.querySelector('.Snippet-highlight')).toBeNull()
+  expect(label.textContent).toBe('Ana Lee')
 })
 it('keeps label controls current when their row slot and catalog are reused', () => {
   const runtime = fakeServer()
