@@ -288,9 +288,11 @@ export function ThreadActions({
 function Status({
   t,
   highlighted,
+  interactive,
   now,
 }: {
   t: Thread
+  interactive: boolean
   highlighted: boolean
   now: number
 }) {
@@ -305,22 +307,27 @@ function Status({
       className="ThreadStatus"
       title={highlighted && (unread || t.isStarred) ? title : undefined}
     >
-      <span
-        aria-hidden="true"
-        className={
-          'ThreadStatus-unread' +
-          (reminder ? ' ThreadStatus-snooze-unread' : '') +
-          (unread || reminder ? '' : ' ThreadStatus-exit')
-        }
-      />
-      <span
-        aria-hidden="true"
-        className={
-          'ThreadStatus-star-frame' +
-          (t.isStarred ? ' ThreadStatus-starred' : '') +
-          (unread && t.isStarred ? ' isUnreadAndStarred' : '')
-        }
-      />
+      {(interactive || unread || reminder) && (
+        <span
+          aria-hidden="true"
+          className={
+            'ThreadStatus-unread' +
+            (reminder ? ' ThreadStatus-snooze-unread' : '') +
+            (unread || reminder ? '' : ' ThreadStatus-exit')
+          }
+        />
+      )}
+      {(interactive || t.isStarred) && (
+        <span
+          key={interactive ? 'star' : String(unread)}
+          aria-hidden="true"
+          className={
+            'ThreadStatus-star-frame' +
+            (t.isStarred ? ' ThreadStatus-starred' : '') +
+            (unread && t.isStarred ? ' isUnreadAndStarred' : '')
+          }
+        />
+      )}
     </span>
   )
 }
@@ -458,6 +465,7 @@ export const ThreadListItem = memo(function ThreadListItem({
     [t?.snippet, match?.snippet],
   )
   if (!t) return <div className="ThreadListItem ThreadListItem-empty" />
+  const interactiveStatus = highlighted || selected
   const withAttachments = search && t.hasAttachments
   const { contacts, prefix } = senderInfo(t, listId)
   const date = dateInfo(t, listId, now, formatDate)
@@ -522,7 +530,15 @@ export const ThreadListItem = memo(function ThreadListItem({
             <CheckBox checked={selected} />
           </span>
         </button>
-        <Status key={id} t={t} highlighted={highlighted} now={now} />
+        {/* page.js 356438–356445: ordinary rows have static status children.
+            Keep enter/exit transitions scoped to the active conversation. */}
+        <Status
+          key={interactiveStatus ? id : undefined}
+          t={t}
+          highlighted={highlighted}
+          interactive={interactiveStatus}
+          now={now}
+        />
         <button
           type="button"
           className="ThreadListItem-from"

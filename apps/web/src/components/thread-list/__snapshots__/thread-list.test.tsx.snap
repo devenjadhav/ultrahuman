@@ -37,10 +37,6 @@ exports[`row structure – departing 1`] = `
         aria-hidden="true"
         class="ThreadStatus-unread"
       />
-      <span
-        aria-hidden="true"
-        class="ThreadStatus-star-frame"
-      />
     </span>
     <button
       aria-label="Open conversation: Ana Lee — Meeting notes"
@@ -434,16 +430,7 @@ exports[`row structure – read 1`] = `
     </button>
     <span
       class="ThreadStatus"
-    >
-      <span
-        aria-hidden="true"
-        class="ThreadStatus-unread ThreadStatus-exit"
-      />
-      <span
-        aria-hidden="true"
-        class="ThreadStatus-star-frame"
-      />
-    </span>
+    />
     <button
       aria-label="Open conversation: Ana Lee — Meeting notes"
       class="ThreadListItem-from"
@@ -541,10 +528,6 @@ exports[`row structure – scheduled 1`] = `
       <span
         aria-hidden="true"
         class="ThreadStatus-unread"
-      />
-      <span
-        aria-hidden="true"
-        class="ThreadStatus-star-frame"
       />
     </span>
     <button
@@ -748,10 +731,6 @@ exports[`row structure – unread 1`] = `
       <span
         aria-hidden="true"
         class="ThreadStatus-unread"
-      />
-      <span
-        aria-hidden="true"
-        class="ThreadStatus-star-frame"
       />
     </span>
     <button

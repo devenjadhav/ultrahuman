@@ -346,6 +346,45 @@ it.each([
   container.querySelector('.ThreadListItem-datetime')?.removeAttribute('title')
   expect(container.firstElementChild).toMatchSnapshot()
 })
+it('recycles static status and keeps animated indicators scoped to the active conversation', () => {
+  const runtime = fakeServer()
+  const box = runtime.mailbox('demo')
+  const read = { ...thread, unreadCount: 0 }
+  const starred = { ...thread, id: 'starred', isStarred: true }
+  const reminder = { ...read, id: 'reminder', meta: { reminder: { at: now, onlyIfNoReply: false } } }
+  box.ingest([read, starred, reminder])
+  const slot = (id: string, highlighted = false, selected = false) => (
+    <DataContext.Provider value={runtime}>
+      <AccountContext.Provider value="demo">
+        <ThreadListItem
+          id={id} rank={0} listId="inbox" labelsForRow={() => []}
+          c={{} as ThreadListController} senderWidth={180} now={now}
+          selected={selected} highlighted={highlighted} departing={false}
+          multi={selected} unreadMode={false}
+        />
+      </AccountContext.Provider>
+    </DataContext.Provider>
+  )
+  const view = render(slot(read.id))
+  const status = view.container.querySelector('.ThreadStatus')!
+  expect(status.childElementCount).toBe(0)
+  view.rerender(slot(starred.id))
+  expect(view.container.querySelector('.ThreadStatus')).toBe(status)
+  expect(status.querySelector('.ThreadStatus-starred.isUnreadAndStarred')).toBeTruthy()
+  view.rerender(slot(reminder.id))
+  expect(status.childElementCount).toBe(1)
+  expect(status.querySelector('.ThreadStatus-snooze-unread')).toBeTruthy()
+  view.rerender(slot(read.id, false, true))
+  const sprite = view.container.querySelector('.ThreadStatus-star-frame')!
+  expect(sprite).toBeTruthy()
+  act(() => box.ingest([{ ...read, isStarred: true }]))
+  expect(view.container.querySelector('.ThreadStatus-starred')).toBe(sprite)
+  act(() => box.ingest([read]))
+  expect(view.container.querySelector('.ThreadStatus-star-frame')).toBe(sprite)
+  expect(sprite.classList.contains('ThreadStatus-starred')).toBe(false)
+  view.rerender(slot(starred.id, true))
+  expect(view.container.querySelector('.ThreadStatus-starred')).not.toBe(sprite)
+})
 it('updates the fitted sender text in place when a virtual slot changes thread', () => {
   const runtime = fakeServer()
   const contacts = ['Ann', 'Bill', 'Chris', 'Di'].map(name => ({ name, email: name + '@example.net' }))
