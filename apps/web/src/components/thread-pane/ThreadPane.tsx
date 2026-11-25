@@ -25,6 +25,7 @@ import {
   useAccounts,
   useDispatchModifier,
   useLabels,
+  useMailbox,
   useRuntime,
   useThread,
 } from '../../data/hooks'
@@ -77,6 +78,10 @@ function Connected(p: ConnectedProps) {
     () => mailText(t?.subject ?? '', 'subject'),
     [t?.subject],
   )
+  const mailbox = useMailbox(p.accountId)
+  // useThread promotes a completed preload in its mount layout effect, before
+  // paint. Once the pane has mounted, always render its normal loading/error UI.
+  const skipInitialFallback = !pane.current && mailbox.hasPrefetchedThread(p.threadId)
   const seen = useRef(false)
   if (t?.messages?.length) seen.current = true
   return (
@@ -84,7 +89,7 @@ function Connected(p: ConnectedProps) {
       <PaneBack onBack={p.onBack ?? closeThread} />
       {t?.messages?.length ? (
         <Reader {...p} subject={subject} thread={t} messages={t.messages} />
-      ) : (
+      ) : !skipInitialFallback && (
         <section className="ThreadPane-container layout-ThreadPane">
           <div className="ThreadPane">
             <div className="ThreadPane-header-container">

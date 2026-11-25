@@ -164,7 +164,9 @@ export function useCommandMailbox(
         readerNotice(moveNotice(listId, dest, name, outlook)),
       )
     const open = (tid?: string) => {
-      if (tid) navigate({ kind: 'thread', accountIndex, threadId: tid })
+      if (!tid) return
+      box.openPrefetchedThread(tid)
+      navigate({ kind: 'thread', accountIndex, threadId: tid })
     }
     const allHave = (label: string) =>
       threads.every((t) => t.labelIds.includes(label))

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { createRef } from 'react'
+import { createRef, Profiler } from 'react'
 import {
   act,
   cleanup,
@@ -68,6 +68,25 @@ async function setup(
   return { ...result, ref, thread, post, runtime, updateProps }
 }
 describe('reader interactions', () => {
+  it.each([false, true])('mounts the loading placeholder only when the preload is unavailable (invalidated=%s)', async (invalidated) => {
+    const thread = fixtureThread('proof', 'Proof review')
+    const runtime = previewRuntime([thread])
+    const box = runtime.mailbox(account.id)
+    await box.prefetchThreads([thread.id])
+    if (invalidated) box.invalidateDetail(thread.id)
+    let mountedPlaceholder = false
+    render(
+      <DataContext.Provider value={runtime}>
+        <Profiler id="reader" onRender={() => {
+          if (screen.queryByLabelText('Loading conversation')) mountedPlaceholder = true
+        }}>
+          <ThreadPane threadId={thread.id} accountId={account.id} markRead={false} />
+        </Profiler>
+      </DataContext.Provider>,
+    )
+    await waitFor(() => expect(document.querySelector('iframe.SandboxedRender')).toBeTruthy())
+    expect(mountedPlaceholder).toBe(invalidated)
+  })
   it('uses the expanded invitation attachment for the calendar card and its reader fallback', async () => {
     const thread = fixtureThread('proof', 'Proof review')
     const message = thread.messages![0]!

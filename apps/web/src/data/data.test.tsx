@@ -256,6 +256,38 @@ describe('mailbox', () => {
     expect(post.mock.calls[1]).toEqual(post.mock.calls[0])
     expect(box.state.threads[plain.id]?.isStarred).toBe(true)
   })
+  it('opens a warmed row before navigation and consumes that preload once', async () => {
+    const box = fakeServer().mailbox('demo')
+    await box.load('inbox')
+    await box.prefetchThreads(['t1'])
+    const get = vi.spyOn(box.api, 'get')
+    const change = vi.fn()
+    const unsubscribe = box.store.subscribe(change)
+    box.openPrefetchedThread('t1')
+    expect(box.state.messages.m1?.bodyText).toBeTruthy()
+    expect(box.state.details.t1?.loading).toBe(false)
+    await box.detail('t1')
+    expect(change).toHaveBeenCalledTimes(1)
+    expect(get).not.toHaveBeenCalled()
+    await box.detail('t1')
+    expect(get).toHaveBeenCalledTimes(1)
+    unsubscribe()
+  })
+  it.each([false, true])('publishes the body and its ready status together (prefetched=%s)', async (prefetched) => {
+    const box = fakeServer().mailbox('demo')
+    await box.load('inbox')
+    if (prefetched) await box.prefetchThreads(['t1'])
+    const snapshots: { hasBody: boolean; loading?: boolean }[] = []
+    const unsubscribe = box.store.subscribe((state) => {
+      snapshots.push({ hasBody: !!state.messages.m1, loading: state.details.t1?.loading })
+    })
+    await box.detail('t1')
+    unsubscribe()
+    expect(snapshots).toEqual([
+      ...(prefetched ? [] : [{ hasBody: false, loading: true }]),
+      { hasBody: true, loading: false },
+    ])
+  })
   it('keeps only the cursor window warm without marking messages read', async () => {
     const b = fakeServer().mailbox('demo')
     await b.load('inbox')

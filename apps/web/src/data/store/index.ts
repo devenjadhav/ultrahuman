@@ -201,7 +201,7 @@ export class Mailbox {
       ),
     })
   }
-  private render(ids: string[]) {
+  private project(ids: string[]) {
     const threads = { ...this.state.threads },
       messages = { ...this.state.messages }
     for (const id of ids) {
@@ -217,9 +217,9 @@ export class Mailbox {
         delete threads[id]
       }
     }
-    this.store.setState({ threads, messages })
+    return { threads, messages }
   }
-  ingest(rows: Thread[], keepMatchingPreloads = false) {
+  private incomingRows(rows: Thread[], keepMatchingPreloads = false) {
     for (const t of rows) {
       const old = this.base.get(t.id)
       // Inbox and split pages can deliver the same summary while its body
@@ -231,7 +231,8 @@ export class Mailbox {
           !old.messages &&
           !t.messages &&
           JSON.stringify(old) === JSON.stringify(t)
-        if (!sameSummary) this.dropPreload(t.id)
+        const sameDetail = keepMatchingPreloads && this.preloads.get(t.id)?.thread === t
+        if (!sameSummary && !sameDetail) this.dropPreload(t.id)
       }
       // The service also projects queued writes. Keep the rollback baseline until
       // the corresponding job settles, even if its invalidation arrives first.
@@ -244,7 +245,16 @@ export class Mailbox {
       }
       this.base.set(t.id, { ...t, messages: t.messages ?? old?.messages })
     }
-    this.render(rows.map((t) => t.id))
+    return this.project(rows.map((t) => t.id))
+  }
+  ingest(rows: Thread[], keepMatchingPreloads = false) {
+    this.store.setState(this.incomingRows(rows, keepMatchingPreloads))
+  }
+  private acceptDetail(id: string, thread: Thread, keepMatchingPreloads = false) {
+    this.store.setState({
+      ...this.incomingRows([thread], keepMatchingPreloads),
+      details: { ...this.state.details, [id]: { loading: false } },
+    })
   }
   begin(modifier: Modifier) {
     const ids =
@@ -263,7 +273,7 @@ export class Mailbox {
     this.journal.push(entry)
     const update = () => {
       const before = this.state.threads
-      this.render(ids)
+      this.store.setState(this.project(ids))
       for (const [key, list] of Object.entries(this.state.lists)) {
         const l = key as ListId
         for (const id of ids) {
@@ -315,7 +325,7 @@ export class Mailbox {
   remove(id: string) {
     this.dropPreload(id)
     this.base.delete(id)
-    this.render([id])
+    this.store.setState(this.project([id]))
     for (const key of Object.keys(this.state.lists)) {
       const l = key as ListId
       if (this.list(l).ids.includes(id)) this.depart(l, id)
@@ -566,13 +576,20 @@ export class Mailbox {
     await preload.ready
     if (!preload.controller.signal.aborted) return preload.thread
   }
+  hasPrefetchedThread(id: string) {
+    return !!this.preloads.get(id)?.thread
+  }
+  openPrefetchedThread(id: string) {
+    const warm = this.preloads.get(id)?.thread
+    if (warm && this.state.threads[id]?.messages !== warm.messages)
+      this.acceptDetail(id, warm, true)
+  }
   async detail(id: string, signal?: AbortSignal) {
     const warm = this.preloads.get(id)?.thread
     if (warm && !signal?.aborted) {
-      this.ingest([warm])
-      this.store.setState({
-        details: { ...this.state.details, [id]: { loading: false } },
-      })
+      // A navigation action can publish the body before React mounts the pane.
+      if (this.state.threads[id]?.messages === warm.messages) this.dropPreload(id)
+      else this.acceptDetail(id, warm)
       return warm
     }
     const epoch = this.detailEpoch.get(id) ?? 0
@@ -585,8 +602,7 @@ export class Mailbox {
     setStatus({ loading: true })
     try {
       const t = await this.api.get<Thread>(url.thread(this.id, id), signal)
-      if (epoch === (this.detailEpoch.get(id) ?? 0)) this.ingest([t])
-      setStatus({ loading: false })
+      if (epoch === (this.detailEpoch.get(id) ?? 0)) this.acceptDetail(id, t)
       return t
     } catch (error) {
       if (!signal?.aborted)

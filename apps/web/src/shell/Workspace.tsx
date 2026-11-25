@@ -343,6 +343,7 @@ export function Workspace({
     }
     const rank = box.list(listId).ids.indexOf(id)
     if (rank >= 0) list?.focus(rank, false)
+    box.openPrefetchedThread(id)
     navigate({ kind: 'thread', accountIndex: index, threadId: id })
   }
   function adjacent(direction: 1 | -1, afterAction = false) {
