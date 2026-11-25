@@ -124,6 +124,30 @@ for (const images of ['none', 'quoted', 'visible and quoted']) {
   })
 }
 
+test('opens a prepared plain-text body and expands its trimmed reply', async ({ page, stack }) => {
+  const { threads: [first] } = await stack.api('/lists/inbox')
+  await page.route('**/threads/' + first.id, async route => {
+    const response = await route.fetch()
+    const thread = await response.json()
+    const message = thread.messages.at(-1)
+    delete message.bodyHtml
+    message.bodyText = 'Current <edition> & notes\n'.repeat(2200) + '> Earlier reply'
+    message.attachments = []
+    await route.fulfill({ response, json: thread })
+  })
+  const prepared = page.waitForEvent('worker', w => w.url().includes('quote.worker'))
+    .then(worker => new Promise(resolve => worker.once('close', resolve)))
+  await page.goto(stack.web + '0/inbox')
+  await prepared
+  await page.keyboard.press('Enter')
+  const body = page.frameLocator('iframe[title^="Message from"]').last().locator('body')
+  await expect(body.locator('br')).toHaveCount(2200)
+  await expect(body).toContainText('Current <edition> & notes')
+  await expect(body).not.toContainText('Earlier reply')
+  await page.getByRole('button', { name: 'Show trimmed content' }).last().click()
+  await expect(page.frameLocator('iframe[title="Trimmed content"]').locator('blockquote')).toHaveText('Earlier reply')
+})
+
 test('cursor preloads nearby bodies and opens a warmed conversation offline', async ({
   page,
   context,

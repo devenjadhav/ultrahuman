@@ -1,7 +1,8 @@
 import type { Attachment, Message } from '@ultrahuman/core'
 import { imageAllowed, preferences } from '../../data/preferences'
 import type { Mailbox } from '../../data/store'
-import { findUnsubscribe, splitQuotedHtml, splitQuotedText, textToHtml } from './mail-render.js'
+import { findUnsubscribe } from './mail-render.js'
+import { splitMessageBody } from './splitMessageBody'
 
 type BodyParts = {
   visible: string
@@ -19,15 +20,6 @@ export type PreparedBodyUpdate =
 // Only a content ID lets an attachment URL affect the sanitized email body.
 export function needsAttachmentUrls(files: readonly Attachment[]) {
   return files.some(file => Boolean(file.contentId))
-}
-
-function splitBody(m: Message): BodyParts {
-  if (m.bodyHtml) return splitQuotedHtml(m.bodyHtml)
-  const { visible, quoted } = splitQuotedText(m.bodyText ?? '')
-  return {
-    visible: textToHtml(visible),
-    quoted: quoted ? textToHtml(quoted) : '',
-  }
 }
 
 // Detail refreshes can replace the message object without changing its body.
@@ -51,10 +43,10 @@ export function hasUnsubscribe(message: Message, mailbox?: Mailbox) {
   return /<a\b/i.test(html) && Object.keys(findUnsubscribe({ bodyHtml: html })).length > 0
 }
 
-export function bodyParts(m: Message, mailbox: Mailbox) {
+export function bodyParts(m: Message, mailbox: Mailbox): BodyParts {
   const last = lastSplit.get(mailbox)
   if (last && last.html === m.bodyHtml && last.text === m.bodyText) return last.parts
-  const parts = splitBody(m)
+  const parts = splitMessageBody(m)
   lastSplit.set(mailbox, { html: m.bodyHtml, text: m.bodyText, parts })
   return parts
 }
@@ -63,9 +55,10 @@ export function bodyParts(m: Message, mailbox: Mailbox) {
 // the highlighted last message off-thread. Opening early uses the synchronous path.
 export function prepareBodyParts(message: Message, mailbox: Mailbox, signal: AbortSignal) {
   const html = message.bodyHtml
-  if (!html || html.length < 32 * 1024 || signal.aborted || typeof Worker === 'undefined') return
+  const source = html || message.bodyText
+  if (!source || source.length < 32 * 1024 || signal.aborted || typeof Worker === 'undefined') return
   const previous = lastSplit.get(mailbox)
-  if (previous?.html === html && previous.text === message.bodyText) return
+  if (previous && previous.html === html && previous.text === message.bodyText) return
   let worker: Worker
   try {
     worker = new Worker(new URL('./quote.worker.ts', import.meta.url), { type: 'module' })
@@ -79,7 +72,7 @@ export function prepareBodyParts(message: Message, mailbox: Mailbox, signal: Abo
   signal.addEventListener('abort', stop, { once: true })
   worker.onerror = stop
   const prepareDocument = !needsAttachmentUrls(message.attachments)
-  const scanBodyLinks = !headerHasUnsubscribe(message) && /<a\b/i.test(html)
+  const scanBodyLinks = !!html && !headerHasUnsubscribe(message) && /<a\b/i.test(html)
   let expected = previous
   worker.onmessage = ({ data }: MessageEvent<PreparedBodyUpdate>) => {
     if (signal.aborted || lastSplit.get(mailbox) !== expected) {
@@ -98,7 +91,7 @@ export function prepareBodyParts(message: Message, mailbox: Mailbox, signal: Abo
     stop()
   }
   worker.postMessage({
-    html,
+    body: html ? { bodyHtml: html } : { bodyText: message.bodyText },
     prepareDocument,
     scanBodyLinks,
     blocked: !imageAllowed(preferences.getState(), message.accountId, message.from.email),

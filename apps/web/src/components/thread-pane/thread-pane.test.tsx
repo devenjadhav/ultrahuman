@@ -374,7 +374,7 @@ describe('reader interactions', () => {
       const controller = new AbortController()
       prepareBodyParts(message, mailbox, controller.signal)
       expect(worker.postMessage).toHaveBeenCalledWith({
-        html: message.bodyHtml, prepareDocument: true, scanBodyLinks: false, blocked: true, dark: document.body.dataset.originMode === 'dark',
+        body: { bodyHtml: message.bodyHtml }, prepareDocument: true, scanBodyLinks: false, blocked: true, dark: document.body.dataset.originMode === 'dark',
       })
       controller.abort()
       expect(worker.terminate).toHaveBeenCalledTimes(1)
@@ -401,6 +401,27 @@ describe('reader interactions', () => {
       expect(bodyParts(replacement, mailbox)).toBe(newParts)
       expect(newParts.preparedDocument).toBeUndefined()
       expect(split).toHaveBeenCalledTimes(2)
+    } finally {
+      if (prior) Object.defineProperty(globalThis, 'Worker', prior)
+      else Reflect.deleteProperty(globalThis, 'Worker')
+    }
+  })
+  it('prepares large text-only messages and prioritizes HTML for multipart mail', () => {
+    const thread = fixtureThread('plain', 'Minutes')
+    const mailbox = previewRuntime([thread]).mailbox(account.id)
+    const bodyText = 'Meeting minutes\n'.repeat(3000) + '> Last meeting'
+    const message = { ...thread.messages![0]!, bodyHtml: undefined, bodyText }
+    const worker = { postMessage: vi.fn(), terminate: vi.fn() }
+    const prior = Object.getOwnPropertyDescriptor(globalThis, 'Worker')
+    Object.defineProperty(globalThis, 'Worker', { configurable: true, value: vi.fn(() => worker) })
+    try {
+      const signal = new AbortController().signal
+      prepareBodyParts({ ...message, bodyHtml: '<p>Minutes</p>' }, mailbox, signal)
+      expect(worker.postMessage).not.toHaveBeenCalled()
+      prepareBodyParts(message, mailbox, signal)
+      expect(worker.postMessage).toHaveBeenCalledWith(expect.objectContaining({
+        body: { bodyText }, prepareDocument: true, scanBodyLinks: false,
+      }))
     } finally {
       if (prior) Object.defineProperty(globalThis, 'Worker', prior)
       else Reflect.deleteProperty(globalThis, 'Worker')
