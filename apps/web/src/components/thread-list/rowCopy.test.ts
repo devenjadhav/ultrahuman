@@ -48,6 +48,13 @@ it('strips markup without activating content or joining words across blocks', ()
   ).toBe('Hi Sam  A & B')
 })
 
+it('keeps nested block boundaries, inline copy and inert template semantics', () => {
+  const html = 'A<div><p>B<i>C</i></p><br></div><table><tr><td>D</td>' +
+    '<td>E</td></tr></table><script>omit</script><style>omit</style>' +
+    '<template><div>hidden</div></template><!-- hidden --><span>F&amp;G</span>'
+  expect(rowCopy(html, undefined, true).text).toBe('A  BC      D  E  F&G')
+})
+
 it('retains match spans around decoded text and falls back to text matching for a split reference', () => {
   const indexed = [
     { text: 'A&amp;B ', matched: false },

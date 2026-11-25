@@ -11,21 +11,31 @@ const needsHtmlDecoder = /[\r\0]|&(?!(?:amp|lt|gt|quot|apos|nbsp|#[0-9]+|#[xX][0
 const snippetMarkup =
   /<!--|<\/?(?:a|b|blockquote|br|div|em|font|i|img|li|ol|p|pre|script|span|strong|style|table|td|tr|ul)(?=[\s/>])/i
 
+const spacedElements = new Set(['br', 'p', 'div', 'li', 'tr', 'td', 'blockquote', 'pre'])
+
+// Read the inert fragment in document order. Block boundaries contribute
+// spaces to the preview without inserting temporary text nodes into the DOM.
+function snippetText(parent: Node): string {
+  let text = ''
+  for (let node = parent.firstChild; node; node = node.nextSibling) {
+    if (node.nodeType === Node.TEXT_NODE || node.nodeType === Node.CDATA_SECTION_NODE) {
+      text += node.nodeValue
+    } else if (node.nodeType === Node.ELEMENT_NODE) {
+      const tag = (node as Element).localName
+      if (tag === 'script' || tag === 'style') continue
+      const content = node.firstChild ? snippetText(node) : ''
+      text += spacedElements.has(tag) ? ' ' + content + ' ' : content
+    }
+  }
+  return text
+}
+
 export function mailText(text: string, field: 'subject' | 'snippet') {
   if (field === 'snippet' && snippetMarkup.test(text)) {
     // Template contents stay inert, including images and custom elements.
     const template = document.createElement('template')
     template.innerHTML = text
-    template.content
-      .querySelectorAll('script,style')
-      .forEach((el) => el.remove())
-    template.content
-      .querySelectorAll('br,p,div,li,tr,td,blockquote,pre')
-      .forEach((el) => {
-        el.before(' ')
-        el.after(' ')
-      })
-    return template.content.textContent ?? ''
+    return snippetText(template.content)
   }
   if (!entity.test(text)) return text
   if (!needsHtmlDecoder.test(text)) {
