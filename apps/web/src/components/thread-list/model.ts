@@ -146,14 +146,37 @@ export function reminderTooltip(
   return 'Returning: ' + day + time + (onlyIfNoReply ? ' if no reply' : '')
 }
 
-export function dateInfo(t: Thread, listId: ListId, now = Date.now()) {
+// Spec 03 §4.6: only today's ordinary dates include a time. Adjacent rows
+// usually share a local calendar day, even across a daylight-saving change.
+export function listDateFormatter(now: number) {
+  const midnight = new Date(now).setHours(0, 0, 0, 0)
+  let cachedDay: number | undefined
+  let label = ''
+  return (date: number) => {
+    if (date >= midnight || date === 4e12 || date === 5e12)
+      return formatListDate(date, now)
+    const day = new Date(date).setHours(0, 0, 0, 0)
+    if (day !== cachedDay) {
+      label = formatListDate(date, now)
+      cachedDay = day
+    }
+    return label
+  }
+}
+
+export function dateInfo(
+  t: Thread,
+  listId: ListId,
+  now = Date.now(),
+  formatDate = (date: number) => formatListDate(date, now),
+) {
   const { scheduledSendAt, reminder, snoozedUntil } = t.meta
   const at = scheduledSendAt ?? reminder?.at ?? snoozedUntil
   if (at != null)
     return {
       text:
         (scheduledSendAt != null ? 'Scheduled: ' : 'Remind me: ') +
-        formatListDate(at, now),
+        formatDate(at),
       modifier: scheduledSendAt != null ? 'scheduled' : 'snoozed',
       title: formatSnoozeBadge(at, now),
     }
@@ -169,7 +192,7 @@ export function dateInfo(t: Thread, listId: ListId, now = Date.now()) {
   const date =
     (!listId.startsWith('search:') && message?.internalDate) || t.lastMessageAt
   return {
-    text: date ? formatListDate(date, now) : '',
+    text: date ? formatDate(date) : '',
     modifier: '',
     title: date ? new Date(date).toLocaleString() : '',
   }

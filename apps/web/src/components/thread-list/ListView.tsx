@@ -44,7 +44,7 @@ import { ContextMenu } from './ContextMenu'
 import { useRowHover } from './pointer'
 import { GetMeToZero } from './GetMeToZero'
 import { CheckBox, Icon } from './ListGlyph'
-import { emptyMessage, inboxFamily, listEntries, listTitle, rowLabelSelector } from './model'
+import { emptyMessage, inboxFamily, listDateFormatter, listEntries, listTitle, rowLabelSelector } from './model'
 import './source.css'
 import '../search/search-icon.css'
 import './list.css'
@@ -186,6 +186,7 @@ function ThreadList(props: ListViewProps) {
     const timer = setInterval(() => setNow(Date.now()), 60000)
     return () => clearInterval(timer)
   }, [])
+  const formatDate = useMemo(() => listDateFormatter(now), [now])
   const today = new Date(now).toDateString()
   const entries = useMemo(
     () => listEntries(list.ids, list.getThreadAt, listId, new Date(today)),
@@ -700,6 +701,7 @@ function ThreadList(props: ListViewProps) {
                     unreadMode,
                     senderWidth,
                     centerWidth,
+                    formatDate,
                     now,
                   }}
                   selected={list.selected.has(row.id)}

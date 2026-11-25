@@ -339,6 +339,7 @@ export interface RowProps {
   multi: boolean
   unreadMode: boolean
   senderWidth: number
+  formatDate?: (date: number) => string
   centerWidth?: number
   now: number
 }
@@ -357,6 +358,7 @@ export const ThreadListItem = memo(function ThreadListItem({
   unreadMode,
   senderWidth,
   centerWidth = 600,
+  formatDate,
   onPreviewAttachment,
   match,
   now,
@@ -397,7 +399,7 @@ export const ThreadListItem = memo(function ThreadListItem({
       hitEmails.has(contact.email.toLowerCase()) ? [i] : [],
     ),
   )
-  const date = dateInfo(t, listId, now)
+  const date = dateInfo(t, listId, now, formatDate)
   const count = search && t.messageCount > 1 ? ' (' + t.messageCount + ')' : ''
   const visible = fitNames(
     names,

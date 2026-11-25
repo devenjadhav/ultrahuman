@@ -21,6 +21,7 @@ import {
 import {
   rowLabelSelector,
   dateInfo,
+  listDateFormatter,
   emptyMessage,
   reminderTooltip,
   fitNames,
@@ -203,6 +204,22 @@ it('prioritizes scheduled send over reminder and snooze, then the standard date'
     dateInfo({ ...thread, lastMessageAt: +new Date(2025, 2, 21) }, 'sent', now)
       .text,
   ).toBe('3/21/2025')
+})
+it('shares older day labels while keeping same-day times and exact tooltips per message', () => {
+  const formatDate = listDateFormatter(now)
+  const first = +new Date(2026, 10, 22, 0, 5)
+  const last = +new Date(2026, 10, 22, 23, 55)
+  for (const at of [first, last]) {
+    const row = dateInfo({ ...thread, lastMessageAt: at }, 'search:', now, formatDate)
+    expect(row.text).toBe('NOV 22')
+    expect(row.title).toBe(new Date(at).toLocaleString())
+  }
+  expect(formatDate(+new Date(2025, 10, 22))).toBe('11/22/2025')
+  expect(formatDate(now)).toBe('9:05 AM')
+  expect(formatDate(now + 60000)).toBe('9:06 AM')
+  expect(formatDate(4e12)).toBe('Someday')
+  expect(formatDate(5e12)).toBe('Never')
+  expect(listDateFormatter(+new Date(2026, 10, 24))(now)).toBe('NOV 23')
 })
 it('segments dated folders, drops leading headings and sizes search attachments', () => {
   const rows = [
