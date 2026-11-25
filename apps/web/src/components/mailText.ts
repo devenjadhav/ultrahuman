@@ -7,7 +7,7 @@ const commonEntities: Record<string, string> = {
 }
 // Leave mixed or unterminated references and HTML input preprocessing to
 // the browser. Replacing complete references once preserves literal "&amp;lt;".
-const needsHtmlDecoder = /[\r\0]|&(?!(?:amp|lt|gt|quot|apos|#39|nbsp);)/
+const needsHtmlDecoder = /[\r\0]|&(?!(?:amp|lt|gt|quot|apos|nbsp|#[0-9]+|#[xX][0-9a-fA-F]+);)/
 const snippetMarkup =
   /<!--|<\/?(?:a|b|blockquote|br|div|em|font|i|img|li|ol|p|pre|script|span|strong|style|table|td|tr|ul)(?=[\s/>])/i
 
@@ -28,8 +28,28 @@ export function mailText(text: string, field: 'subject' | 'snippet') {
     return template.content.textContent ?? ''
   }
   if (!entity.test(text)) return text
-  if (!needsHtmlDecoder.test(text))
-    return text.replace(/&[^;]+;/g, (reference) => commonEntities[reference]!)
+  if (!needsHtmlDecoder.test(text)) {
+    let needsBrowser = false
+    const decoded = text.replace(/&[^;]+;/g, (reference) => {
+      const named = commonEntities[reference]
+      if (named !== undefined) return named
+      const hex = reference[2]?.toLowerCase() === 'x'
+      const point = parseInt(reference.slice(hex ? 3 : 2, -1), hex ? 16 : 10)
+      // HTML remaps some controls and replaces invalid scalar values. Let
+      // the textarea handle the whole field, including newline normalization.
+      if (
+        point < 0x20 ||
+        (point >= 0x7f && point < 0xa0) ||
+        (point >= 0xd800 && point <= 0xdfff) ||
+        point > 0x10ffff
+      ) {
+        needsBrowser = true
+        return reference
+      }
+      return String.fromCodePoint(point)
+    })
+    if (!needsBrowser) return decoded
+  }
   // RCDATA decodes entities but a subject is literal text, including brackets.
   const decoder = document.createElement('textarea')
   decoder.innerHTML = text.replace(/</g, '&lt;')

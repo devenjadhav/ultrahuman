@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { rowCopy } from './rowCopy'
 
 it('decodes named, decimal and hex references exactly once and preserves literal angle brackets in subjects', () => {
@@ -12,9 +12,23 @@ it('decodes named, decimal and hex references exactly once and preserves literal
   ).toBe('Don\'t & "😀"\u00a0<x> &lt; <b>')
 })
 
+it('fits printable numeric references without creating a DOM decoder', () => {
+  const create = vi.spyOn(document, 'createElement')
+  try {
+    const raw = 'Today&#39;s picks &#8212; Arriv&#xE9;es &#X1F600;'
+    expect(rowCopy(raw, undefined, true).text).toBe("Today's picks — Arrivées 😀")
+    expect(create).not.toHaveBeenCalled()
+  } finally {
+    create.mockRestore()
+  }
+})
+
 it('matches textarea decoding for common references and mixed HTML input', () => {
   for (const raw of [
     "Shop &amp; save &#39;today&#39; &quot;A&nbsp;B&quot; &apos; &gt; &lt;x&gt; &amp;lt;",
+    'Picks &#8212; Arriv&#xE9;es &#X1f600; &#00065; &amp;#8212;',
+    '&#0; &#x80; &#55296; &#xDFFF; &#x110000; &#99999999999999999999999999;',
+    '&#13;&#10; &#xD;\n &#13; &#x20; &#127; &#xa0; &#x10ffff;',
     'AT&T &amp; &copy &notin; &#x80; &#128512; &unknown; &AMP;',
     'Line 1\r\n&amp;\0 <literal>',
   ]) {
