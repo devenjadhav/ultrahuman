@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from 'vitest'
-import { rowCopy } from './rowCopy'
+import { rowCopy, rowSnippet } from './rowCopy'
 
 it('decodes named, decimal and hex references exactly once and preserves literal angle brackets in subjects', () => {
   expect(
@@ -95,4 +95,23 @@ it('keeps indexed hits after preheader padding and handles padding split across 
     { text: 'Today\u200b ', matched: false },
     { text: '\u200bsale', matched: true },
   ], true)).toEqual({ text: 'Today sale' })
+})
+
+it('reuses cleaned summary text on revisit and keeps search hits and edits current', () => {
+  const summary = { snippet: 'First <b>offer</b>' }
+  const create = vi.spyOn(document, 'createElement')
+  try {
+    expect(rowSnippet(summary).text).toBe('First offer')
+    expect(rowSnippet(summary).text).toBe('First offer')
+    expect(create).toHaveBeenCalledTimes(1)
+    const runs = [{ text: 'Matched', matched: true }]
+    expect(rowSnippet(summary, runs)).toEqual({ text: 'Matched', runs })
+    expect(rowSnippet(summary, [])).toEqual({ text: '', runs: [] })
+    summary.snippet = 'Updated &amp; decoded'
+    expect(rowSnippet(summary).text).toBe('Updated & decoded')
+    expect(rowSnippet({ snippet: 'Latest' }).text).toBe('Latest')
+    expect(rowSnippet(undefined).text).toBe('')
+  } finally {
+    create.mockRestore()
+  }
 })

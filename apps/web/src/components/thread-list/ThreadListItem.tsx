@@ -27,7 +27,7 @@ import type {
 import { useMailbox, useThread, useThreadRow } from '../../data/hooks'
 import { endpoints } from '../../data/api/endpoints'
 import type { ThreadListController } from './controller'
-import { rowCopy } from './rowCopy'
+import { rowCopy, rowSnippet } from './rowCopy'
 import { measure, fitCopy } from './textMetrics'
 import { CheckBox, Icon } from './ListGlyph'
 import {
@@ -461,8 +461,8 @@ export const ThreadListItem = memo(function ThreadListItem({
     [t?.subject, match?.subject],
   )
   const { text: snippet, runs: snippetRuns } = useMemo(
-    () => rowCopy(t?.snippet ?? '', match?.snippet, true),
-    [t?.snippet, match?.snippet],
+    () => rowSnippet(t, match?.snippet),
+    [t, match?.snippet],
   )
   if (!t) return <div className="ThreadListItem ThreadListItem-empty" />
   const interactiveStatus = highlighted || selected
