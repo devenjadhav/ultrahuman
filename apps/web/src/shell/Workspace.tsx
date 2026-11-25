@@ -145,7 +145,7 @@ export function Workspace({
   const sender = useStore(box.store, (s) => s.messages[messageId]?.from)
   const right = useStore(
     preferences,
-    (s) => !(s as typeof s & { contactsCollapsed?: boolean }).contactsCollapsed,
+    (s) => !s.contactsCollapsed,
   )
   const toggleRight = () =>
     preferences.setState((s) => ({ ...s, contactsCollapsed: right }))
@@ -209,6 +209,7 @@ export function Workspace({
   const accountSettings = useSettings(account.id)
   const visible = settings.visibleAccounts(accounts)
   const showSettings = route.kind === 'settings'
+  const rightPaneHidden = !showSettings && (isCalendar || !right || !!windowDraft)
   const previousRoute = useRef(route)
   if (!showSettings && !isCalendar) previousRoute.current = route
   const mailRoute = previousRoute.current
@@ -926,7 +927,7 @@ export function Workspace({
         </div>
         <aside
           id="shell-right-pane"
-          hidden={!showSettings && (isCalendar || !right || !!windowDraft)}
+          hidden={rightPaneHidden}
           className="RightPane layout-RightPane"
           style={paneStyle(rightWidth)}
         >
@@ -945,6 +946,7 @@ export function Workspace({
               />
             ) : sidebarEmail && (
               <ContactPane
+                collapsed={rightPaneHidden}
                 accountId={account.id}
                 email={sidebarEmail}
                 onIntent={contactIntent}

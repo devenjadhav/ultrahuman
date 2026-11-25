@@ -2,6 +2,7 @@ import { createStore } from 'zustand/vanilla'
 import type { ListId } from '@ultrahuman/core'
 export interface Preferences {
   searchHistory: Record<string, import('@ultrahuman/core').SearchHistoryEntry[]>
+  contactsCollapsed?: boolean
   showSenderFullNames?: boolean
   threadImageSenders: Record<string, string[]>
   commandPreferences?: {

@@ -128,6 +128,32 @@ it('restores the same list DOM after opening and escaping a conversation', async
   expect(document.activeElement).toBe(list)
   expect(list?.getAttribute('aria-activedescendant')).toBe(cursorId)
 })
+it('loads the focused sender profile when the collapsed sidebar is opened', async () => {
+  const runtime = fakeServer()
+  const get = vi.spyOn(runtime.api, 'get')
+  const search = vi.spyOn(runtime.api, 'searchPage')
+  const previous = preferences.getState()
+  preferences.setState({ contactsCollapsed: true })
+  try {
+    history.replaceState({}, '', '/0/thread/t1')
+    render(<App runtime={runtime} live={false} />)
+    await waitFor(() => expect(document.querySelector('.MessagePane-expanded')).toBeTruthy())
+    const email = 'jon.bell@example.org'
+    const readProfile = () => get.mock.calls.some(([path]) =>
+      path.endsWith('/contacts?q=' + encodeURIComponent(email)),
+    )
+    expect(document.querySelector('.ContactPane')).toBeNull()
+    expect(readProfile()).toBe(false)
+    expect(search).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Show contact pane' }))
+    await waitFor(() => expect(document.querySelector('.ContactEmail bdi')?.textContent).toBe(email))
+    expect(readProfile()).toBe(true)
+    expect(search).toHaveBeenCalled()
+  } finally {
+    cleanup()
+    preferences.setState(previous, true)
+  }
+})
 it('routes list, message, and editor commands to their scoped controllers', () => {
   expect(listActions).toMatchObject({
     MOVE_DOWN: 'focusNext',

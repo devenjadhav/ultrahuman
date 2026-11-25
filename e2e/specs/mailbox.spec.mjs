@@ -53,6 +53,40 @@ test('inbox order, j/k, reader body and restored cursor @smoke', async ({
   await cursorRow.dispose()
 })
 
+test('a collapsed reader sidebar waits for Show contact pane and loads the current sender', async ({
+  page, stack,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('ultrahuman.ui', JSON.stringify({ contactsCollapsed: true })))
+  const profileReads = []
+  page.on('request', request => {
+    const url = new URL(request.url())
+    const q = url.searchParams.get('q')
+    if ((url.pathname.endsWith('/contacts') && q?.includes('@')) ||
+        (url.pathname.endsWith('/search') && q?.startsWith('from:'))) profileReads.push(q)
+  })
+  await page.goto(new URL('/0/inbox', stack.web).href)
+  await rows(page).first().click()
+  await expect(page.locator('.MessagePane-expanded.isFocus')).toBeVisible()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Escape')
+  const row = rows(page).nth(2)
+  const id = await rowId(row)
+  await row.click()
+  const message = page.locator('.MessagePane-expanded.isFocus')
+  await expect(message).toBeVisible()
+  const messageId = await message.locator('..').getAttribute('data-message-id')
+  const detail = await stack.api('/threads/' + id)
+  const email = detail.messages.find(m => m.id === messageId).from.email
+  expect(profileReads).toEqual([])
+  await page.getByRole('button', { name: 'Show contact pane' }).click()
+  await expect(page.locator('.ContactEmail bdi')).toHaveText(email)
+  await expect.poll(() => profileReads).toContain(email)
+  await expect.poll(() => profileReads).toContain('from:' + email + ' OR to:' + email)
+  await page.getByRole('button', { name: 'Hide contact pane' }).click()
+  await expect(page.locator('#shell-right-pane')).toBeHidden()
+  await expect(message).toBeVisible()
+})
+
 test('return from a resized reader reveals the cursor beyond virtual overscan', async ({
   inbox: page,
 }) => {
