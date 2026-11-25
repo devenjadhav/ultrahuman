@@ -27,6 +27,7 @@ import { AttachmentCard, AttachmentPreview, formatSize } from './Attachments'
 import { parseInvite } from './calendar'
 import { bodyParts, hasUnsubscribe, participants } from './model'
 import { hasEarlierUnsubscribe, prepareBodyParts } from './bodyParts'
+import * as mailCopy from '../mailText'
 import * as readerModel from './model'
 import * as mailRender from './mail-render.js'
 beforeAll(() => {
@@ -78,6 +79,24 @@ describe('reader interactions', () => {
     const snippet = container.querySelector('.MessagePane-snippet')!
     expect(snippet.textContent).toBe("Don't miss the <b>final</b> proof.")
     expect(snippet.childElementCount).toBe(0)
+  })
+  it('decodes a collapsed preview again only when its source changes', async () => {
+    const thread = fixtureThread('proof', 'Letters')
+    const first = thread.messages![0]!
+    first.snippet = '<p>Letters &amp; notes</p>'
+    const decode = vi.spyOn(mailCopy, 'mailText')
+    const { container, runtime, updateProps } = await setup('proof', { markRead: false }, thread)
+    const preview = container.querySelector('.MessagePane-snippet')!
+    expect(preview.textContent?.trim()).toBe('Letters & notes')
+    decode.mockClear()
+    updateProps({ summary: { headline: 'Latest summary' } })
+    expect(decode).not.toHaveBeenCalledWith(first.snippet, 'snippet')
+    const updated = { ...first, snippet: 'Here&#39;s the update' }
+    act(() => runtime.mailbox(account.id).ingest([{
+      ...thread, messages: [updated, ...thread.messages!.slice(1)],
+    }]))
+    expect(preview.textContent).toBe("Here's the update")
+    expect(decode).toHaveBeenCalledWith(updated.snippet, 'snippet')
   })
   it('keeps the full date on every timestamp and in expanded header details', async () => {
     const thread = fixtureThread('proof', 'Studio correspondence')

@@ -100,6 +100,11 @@ export function MessagePane(p: Props) {
       />
     </span>
   )
+  const collapsedSnippet = p.expanded ? undefined : m.snippet
+  const snippet = useMemo(
+    () => collapsedSnippet && mailText(collapsedSnippet, 'snippet'),
+    [collapsedSnippet],
+  )
   const date = m.date ?? m.internalDate
   const scheduled = m.isDraft && p.thread.meta.scheduledSendAt
   const detailed = p.details && p.expanded
@@ -133,7 +138,7 @@ export function MessagePane(p: Props) {
         >
           <span className="MessagePane-focus-corners" />
           <span className="MessagePane-from">{label}{indicator}</span>
-          <span className="MessagePane-snippet">{mailText(m.snippet, 'snippet')}</span>
+          <span className="MessagePane-snippet">{snippet}</span>
           {m.hasAttachments && <Icon name="Paperclip" />}
           {time}
         </button>
