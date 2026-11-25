@@ -4,13 +4,21 @@ import { buildEmailDocument, findUnsubscribe } from './mail-render.js'
 import { containsBlockedImages, inlineAttachmentMetadata } from './blockedImages'
 import type { PreparedBodyUpdate } from './bodyParts'
 
+function bodyHasUnsubscribe(bodyHtml: string | undefined) {
+  return Object.keys(findUnsubscribe({ bodyHtml })).length > 0
+}
+
 self.onmessage = ({ data }: MessageEvent<{
   body: Parameters<typeof splitMessageBody>[0]
   attachments: Attachment[]
   scanBodyLinks: boolean
   blocked: boolean
   dark: boolean
-}>) => {
+} | { linkScanHtml: string }>) => {
+  if ('linkScanHtml' in data) {
+    self.postMessage({ bodyHasUnsubscribe: bodyHasUnsubscribe(data.linkScanHtml) } satisfies PreparedBodyUpdate)
+    return
+  }
   const parts = splitMessageBody(data.body)
   const html = data.body.bodyHtml
   const inlineMetadata = data.attachments.some(file => file.isInline)
@@ -29,7 +37,6 @@ self.onmessage = ({ data }: MessageEvent<{
     },
   } satisfies PreparedBodyUpdate)
   if (data.scanBodyLinks) {
-    const targets = findUnsubscribe({ bodyHtml: data.body.bodyHtml })
-    self.postMessage({ bodyHasUnsubscribe: Object.keys(targets).length > 0 } satisfies PreparedBodyUpdate)
+    self.postMessage({ bodyHasUnsubscribe: bodyHasUnsubscribe(html) } satisfies PreparedBodyUpdate)
   }
 }

@@ -31,6 +31,8 @@ const lastSplit = new WeakMap<Mailbox, CachedSplit>()
 // Their synchronous splits must not evict its worker-prepared document.
 const preparedSplit = new WeakMap<Mailbox, CachedSplit & { messageId: string; complete: boolean }>()
 
+const collapsedLinks = new WeakMap<Mailbox, { html: string; hasUnsubscribe: boolean }>()
+
 function headerHasUnsubscribe(message: Message) {
   return Object.keys(findUnsubscribe({ ...message, bodyHtml: undefined })).length > 0
 }
@@ -42,6 +44,8 @@ export function hasUnsubscribe(message: Message, mailbox?: Mailbox) {
   const cached = mailbox && preparedSplit.get(mailbox)
   if (cached?.html === html && cached.parts.bodyHasUnsubscribe !== undefined)
     return cached.parts.bodyHasUnsubscribe
+  const collapsed = mailbox && collapsedLinks.get(mailbox)
+  if (collapsed?.html === html) return collapsed.hasUnsubscribe
   return /<a\b/i.test(html) && Object.keys(findUnsubscribe({ bodyHtml: html })).length > 0
 }
 
@@ -62,21 +66,7 @@ function largeBody(message: Message) {
   return (message.bodyHtml || message.bodyText || '').length >= 32 * 1024
 }
 
-// Budget one worker per highlight. If the last body is small, prepare the first
-// large unread message the reader will expand (spec 04 §4.1).
-export function prepareBodyParts(messages: readonly Message[], mailbox: Mailbox, signal: AbortSignal) {
-  if (signal.aborted || typeof Worker === 'undefined') return
-  const last = messages.at(-1)
-  const message = last && largeBody(last) ? last : messages.find(m =>
-    m.isUnread && !m.isDraft && !m.labelIds.includes('TRASH') && largeBody(m),
-  )
-  if (!message) return
-  const html = message.bodyHtml
-  const previous = preparedSplit.get(mailbox)
-  const sameBody = previous?.messageId === message.id &&
-    previous.html === html &&
-    previous.text === message.bodyText
-  if (sameBody && previous.complete) return
+function startWorker(signal: AbortSignal) {
   let worker: Worker
   try {
     worker = new Worker(new URL('./quote.worker.ts', import.meta.url), { type: 'module' })
@@ -89,6 +79,47 @@ export function prepareBodyParts(messages: readonly Message[], mailbox: Mailbox,
   }
   signal.addEventListener('abort', stop, { once: true })
   worker.onerror = stop
+  return { worker, stop }
+}
+
+// The header also considers links in collapsed messages (spec 04 §4.14).
+// With no expanded body to prepare, spend the idle worker on the newest large
+// candidate. A newer usable header already supplies the action.
+function prepareCollapsedLinks(messages: readonly Message[], mailbox: Mailbox, signal: AbortSignal) {
+  for (let index = messages.length - 1; index >= 0; index--) {
+    const message = messages[index]!
+    const html = message.bodyHtml
+    if (!html || !largeBody(message) || !/<a\b/i.test(html)) continue
+    if (collapsedLinks.get(mailbox)?.html === html || messages.slice(index).some(headerHasUnsubscribe)) return
+    const task = startWorker(signal)
+    if (!task) return
+    task.worker.onmessage = ({ data }: MessageEvent<{ bodyHasUnsubscribe: boolean }>) => {
+      if (!signal.aborted) collapsedLinks.set(mailbox, { html, hasUnsubscribe: data.bodyHasUnsubscribe })
+      task.stop()
+    }
+    task.worker.postMessage({ linkScanHtml: html })
+    return
+  }
+}
+
+// Budget one worker per highlight. If the last body is small, prepare the first
+// large unread message the reader will expand (spec 04 §4.1).
+export function prepareBodyParts(messages: readonly Message[], mailbox: Mailbox, signal: AbortSignal) {
+  if (signal.aborted || typeof Worker === 'undefined') return
+  const last = messages.at(-1)
+  const message = last && largeBody(last) ? last : messages.find(m =>
+    m.isUnread && !m.isDraft && !m.labelIds.includes('TRASH') && largeBody(m),
+  )
+  if (!message) return prepareCollapsedLinks(messages, mailbox, signal)
+  const html = message.bodyHtml
+  const previous = preparedSplit.get(mailbox)
+  const sameBody = previous?.messageId === message.id &&
+    previous.html === html &&
+    previous.text === message.bodyText
+  if (sameBody && previous.complete) return
+  const task = startWorker(signal)
+  if (!task) return
+  const { worker, stop } = task
   const attachments = message.attachments.some(file => file.contentId)
     ? resolveFiles(message, mailbox.api.base).filter(file => file.contentId)
     : []

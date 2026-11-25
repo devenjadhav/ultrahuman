@@ -467,6 +467,39 @@ describe('reader interactions', () => {
       else Reflect.deleteProperty(globalThis, 'Worker')
     }
   })
+  it.each([false, true])('prefetches just the collapsed body link result (%s) behind a short reply', (hasLink) => {
+    const thread = fixtureThread('collapsed', 'Bulletin')
+    const mailbox = previewRuntime([thread]).mailbox(account.id)
+    const bodyHtml = '<a href="https://letters.example">Read online</a>'.repeat(1000)
+    const newsletter = { ...thread.messages![0]!, isUnread: false, listUnsubscribe: undefined, bodyHtml }
+    const reply = { ...newsletter, id: 'reply', bodyHtml: '<p>Thanks!</p>' }
+    const worker = { postMessage: vi.fn(), terminate: vi.fn(), onmessage: vi.fn() }
+    vi.stubGlobal('Worker', vi.fn(() => worker))
+    try {
+      const signal = new AbortController().signal
+      prepareBodyParts([newsletter, { ...reply, listUnsubscribe: '<mailto:leave@example.org>' }], mailbox, signal)
+      expect(worker.postMessage).not.toHaveBeenCalled()
+      const cancelled = new AbortController()
+      prepareBodyParts([newsletter, reply], mailbox, cancelled.signal)
+      cancelled.abort()
+      worker.onmessage({ data: { bodyHasUnsubscribe: !hasLink } })
+      prepareBodyParts([newsletter, reply], mailbox, signal)
+      expect(worker.postMessage).toHaveBeenCalledTimes(2)
+      expect(worker.postMessage).toHaveBeenLastCalledWith({ linkScanHtml: bodyHtml })
+      worker.onmessage({ data: { bodyHasUnsubscribe: hasLink } })
+      const detect = vi.spyOn(mailRender, 'findUnsubscribe')
+      expect(hasUnsubscribe(newsletter, mailbox)).toBe(hasLink)
+      expect(hasUnsubscribe({ ...newsletter, listUnsubscribe: '<mailto:leave@example.org>' }, mailbox)).toBe(true)
+      prepareBodyParts([newsletter, reply], mailbox, signal)
+      expect(worker.postMessage).toHaveBeenCalledTimes(2)
+      expect(detect.mock.calls.every(([input]) => !input.bodyHtml)).toBe(true)
+      const updated = { ...newsletter, bodyHtml: '<a href="https://letters.example/out">Unsubscribe</a>' }
+      expect(hasUnsubscribe(updated, mailbox)).toBe(true)
+      expect(detect).toHaveBeenCalledWith({ bodyHtml: updated.bodyHtml })
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
   it('prepares large text-only messages and prioritizes HTML for multipart mail', () => {
     const thread = fixtureThread('plain', 'Minutes')
     const mailbox = previewRuntime([thread]).mailbox(account.id)
