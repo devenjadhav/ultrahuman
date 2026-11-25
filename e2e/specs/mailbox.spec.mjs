@@ -479,3 +479,29 @@ test('inbox snippet ellipsis follows visible copy after preheader padding', asyn
   await expect(snippet('Padding only')).toBeEmpty()
   await expect(snippet('Long preview')).toHaveText(/^Weekly offers.*…$/)
 })
+
+test('opening a long read conversation leaves four rows above the final reply', async ({ page, stack }) => {
+  const { threads: [first] } = await stack.api('/lists/inbox')
+  await page.route('**/threads/' + first.id, async route => {
+    const response = await route.fetch()
+    const thread = await response.json()
+    const last = thread.messages.at(-1)
+    thread.messages = Array.from({ length: 17 }, (_, i) => ({
+      ...last, id: 'edition-' + i, isUnread: false, isDraft: false,
+      date: last.internalDate + i, internalDate: last.internalDate + i,
+      bodyHtml: '<p>Edition ' + i + '</p>', attachments: [],
+    }))
+    await route.fulfill({ response, json: thread })
+  })
+  await page.goto(stack.web + '0/inbox')
+  await expect(rows(page).first()).toHaveAttribute('id', 'ThreadListItem-' + first.id)
+  await page.keyboard.press('Enter')
+  const reply = page.locator('[data-message-id="edition-16"] iframe')
+  await expect(reply.contentFrame().locator('body')).toHaveText('Edition 16')
+  await expect(reply).toBeInViewport({ ratio: 1 })
+  const pane = page.locator('.ThreadPane-messages')
+  await expect.poll(() => pane.evaluate(el => el.scrollTop)).toBe(12 * 44)
+  await pane.evaluate(el => { el.scrollTop = 40 })
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await expect.poll(() => pane.evaluate(el => el.scrollTop)).toBe(40)
+})

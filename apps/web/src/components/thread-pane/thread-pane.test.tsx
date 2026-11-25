@@ -164,6 +164,24 @@ describe('reader interactions', () => {
       else delete document.body.dataset.originMode
     }
   })
+  it.each([
+    ['read conversation', 12, -1, -1, 308],
+    ['first unread', 12, 8, -1, 176],
+    ['draft', 12, -1, 7, 132],
+    ['short conversation', 4, -1, -1, 0],
+  ] as const)('positions a %s once on entry', async (_, count, unread, draft, offset) => {
+    const thread = fixtureThread('proof', 'Reader position')
+    const base = thread.messages![0]!
+    thread.messages = Array.from({ length: count }, (_, i) => ({
+      ...base, id: 'row-' + i, isUnread: i === unread, isDraft: i === draft,
+    }))
+    const { container, updateProps } = await setup('proof', {}, thread)
+    const pane = container.querySelector('.ThreadPane-messages')!
+    expect(pane.scrollTop).toBe(offset)
+    pane.scrollTop = 11
+    updateProps({ summary: { headline: 'Updated summary' } })
+    expect(pane.scrollTop).toBe(11)
+  })
   it('opens unread messages and drafts, retaining them after the automatic mark-read. The last message stays expanded.', async () => {
     const t = fixtureThread('proof', 'Unread thread')
     t.messages![1]!.isUnread = true

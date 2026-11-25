@@ -252,6 +252,17 @@ function Reader(
     m.isDraft ||
     compose?.messageId === m.id ||
     (opened[m.id] ?? m.isUnread)
+  const firstExpanded = messages.findIndex(m =>
+    expanded(m) && (!trashMarker(m) || revealed[m.id]) &&
+    (!savedDraftId(m) || compose?.messageId === m.id || m.id === active.id),
+  )
+  // SWITCH_THREAD leaves four collapsed rows above the first expanded message.
+  // page.js 325348, 325634–325650, 325678–325682: each row is 11 × 4px.
+  const collapsedOffset = Math.max(0, firstExpanded - 4) * 44
+  const entryOffset = useRef(collapsedOffset)
+  useLayoutEffect(() => {
+    if (scroll.current && entryOffset.current) scroll.current.scrollTop = entryOffset.current
+  }, [])
   useLayoutEffect(() => {
     if (newest.current === last.id) return
     newest.current = last.id
@@ -681,6 +692,11 @@ function Reader(
                 'ThreadPane-messages-content' +
                 (summaryOpen ? ' isSummaryExpanded' : '')
               }
+              style={collapsedOffset ? {
+                minHeight: summaryOpen
+                  ? `max(100vh, calc(100% + ${collapsedOffset}px))`
+                  : `calc(100% + ${collapsedOffset}px)`,
+              } : undefined}
             >
               <div className="ThreadPane-table">
                 <ThreadBanners thread={t} />
