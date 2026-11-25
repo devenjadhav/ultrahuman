@@ -23,7 +23,7 @@ import { DownloadAll } from './DownloadAll'
 import { AttachmentCard, AttachmentPreview, formatSize } from './Attachments'
 import { parseInvite } from './calendar'
 import { bodyParts, hasUnsubscribe, participants } from './model'
-import { prepareBodyParts } from './bodyParts'
+import { hasEarlierUnsubscribe, prepareBodyParts } from './bodyParts'
 import * as readerModel from './model'
 import * as mailRender from './mail-render.js'
 beforeAll(() => {
@@ -559,11 +559,36 @@ describe('reader interactions', () => {
       vi.unstubAllGlobals()
     }
   })
-  it.each(['pending', 'match', 'miss', 'worker error'] as const)(
-    'shows the guaranteed unsubscribe action and confirms the newest eligible sender (%s)',
-    async (result) => {
+  it('bounds earlier link lookups and reuses a result only for the same body', () => {
+    const thread = fixtureThread('newsletter', 'Bulletin')
+    const mailbox = previewRuntime([thread]).mailbox(account.id)
+    const message = thread.messages![0]!
+    const archive = '<a href="https://letters.example/archive">Archive</a>'
+    const leave = '<a href="https://letters.example/leave">Unsubscribe</a>'
+    const messages = [archive.repeat(26), archive.repeat(24) + leave, leave].map((bodyHtml, i) => ({
+      ...message, id: String(i), bodyHtml, listUnsubscribe: undefined,
+    }))
+    const detect = vi.spyOn(mailRender, 'findUnsubscribe')
+    expect(hasEarlierUnsubscribe(messages, 2, mailbox)).toBe(false)
+    expect(detect.mock.calls.filter(([input]) => input.bodyHtml)).toEqual([[{ bodyHtml: messages[0]!.bodyHtml }]])
+    expect(hasEarlierUnsubscribe(messages, 2, mailbox)).toBe(true)
+    messages[1]!.bodyHtml = archive
+    expect(hasEarlierUnsubscribe(messages, 2, mailbox)).toBe(false)
+    expect(hasEarlierUnsubscribe(messages, 3, mailbox)).toBe(true)
+  })
+  it.each([
+    ['header', 'pending'], ['header', 'match'], ['header', 'miss'], ['header', 'worker error'],
+    ['body', 'match'], ['body', 'miss'],
+  ])(
+    'shows the guaranteed unsubscribe action from an earlier %s and confirms the newest eligible sender (%s)',
+    async (guarantee, result) => {
       const thread = fixtureThread('newsletter', 'Bulletin')
       const welcome = thread.messages![0]!
+      const earlierBody = guarantee === 'body'
+      if (earlierBody) {
+        welcome.listUnsubscribe = undefined
+        welcome.bodyHtml = '<a href="https://sunday.example/leave">Manage preferences</a>'
+      }
       const edition = {
         ...welcome, id: 'edition', from: { name: 'Later edition', email: 'later@example.org' },
         listUnsubscribe: undefined,
@@ -578,7 +603,9 @@ describe('reader interactions', () => {
         const detect = vi.spyOn(mailRender, 'findUnsubscribe')
         const { ref } = await setup(thread.id, {}, thread)
         expect(worker.postMessage).toHaveBeenCalledWith({ linkScanHtml: edition.bodyHtml })
-        expect(detect.mock.calls.every(([message]) => !message.bodyHtml)).toBe(true)
+        expect(detect.mock.calls.filter(([message]) => message.bodyHtml)).toEqual(
+          earlierBody ? [[{ bodyHtml: welcome.bodyHtml }]] : [],
+        )
         const button = screen.getByRole('button', { name: 'Unsubscribe' })
         if (result === 'worker error') act(() => worker.onerror())
         else if (result !== 'pending') act(() => worker.onmessage({ data: { bodyHasUnsubscribe: result === 'match' } }))

@@ -33,7 +33,7 @@ const preparedSplit = new WeakMap<Mailbox, CachedSplit & { messageId: string; co
 
 const collapsedLinks = new WeakMap<Mailbox, Map<string, boolean>>()
 
-export function headerHasUnsubscribe(message: Message) {
+function headerHasUnsubscribe(message: Message) {
   return Object.keys(findUnsubscribe({ ...message, bodyHtml: undefined })).length > 0
 }
 
@@ -45,8 +45,7 @@ function scannedLink(message: Message) {
   return scanned && scanned.html === message.bodyHtml ? scanned.hasLink : undefined
 }
 
-export function unsubscribeStatus(message: Message, mailbox?: Mailbox): boolean | undefined {
-  if (headerHasUnsubscribe(message)) return true
+function cachedBodyLink(message: Message, mailbox?: Mailbox) {
   const html = message.bodyHtml
   if (!html) return false
   const cached = mailbox && preparedSplit.get(mailbox)
@@ -54,17 +53,26 @@ export function unsubscribeStatus(message: Message, mailbox?: Mailbox): boolean 
     return cached.parts.bodyHasUnsubscribe
   const collapsed = mailbox && collapsedLinks.get(mailbox)?.get(html)
   if (collapsed !== undefined) return collapsed
-  const scanned = scannedLink(message)
-  if (scanned !== undefined) return scanned
+  return scannedLink(message)
+}
+
+export function unsubscribeStatus(message: Message, mailbox?: Mailbox): boolean | undefined {
+  if (headerHasUnsubscribe(message)) return true
+  const cached = cachedBodyLink(message, mailbox)
+  if (cached !== undefined) return cached
+  const html = message.bodyHtml!
   if (!/<a\b/i.test(html)) return false
   if (largeBody(message)) return undefined
-  return Object.keys(findUnsubscribe({ bodyHtml: html })).length > 0
+  return scanBodyLink(message)
 }
 
 export function hasUnsubscribe(message: Message, mailbox?: Mailbox) {
   const known = unsubscribeStatus(message, mailbox)
   if (known !== undefined) return known
-  // Immediate Enter can finish a scan while the idle worker is on a newer edition.
+  return scanBodyLink(message)
+}
+
+function scanBodyLink(message: Message) {
   const html = message.bodyHtml!
   const hasLink = Object.keys(findUnsubscribe({ bodyHtml: html })).length > 0
   readerLinks.set(message, { html, hasLink })
@@ -98,6 +106,25 @@ export function bodyParts(m: Message, mailbox: Mailbox): BodyParts {
   const parts = splitMessageBody(m)
   lastSplit.set(mailbox, { html: m.bodyHtml, text: m.bodyText, parts })
   return parts
+}
+
+// Spec 04 §4.14: a body link guarantees the action just as a header does.
+// Limit uncached lookahead to short notes so archive-only newsletters do not
+// add another full parse to the synchronous fallback.
+export function hasEarlierUnsubscribe(messages: readonly Message[], end: number, mailbox: Mailbox) {
+  for (let i = 0; i < end; i++) {
+    const message = messages[i]!
+    if (headerHasUnsubscribe(message) || cachedBodyLink(message, mailbox) === true) return true
+  }
+  let remaining = 2048
+  for (let i = 0; i < end; i++) {
+    const message = messages[i]!
+    const html = message.bodyHtml
+    if (!html || html.length > remaining || cachedBodyLink(message, mailbox) !== undefined) continue
+    remaining -= html.length
+    if (/<a\b/i.test(html) && scanBodyLink(message)) return true
+  }
+  return false
 }
 
 function largeBody(message: Message) {

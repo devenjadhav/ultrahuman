@@ -30,7 +30,7 @@ import {
 } from '../../data/hooks'
 import { closeThread, navigate } from '../../data/router'
 import { bodyParts, hasUnsubscribe, nativeReader, resolveFiles } from './model'
-import { headerHasUnsubscribe, scanReaderLinks, unsubscribeStatus } from './bodyParts'
+import { hasEarlierUnsubscribe, scanReaderLinks, unsubscribeStatus } from './bodyParts'
 import { LinkPreview } from './LinkPreview'
 import { MessagePane } from './MessagePane'
 import { ThreadBanners, ThreadSummary } from './Cards'
@@ -220,15 +220,15 @@ function Reader(
   const [linkRevision, setLinkRevision] = useState(0)
   const mailbox = runtime.mailbox(p.accountId)
   const { source, pending } = useMemo(() => {
-    let headerIndex: number | undefined
+    let earlierMatch: boolean | undefined
     for (let i = messages.length - 1; i >= 0; i--) {
       const message = messages[i]!
       const status = unsubscribeStatus(message, mailbox)
       if (status === undefined) {
-        // An older header guarantees the button's position even if this body
+        // An older match guarantees the button's position even if this body
         // contains a newer target. Otherwise determine availability before paint.
-        headerIndex ??= messages.findIndex(headerHasUnsubscribe)
-        if (headerIndex >= 0 && headerIndex < i) return { pending: message }
+        earlierMatch ??= hasEarlierUnsubscribe(messages, i, mailbox)
+        if (earlierMatch) return { pending: message }
         if (hasUnsubscribe(message, mailbox)) return { source: message }
       }
       if (status) return { source: message }
