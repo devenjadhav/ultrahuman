@@ -175,16 +175,27 @@ export function dateInfo(t: Thread, listId: ListId, now = Date.now()) {
   }
 }
 
-export function visibleLabels(t: Thread, list: ListId, labels: Label[]) {
-  return labels.filter(
-    (l) =>
-      t.labelIds.includes(l.id) &&
-      list !== 'label:' + l.id &&
-      l.messageListVisibility !== 'hide' &&
-      ((l.type === 'user' && !l.name.startsWith('[Superhuman]')) ||
-        (l.id === 'TRASH' && list.startsWith('search:')) ||
-        (l.id === 'SPAM' && list !== 'spam' && t.isInSpam)),
-  )
+// Spec 03, _computeLabels: hide the current folder and filter system labels.
+export function rowLabelSelector(labels: Label[], list: ListId) {
+  const visible = new Map<string, { label: Label; rank: number; spamOnly: boolean }>()
+  for (const label of labels) {
+    if (label.messageListVisibility === 'hide' || list === 'label:' + label.id)
+      continue
+    const userLabel = label.type === 'user' && !label.name.startsWith('[Superhuman]')
+    const trash = label.id === 'TRASH' && list.startsWith('search:')
+    const spam = label.id === 'SPAM' && list !== 'spam'
+    if (userLabel || trash || spam) {
+      visible.set(label.id, { label, rank: visible.size, spamOnly: spam && !userLabel })
+    }
+  }
+  return (thread: Thread) => {
+    const chips = []
+    for (const id of new Set(thread.labelIds)) {
+      const chip = visible.get(id)
+      if (chip && (!chip.spamOnly || thread.isInSpam)) chips.push(chip)
+    }
+    return chips.sort((a, b) => a.rank - b.rank).map(chip => chip.label)
+  }
 }
 
 export function emptyMessage(id: ListId, offline: boolean, template?: string) {

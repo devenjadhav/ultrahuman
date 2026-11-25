@@ -19,6 +19,7 @@ import {
   type ThreadListController,
 } from './controller'
 import {
+  rowLabelSelector,
   dateInfo,
   emptyMessage,
   reminderTooltip,
@@ -84,6 +85,18 @@ beforeAll(() => {
       disconnect() {}
     },
   )
+})
+it('keeps catalog order and filters folder, hidden and system chips on recycled rows', () => {
+  const labels = ['first', 'SPAM', 'hidden', 'TRASH', 'last', '[Superhuman]internal'].map(id => ({
+    accountId: user.id, id, name: id,
+    type: id === 'TRASH' || id === 'SPAM' ? 'system' as const : 'user' as const,
+    messageListVisibility: id === 'hidden' ? 'hide' as const : 'show' as const,
+  }))
+  const row = { ...thread, labelIds: ['TRASH', 'last', 'last', 'hidden', 'SPAM', 'first', '[Superhuman]internal', 'gone'] }
+  const search = rowLabelSelector(labels, 'search:notes')
+  expect(search(row).map(l => l.id)).toEqual(['first', 'TRASH', 'last'])
+  expect(search({ ...row, isInSpam: true }).map(l => l.id)).toEqual(['first', 'SPAM', 'TRASH', 'last'])
+  expect(rowLabelSelector(labels, 'label:first')(row).map(l => l.id)).toEqual(['last'])
 })
 describe('sender column', () => {
   it.each([
@@ -262,7 +275,7 @@ it.each([
           rank={2}
           account={user}
           listId="search:notes"
-          labels={[]}
+          labelsForRow={rowLabelSelector([], 'search:notes')}
           c={{} as ThreadListController}
           selected={state === 'selected'}
           highlighted={['highlighted', 'draft', 'selected'].includes(state)}
@@ -297,7 +310,7 @@ it('exposes independent row controls and routes each click to its own action', (
           id={thread.id}
           rank={0}
           listId="inbox"
-          labels={[
+          labelsForRow={rowLabelSelector([
             {
               id: 'Work',
               name: 'Work',
@@ -305,7 +318,7 @@ it('exposes independent row controls and routes each click to its own action', (
               type: 'user',
               color: { background: '#4986E7', text: '#ffffff' },
             },
-          ]}
+          ], 'inbox')}
           c={actions as unknown as ThreadListController}
           highlighted
           selected={false}

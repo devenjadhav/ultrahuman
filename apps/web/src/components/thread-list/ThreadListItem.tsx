@@ -19,7 +19,6 @@ import type { MouseEvent } from 'react'
 import type {
   Account,
   Attachment,
-  Label,
   ListId,
   Thread,
   SearchMatch,
@@ -36,7 +35,7 @@ import {
   fitNames,
   senderInfo,
   senderLabels,
-  visibleLabels,
+  type rowLabelSelector,
 } from './model'
 
 import { addressHit, rowTerms, RowHighlight } from './searchHighlights'
@@ -331,7 +330,7 @@ export interface RowProps {
   rank: number
   listId: ListId
   account?: Account
-  labels: Label[]
+  labelsForRow: ReturnType<typeof rowLabelSelector>
   c: ThreadListController
   selected: boolean
   highlighted: boolean
@@ -348,7 +347,7 @@ export const ThreadListItem = memo(function ThreadListItem({
   rank,
   listId,
   account,
-  labels,
+  labelsForRow,
   c,
   selected,
   highlighted,
@@ -408,7 +407,7 @@ export const ThreadListItem = memo(function ThreadListItem({
     measure,
     matched,
   )
-  const chips = visibleLabels(t, listId, labels)
+  const chips = labelsForRow(t)
   const { title, preview, truncated } = fitCopy(
     subject,
     snippet,

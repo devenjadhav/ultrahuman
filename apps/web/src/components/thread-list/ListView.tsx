@@ -44,7 +44,7 @@ import { ContextMenu } from './ContextMenu'
 import { useRowHover } from './pointer'
 import { GetMeToZero } from './GetMeToZero'
 import { CheckBox, Icon } from './ListGlyph'
-import { emptyMessage, inboxFamily, listEntries, listTitle } from './model'
+import { emptyMessage, inboxFamily, listEntries, listTitle, rowLabelSelector } from './model'
 import './source.css'
 import '../search/search-icon.css'
 import './list.css'
@@ -441,6 +441,7 @@ function ThreadList(props: ListViewProps) {
       return () => document.documentElement.classList.remove('isInboxZero')
     }
   }, [zero])
+  const labelsForRow = useMemo(() => rowLabelSelector(labels, listId), [labels, listId])
   const title = listTitle(listId, labels, splits)
   const { senderWidth, centerWidth } = useColumns(scroll)
   const foldersMenu = props.onFolders ?? (() => setMenu({ kind: 'folders' }))
@@ -693,7 +694,7 @@ function ThreadList(props: ListViewProps) {
                   {...{
                     ...row,
                     listId,
-                    labels,
+                    labelsForRow,
                     account,
                     c,
                     unreadMode,
