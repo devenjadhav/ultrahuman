@@ -545,6 +545,12 @@ function Reader(
     (kind) =>
       p.onPopOutCompose?.({ kind, threadId: t.id, messageId: active.id }),
   )
+  // Spec 04 §4.3: all message headers use the same expanded date format.
+  // Resolve the browser time zone once for this render, across the conversation.
+  const exactDate = new Intl.DateTimeFormat('en-US', {
+    weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
+    hour: 'numeric', minute: '2-digit', hour12: true, timeZoneName: 'short',
+  })
   return (
     <>
       <section
@@ -739,6 +745,7 @@ function Reader(
                       key={m.id}
                       thread={t}
                       message={m}
+                      exactDate={exactDate.format(m.date ?? m.internalDate)}
                       own={own}
                       expanded={expanded(m)}
                       focused={active.id === m.id}

@@ -10,6 +10,7 @@ import {
   within,
 } from '@testing-library/react'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { formatMessageDate } from '@ultrahuman/core/dates'
 import { DataContext } from '../../data/hooks'
 import { preferences } from '../../data/preferences'
 import {
@@ -76,6 +77,18 @@ describe('reader interactions', () => {
     const snippet = container.querySelector('.MessagePane-snippet')!
     expect(snippet.textContent).toBe("Don't miss the <b>final</b> proof.")
     expect(snippet.childElementCount).toBe(0)
+  })
+  it('keeps the full date on every timestamp and in expanded header details', async () => {
+    const thread = fixtureThread('proof', 'Studio correspondence')
+    thread.messages![0]!.date = Date.UTC(2026, 6, 12, 17, 30)
+    const { container, ref } = await setup('proof', {}, thread)
+    const times = Array.from(container.querySelectorAll<HTMLTimeElement>('time.MessagePane-datetime'))
+    expect(times.map(time => time.title)).toEqual(
+      thread.messages!.map(message => formatMessageDate(message.date ?? message.internalDate)),
+    )
+    act(() => ref.current!.toggleDetails())
+    const expanded = container.querySelector<HTMLTimeElement>('.headerExpanded time')!
+    expect(expanded.textContent).toBe(expanded.title)
   })
   it('shares email fonts on document load and subsequent theme changes', () => {
     const sync = vi.spyOn(themeKit, 'syncEmailFonts')

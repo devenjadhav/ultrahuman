@@ -4,7 +4,6 @@ import { useMemo, useState, type ReactNode } from 'react'
 import type { Message, Thread } from '@ultrahuman/core'
 import {
   formatListDate,
-  formatMessageDate,
   formatRelative,
   formatSnoozeBadge,
 } from '@ultrahuman/core/dates'
@@ -23,6 +22,7 @@ import type { ComposeKind, PreviewState, MessageStatus } from './contracts'
 
 interface Props {
   message: Message
+  exactDate: string
   thread: Thread
   own: string[]
   expanded: boolean
@@ -105,12 +105,12 @@ export function MessagePane(p: Props) {
     <time
       className={'MessagePane-datetime' + (scheduled ? ' isScheduled' : '')}
       dateTime={new Date(date).toISOString()}
-      title={formatMessageDate(date)}
+      title={p.exactDate}
     >
       {scheduled
         ? 'Scheduled: ' + formatSnoozeBadge(scheduled)
         : p.details && p.expanded
-          ? formatMessageDate(date)
+          ? p.exactDate
           : formatListDate(date)}
     </time>
   )
