@@ -12,6 +12,18 @@ it('decodes named, decimal and hex references exactly once and preserves literal
   ).toBe('Don\'t & "😀"\u00a0<x> &lt; <b>')
 })
 
+it('matches textarea decoding for common references and mixed HTML input', () => {
+  for (const raw of [
+    "Shop &amp; save &#39;today&#39; &quot;A&nbsp;B&quot; &apos; &gt; &lt;x&gt; &amp;lt;",
+    'AT&T &amp; &copy &notin; &#x80; &#128512; &unknown; &AMP;',
+    'Line 1\r\n&amp;\0 <literal>',
+  ]) {
+    const decoder = document.createElement('textarea')
+    decoder.innerHTML = raw.replace(/</g, '&lt;')
+    expect(rowCopy(raw, undefined, false).text).toBe(decoder.value)
+  }
+})
+
 it('strips markup without activating content or joining words across blocks', () => {
   expect(
     rowCopy(
