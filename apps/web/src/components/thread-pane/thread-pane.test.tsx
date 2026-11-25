@@ -10,7 +10,7 @@ import {
   within,
 } from '@testing-library/react'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { formatMessageDate } from '@ultrahuman/core/dates'
+import { formatListDate, formatMessageDate } from '@ultrahuman/core/dates'
 import { DataContext } from '../../data/hooks'
 import { preferences } from '../../data/preferences'
 import {
@@ -89,6 +89,19 @@ describe('reader interactions', () => {
     act(() => ref.current!.toggleDetails())
     const expanded = container.querySelector<HTMLTimeElement>('.headerExpanded time')!
     expect(expanded.textContent).toBe(expanded.title)
+  })
+  it('refreshes a compact date when the open reader renders after local midnight', async () => {
+    const thread = fixtureThread('proof', 'Studio correspondence')
+    const date = new Date(2026, 6, 12, 23, 50).getTime()
+    thread.messages![0]!.date = date
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(date)
+    const { container, updateProps } = await setup('proof', {}, thread)
+    const stamp = container.querySelector('time.MessagePane-datetime')!
+    expect(stamp.textContent).toBe(formatListDate(date, date))
+    const tomorrow = new Date(2026, 6, 13, 0, 5).getTime()
+    clock.mockReturnValue(tomorrow)
+    updateProps({ summary: { headline: 'Updated summary' } })
+    expect(stamp.textContent).toBe(formatListDate(date, tomorrow))
   })
   it('shares email fonts on document load and subsequent theme changes', () => {
     const sync = vi.spyOn(themeKit, 'syncEmailFonts')

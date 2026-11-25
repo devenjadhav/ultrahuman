@@ -22,7 +22,8 @@ import type { ComposeKind, PreviewState, MessageStatus } from './contracts'
 
 interface Props {
   message: Message
-  exactDate: string
+  today: number
+  exactDate: Intl.DateTimeFormat
   thread: Thread
   own: string[]
   expanded: boolean
@@ -101,19 +102,21 @@ export function MessagePane(p: Props) {
   )
   const date = m.date ?? m.internalDate
   const scheduled = m.isDraft && p.thread.meta.scheduledSendAt
-  const time = (
-    <time
-      className={'MessagePane-datetime' + (scheduled ? ' isScheduled' : '')}
-      dateTime={new Date(date).toISOString()}
-      title={p.exactDate}
-    >
-      {scheduled
-        ? 'Scheduled: ' + formatSnoozeBadge(scheduled)
-        : p.details && p.expanded
-          ? p.exactDate
-          : formatListDate(date)}
-    </time>
-  )
+  const detailed = p.details && p.expanded
+  const time = useMemo(() => {
+    const title = p.exactDate.format(date)
+    return (
+      <time
+        className={'MessagePane-datetime' + (scheduled ? ' isScheduled' : '')}
+        dateTime={new Date(date).toISOString()}
+        title={title}
+      >
+        {scheduled
+          ? 'Scheduled: ' + formatSnoozeBadge(scheduled, p.today)
+          : detailed ? title : formatListDate(date, p.today)}
+      </time>
+    )
+  }, [date, scheduled, detailed, p.today, p.exactDate])
   return (
     <article
       className="MessagePane"

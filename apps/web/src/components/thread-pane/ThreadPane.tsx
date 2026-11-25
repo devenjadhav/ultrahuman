@@ -556,12 +556,14 @@ function Reader(
     (kind) =>
       p.onPopOutCompose?.({ kind, threadId: t.id, messageId: active.id }),
   )
-  // Spec 04 §4.3: all message headers use the same expanded date format.
-  // Resolve the browser time zone once for this render, across the conversation.
-  const exactDate = new Intl.DateTimeFormat('en-US', {
+  const today = new Date(Date.now()).setHours(0, 0, 0, 0)
+  // Spec 04 §4.3: one expanded date format for all headers in the browser’s current zone.
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  const exactDate = useMemo(() => new Intl.DateTimeFormat('en-US', {
+    timeZone,
     weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
     hour: 'numeric', minute: '2-digit', hour12: true, timeZoneName: 'short',
-  })
+  }), [timeZone])
   return (
     <>
       <section
@@ -756,7 +758,8 @@ function Reader(
                       key={m.id}
                       thread={t}
                       message={m}
-                      exactDate={exactDate.format(m.date ?? m.internalDate)}
+                      today={today}
+                      exactDate={exactDate}
                       own={own}
                       expanded={expanded(m)}
                       focused={active.id === m.id}
