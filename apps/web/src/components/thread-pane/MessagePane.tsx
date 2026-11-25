@@ -74,7 +74,7 @@ export function MessagePane(p: Props) {
   const m = p.message
   const [original, setOriginal] = useState(false)
   const [showImages, setShowImages] = useState(false)
-  const group =
+  const group = p.expanded &&
     p.thread.participants.filter((a) => !p.own.includes(a.email.toLowerCase()))
       .length > 1
   const label = participants(m, p.own, p.expanded, group)
@@ -86,7 +86,7 @@ export function MessagePane(p: Props) {
     m.to.every((a) => p.own.includes(a.email.toLowerCase()))
   const readStatus =
     p.status?.readStatus ?? (self ? "You're reading this right now" : undefined)
-  const replyAll = buildReplyRecipients(m, 'replyAll', p.own)
+  const replyAll = p.expanded && buildReplyRecipients(m, 'replyAll', p.own)
   const indicator = readStatus && (
     <span
       className={'ReadStatus' + (p.status?.opened === false ? '' : ' isOpened')}
@@ -180,7 +180,7 @@ export function MessagePane(p: Props) {
                 legacy="LegacyReply"
                 onClick={() => p.compose('reply')}
               />
-              {replyAll.to.length + replyAll.cc.length > 1 && (
+              {replyAll && replyAll.to.length + replyAll.cc.length > 1 && (
                 <Tool
                   label="Reply all"
                   keys="A"

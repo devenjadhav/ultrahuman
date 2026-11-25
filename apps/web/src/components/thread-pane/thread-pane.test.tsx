@@ -10,6 +10,7 @@ import {
   within,
 } from '@testing-library/react'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import * as replyModel from '@ultrahuman/mail-render'
 import { formatListDate, formatMessageDate } from '@ultrahuman/core/dates'
 import { DataContext } from '../../data/hooks'
 import { preferences } from '../../data/preferences'
@@ -284,6 +285,16 @@ describe('reader interactions', () => {
     expect(
       participants({ ...self, bcc: self.to }, [account.email], true, false),
     ).toBe('Me to Bcc: Me')
+  })
+  it('starts resolving reply-all recipients when a collapsed message expands', async () => {
+    const build = vi.spyOn(replyModel, 'buildReplyRecipients')
+    const { container, thread } = await setup()
+    const first = thread.messages![0]!
+    const row = container.querySelector<HTMLElement>(`article[data-message-id="${first.id}"]`)!
+    expect(build.mock.calls.some(([message]) => message.id === first.id)).toBe(false)
+    fireEvent.click(within(row).getByRole('button'))
+    expect(build.mock.calls.some(([message]) => message.id === first.id)).toBe(true)
+    expect(within(row).getByRole('button', { name: 'Reply all' })).toBeTruthy()
   })
   it('shows message-specific reply actions and places read receipts outside the card body', async () => {
     const thread = fixtureThread('proof', 'Group thread')

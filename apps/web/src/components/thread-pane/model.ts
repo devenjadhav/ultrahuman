@@ -16,10 +16,10 @@ export function participants(
   condensed = false,
 ) {
   const sender = addressName(m.from, own)
+  if (!expanded) return sender
   const recipients = [...m.to, ...m.cc, ...m.bcc].map((p) =>
     addressName(p, own),
   )
-  if (!expanded) return sender
   if (sender === 'Me' && recipients.every((r) => r === 'Me'))
     return m.bcc.length ? 'Me to Bcc: Me' : 'Note to self'
   if (!recipients.length || !(group || sender === 'Me')) return sender
