@@ -260,7 +260,8 @@ function ExpandedContent(
   )
   const invite = !forwarded && (p.invite ?? parsedInvite)
   const inlineMetadata = useMemo(() => {
-    if (!files.some((file) => file.isInline)) return
+    // A MIME part may have inline disposition without a CID to resolve.
+    if (!files.some((file) => file.isInline && file.contentId)) return
     const { blockedUrls, unreferencedInlineAttachments } = sanitizeEmailHtml(
       body.bodyHtml ?? '', { attachments: files },
     )
@@ -271,7 +272,7 @@ function ExpandedContent(
   }, [body.bodyHtml, files])
   const cards = files.filter(
     (f) =>
-      (!f.isInline || inlineMetadata?.unreferenced.has(f.id)) &&
+      (!f.isInline || !f.contentId || inlineMetadata?.unreferenced.has(f.id)) &&
       !(
         invite &&
         (/\.ics$/i.test(f.filename) || f.mimeType.startsWith('text/calendar'))

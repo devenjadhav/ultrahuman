@@ -532,6 +532,23 @@ describe('reader interactions', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show images' }))
     expect(inspect).toHaveBeenCalledTimes(1)
   })
+  it('shows an inline file without a Content-ID without rescanning the prepared body', async () => {
+    const thread = fixtureThread('newsletter', 'Bulletin')
+    const message = thread.messages![0]!
+    message.attachments = [{
+      id: 'notes', messageId: message.id, isInline: true,
+      filename: 'notes.pdf', mimeType: 'application/pdf', size: 100,
+    }]
+    vi.spyOn(readerModel, 'bodyParts').mockReturnValue({
+      visible: '<p>Bulletin</p>', quoted: '<img src="https://images.example/photo">',
+      hasBlockedImages: true,
+    })
+    const inspect = vi.spyOn(mailRender, 'sanitizeEmailHtml')
+    await setup('newsletter', {}, thread)
+    expect(screen.getByText('notes.pdf')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Show images' })).toBeTruthy()
+    expect(inspect).not.toHaveBeenCalled()
+  })
   it.each([false, true])('shares inline attachment metadata with the image bar (remote image: %s)', async (remote) => {
     const thread = fixtureThread('newsletter', 'Bulletin')
     const message = thread.messages![0]!
