@@ -1,16 +1,18 @@
 import type { Attachment, Message } from '@ultrahuman/core'
 import type { Mailbox } from '../../data/store'
-import { splitQuotedHtml, splitQuotedText, textToHtml } from './mail-render.js'
+import { findUnsubscribe, splitQuotedHtml, splitQuotedText, textToHtml } from './mail-render.js'
 
 type BodyParts = {
   visible: string
   quoted: string
+  bodyHasUnsubscribe?: boolean
   hasBlockedImages?: boolean
   blockedDocument?: { dark: boolean; srcDoc: string }
 }
 
 export type PreparedBodyUpdate =
   | { parts: BodyParts }
+  | { bodyHasUnsubscribe: boolean }
   | { blockedDocument: NonNullable<BodyParts['blockedDocument']> }
 
 // Only a content ID lets an attachment URL affect the sanitized email body.
@@ -34,6 +36,20 @@ const lastSplit = new WeakMap<Mailbox, {
   text?: string
   parts: BodyParts
 }>()
+function headerHasUnsubscribe(message: Message) {
+  return Object.keys(findUnsubscribe({ ...message, bodyHtml: undefined })).length > 0
+}
+
+export function hasUnsubscribe(message: Message, mailbox?: Mailbox) {
+  if (headerHasUnsubscribe(message)) return true
+  const html = message.bodyHtml
+  if (!html) return false
+  const cached = mailbox && lastSplit.get(mailbox)
+  if (cached?.html === html && cached.parts.bodyHasUnsubscribe !== undefined)
+    return cached.parts.bodyHasUnsubscribe
+  return /<a\b/i.test(html) && Object.keys(findUnsubscribe({ bodyHtml: html })).length > 0
+}
+
 export function bodyParts(m: Message, mailbox: Mailbox) {
   const last = lastSplit.get(mailbox)
   if (last && last.html === m.bodyHtml && last.text === m.bodyText) return last.parts
@@ -62,6 +78,7 @@ export function prepareBodyParts(message: Message, mailbox: Mailbox, signal: Abo
   signal.addEventListener('abort', stop, { once: true })
   worker.onerror = stop
   const prepareDocument = !needsAttachmentUrls(message.attachments)
+  const scanBodyLinks = !headerHasUnsubscribe(message) && /<a\b/i.test(html)
   let expected = previous
   worker.onmessage = ({ data }: MessageEvent<PreparedBodyUpdate>) => {
     if (signal.aborted || lastSplit.get(mailbox) !== expected) {
@@ -71,18 +88,18 @@ export function prepareBodyParts(message: Message, mailbox: Mailbox, signal: Abo
     if ('parts' in data) {
       expected = { html, text: message.bodyText, parts: data.parts }
       lastSplit.set(mailbox, expected)
-      if (prepareDocument) return // The document follows the cheaper metadata.
+      if (prepareDocument || scanBodyLinks) return
     } else if (expected) {
-      lastSplit.set(mailbox, {
-        ...expected,
-        parts: { ...expected.parts, blockedDocument: data.blockedDocument },
-      })
+      expected = { ...expected, parts: { ...expected.parts, ...data } }
+      lastSplit.set(mailbox, expected)
+      if ('blockedDocument' in data && scanBodyLinks) return
     }
     stop()
   }
   worker.postMessage({
     html,
     prepareDocument,
+    scanBodyLinks,
     dark: document.body.dataset.originMode === 'dark',
   })
 }

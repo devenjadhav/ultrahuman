@@ -374,7 +374,7 @@ describe('reader interactions', () => {
       const controller = new AbortController()
       prepareBodyParts(message, mailbox, controller.signal)
       expect(worker.postMessage).toHaveBeenCalledWith({
-        html: message.bodyHtml, prepareDocument: true, dark: document.body.dataset.originMode === 'dark',
+        html: message.bodyHtml, prepareDocument: true, scanBodyLinks: false, dark: document.body.dataset.originMode === 'dark',
       })
       controller.abort()
       expect(worker.terminate).toHaveBeenCalledTimes(1)
@@ -401,6 +401,38 @@ describe('reader interactions', () => {
       expect(bodyParts(replacement, mailbox)).toBe(newParts)
       expect(newParts.blockedDocument).toBeUndefined()
       expect(split).toHaveBeenCalledTimes(2)
+    } finally {
+      if (prior) Object.defineProperty(globalThis, 'Worker', prior)
+      else Reflect.deleteProperty(globalThis, 'Worker')
+    }
+  })
+  it.each([true, false])('uses the prepared body-only unsubscribe result (%s) with current headers', (hasLink) => {
+    const thread = fixtureThread('newsletter', 'Bulletin')
+    const mailbox = previewRuntime([thread]).mailbox(account.id)
+    const message = {
+      ...thread.messages![0]!,
+      listUnsubscribe: '<invalid>',
+      bodyHtml: '<p>Edition</p>'.repeat(3000) +
+        '<a href="https://letters.example/leave">' + (hasLink ? 'Manage preferences' : 'Archive') + '</a>',
+    }
+    const worker = { postMessage: vi.fn(), terminate: vi.fn(), onmessage: vi.fn() }
+    const prior = Object.getOwnPropertyDescriptor(globalThis, 'Worker')
+    Object.defineProperty(globalThis, 'Worker', { configurable: true, value: vi.fn(() => worker) })
+    try {
+      prepareBodyParts(message, mailbox, new AbortController().signal)
+      expect(worker.postMessage).toHaveBeenCalledWith(expect.objectContaining({ scanBodyLinks: true }))
+      worker.onmessage({ data: { parts: { visible: message.bodyHtml, quoted: '' } } })
+      worker.onmessage({ data: { blockedDocument: { dark: false, srcDoc: 'prepared' } } })
+      expect(worker.terminate).not.toHaveBeenCalled()
+      worker.onmessage({ data: { bodyHasUnsubscribe: hasLink } })
+      expect(worker.terminate).toHaveBeenCalledTimes(1)
+      const detect = vi.spyOn(mailRender, 'findUnsubscribe')
+      expect(hasUnsubscribe({ ...message }, mailbox)).toBe(hasLink)
+      expect(hasUnsubscribe({ ...message, listUnsubscribe: '<mailto:leave@example.org>' }, mailbox)).toBe(true)
+      expect(detect.mock.calls.every(([input]) => !input.bodyHtml)).toBe(true)
+      const updated = { ...message, bodyHtml: '<a href="https://letters.example">Read online</a>' }
+      expect(hasUnsubscribe(updated, mailbox)).toBe(false)
+      expect(detect).toHaveBeenCalledWith({ bodyHtml: updated.bodyHtml })
     } finally {
       if (prior) Object.defineProperty(globalThis, 'Worker', prior)
       else Reflect.deleteProperty(globalThis, 'Worker')

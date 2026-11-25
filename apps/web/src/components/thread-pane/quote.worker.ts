@@ -1,9 +1,14 @@
 import { splitQuotedHtml } from '@ultrahuman/mail-render/quotes'
-import { buildEmailDocument } from './mail-render.js'
+import { buildEmailDocument, findUnsubscribe } from './mail-render.js'
 import { containsBlockedImages } from './blockedImages'
 import type { PreparedBodyUpdate } from './bodyParts'
 
-self.onmessage = ({ data }: MessageEvent<{ html: string; prepareDocument: boolean; dark: boolean }>) => {
+self.onmessage = ({ data }: MessageEvent<{
+  html: string
+  prepareDocument: boolean
+  scanBodyLinks: boolean
+  dark: boolean
+}>) => {
   const parts = splitQuotedHtml(data.html)
   const hasBlockedImages = data.prepareDocument
     ? containsBlockedImages(data.html, parts)
@@ -16,5 +21,9 @@ self.onmessage = ({ data }: MessageEvent<{ html: string; prepareDocument: boolea
         srcDoc: buildEmailDocument(parts.visible, { blockRemoteImages: true, darkMode: data.dark }),
       },
     } satisfies PreparedBodyUpdate)
+  }
+  if (data.scanBodyLinks) {
+    const targets = findUnsubscribe({ bodyHtml: data.html })
+    self.postMessage({ bodyHasUnsubscribe: Object.keys(targets).length > 0 } satisfies PreparedBodyUpdate)
   }
 }

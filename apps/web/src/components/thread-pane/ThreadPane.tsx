@@ -217,8 +217,10 @@ function Reader(
     return () => clearTimeout(timer)
   }, [notice])
   const source = useMemo(
-    () => [...messages].reverse().find(hasUnsubscribe),
-    [messages],
+    () => [...messages].reverse().find((message) =>
+      hasUnsubscribe(message, runtime.mailbox(message.accountId)),
+    ),
+    [messages, runtime],
   )
   const expanded = (m: Message) =>
     m.id === last.id ||

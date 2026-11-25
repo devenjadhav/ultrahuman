@@ -1,18 +1,9 @@
 import type { Attachment, EmailAddress, Message } from '@ultrahuman/core'
-import { findUnsubscribe } from './mail-render.js'
 import { preferences } from '../../data/preferences'
 import { endpoints } from '../../data/api/endpoints'
 
-export { bodyParts } from './bodyParts'
+export { bodyParts, hasUnsubscribe } from './bodyParts'
 
-// The header button only needs to know whether this message offers unsubscribe.
-// A usable header suffices. Body-derived targets always come from an anchor.
-export function hasUnsubscribe(message: Message) {
-  const { bodyHtml, ...headers } = message
-  if (Object.keys(findUnsubscribe(headers)).length) return true
-  if (!bodyHtml || !/<a\b/i.test(bodyHtml)) return false
-  return Object.keys(findUnsubscribe(message)).length > 0
-}
 export function addressName(person: EmailAddress, own: string[]) {
   if (own.includes(person.email.toLowerCase())) return 'Me'
   return person.name || person.email || 'Unknown'
