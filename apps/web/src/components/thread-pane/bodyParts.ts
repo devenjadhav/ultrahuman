@@ -29,7 +29,7 @@ interface CachedSplit {
 const lastSplit = new WeakMap<Mailbox, CachedSplit>()
 // Earlier unread messages render before the highlighted conversation’s last message.
 // Their synchronous splits must not evict its worker-prepared document.
-const preparedSplit = new WeakMap<Mailbox, CachedSplit & { messageId: string }>()
+const preparedSplit = new WeakMap<Mailbox, CachedSplit & { messageId: string; complete: boolean }>()
 
 function headerHasUnsubscribe(message: Message) {
   return Object.keys(findUnsubscribe({ ...message, bodyHtml: undefined })).length > 0
@@ -73,11 +73,10 @@ export function prepareBodyParts(messages: readonly Message[], mailbox: Mailbox,
   if (!message) return
   const html = message.bodyHtml
   const previous = preparedSplit.get(mailbox)
-  if (
-    previous?.messageId === message.id &&
+  const sameBody = previous?.messageId === message.id &&
     previous.html === html &&
     previous.text === message.bodyText
-  ) return
+  if (sameBody && previous.complete) return
   let worker: Worker
   try {
     worker = new Worker(new URL('./quote.worker.ts', import.meta.url), { type: 'module' })
@@ -102,8 +101,11 @@ export function prepareBodyParts(messages: readonly Message[], mailbox: Mailbox,
       return
     }
     if ('parts' in data) {
+      // A retry can already have a usable document while its final link scan is pending.
+      if (sameBody && previous.parts.attachmentKey === attachmentKey) return
       expected = {
         messageId: message.id,
+        complete: false,
         html,
         text: message.bodyText,
         parts: attachmentKey ? { ...data.parts, attachmentKey } : data.parts,
@@ -111,9 +113,10 @@ export function prepareBodyParts(messages: readonly Message[], mailbox: Mailbox,
       preparedSplit.set(mailbox, expected)
       return
     } else if (expected) {
-      expected = { ...expected, parts: { ...expected.parts, ...data } }
+      const complete = 'bodyHasUnsubscribe' in data || !scanBodyLinks
+      expected = { ...expected, complete, parts: { ...expected.parts, ...data } }
       preparedSplit.set(mailbox, expected)
-      if ('preparedDocument' in data && scanBodyLinks) return
+      if (!complete) return
     }
     stop()
   }

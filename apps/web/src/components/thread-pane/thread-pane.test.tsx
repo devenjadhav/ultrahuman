@@ -408,6 +408,37 @@ describe('reader interactions', () => {
       else Reflect.deleteProperty(globalThis, 'Worker')
     }
   })
+  it('retries a partial prefetch on rehighlight until the final metadata arrives', () => {
+    const thread = fixtureThread('newsletter', 'Bulletin')
+    const mailbox = previewRuntime([thread]).mailbox(account.id)
+    const bodyHtml = '<a href="https://letters.example">Archive</a>'.repeat(1000)
+    const message = { ...thread.messages![0]!, bodyHtml, listUnsubscribe: undefined }
+    const makeWorker = vi.fn(() => ({ postMessage: vi.fn(), terminate: vi.fn(), onmessage: vi.fn() }))
+    const prior = Object.getOwnPropertyDescriptor(globalThis, 'Worker')
+    Object.defineProperty(globalThis, 'Worker', { configurable: true, value: makeWorker })
+    try {
+      const parts = { visible: bodyHtml, quoted: '' }
+      const preparedDocument = { blocked: true, dark: false, srcDoc: 'prepared' }
+      for (const stage of ['parts', 'document', 'finished']) {
+        const controller = new AbortController()
+        prepareBodyParts([message], mailbox, controller.signal)
+        const worker = makeWorker.mock.results.at(-1)!.value
+        worker.onmessage({ data: { parts } })
+        if (stage === 'finished')
+          expect(bodyParts(message, mailbox).preparedDocument).toBe(preparedDocument)
+        if (stage !== 'parts') worker.onmessage({ data: { preparedDocument } })
+        if (stage === 'finished') worker.onmessage({ data: { bodyHasUnsubscribe: false } })
+        controller.abort()
+      }
+      expect(makeWorker).toHaveBeenCalledTimes(3)
+      expect(bodyParts(message, mailbox)).toEqual({ ...parts, preparedDocument, bodyHasUnsubscribe: false })
+      prepareBodyParts([message], mailbox, new AbortController().signal)
+      expect(makeWorker).toHaveBeenCalledTimes(3)
+    } finally {
+      if (prior) Object.defineProperty(globalThis, 'Worker', prior)
+      else Reflect.deleteProperty(globalThis, 'Worker')
+    }
+  })
   it('uses spare prefetch capacity for the first expanded unread body before a short reply', () => {
     const thread = fixtureThread('prefetch', 'Bulletin')
     const mailbox = previewRuntime([thread]).mailbox(account.id)
