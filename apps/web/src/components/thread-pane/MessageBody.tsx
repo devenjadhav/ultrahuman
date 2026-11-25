@@ -72,8 +72,14 @@ export function EmailFrame({
   )
   const frameRef = useRef<HTMLIFrameElement>(null)
   const { theme } = useTheme()
+  // Load installs the fonts in each new srcdoc. A theme change can also
+  // update an already loaded document without navigating the frame.
+  const loadedTheme = useRef<typeof theme>()
   useEffect(() => {
-    if (frameRef.current) syncEmailFonts(frameRef.current)
+    if (loadedTheme.current !== undefined && loadedTheme.current !== theme && frameRef.current) {
+      syncEmailFonts(frameRef.current)
+      loadedTheme.current = theme
+    }
   }, [theme])
   const cleanup = useRef<() => void>()
   const current = useRef({ onFocus, onPreview, onLinkHover })
@@ -96,6 +102,7 @@ export function EmailFrame({
           'body{font-size:14px;line-height:24px}@media(max-resolution:1dppx){body{font-size:15px}}.uh-dark{background:transparent}'
         content.head.append(style)
         syncEmailFonts(frame)
+        loadedTheme.current = theme
         const wrapper = frame.parentElement!
         // Measure at the reading column before deciding whether a newsletter needs
         // a wider card. Observing the parent also catches shell resizes.

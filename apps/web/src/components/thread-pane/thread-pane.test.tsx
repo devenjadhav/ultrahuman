@@ -18,6 +18,7 @@ import {
   type ThreadPaneProps,
 } from './index'
 import { account, fixtureThread, previewRuntime } from './preview/fixtures'
+import * as themeKit from '@ultrahuman/ui/theme'
 import { EmailFrame } from './MessageBody'
 import { DownloadAll } from './DownloadAll'
 import { AttachmentCard, AttachmentPreview, formatSize } from './Attachments'
@@ -75,6 +76,25 @@ describe('reader interactions', () => {
     const snippet = container.querySelector('.MessagePane-snippet')!
     expect(snippet.textContent).toBe("Don't miss the <b>final</b> proof.")
     expect(snippet.childElementCount).toBe(0)
+  })
+  it('shares email fonts on document load and subsequent theme changes', () => {
+    const sync = vi.spyOn(themeKit, 'syncEmailFonts')
+    const tree = (theme: 'snow' | 'carbon') => (
+      <themeKit.ThemeProvider setting={theme} root={document.createElement('div')}>
+        <EmailFrame html="<p>Hello</p>" files={[]} blocked dark={false}
+          title="Message" onFocus={vi.fn()} onPreview={vi.fn()} onLinkHover={vi.fn()} />
+      </themeKit.ThemeProvider>
+    )
+    const { container, rerender } = render(tree('snow'))
+    const frame = container.querySelector('iframe')!
+    expect(sync).not.toHaveBeenCalled()
+    fireEvent.load(frame)
+    expect(sync).toHaveBeenCalledTimes(1)
+    rerender(tree('carbon'))
+    expect(sync).toHaveBeenCalledTimes(2)
+    fireEvent.load(frame)
+    expect(sync).toHaveBeenCalledTimes(3)
+    expect(sync).toHaveBeenLastCalledWith(frame)
   })
   it('refits a wide message for column, content-height and image changes', () => {
     const callbacks = new Map<Element, () => void>()
