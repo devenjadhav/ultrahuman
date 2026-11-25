@@ -207,6 +207,25 @@ it('segments dated folders, drops leading headings and sizes search attachments'
     ),
   ).toEqual([36, 68])
 })
+it('groups adjacent local dates across the month boundary and a repeated day', () => {
+  const today = new Date(2026, 10, 3)
+  const dates = [
+    today,
+    new Date(2026, 10, 2, 23),
+    new Date(2026, 10, 2),
+    new Date(2026, 10, 1),
+    new Date(2026, 9, 31),
+    new Date(2026, 9, 1),
+    new Date(2025, 9, 1),
+  ]
+  const ids = dates.map((_, i) => String(i))
+  const rows = dates.map((date) => ({ ...thread, lastMessageAt: +date }))
+  const entries = listEntries(ids, (i) => rows[i], 'inbox', today)
+  expect(entries.map((entry) => entry.heading ?? entry.id)).toEqual([
+    '0', 'Last 7 days', '1', '2', '3', '4', 'Earlier in October', '5',
+    'October 2025', '6',
+  ])
+})
 it.each([
   ['inbox', false, undefined, "You've hit Inbox Zero!"],
   ['split:team', false, 'respond', 'Nothing to respond to yet.'],

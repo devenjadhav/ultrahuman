@@ -210,9 +210,7 @@ const months =
   'January February March April May June July August September October November December'.split(
     ' ',
   )
-function dateGroup(at: number, now: Date) {
-  const d = new Date(at),
-    age = civilDay(now) - civilDay(d)
+function dateGroup(d: Date, age: number, now: Date, weekAgo: Date) {
   const month = months[d.getMonth()]!
   if (age <= 0) return 'Today'
   if (age === 1) return 'Yesterday'
@@ -227,40 +225,45 @@ function dateGroup(at: number, now: Date) {
   if (d.getFullYear() !== now.getFullYear())
     return month + ' ' + d.getFullYear()
   if (d.getMonth() === now.getMonth()) return 'Earlier this month'
-  const week = new Date(now)
-  week.setDate(week.getDate() - 7)
-  return week.getMonth() === d.getMonth() ? 'Earlier in ' + month : month
+  return weekAgo.getMonth() === d.getMonth() ? 'Earlier in ' + month : month
 }
 export function listEntries(
   ids: string[],
   at: (i: number) => Thread | undefined,
   list: ListId,
   now = new Date(),
-) {
+): ListEntry[] {
   const search = list.startsWith('search:')
-  const segmented =
-    !search && !['snoozed', 'reminders', 'scheduled'].includes(list)
+  if (search || ['snoozed', 'reminders', 'scheduled'].includes(list)) {
+    return ids.map((id, rank) => ({
+      id,
+      rank,
+      height: search && at(rank)?.hasAttachments ? 68 : 36,
+    }))
+  }
   const groups: {
     heading: string
     recent: boolean
     date: number
     entries: ListEntry[]
   }[] = []
+  const today = civilDay(now)
+  const weekAgo = new Date(now)
+  weekAgo.setDate(weekAgo.getDate() - 7)
+  let previousAge: number | undefined
+  let heading = ''
   ids.forEach((id, rank) => {
-    const t = at(rank),
-      date = t?.lastMessageAt ?? 0
-    const heading = segmented ? dateGroup(date, now) : ''
-    const age = segmented ? civilDay(now) - civilDay(new Date(date)) : 0
+    const date = at(rank)?.lastMessageAt ?? 0
+    const day = new Date(date)
+    const age = today - civilDay(day)
+    if (age !== previousAge) heading = dateGroup(day, age, now, weekAgo)
+    previousAge = age
     let group = groups.at(-1)
     if (!group || group.heading !== heading) {
       group = { heading, recent: age > 0 && age < 7, date, entries: [] }
       groups.push(group)
     }
-    group.entries.push({
-      id,
-      rank,
-      height: search && t?.hasAttachments ? 68 : 36,
-    })
+    group.entries.push({ id, rank, height: 36 })
   })
   const entries: ListEntry[] = []
   const mergeFrom = groups.findIndex(
