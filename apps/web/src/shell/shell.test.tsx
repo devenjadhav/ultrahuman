@@ -154,6 +154,22 @@ it('loads the focused sender profile when the collapsed sidebar is opened', asyn
     preferences.setState(previous, true)
   }
 })
+it('keeps native activation on the contact toggle and forwards modified shortcuts', async () => {
+  history.replaceState({}, '', '/0/thread/t1')
+  render(<App runtime={fakeServer()} live={false} />)
+  const button = await screen.findByRole('button', { name: 'Hide contact pane' })
+  const onDocumentKey = vi.fn((event: KeyboardEvent) => event.preventDefault())
+  document.addEventListener('keydown', onDocumentKey)
+  try {
+    expect(fireEvent.keyDown(button, { key: 'Enter' })).toBe(true)
+    expect(fireEvent.keyDown(button, { key: ' ' })).toBe(true)
+    expect(onDocumentKey).not.toHaveBeenCalled()
+    fireEvent.keyDown(button, { key: 'Enter', shiftKey: true })
+    expect(onDocumentKey).toHaveBeenCalledOnce()
+  } finally {
+    document.removeEventListener('keydown', onDocumentKey)
+  }
+})
 it('routes list, message, and editor commands to their scoped controllers', () => {
   expect(listActions).toMatchObject({
     MOVE_DOWN: 'focusNext',

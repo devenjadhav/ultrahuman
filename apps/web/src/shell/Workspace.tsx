@@ -1004,6 +1004,11 @@ export function Workspace({
       {threadId && !isCalendar && (
         <button
           className="shell-contact-toggle"
+          onKeyDown={(event) => {
+            if ((event.key === 'Enter' || event.key === ' ') &&
+                !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey)
+              event.stopPropagation()
+          }}
           aria-expanded={right}
           onClick={toggleRight}
           aria-label={right ? 'Hide contact pane' : 'Show contact pane'}

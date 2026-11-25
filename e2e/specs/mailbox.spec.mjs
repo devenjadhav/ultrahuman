@@ -87,6 +87,25 @@ test('a collapsed reader sidebar waits for Show contact pane and loads the curre
   await expect(message).toBeVisible()
 })
 
+test('Enter and Space activate the focused contact pane toggle', async ({ inbox: page }) => {
+  await focus(page).click()
+  const hide = page.getByRole('button', { name: 'Hide contact pane' })
+  const show = page.getByRole('button', { name: 'Show contact pane' })
+  await expect(page.locator('.ContactEmail bdi')).toBeVisible()
+  const reader = page.url()
+  await hide.focus()
+  for (const key of ['Enter', 'Space']) {
+    await page.keyboard.press(key)
+    await expect(show).toBeFocused()
+    await expect(page.locator('#shell-right-pane')).toBeHidden()
+    await page.keyboard.press(key)
+    await expect(hide).toBeFocused()
+    await expect(page.locator('.ContactEmail bdi')).toBeVisible()
+    await expect(page).toHaveURL(reader)
+    await expect(page.locator('.MessagePane-inlineCompose')).toHaveCount(0)
+  }
+})
+
 test('return from a resized reader reveals the cursor beyond virtual overscan', async ({
   inbox: page,
 }) => {
