@@ -178,11 +178,25 @@ describe('reader interactions', () => {
     }
   })
   it.each([
-    ['read conversation', 12, -1, -1, 308],
-    ['first unread', 12, 8, -1, 176],
-    ['draft', 12, -1, 7, 132],
-    ['short conversation', 4, -1, -1, 0],
-  ] as const)('positions a %s once on entry', async (_, count, unread, draft, offset) => {
+    ['read conversation', 12, -1, -1, 308, 0],
+    ['reader already positioned', 12, -1, -1, 308, 80],
+    ['first unread', 12, 8, -1, 176, 0],
+    ['draft', 12, -1, 7, 132, 0],
+    ['short conversation', 4, -1, -1, 0, 0],
+  ] as const)('positions a %s once on entry', async (_, count, unread, draft, offset, priorScroll) => {
+    const notifications = new Map<Element, () => void>()
+    vi.spyOn(globalThis, 'ResizeObserver').mockImplementation(callback => {
+      const elements = new Set<Element>()
+      const observer: ResizeObserver = {
+        observe(el) {
+          elements.add(el)
+          notifications.set(el, () => callback([], observer))
+        },
+        unobserve: el => notifications.delete(el),
+        disconnect: () => elements.forEach(el => notifications.delete(el)),
+      }
+      return observer
+    })
     const thread = fixtureThread('proof', 'Reader position')
     const base = thread.messages![0]!
     thread.messages = Array.from({ length: count }, (_, i) => ({
@@ -190,7 +204,13 @@ describe('reader interactions', () => {
     }))
     const { container, updateProps } = await setup('proof', {}, thread)
     const pane = container.querySelector('.ThreadPane-messages')!
-    expect(pane.scrollTop).toBe(offset)
+    expect(pane.scrollTop).toBe(0)
+    expect(pane.classList.contains('isScrolled')).toBe(offset !== 0)
+    expect(notifications.has(pane)).toBe(offset !== 0)
+    pane.scrollTop = priorScroll
+    notifications.get(pane)?.()
+    expect(notifications.has(pane)).toBe(false)
+    expect(pane.scrollTop).toBe(priorScroll || offset)
     pane.scrollTop = 11
     updateProps({ summary: { headline: 'Updated summary' } })
     expect(pane.scrollTop).toBe(11)

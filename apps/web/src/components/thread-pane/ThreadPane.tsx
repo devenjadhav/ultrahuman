@@ -260,8 +260,19 @@ function Reader(
   // page.js 325348, 325634–325650, 325678–325682: each row is 11 × 4px.
   const collapsedOffset = Math.max(0, firstExpanded - 4) * 44
   const entryOffset = useRef(collapsedOffset)
+  const initialScrollClass = entryOffset.current ? ' isScrolled' : ''
   useLayoutEffect(() => {
-    if (scroll.current && entryOffset.current) scroll.current.scrollTop = entryOffset.current
+    const pane = scroll.current
+    const offset = entryOffset.current
+    if (!pane || !offset) return
+    // The first size notification runs after layout and before paint. Setting
+    // scrollTop here avoids forcing layout during the React commit.
+    const observer = new ResizeObserver(() => {
+      observer.disconnect()
+      if (pane.scrollTop === 0) pane.scrollTop = offset
+    })
+    observer.observe(pane)
+    return () => observer.disconnect()
   }, [])
   useLayoutEffect(() => {
     if (newest.current === last.id) return
@@ -559,7 +570,7 @@ function Reader(
       >
         <div className="ThreadPane">
           <div className="ThreadPane-header-container">
-            <header ref={header} className="ThreadPane-header">
+            <header ref={header} className={'ThreadPane-header' + initialScrollClass}>
               <div className="ThreadPane-subject-label">
                 <div className="ThreadActions">
                   <Tool
@@ -677,7 +688,7 @@ function Reader(
             <div className="ThreadPane-gradient" aria-hidden="true" />
           </div>
           <div
-            className="ThreadPane-messages"
+            className={'ThreadPane-messages' + initialScrollClass}
             ref={scroll}
             onScroll={(e) => {
               const el = e.currentTarget

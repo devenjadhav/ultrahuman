@@ -1213,3 +1213,7 @@
   box-shadow: 0 -1px rgba(0,0,0,.04), 0 -.5px rgba(255,255,255,.05);
 }
 .ThreadPane-header.isScrolled + .ThreadPane-gradient { opacity: 1; }
+/* Keep the entry fade when the reader starts scrolled (CSS 116925–116940). */
+@starting-style {
+  .ThreadPane-header.isScrolled + .ThreadPane-gradient { opacity: 0; }
+}
