@@ -48,6 +48,22 @@ test('scroll through 5000 mounted mailbox records within long-task budget', asyn
       row => previousRows.has(row) && previousRows.get(row) !== row.id,
     )
     const gridFocused = document.activeElement === list
+    const renderedRows = list.querySelector('.ThreadList-window-items')
+    const previousFirst = renderedRows.firstElementChild.id
+    const retained = renderedRows.children[Math.floor(renderedRows.children.length / 2)]
+    const checkbox = retained.querySelector('.ThreadListItem-checkmark-clickable')
+    checkbox.focus({ preventScroll: true })
+    let detached = false
+    const mutations = new MutationObserver(records => {
+      if (records.some(record => [...record.removedNodes].includes(retained))) detached = true
+    })
+    mutations.observe(renderedRows, { childList: true })
+    list.scrollTop -= 36
+    await frame()
+    await frame()
+    const shifted = renderedRows.firstElementChild.id !== previousFirst
+    const focusRetained = document.activeElement === checkbox
+    mutations.disconnect()
     list.scrollTop = 0
     await frame()
     await frame()
@@ -63,10 +79,13 @@ test('scroll through 5000 mounted mailbox records within long-task budget', asyn
     await frame()
     durations.push(...observer.takeRecords().map((e) => e.duration))
     observer.disconnect()
-    return { durations, recycled, gridFocused }
+    return { durations, recycled, gridFocused, shifted, focusRetained, detached }
   })
   expect(samples.recycled).toBe(true)
   expect(samples.gridFocused).toBe(true)
+  expect(samples.shifted).toBe(true)
+  expect(samples.focusRetained).toBe(true)
+  expect(samples.detached).toBe(false)
   await expect(grid).toBeFocused()
   const last = page.locator('#ThreadListItem-bench-4999')
   await expect(last).toBeVisible()
