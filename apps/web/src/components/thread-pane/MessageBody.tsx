@@ -9,11 +9,10 @@ import {
 import { needsAttachmentUrls } from './bodyParts'
 import { containsBlockedImages } from './blockedImages'
 import { useMailbox } from '../../data/hooks'
-import { preferences } from '../../data/preferences'
+import { imageAllowed, preferences } from '../../data/preferences'
 import {
   allowImages,
   bodyParts,
-  imageAllowed,
   nativeReader,
   openExternal,
 } from './model'
@@ -228,8 +227,8 @@ export function MessageBody(props: Props) {
         title={'Message from ' + (m.from.name || m.from.email)}
         html={parts.visible}
         preparedDocument={
-          blocked && !needsUrls && parts.blockedDocument?.dark === dark
-            ? parts.blockedDocument.srcDoc
+          !needsUrls && parts.preparedDocument?.blocked === blocked && parts.preparedDocument.dark === dark
+            ? parts.preparedDocument.srcDoc
             : undefined
         }
       />

@@ -31,21 +31,8 @@ export function participants(
       : recipients.join(', '))
   )
 }
-type ImagePreferences = { threadImageSenders?: Record<string, string[]> }
-export function imageAllowed(
-  state: ReturnType<typeof preferences.getState> & ImagePreferences,
-  account: string,
-  sender: string,
-) {
-  return (
-    state.threadImageSenders?.[account]?.includes(
-      sender.trim().toLowerCase(),
-    ) ?? false
-  )
-}
 export function allowImages(account: string, sender: string) {
-  const state: ReturnType<typeof preferences.getState> & ImagePreferences =
-    preferences.getState()
+  const state = preferences.getState()
   const previous = state.threadImageSenders ?? {}
   const next = {
     ...state,

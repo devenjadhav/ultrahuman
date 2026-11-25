@@ -7,6 +7,7 @@ self.onmessage = ({ data }: MessageEvent<{
   html: string
   prepareDocument: boolean
   scanBodyLinks: boolean
+  blocked: boolean
   dark: boolean
 }>) => {
   const parts = splitQuotedHtml(data.html)
@@ -16,9 +17,10 @@ self.onmessage = ({ data }: MessageEvent<{
   self.postMessage({ parts: { ...parts, hasBlockedImages } } satisfies PreparedBodyUpdate)
   if (data.prepareDocument) {
     self.postMessage({
-      blockedDocument: {
+      preparedDocument: {
+        blocked: data.blocked,
         dark: data.dark,
-        srcDoc: buildEmailDocument(parts.visible, { blockRemoteImages: true, darkMode: data.dark }),
+        srcDoc: buildEmailDocument(parts.visible, { blockRemoteImages: data.blocked, darkMode: data.dark }),
       },
     } satisfies PreparedBodyUpdate)
   }

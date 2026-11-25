@@ -1,4 +1,5 @@
 import type { Attachment, Message } from '@ultrahuman/core'
+import { imageAllowed, preferences } from '../../data/preferences'
 import type { Mailbox } from '../../data/store'
 import { findUnsubscribe, splitQuotedHtml, splitQuotedText, textToHtml } from './mail-render.js'
 
@@ -7,13 +8,13 @@ type BodyParts = {
   quoted: string
   bodyHasUnsubscribe?: boolean
   hasBlockedImages?: boolean
-  blockedDocument?: { dark: boolean; srcDoc: string }
+  preparedDocument?: { blocked: boolean; dark: boolean; srcDoc: string }
 }
 
 export type PreparedBodyUpdate =
   | { parts: BodyParts }
   | { bodyHasUnsubscribe: boolean }
-  | { blockedDocument: NonNullable<BodyParts['blockedDocument']> }
+  | { preparedDocument: NonNullable<BodyParts['preparedDocument']> }
 
 // Only a content ID lets an attachment URL affect the sanitized email body.
 export function needsAttachmentUrls(files: readonly Attachment[]) {
@@ -92,7 +93,7 @@ export function prepareBodyParts(message: Message, mailbox: Mailbox, signal: Abo
     } else if (expected) {
       expected = { ...expected, parts: { ...expected.parts, ...data } }
       lastSplit.set(mailbox, expected)
-      if ('blockedDocument' in data && scanBodyLinks) return
+      if ('preparedDocument' in data && scanBodyLinks) return
     }
     stop()
   }
@@ -100,6 +101,7 @@ export function prepareBodyParts(message: Message, mailbox: Mailbox, signal: Abo
     html,
     prepareDocument,
     scanBodyLinks,
+    blocked: !imageAllowed(preferences.getState(), message.accountId, message.from.email),
     dark: document.body.dataset.originMode === 'dark',
   })
 }

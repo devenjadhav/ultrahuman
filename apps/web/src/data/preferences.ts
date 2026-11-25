@@ -21,6 +21,9 @@ export interface Preferences {
   lastLists: Record<string, ListId>
   paneWidths: Record<string, number>
 }
+export function imageAllowed(state: Preferences, account: string, sender: string) {
+  return state.threadImageSenders?.[account]?.includes(sender.trim().toLowerCase()) ?? false
+}
 let saved: Partial<Preferences> = {}
 try {
   saved = JSON.parse(localStorage.getItem('ultrahuman.ui') ?? '{}') ?? {}

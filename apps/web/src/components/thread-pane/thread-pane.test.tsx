@@ -374,7 +374,7 @@ describe('reader interactions', () => {
       const controller = new AbortController()
       prepareBodyParts(message, mailbox, controller.signal)
       expect(worker.postMessage).toHaveBeenCalledWith({
-        html: message.bodyHtml, prepareDocument: true, scanBodyLinks: false, dark: document.body.dataset.originMode === 'dark',
+        html: message.bodyHtml, prepareDocument: true, scanBodyLinks: false, blocked: true, dark: document.body.dataset.originMode === 'dark',
       })
       controller.abort()
       expect(worker.terminate).toHaveBeenCalledTimes(1)
@@ -388,18 +388,18 @@ describe('reader interactions', () => {
       const fresh = { visible: updated.bodyHtml, quoted: '', hasBlockedImages: false }
       worker.onmessage({ data: { parts: fresh } })
       expect(bodyParts(updated, mailbox)).toBe(fresh)
-      const blockedDocument = { dark: false, srcDoc: 'prepared document' }
-      worker.onmessage({ data: { blockedDocument } })
-      expect(bodyParts(updated, mailbox)).toEqual({ ...fresh, blockedDocument })
+      const preparedDocument = { blocked: true, dark: false, srcDoc: 'prepared document' }
+      worker.onmessage({ data: { preparedDocument } })
+      expect(bodyParts(updated, mailbox)).toEqual({ ...fresh, preparedDocument })
       expect(split).toHaveBeenCalledTimes(1)
 
       prepareBodyParts(message, mailbox, current.signal)
       worker.onmessage({ data: { parts } })
       const replacement = { ...updated, bodyHtml: '<p>Replacement</p>' }
       const newParts = bodyParts(replacement, mailbox)
-      worker.onmessage({ data: { blockedDocument } })
+      worker.onmessage({ data: { preparedDocument } })
       expect(bodyParts(replacement, mailbox)).toBe(newParts)
-      expect(newParts.blockedDocument).toBeUndefined()
+      expect(newParts.preparedDocument).toBeUndefined()
       expect(split).toHaveBeenCalledTimes(2)
     } finally {
       if (prior) Object.defineProperty(globalThis, 'Worker', prior)
@@ -422,7 +422,7 @@ describe('reader interactions', () => {
       prepareBodyParts(message, mailbox, new AbortController().signal)
       expect(worker.postMessage).toHaveBeenCalledWith(expect.objectContaining({ scanBodyLinks: true }))
       worker.onmessage({ data: { parts: { visible: message.bodyHtml, quoted: '' } } })
-      worker.onmessage({ data: { blockedDocument: { dark: false, srcDoc: 'prepared' } } })
+      worker.onmessage({ data: { preparedDocument: { blocked: true, dark: false, srcDoc: 'prepared' } } })
       expect(worker.terminate).not.toHaveBeenCalled()
       worker.onmessage({ data: { bodyHasUnsubscribe: hasLink } })
       expect(worker.terminate).toHaveBeenCalledTimes(1)
@@ -456,7 +456,7 @@ describe('reader interactions', () => {
     const visible = '<img src="https://images.example/photo"><img src="cid:logo">'
     const srcDoc = mailRender.buildEmailDocument(visible, { blockRemoteImages: true })
     vi.spyOn(readerModel, 'bodyParts').mockReturnValue({
-      visible, quoted: '', hasBlockedImages: true, blockedDocument: { dark: false, srcDoc },
+      visible, quoted: '', hasBlockedImages: true, preparedDocument: { blocked: true, dark: false, srcDoc },
     })
     const inspect = vi.spyOn(mailRender, 'sanitizeEmailHtml')
     const build = vi.spyOn(mailRender, 'buildEmailDocument')
@@ -495,6 +495,30 @@ describe('reader interactions', () => {
     } finally {
       if (previous) document.body.dataset.originMode = previous
       else delete document.body.dataset.originMode
+    }
+  })
+  it('rechecks sender approval before displaying a prepared unblocked document', async () => {
+    const thread = fixtureThread('newsletter', 'Bulletin')
+    const message = thread.messages![0]!
+    const visible = '<img src="https://images.example/photo">'
+    const srcDoc = mailRender.buildEmailDocument(visible, { blockRemoteImages: false })
+    vi.spyOn(readerModel, 'bodyParts').mockReturnValue({
+      visible, quoted: '', hasBlockedImages: true,
+      preparedDocument: { dark: false, blocked: false, srcDoc },
+    })
+    const saved = preferences.getState().threadImageSenders
+    try {
+      preferences.setState({ threadImageSenders: { [account.id]: [message.from.email.toLowerCase()] } })
+      const build = vi.spyOn(mailRender, 'buildEmailDocument')
+      const { container } = await setup('newsletter', {}, thread)
+      const frame = container.querySelector('iframe.SandboxedRender')!
+      expect(frame.getAttribute('srcdoc')).toBe(srcDoc)
+      expect(build).not.toHaveBeenCalled()
+      act(() => preferences.setState({ threadImageSenders: {} }))
+      expect(frame.getAttribute('srcdoc')).not.toContain('src="https://images.example/photo"')
+      expect(screen.getByRole('button', { name: 'Show images' })).toBeTruthy()
+    } finally {
+      act(() => preferences.setState({ threadImageSenders: saved }))
     }
   })
   it('checks image metadata once for a newsletter with no inline attachments', async () => {
