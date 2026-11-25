@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useStore } from 'zustand'
 import type { Contact } from '@ultrahuman/core'
-import { useList, useMailbox, useSearch } from '../../data/hooks'
+import { useList, useMailbox } from '../../data/hooks'
 import { endpoints } from '../../data/api/endpoints'
 
 export function recentThreadsQuery(email: string) {
@@ -19,17 +19,12 @@ const profiles = new WeakMap<
 export function useContactProfile(email: string, accountId?: string) {
   const box = useMailbox(accountId)
   const query = recentThreadsQuery(email)
-  const list = useList(box.id, `search:${query}`)
-  return useProfileDetails(email, box, query, list)
-}
-
-// The pane keys its subtree by contact, so useSearch starts with the requested
-// query even while its normal input debounce is active.
-export function usePaneProfile(email: string) {
-  const box = useMailbox()
-  const query = recentThreadsQuery(email)
-  const list = useSearch(query)
-  return useProfileDetails(email, box, query, list)
+  // Spec 12 §4.2: use the five cached recent conversations before asking
+  // the provider. The full Mail action still opens the sender search.
+  const recent = useList(box.id, `contact:${email.trim().toLowerCase()}`)
+  const needSearch = !recent.ids.length && (recent.loaded || !!recent.error)
+  const search = useList(box.id, needSearch ? `search:${query}` : 'search:')
+  return useProfileDetails(email, box, query, needSearch ? search : recent)
 }
 export function useAddressContact(email: string, box: ReturnType<typeof useMailbox>) {
   const address = email.trim().toLowerCase()

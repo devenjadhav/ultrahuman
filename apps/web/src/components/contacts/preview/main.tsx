@@ -61,8 +61,11 @@ const runtime = new Runtime(
           (c.name + ' ' + c.email).toLowerCase().includes(q),
         ),
       )
-    if (url.pathname.endsWith('/search')) {
-      const contact = people.find((c) => q.includes('from:' + c.email))
+    const recent = /\/contacts\/([^/]+)\/threads$/.exec(url.pathname)
+    if (recent || url.pathname.endsWith('/search')) {
+      const contact = recent
+        ? people.find((c) => c.email === decodeURIComponent(recent[1]!))
+        : people.find((c) => q.includes('from:' + c.email))
       const threads =
         contact && !contact.likelyNonPerson
           ? [

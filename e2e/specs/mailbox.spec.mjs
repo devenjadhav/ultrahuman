@@ -61,6 +61,8 @@ test('a collapsed reader sidebar waits for Show contact pane and loads the curre
   page.on('request', request => {
     const url = new URL(request.url())
     const q = url.searchParams.get('q')
+    if (/\/contacts\/[^/]+\/threads$/.test(url.pathname))
+      profileReads.push(decodeURIComponent(url.pathname.split('/').at(-2)) + ':' + url.searchParams.get('limit'))
     if ((url.pathname.endsWith('/contacts') && q?.includes('@')) ||
         (url.pathname.endsWith('/search') && q?.startsWith('from:'))) profileReads.push(q)
   })
@@ -81,7 +83,13 @@ test('a collapsed reader sidebar waits for Show contact pane and loads the curre
   await page.getByRole('button', { name: 'Show contact pane' }).click()
   await expect(page.locator('.ContactEmail bdi')).toHaveText(email)
   await expect.poll(() => profileReads).toContain(email)
-  await expect.poll(() => profileReads).toContain('from:' + email + ' OR to:' + email)
+  await expect.poll(() => profileReads).toContain(email.toLowerCase() + ':5')
+  const recent = await stack.api('/contacts/' + encodeURIComponent(email) + '/threads?limit=5')
+  expect(recent.threads.length).toBeGreaterThan(0)
+  await expect(page.locator('.ContactThread span')).toHaveText(
+    recent.threads.filter(t => t.id !== id).slice(0, 4).map(t => t.subject || '(no subject)'),
+  )
+  expect(profileReads).not.toContain('from:' + email + ' OR to:' + email)
   await page.getByRole('button', { name: 'Hide contact pane' }).click()
   await expect(page.locator('#shell-right-pane')).toBeHidden()
   await expect(message).toBeVisible()

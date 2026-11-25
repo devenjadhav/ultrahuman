@@ -142,13 +142,18 @@ it('loads the focused sender profile when the collapsed sidebar is opened', asyn
     const readProfile = () => get.mock.calls.some(([path]) =>
       path.endsWith('/contacts?q=' + encodeURIComponent(email)),
     )
+    const readRecent = () => get.mock.calls.some(([path]) =>
+      path.endsWith('/contacts/' + encodeURIComponent(email) + '/threads?limit=5'),
+    )
     expect(document.querySelector('.ContactPane')).toBeNull()
+    expect(readRecent()).toBe(false)
     expect(readProfile()).toBe(false)
     expect(search).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Show contact pane' }))
     await waitFor(() => expect(document.querySelector('.ContactEmail bdi')?.textContent).toBe(email))
     expect(readProfile()).toBe(true)
-    expect(search).toHaveBeenCalled()
+    expect(readRecent()).toBe(true)
+    expect(search).not.toHaveBeenCalled()
   } finally {
     cleanup()
     preferences.setState(previous, true)

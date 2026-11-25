@@ -215,7 +215,7 @@ it('serves a cached exact contact immediately and keeps accounts separate', asyn
     const url = new URL(String(input))
     calls.push(url.pathname)
     const account = url.pathname.split('/')[2]
-    if (url.pathname.endsWith('/search'))
+    if (url.pathname.endsWith('/search') || url.pathname.endsWith('/threads'))
       return Response.json({ threads: [], totalEstimate: 0 })
     return Response.json([
       { email: 'other@example.org', name: 'Other' },
@@ -244,4 +244,29 @@ it('serves a cached exact contact immediately and keeps accounts separate', asyn
   view.rerender(show('first'))
   expect(screen.getByText('Mina first')).toBeTruthy()
   expect(calls.filter((p) => p === '/api/first/contacts')).toHaveLength(1)
+})
+
+it.each([true, false])('uses the provider only for an empty recent-mail index (cached=%s)', async (cached) => {
+  const searches: string[] = []
+  const seen: string[] = []
+  const client = new Client('http://test.local', async input => {
+    const url = new URL(String(input))
+    const thread = { id: 'recent', subject: 'Meeting notes' }
+    if (url.pathname.endsWith('/contacts')) return Response.json([])
+    if (url.pathname.endsWith('/search')) {
+      searches.push(url.searchParams.get('q')!)
+      return Response.json({ threads: [thread] })
+    }
+    seen.push(url.pathname + url.search)
+    return Response.json({ threads: cached ? [thread] : [] })
+  })
+  const runtime = new Runtime(client)
+  function Consumer() {
+    const profile = useContactProfile('Mina@Example.org', 'first')
+    return <output>{profile.recentThreads[0]?.subject}</output>
+  }
+  render(<DataContext.Provider value={runtime}><Consumer /></DataContext.Provider>)
+  await screen.findByText('Meeting notes')
+  expect(seen).toEqual(['/api/first/contacts/mina%40example.org/threads?limit=5'])
+  expect(searches).toEqual(cached ? [] : ['from:mina@example.org OR to:mina@example.org'])
 })
