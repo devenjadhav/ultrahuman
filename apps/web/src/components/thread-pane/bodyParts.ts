@@ -21,13 +21,16 @@ export type PreparedBodyUpdate =
   | { bodyHasUnsubscribe: boolean }
   | { preparedDocument: NonNullable<BodyParts['preparedDocument']> }
 
-// Detail refreshes can replace the message object without changing its body.
-// Keep only the most recent split per mailbox, including across reader remounts.
-const lastSplit = new WeakMap<Mailbox, {
+interface CachedSplit {
   html?: string
   text?: string
   parts: BodyParts
-}>()
+}
+const lastSplit = new WeakMap<Mailbox, CachedSplit>()
+// Earlier unread messages render before the highlighted conversation’s last message.
+// Their synchronous splits must not evict its worker-prepared document.
+const preparedSplit = new WeakMap<Mailbox, CachedSplit & { messageId: string }>()
+
 function headerHasUnsubscribe(message: Message) {
   return Object.keys(findUnsubscribe({ ...message, bodyHtml: undefined })).length > 0
 }
@@ -36,13 +39,18 @@ export function hasUnsubscribe(message: Message, mailbox?: Mailbox) {
   if (headerHasUnsubscribe(message)) return true
   const html = message.bodyHtml
   if (!html) return false
-  const cached = mailbox && lastSplit.get(mailbox)
+  const cached = mailbox && preparedSplit.get(mailbox)
   if (cached?.html === html && cached.parts.bodyHasUnsubscribe !== undefined)
     return cached.parts.bodyHasUnsubscribe
   return /<a\b/i.test(html) && Object.keys(findUnsubscribe({ bodyHtml: html })).length > 0
 }
 
 export function bodyParts(m: Message, mailbox: Mailbox): BodyParts {
+  const prepared = preparedSplit.get(mailbox)
+  if (prepared && prepared.messageId === m.id) {
+    if (prepared.html === m.bodyHtml && prepared.text === m.bodyText) return prepared.parts
+    preparedSplit.delete(mailbox)
+  }
   const last = lastSplit.get(mailbox)
   if (last && last.html === m.bodyHtml && last.text === m.bodyText) return last.parts
   const parts = splitMessageBody(m)
@@ -56,8 +64,12 @@ export function prepareBodyParts(message: Message, mailbox: Mailbox, signal: Abo
   const html = message.bodyHtml
   const source = html || message.bodyText
   if (!source || source.length < 32 * 1024 || signal.aborted || typeof Worker === 'undefined') return
-  const previous = lastSplit.get(mailbox)
-  if (previous && previous.html === html && previous.text === message.bodyText) return
+  const previous = preparedSplit.get(mailbox)
+  if (
+    previous?.messageId === message.id &&
+    previous.html === html &&
+    previous.text === message.bodyText
+  ) return
   let worker: Worker
   try {
     worker = new Worker(new URL('./quote.worker.ts', import.meta.url), { type: 'module' })
@@ -77,17 +89,22 @@ export function prepareBodyParts(message: Message, mailbox: Mailbox, signal: Abo
   const scanBodyLinks = !!html && !headerHasUnsubscribe(message) && /<a\b/i.test(html)
   let expected = previous
   worker.onmessage = ({ data }: MessageEvent<PreparedBodyUpdate>) => {
-    if (signal.aborted || lastSplit.get(mailbox) !== expected) {
+    if (signal.aborted || preparedSplit.get(mailbox) !== expected) {
       stop()
       return
     }
     if ('parts' in data) {
-      expected = { html, text: message.bodyText, parts: attachmentKey ? { ...data.parts, attachmentKey } : data.parts }
-      lastSplit.set(mailbox, expected)
+      expected = {
+        messageId: message.id,
+        html,
+        text: message.bodyText,
+        parts: attachmentKey ? { ...data.parts, attachmentKey } : data.parts,
+      }
+      preparedSplit.set(mailbox, expected)
       return
     } else if (expected) {
       expected = { ...expected, parts: { ...expected.parts, ...data } }
-      lastSplit.set(mailbox, expected)
+      preparedSplit.set(mailbox, expected)
       if ('preparedDocument' in data && scanBodyLinks) return
     }
     stop()

@@ -361,7 +361,7 @@ describe('reader interactions', () => {
     expect(bodyParts(plain, otherMailbox)).not.toBe(plainParts)
     expect(bodyParts({ ...plain, bodyText: 'Next note' }, mailbox).visible).toContain('Next note')
   })
-  it('uses a completed background split and discards work after focus or body changes', () => {
+  it('retains a prepared body across sibling reads and discards stale worker updates', () => {
     const thread = fixtureThread('newsletter', 'Bulletin')
     const mailbox = previewRuntime([thread]).mailbox(account.id)
     const message = { ...thread.messages![0]!, bodyHtml: '<p>Newsletter</p>'.repeat(2500) }
@@ -390,8 +390,10 @@ describe('reader interactions', () => {
       expect(bodyParts(updated, mailbox)).toBe(fresh)
       const preparedDocument = { blocked: true, dark: false, srcDoc: 'prepared document' }
       worker.onmessage({ data: { preparedDocument } })
+      const earlier = { ...message, id: 'earlier', bodyHtml: '<p>Earlier unread note</p>' }
+      expect(bodyParts(earlier, mailbox).visible).toBe(earlier.bodyHtml)
       expect(bodyParts(updated, mailbox)).toEqual({ ...fresh, preparedDocument })
-      expect(split).toHaveBeenCalledTimes(1)
+      expect(split).toHaveBeenCalledTimes(2)
 
       prepareBodyParts(message, mailbox, current.signal)
       worker.onmessage({ data: { parts } })
@@ -400,7 +402,7 @@ describe('reader interactions', () => {
       worker.onmessage({ data: { preparedDocument } })
       expect(bodyParts(replacement, mailbox)).toBe(newParts)
       expect(newParts.preparedDocument).toBeUndefined()
-      expect(split).toHaveBeenCalledTimes(2)
+      expect(split).toHaveBeenCalledTimes(3)
     } finally {
       if (prior) Object.defineProperty(globalThis, 'Worker', prior)
       else Reflect.deleteProperty(globalThis, 'Worker')
