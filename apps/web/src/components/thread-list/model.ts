@@ -22,16 +22,27 @@ export function listTitle(
   return id[0]!.toUpperCase() + id.slice(1)
 }
 
+// Account refreshes replace the catalog objects. Share their address lookup
+// across rows without retaining accounts that have been replaced.
+const addressesByAccount = new WeakMap<Account, ReadonlySet<string>>()
+const noAddresses: ReadonlySet<string> = new Set()
+
+function accountAddresses(account?: Account) {
+  if (!account) return noAddresses
+  const cached = addressesByAccount.get(account)
+  if (cached) return cached
+  const addresses = new Set([account.email.toLowerCase()])
+  for (const alias of account.aliases ?? []) addresses.add(alias.email.toLowerCase())
+  addressesByAccount.set(account, addresses)
+  return addresses
+}
+
 export function senderLabels(
   contacts: EmailAddress[],
   account?: Account,
   keep = new Set<string>(),
 ) {
-  const me = new Set(
-    [account?.email, ...(account?.aliases ?? []).map((a) => a.email)].map((s) =>
-      s?.toLowerCase(),
-    ),
-  )
+  const me = accountAddresses(account)
   const byEmail = new Map<string, EmailAddress>()
   for (const contact of contacts) {
     const key = contact.email.toLowerCase()

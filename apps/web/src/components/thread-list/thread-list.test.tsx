@@ -133,6 +133,26 @@ describe('sender column', () => {
       { contact: person, name: 'Ana Lee' },
     ])
   })
+  it('updates the Me label when the active account gains or loses an alias', () => {
+    const runtime = fakeServer()
+    const box = runtime.mailbox(user.id)
+    box.ingest([thread])
+    box.patch('all', { loaded: true, ids: [thread.id], total: 1 })
+    runtime.accounts.setState({ items: [user] })
+    const view = render(
+      <DataContext.Provider value={runtime}>
+        <ListView accountId={user.id} listId="all" />
+      </DataContext.Provider>,
+    )
+    const label = view.container.querySelector('.ThreadListItem-from-label')
+    expect(label?.textContent).toBe('Ana Lee')
+    act(() => runtime.accounts.setState({
+      items: [{ ...user, aliases: [{ email: person.email.toUpperCase() }] }],
+    }))
+    expect(label?.textContent).toBe('Me')
+    act(() => runtime.accounts.setState({ items: [user] }))
+    expect(label?.textContent).toBe('Ana Lee')
+  })
   it('fits middle names starting at the end and preserves a search match', () => {
     const names = ['Ann', 'Bill', 'Chris', 'Di']
     expect(fitNames(names, 17, (s) => s.length)).toEqual([0, 2, 3])
