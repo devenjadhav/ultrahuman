@@ -71,6 +71,21 @@ it('decodes references beside bare breaks once without parsing a fragment', () =
   }
 })
 
+it('shares complete named references across previews while preserving partial and unknown names', () => {
+  const create = vi.spyOn(document, 'createElement')
+  try {
+    const preview = 'A<br>&rsquo;&NotEqualTilde;&semi;&amp;rsquo;'
+    expect(rowCopy(preview, undefined, true).text).toBe('A  ’≂̸;&rsquo;')
+    create.mockClear()
+    expect(rowCopy(preview + 'B', undefined, true).text).toBe('A  ’≂̸;&rsquo;B')
+    expect(rowCopy('<b>&rsquo;', undefined, false).text).toBe('<b>’')
+    expect(create).not.toHaveBeenCalled()
+    expect(rowCopy('A<br>&notit;&unknown;', undefined, true).text).toBe('A  ¬it;&unknown;')
+  } finally {
+    create.mockRestore()
+  }
+})
+
 it('keeps HTML parser semantics for breaks mixed with other HTML tokens', () => {
   for (const [raw, expected] of [
     ['A<br/>B&amp;C', 'A  B&C'],
