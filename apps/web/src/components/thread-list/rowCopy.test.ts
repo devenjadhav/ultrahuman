@@ -60,9 +60,22 @@ it('reads plain lines separated by bare HTML breaks without building a fragment'
   }
 })
 
+it('decodes references beside bare breaks once without parsing a fragment', () => {
+  const create = vi.spyOn(document, 'createElement')
+  try {
+    const raw = 'Shop &amp; save<BR />&lt;b&gt; &#x1f600; &amp;lt;'
+    expect(rowCopy(raw, undefined, true).text).toBe('Shop & save  <b> 😀 &lt;')
+    expect(create).not.toHaveBeenCalled()
+  } finally {
+    create.mockRestore()
+  }
+})
+
 it('keeps HTML parser semantics for breaks mixed with other HTML tokens', () => {
   for (const [raw, expected] of [
     ['A<br/>B&amp;C', 'A  B&C'],
+    ['A<br>&#13;&#x80;&copy &amp', 'A  \r€© &'],
+    ['A<br>&amp;<!--hidden--><b>B</b>', 'A  &B'],
     ['A\r\nB<br>C\0D', 'A\nB  CD'],
     ['A<!-- <br> -->B<br class="hidden">C', 'AB  C'],
     ['A<script>"<br>"</script>B<br>C', 'AB  C'],

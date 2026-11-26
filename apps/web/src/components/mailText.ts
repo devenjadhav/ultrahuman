@@ -30,40 +30,48 @@ function snippetText(parent: Node): string {
   return text
 }
 
+function decodeSimpleReferences(text: string) {
+  if (needsHtmlDecoder.test(text)) return undefined
+  let needsBrowser = false
+  const decoded = text.replace(/&[^;]+;/g, (reference) => {
+    const named = commonEntities[reference]
+    if (named !== undefined) return named
+    const hex = reference[2]?.toLowerCase() === 'x'
+    const point = parseInt(reference.slice(hex ? 3 : 2, -1), hex ? 16 : 10)
+    // HTML remaps some controls and replaces invalid scalar values. Defer
+    // these to the parser for the original field.
+    if (
+      point < 0x20 ||
+      (point >= 0x7f && point < 0xa0) ||
+      (point >= 0xd800 && point <= 0xdfff) ||
+      point > 0x10ffff
+    ) {
+      needsBrowser = true
+      return reference
+    }
+    return String.fromCodePoint(point)
+  })
+  return needsBrowser ? undefined : decoded
+}
+
 export function mailText(text: string, field: 'subject' | 'snippet') {
   if (field === 'snippet' && snippetMarkup.test(text)) {
     // A bare break contributes both boundaries of an empty spaced element.
     // Keep HTML tokenization and input preprocessing for all other markup.
     const lines = text.replace(/<br[\t\n\f\r ]*\/?>/gi, '  ')
-    if (!/[<&\r\0]/.test(lines)) return lines
+    if (!/[<\r\0]/.test(lines)) {
+      if (!lines.includes('&')) return lines
+      const decoded = decodeSimpleReferences(lines)
+      if (decoded !== undefined) return decoded
+    }
     // Template contents stay inert, including images and custom elements.
     const template = document.createElement('template')
     template.innerHTML = text
     return snippetText(template.content)
   }
   if (!entity.test(text)) return text
-  if (!needsHtmlDecoder.test(text)) {
-    let needsBrowser = false
-    const decoded = text.replace(/&[^;]+;/g, (reference) => {
-      const named = commonEntities[reference]
-      if (named !== undefined) return named
-      const hex = reference[2]?.toLowerCase() === 'x'
-      const point = parseInt(reference.slice(hex ? 3 : 2, -1), hex ? 16 : 10)
-      // HTML remaps some controls and replaces invalid scalar values. Let
-      // the textarea handle the whole field, including newline normalization.
-      if (
-        point < 0x20 ||
-        (point >= 0x7f && point < 0xa0) ||
-        (point >= 0xd800 && point <= 0xdfff) ||
-        point > 0x10ffff
-      ) {
-        needsBrowser = true
-        return reference
-      }
-      return String.fromCodePoint(point)
-    })
-    if (!needsBrowser) return decoded
-  }
+  const decoded = decodeSimpleReferences(text)
+  if (decoded !== undefined) return decoded
   // RCDATA decodes entities but a subject is literal text, including brackets.
   const decoder = document.createElement('textarea')
   decoder.innerHTML = text.replace(/</g, '&lt;')
