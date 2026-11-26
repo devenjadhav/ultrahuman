@@ -516,6 +516,36 @@ it('updates the fitted sender text in place when a virtual slot changes thread',
   expect(label.querySelector('.Snippet-highlight')).toBeNull()
   expect(label.textContent).toBe('Ana Lee')
 })
+it('switches a mounted row between plain copy and search hits', () => {
+  const runtime = fakeServer()
+  runtime.mailbox('demo').ingest([thread])
+  const row = (listId: ListId) => (
+    <DataContext.Provider value={runtime}>
+      <AccountContext.Provider value="demo">
+        <ThreadListItem
+          id={thread.id} rank={0} listId={listId} labelsForRow={() => []}
+          c={{} as ThreadListController} senderWidth={180} now={now}
+          selected={false} highlighted={false} departing={false} multi={false} unreadMode={false}
+        />
+      </AccountContext.Provider>
+    </DataContext.Provider>
+  )
+  const view = render(row('inbox'))
+  const subject = view.container.querySelector('.ThreadListItem-subject')!
+  const snippet = view.container.querySelector('.ThreadListItem-snippet')!
+  for (const listId of ['search:notes', 'search:in:inbox', 'inbox'] as const) {
+    view.rerender(row(listId))
+    expect(subject.textContent).toBe('Meeting notes')
+    expect(snippet.textContent).toBe('Here are the notes.')
+    for (const field of [subject, snippet]) {
+      if (listId === 'search:notes') {
+        expect(field.querySelector('.Snippet-highlight')?.textContent).toBe('notes')
+      } else {
+        expect(field.childElementCount).toBe(0)
+      }
+    }
+  }
+})
 it('keeps label controls current when their row slot and catalog are reused', () => {
   const runtime = fakeServer()
   runtime.mailbox('demo').ingest([thread, { ...thread, id: 'second' }])

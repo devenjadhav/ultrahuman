@@ -584,22 +584,18 @@ export const ThreadListItem = memo(function ThreadListItem({
               className={read ? 'ThreadListItem-subject' : 'ThreadListItem-subject isUnreadSubject'}
               dir="auto"
             >
-              <RowHighlight
-                text={title}
-                query={terms.text}
-                runs={subjectRuns}
-              />
+              {terms.text ? (
+                <RowHighlight text={title} query={terms.text} runs={subjectRuns} />
+              ) : title}
             </div>
           )}
           <div
             dir="auto"
             className={'ThreadListItem-snippet' + (subject ? '' : ' noSubject')}
           >
-            <RowHighlight
-              text={preview}
-              query={terms.text}
-              runs={snippetRuns}
-            />
+            {terms.text ? (
+              <RowHighlight text={preview} query={terms.text} runs={snippetRuns} />
+            ) : preview}
             {truncated && <span className="Snippet-ellipsis">…</span>}
           </div>
         </div>

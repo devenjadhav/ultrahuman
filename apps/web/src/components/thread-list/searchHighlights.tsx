@@ -75,7 +75,6 @@ export function RowHighlight({
   query: string
   runs?: SearchRun[]
 }) {
-  if (!query) return <>{text}</>
   if (!runs) return <HighlightedText text={text} query={query} />
   const full = runs.map((r) => r.text).join('')
   const suffix =
