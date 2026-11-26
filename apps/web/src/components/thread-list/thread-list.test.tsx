@@ -13,6 +13,7 @@ import type { Account, Label, ListId, Thread } from '@ultrahuman/core'
 import { formatListDate, formatSnoozeBadge } from '@ultrahuman/core/dates'
 import { fakeServer } from '../../data/dev/fakeServer'
 import { AccountContext, DataContext } from '../../data/hooks'
+import { CheckBox } from './ListGlyph'
 import { ListView } from './ListView'
 import { ThreadListItem } from './ThreadListItem'
 import {
@@ -425,6 +426,25 @@ it('groups recycled read rows only while contrast is on and the row is inactive'
   expect(sender.classList.contains('isContrastSender')).toBe(false)
   expect(sender.classList.contains('isReadSender')).toBe(false)
   expect(classes.contains('isContrastRead')).toBe(false)
+})
+it('keeps checkbox masks local to each slot as selection changes', () => {
+  const slots = (selected: boolean) => (
+    <><CheckBox checked={selected} /><CheckBox checked={false} /></>
+  )
+  const view = render(slots(false))
+  function maskIds() {
+    return Array.from(view.container.querySelectorAll('svg'), (svg) => {
+      const id = svg.querySelector('mask')!.id
+      expect(svg.querySelector('use[mask]')?.getAttribute('mask')).toBe('url(#' + id + ')')
+      return id
+    })
+  }
+  const [first, second] = maskIds()
+  expect(first).not.toBe(second)
+  view.rerender(slots(true))
+  expect(maskIds()).toEqual([expect.stringContaining('CheckmarkChecked'), second])
+  view.rerender(slots(false))
+  expect(maskIds()).toEqual([expect.stringContaining('CheckmarkUnchecked'), second])
 })
 it('recycles static status and keeps animated indicators scoped to the active conversation', () => {
   const runtime = fakeServer()
