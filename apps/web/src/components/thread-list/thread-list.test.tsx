@@ -10,6 +10,7 @@ import {
 } from '@testing-library/react'
 import { useState } from 'react'
 import type { Account, Label, ListId, Thread } from '@ultrahuman/core'
+import { formatListDate, formatSnoozeBadge } from '@ultrahuman/core/dates'
 import { fakeServer } from '../../data/dev/fakeServer'
 import { AccountContext, DataContext } from '../../data/hooks'
 import { ListView } from './ListView'
@@ -242,6 +243,27 @@ it('reuses a bulk deadline across row types and refreshes it when the list clock
   expect(formatter.formatDeadline(tomorrow)).toBe(first)
   expect(formatter.formatDeadline(tomorrow + 60000).title).toBe('Tomorrow, 9:01 AM')
   expect(listDateFormatter(tomorrow).formatDeadline(tomorrow).title).toBe('Today, 9:00 AM')
+})
+it('keeps distinct deadline labels and exact local times across calendar boundaries', () => {
+  const clocks = [
+    new Date(2026, 2, 7, 12),
+    new Date(2026, 9, 31, 12),
+    new Date(2026, 11, 31, 12),
+  ]
+  for (const now of clocks) {
+    const formatter = listDateFormatter(+now)
+    const midnight = new Date(now).setHours(0, 0, 0, 0)
+    for (const minutes of [-1, 0, 30, 1439, 1440, 1500, 1560, 2879, 2880, 2940, 4320]) {
+      const at = midnight + minutes * 60000
+      expect(formatter.formatDeadline(at)).toEqual({
+        at,
+        label: formatListDate(at, now),
+        title: formatSnoozeBadge(at, now),
+      })
+    }
+    for (const [at, label] of [[4e12, 'Someday'], [5e12, 'Never']] as const)
+      expect(formatter.formatDeadline(at)).toEqual({ at, label, title: label })
+  }
 })
 it('shares older day labels while keeping same-day times and exact tooltips per message', () => {
   const formatter = listDateFormatter(now)

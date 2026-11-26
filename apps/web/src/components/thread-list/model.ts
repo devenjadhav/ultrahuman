@@ -5,7 +5,7 @@ import type {
   ListId,
   Thread,
 } from '@ultrahuman/core'
-import { formatListDate, formatSnoozeBadge } from '@ultrahuman/core/dates'
+import { formatListDate } from '@ultrahuman/core/dates'
 
 export const inboxFamily = (id: ListId) =>
   ['inbox', 'important', 'other'].includes(id) || id.startsWith('split:')
@@ -168,12 +168,13 @@ export function reminderTooltip(
 export function listDateFormatter(now: number) {
   const midnight = new Date(now).setHours(0, 0, 0, 0)
   const tomorrow = new Date(now).setHours(24, 0, 0, 0)
+  const dayAfterTomorrow = new Date(now).setHours(48, 0, 0, 0)
   let cachedDay: number | undefined
   let label = ''
   function formatDate(date: number) {
-    if (date === 4e12 || date === 5e12 || date >= tomorrow)
+    if (date === 4e12 || date === 5e12)
       return formatListDate(date, now)
-    if (date >= midnight) {
+    if (date >= midnight && date < tomorrow) {
       const local = new Date(date)
       const hours = local.getHours()
       const minutes = String(local.getMinutes()).padStart(2, '0')
@@ -187,12 +188,34 @@ export function listDateFormatter(now: number) {
     return label
   }
 
+  // Distinct deadlines share the same display formats for this list clock.
+  let monthDay: Intl.DateTimeFormat | undefined
+  let time: Intl.DateTimeFormat | undefined
+  function deadlineTitle(at: number, label: string) {
+    if (at === 4e12 || at === 5e12) return label
+    let day: string
+    if (at >= midnight && at < tomorrow) day = 'Today'
+    else if (at >= tomorrow && at < dayAfterTomorrow) day = 'Tomorrow'
+    else {
+      monthDay ??= new Intl.DateTimeFormat('en-US', {
+        month: 'short', day: 'numeric',
+      })
+      day = monthDay.format(at)
+    }
+    time ??= new Intl.DateTimeFormat('en-US', {
+      hour: 'numeric', minute: '2-digit', hour12: true,
+    })
+    return day + ', ' + time.format(at)
+  }
+
   // Bulk reminders and scheduled sends can share the same instant. Keep just
   // the last formatted deadline for this list clock, independent of its prefix.
   let deadline: { at: number; label: string; title: string } | undefined
   function formatDeadline(at: number) {
-    if (deadline?.at !== at)
-      deadline = { at, label: formatDate(at), title: formatSnoozeBadge(at, now) }
+    if (deadline?.at !== at) {
+      const label = formatDate(at)
+      deadline = { at, label, title: deadlineTitle(at, label) }
+    }
     return deadline
   }
   return { formatDate, formatDeadline }
