@@ -1177,9 +1177,8 @@ body.griddy .ThreadLabel:where(.ThreadListView *) {
     color: var(--origin-color-text-base-default)
 }
 
-.ThreadList.isUnreadMode .ThreadListItem.isRead:not(.isSelected) .ThreadLabel:where(.ThreadListView *) {
-    opacity: .65
-}
+/* Keep chips at their initial opacity for unread contrast (UX-STANDARDS §5).
+   The original .65 at web_style.page.css:152236 dims both text and swatch. */
 
 .ThreadListItem-first-row:where(.ThreadListView *) {
     display: flex;

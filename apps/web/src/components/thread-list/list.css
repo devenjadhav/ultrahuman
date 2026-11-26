@@ -189,9 +189,6 @@
   );
   color: var(--label-foreground-color, var(--origin-mail-color-steel-90));
 }
-.ThreadList.isUnreadMode .ThreadListItem.isRead:not(.isSelected) .ThreadLabel {
-  opacity: 1;
-}
 .ThreadListAttachments-viewport {
   width: 100%;
   overflow: hidden;
