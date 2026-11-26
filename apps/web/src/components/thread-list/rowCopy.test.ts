@@ -71,6 +71,21 @@ it('decodes references beside bare breaks once without parsing a fragment', () =
   }
 })
 
+it('keeps literal ampersands beside encoded text without invoking the HTML parser', () => {
+  const create = vi.spyOn(document, 'createElement')
+  try {
+    const raw = 'Fish & chips; &&amp; &é &! &lt; &amp;lt; &'
+    const expected = 'Fish & chips; && &é &! < &lt; &'
+    expect(rowCopy(raw, undefined, false).text).toBe(expected)
+    expect(rowCopy(raw + '<br>More', undefined, true).text).toBe(expected + '  More')
+    expect(create).not.toHaveBeenCalled()
+    expect(rowCopy('Fish & chips; &copy &amp;', undefined, false).text).toBe('Fish & chips; © &')
+    expect(rowCopy('Fish & chips<br>&#65', undefined, true).text).toBe('Fish & chips  A')
+  } finally {
+    create.mockRestore()
+  }
+})
+
 it('shares complete named references across previews while preserving partial and unknown names', () => {
   const create = vi.spyOn(document, 'createElement')
   try {
