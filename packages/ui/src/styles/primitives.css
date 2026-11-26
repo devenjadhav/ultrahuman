@@ -6717,28 +6717,25 @@ body.griddy .Dialog {
 
 .Theme-dark .Dialog-radio-svg,
 .Theme-light .Dialog-radio-svg {
+    --dialog-radio-stroke: var(--origin-color-icon-base-default);
     background: var(--origin-color-fill-base-default);
     border-radius: 1000px
 }
 
 .Theme-dark .Dialog-radio-svg [stroke=black],
 .Theme-light .Dialog-radio-svg [stroke=black] {
-    stroke: var(--origin-color-icon-base-default) !important;
+    stroke: var(--dialog-radio-stroke) !important;
     stroke-opacity: 1
 }
 
 .Theme-dark .Dialog-radio-svg:has([fill="#6FBEEA"]),
 .Theme-light .Dialog-radio-svg:has([fill="#6FBEEA"]) {
+    --dialog-radio-stroke: var(--origin-color-fill-activated-accent);
     background: var(--origin-color-fill-activated-accent)
 }
 
-.Theme-dark .Dialog-radio-svg:has([fill="#6FBEEA"]) [stroke=black],
-.Theme-light .Dialog-radio-svg:has([fill="#6FBEEA"]) [stroke=black] {
-    stroke: var(--origin-color-fill-activated-accent) !important
-}
-
-.Theme-dark .Dialog-radio-svg:has([fill="#6FBEEA"]) [fill="#6FBEEA"],
-.Theme-light .Dialog-radio-svg:has([fill="#6FBEEA"]) [fill="#6FBEEA"] {
+.Theme-dark .Dialog-radio-svg [fill="#6FBEEA"],
+.Theme-light .Dialog-radio-svg [fill="#6FBEEA"] {
     fill: var(--origin-color-fill-base-default) !important
 }
 
