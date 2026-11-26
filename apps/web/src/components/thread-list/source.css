@@ -517,7 +517,7 @@
 }
 
 @media(max-width: 1440px) {
-    .hasPoppedOutDraft:not(:has(.Left-Pane-visible)) .ThreadStatus:where(.ThreadListView *) {
+    .hasPoppedOutDraft .MainContainer:not(.Left-Pane-visible) .ThreadStatus:where(.ThreadListView *) {
         left: 2px
     }
 }
