@@ -1142,20 +1142,20 @@ body.griddy .ThreadLabel:where(.ThreadListView *) {
     flex-shrink: 10000
 }
 
-.ThreadList.isUnreadMode .ThreadListItem.isRead:not(.isSelected, .isHighlighted):where(.ThreadListView *) {
+.isContrastRead:where(.ThreadListView *) {
     background: #fcfdff
 }
 
-.Theme-light .ThreadList.isUnreadMode .ThreadListItem.isRead:not(.isSelected, .isHighlighted):where(.ThreadListView *), .Theme-dark .ThreadList.isUnreadMode .ThreadListItem.isRead:not(.isSelected, .isHighlighted):where(.ThreadListView *) {
+.Theme-light .isContrastRead:where(.ThreadListView *), .Theme-dark .isContrastRead:where(.ThreadListView *) {
     background: var(--origin-color-background-base-accent)
 }
 
-.ThreadList.isUnreadMode .ThreadListItem.isRead:not(.isSelected, .isHighlighted):has(+.ThreadListItem.isRead:not(.isSelected, .isHighlighted)):where(.ThreadListView *) {
+.isContrastRead:has(+.isContrastRead):where(.ThreadListView *) {
     border-bottom-left-radius: 0;
     border-bottom-right-radius: 0
 }
 
-.ThreadList.isUnreadMode .ThreadListItem.isRead:not(.isSelected, .isHighlighted)+.ThreadListItem.isRead:not(.isSelected, .isHighlighted):where(.ThreadListView *) {
+.isContrastRead+.isContrastRead:where(.ThreadListView *) {
     border-top-left-radius: 0;
     border-top-right-radius: 0
 }
@@ -3122,7 +3122,7 @@ body.griddy .ThreadListHeader:where(.ThreadListView *) {
     .Theme-carbon:where(:not(.Theme-dark)) .ThreadListItem.isSelected:where(.ThreadListView *) {
         background: rgba(57, 97, 132, .4)
     }
-    .Theme-carbon:where(:not(.Theme-dark)) .ThreadList.isUnreadMode .ThreadListItem.isRead:not(.isSelected, .isHighlighted):where(.ThreadListView *) {
+    .Theme-carbon:where(:not(.Theme-dark)) .isContrastRead:where(.ThreadListView *) {
         background: #232427
     }
 

@@ -493,6 +493,7 @@ export const ThreadListItem = memo(function ThreadListItem({
   const classes = [
     'ThreadListItem',
     !t.unreadCount && 'isRead',
+    unreadMode && !t.unreadCount && !selected && !highlighted && 'isContrastRead',
     selected && 'isSelected',
     highlighted && 'isHighlighted',
     departing && 'ThreadListItem-transition-out',

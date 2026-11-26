@@ -385,6 +385,36 @@ it.each([
   container.querySelector('.ThreadListItem-datetime')?.removeAttribute('title')
   expect(container.firstElementChild).toMatchSnapshot()
 })
+it('groups recycled read rows only while contrast is on and the row is inactive', () => {
+  const runtime = fakeServer()
+  const mailbox = runtime.mailbox('demo')
+  mailbox.ingest([{ ...thread, unreadCount: 0 }])
+  const row = (unreadMode: boolean, selected = false, highlighted = false) => (
+    <DataContext.Provider value={runtime}>
+      <AccountContext.Provider value="demo">
+        <ThreadListItem
+          id={thread.id} rank={0} listId="inbox" labelsForRow={() => []}
+          c={{} as ThreadListController} senderWidth={180} now={now}
+          selected={selected} highlighted={highlighted} departing={false}
+          multi={selected} unreadMode={unreadMode}
+        />
+      </AccountContext.Provider>
+    </DataContext.Provider>
+  )
+  const view = render(row(false))
+  const classes = view.getByRole('row').classList
+  expect(classes.contains('isContrastRead')).toBe(false)
+  view.rerender(row(true))
+  expect(classes.contains('isContrastRead')).toBe(true)
+  view.rerender(row(true, true))
+  expect(classes.contains('isContrastRead')).toBe(false)
+  view.rerender(row(true, false, true))
+  expect(classes.contains('isContrastRead')).toBe(false)
+  view.rerender(row(true))
+  expect(classes.contains('isContrastRead')).toBe(true)
+  act(() => mailbox.ingest([{ ...thread, unreadCount: 1 }]))
+  expect(classes.contains('isContrastRead')).toBe(false)
+})
 it('recycles static status and keeps animated indicators scoped to the active conversation', () => {
   const runtime = fakeServer()
   const box = runtime.mailbox('demo')
