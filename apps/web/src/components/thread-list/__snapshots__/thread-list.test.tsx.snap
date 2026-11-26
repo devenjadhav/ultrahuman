@@ -60,7 +60,7 @@ exports[`row structure – departing 1`] = `
       class="ThreadListItem-subject-snippet"
     >
       <div
-        class="ThreadListItem-subject"
+        class="ThreadListItem-subject isUnreadSubject"
         dir="auto"
       >
         Meeting 
@@ -171,7 +171,7 @@ exports[`row structure – draft 1`] = `
       class="ThreadListItem-subject-snippet"
     >
       <div
-        class="ThreadListItem-subject"
+        class="ThreadListItem-subject isUnreadSubject"
         dir="auto"
       >
         Meeting 
@@ -275,7 +275,7 @@ exports[`row structure – highlighted 1`] = `
       class="ThreadListItem-subject-snippet"
     >
       <div
-        class="ThreadListItem-subject"
+        class="ThreadListItem-subject isUnreadSubject"
         dir="auto"
       >
         Meeting 
@@ -438,7 +438,7 @@ exports[`row structure – read 1`] = `
       type="button"
     >
       <span
-        class="ThreadListItem-from-label ThreadListItem-from-label-font"
+        class="ThreadListItem-from-label ThreadListItem-from-label-font isReadSender"
         dir="auto"
       >
         Ana Lee
@@ -552,7 +552,7 @@ exports[`row structure – scheduled 1`] = `
       class="ThreadListItem-subject-snippet"
     >
       <div
-        class="ThreadListItem-subject"
+        class="ThreadListItem-subject isUnreadSubject"
         dir="auto"
       >
         Meeting 
@@ -656,7 +656,7 @@ exports[`row structure – selected 1`] = `
       class="ThreadListItem-subject-snippet"
     >
       <div
-        class="ThreadListItem-subject"
+        class="ThreadListItem-subject isUnreadSubject"
         dir="auto"
       >
         Meeting 
@@ -755,7 +755,7 @@ exports[`row structure – unread 1`] = `
       class="ThreadListItem-subject-snippet"
     >
       <div
-        class="ThreadListItem-subject"
+        class="ThreadListItem-subject isUnreadSubject"
         dir="auto"
       >
         Meeting 

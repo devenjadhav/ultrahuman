@@ -490,10 +490,16 @@ export const ThreadListItem = memo(function ThreadListItem({
     else c.open(id)
     c.focus(rank, false)
   }
+  const read = !t.unreadCount
+  let senderClasses = 'ThreadListItem-from-label ThreadListItem-from-label-font'
+  if (read) {
+    senderClasses += ' isReadSender'
+    if (unreadMode && !selected) senderClasses += ' isContrastSender'
+  }
   const classes = [
     'ThreadListItem',
-    !t.unreadCount && 'isRead',
-    unreadMode && !t.unreadCount && !selected && !highlighted && 'isContrastRead',
+    read && 'isRead',
+    unreadMode && read && !selected && !highlighted && 'isContrastRead',
     selected && 'isSelected',
     highlighted && 'isHighlighted',
     departing && 'ThreadListItem-transition-out',
@@ -548,7 +554,7 @@ export const ThreadListItem = memo(function ThreadListItem({
           aria-label={`${multi ? (selected ? 'Deselect' : 'Select') : 'Open'} conversation: ${[names.join(', '), subject].filter(Boolean).join(' — ')}`}
         >
           <span
-            className="ThreadListItem-from-label ThreadListItem-from-label-font"
+            className={senderClasses}
             dir="auto"
           >
             {prefix && (
@@ -574,7 +580,10 @@ export const ThreadListItem = memo(function ThreadListItem({
             />
           ))}
           {subject && (
-            <div className="ThreadListItem-subject" dir="auto">
+            <div
+              className={read ? 'ThreadListItem-subject' : 'ThreadListItem-subject isUnreadSubject'}
+              dir="auto"
+            >
               <RowHighlight
                 text={title}
                 query={terms.text}

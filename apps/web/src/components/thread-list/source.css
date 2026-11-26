@@ -1132,12 +1132,6 @@ body.griddy .ThreadLabel:where(.ThreadListView *) {
     padding-left: 44px
 }
 
-.ThreadList.isUnreadMode .ThreadListItem-subject:where(.ThreadListView *) {
-    font-weight: 600;
-    overflow: hidden;
-    text-overflow: ellipsis
-}
-
 .ThreadList.isUnreadMode .ThreadListItem-snippet:where(.ThreadListView *) {
     flex-shrink: 10000
 }
@@ -1158,23 +1152,6 @@ body.griddy .ThreadLabel:where(.ThreadListView *) {
 .isContrastRead+.isContrastRead:where(.ThreadListView *) {
     border-top-left-radius: 0;
     border-top-right-radius: 0
-}
-
-.ThreadList.isUnreadMode .ThreadListItem.isRead .ThreadListItem-from-label-font:where(.ThreadListView *),
-.ThreadList.isUnreadMode .ThreadListItem.isRead .ThreadListItem-subject:where(.ThreadListView *) {
-    font-weight: normal
-}
-
-.ThreadList.isUnreadMode .ThreadListItem.isRead:not(.isSelected) .ThreadListItem-from-label-font:where(.ThreadListView *),
-.ThreadList.isUnreadMode .ThreadListItem.isRead:not(.isSelected) .ThreadListItem-subject:where(.ThreadListView *) {
-    color: rgba(0, 0, 0, .9)
-}
-
-.Theme-light .ThreadList.isUnreadMode .ThreadListItem.isRead:not(.isSelected) .ThreadListItem-from-label-font:where(.ThreadListView *),
-.Theme-dark .ThreadList.isUnreadMode .ThreadListItem.isRead:not(.isSelected) .ThreadListItem-from-label-font:where(.ThreadListView *),
-.Theme-light .ThreadList.isUnreadMode .ThreadListItem.isRead:not(.isSelected) .ThreadListItem-subject:where(.ThreadListView *),
-.Theme-dark .ThreadList.isUnreadMode .ThreadListItem.isRead:not(.isSelected) .ThreadListItem-subject:where(.ThreadListView *) {
-    color: var(--origin-color-text-base-default)
 }
 
 /* Keep chips at their initial opacity for unread contrast (UX-STANDARDS §5).
@@ -3126,10 +3103,6 @@ body.griddy .ThreadListHeader:where(.ThreadListView *) {
         background: #232427
     }
 
-    .Theme-carbon:where(:not(.Theme-dark)) .ThreadList.isUnreadMode .ThreadListItem.isRead:not(.isSelected) .ThreadListItem-from-label-font:where(.ThreadListView *),
-    .Theme-carbon:where(:not(.Theme-dark)) .ThreadList.isUnreadMode .ThreadListItem.isRead:not(.isSelected) .ThreadListItem-subject:where(.ThreadListView *) {
-        color: hsla(0, 0%, 100%, .9)
-    }
     .Theme-carbon:where(:not(.Theme-dark)) .ThreadListItem-checkmark [stroke*=red]:where(.ThreadListView *) {
         stroke: #fff
     }

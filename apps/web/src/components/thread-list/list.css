@@ -161,11 +161,21 @@
 }
 /* The owner's inbox reference uses type for ordinary unread mail. Use the
    contrast-mode weights from web_style.page.css 152176 and 152211–152214. */
-.ThreadListItem:not(.isRead) .ThreadListItem-subject {
+.ThreadListItem-subject.isUnreadSubject {
   font-weight: 600;
 }
-.ThreadListItem.isRead .ThreadListItem-from-label-font {
+.ThreadListItem-from-label-font.isReadSender {
   font-weight: normal;
+}
+/* web_style.page.css 152216–152234. The unselected subject already uses
+   these foregrounds. Only the classic sender changes from .85 to .9. */
+:where(.Theme-snow:not(.Theme-light), .Theme-carbon:not(.Theme-dark)) .ThreadListItem-from-label-font.isContrastSender {
+  color: rgba(0, 0, 0, .9);
+}
+@media screen {
+  .Theme-carbon:where(:not(.Theme-dark)) .ThreadListItem-from-label-font.isContrastSender {
+    color: hsla(0, 0%, 100%, .9);
+  }
 }
 .ThreadStatus-unread:not(.ThreadStatus-snooze-unread, .ThreadStatus-failed-unread, .hasHighContrastIndicator *)::before {
   content: none;
