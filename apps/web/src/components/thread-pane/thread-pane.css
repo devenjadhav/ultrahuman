@@ -400,7 +400,7 @@
   padding: 9px;
   margin: -9px -10px -9px 8px;
 }
-.MessagePane-action-buttons .ThreadActions-button:last-child {
+.MessagePane-action-buttons > :last-child .ThreadActions-button {
   margin-right: -9px;
 }
 .MessagePane-action-buttons .MessagePane-origin-icon {
@@ -417,7 +417,7 @@
   padding: 10px 8px;
   margin: -10px -9px -10px 8px;
 }
-:is(.Theme-snow:not(.Theme-light), .Theme-carbon:not(.Theme-dark)) .MessagePane-action-buttons .ThreadActions-button:last-child {
+:is(.Theme-snow:not(.Theme-light), .Theme-carbon:not(.Theme-dark)) .MessagePane-action-buttons > :last-child .ThreadActions-button {
   margin-right: -8px;
 }
 .MessagePane-action-buttons .MessagePane-classic-icon {
