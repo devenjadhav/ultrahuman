@@ -25,6 +25,22 @@ for (const theme of ['light', 'dark']) {
     })
   }
 }
+for (const [appearance, pitch] of [['carbon', 28], ['dark', 30]]) {
+  test(`reader action spacing in ${appearance}`, async ({ page, fakeURL }) => {
+    await page.addInitScript((appearance) => {
+      localStorage.setItem('ultrahuman.ui', JSON.stringify({ appearance }))
+    }, appearance)
+    await page.goto(new URL('/0/thread/t3', fakeURL).href)
+    const actions = page.locator('.MessagePane-action-buttons')
+    const reply = actions.getByRole('button', { name: 'Reply', exact: true })
+    const forward = actions.getByRole('button', { name: 'Forward', exact: true })
+    await expect(actions.getByRole('button')).toHaveCount(2)
+    const first = await reply.locator('svg:visible').boundingBox()
+    const last = await forward.locator('svg:visible').boundingBox()
+    expect(last.x - first.x).toBe(pitch)
+  })
+}
+
 test('Enter and Space open the focused reader label', async ({ page, fakeURL }) => {
   for (const key of ['Enter', 'Space']) {
     await page.goto(new URL('/0/thread/t4', fakeURL).href)

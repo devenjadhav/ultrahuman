@@ -1,3 +1,5 @@
+import { ShareDraftDialog } from './ShareDraftDialog'
+import { useDraftSharing } from './useDraftSharing'
 import { DraftHeaderText } from './DraftHeaderText'
 import { HintTooltip, Key, QueuedMessage } from '@ultrahuman/ui'
 import {
@@ -87,6 +89,7 @@ export interface ComposeCommands {
   attach(): void
   send(): void
   sendLater(): void
+  toggleShare(): void
   remindMe(): void
   pop(): void
   discard(): void
@@ -249,6 +252,30 @@ function DraftEditor(
   const [toast, setToast] = useState(''),
     [ai, setAI] = useState(false),
     [showQuote, setShowQuote] = useState(previous?.quote ?? false)
+  const [shareDialog, setShareDialog] = useState(false)
+  const sharing = useDraftSharing(account, draft, async () => {
+    if (!box.state.drafts[draftId]) save(current.current)
+    const submission = flush()
+    return !submission || !!await submission
+  }, () => setDialog({
+    title: 'Conversation is already shared',
+    text: 'Sorry! This conversation is already shared by a teammate.',
+  }))
+  function closeShareDialog() {
+    setShareDialog(false)
+    body.current?.focus()
+  }
+  function toggleShare() {
+    if (busy || closing || sharing.pending || shareDialog || dialog) return
+    if (!sharing.shared) setShareDialog(true)
+    else if (sharing.draftOnly) setDialog({
+      title: 'Stop sharing this draft & conversation?',
+      text: 'Added participants will lose access to the shared draft and any comments. Future messages will not be shared.',
+      action: 'Stop sharing',
+      confirm: () => void sharing.write(),
+    })
+    else void sharing.write()
+  }
   const [emoji, setEmoji] = useState(false),
     [dictionary, setDictionary] = useState<Record<string, string[]>>({})
   useEffect(() => {
@@ -317,6 +344,7 @@ function DraftEditor(
     undoSend: () => {
       void send.undo()
     },
+    toggleShare,
     insertSnippet: openSnippets,
     attach: () => picker.current?.click(),
     send: () => submit(),
@@ -558,10 +586,11 @@ function DraftEditor(
       body.current?.focus()
       return
     }
-    if (Object.keys(reading).length) return
+    if (Object.keys(reading).length || sharing.writing) return
     const changed =
       stored &&
-      (draft.subject !== seed.subject ||
+      (sharing.shared || sharing.pending ||
+        draft.subject !== seed.subject ||
         fields.some(
           (k) => JSON.stringify(draft[k]) !== JSON.stringify(seed[k]),
         ) ||
@@ -671,7 +700,7 @@ function DraftEditor(
       }
       return
     }
-    if (date) return
+    if (date || shareDialog) return
     const mod = e.ctrlKey || e.metaKey,
       k = e.key.toLowerCase()
     if (query !== null && !mod) {
@@ -724,7 +753,9 @@ function DraftEditor(
       if (popped) p.onRequestSearch()
       else void togglePop(true)
     } else if (k === 'd' && popped && p.onFocusMain) p.onFocusMain()
-    else if (k === ';') openSnippets()
+    else if (k === 's' && !e.shiftKey && !e.altKey) {
+      if (!sharing.shared) toggleShare()
+    } else if (k === ';') openSnippets()
     else if (k === 'j') setAI(true)
     else return
     e.preventDefault()
@@ -929,7 +960,7 @@ function DraftEditor(
                 }
                 onClick={() => focusField('to')}
               >
-                <DraftHeaderText {...draft} />
+                <DraftHeaderText {...draft} shared={sharing.shared} />
               </button>
             )}
           </div>
@@ -1005,6 +1036,11 @@ function DraftEditor(
               {draft.subject}
             </button>
           )
+        )}
+        {sharing.shared && (
+          <div className="DraftShareStatus"><span className="DraftShareStatus-label">
+            {showHeader ? 'After sending, this message will be added to the shared conversation.' : '& the shared conversation'}
+          </span></div>
         )}
         <div className="ComposeForm-Scroll">
           <div className="ComposeForm-Scrolling-Center">
@@ -1124,7 +1160,7 @@ function DraftEditor(
         </div>
         <div className="ComposeForm-Sticky-Footer">
           {(!reply || popped) && <hr className="ComposeForm-line" />}
-          <div className="ComposeForm-actionPane">
+          <div className={'ComposeForm-actionPane Flag-Shared-Drafts-On' + (dates.schedule && dates.reminder ? ' has-both-dates' : '')}>
             <HintButton
               label={draft.scheduledSendAt ? 'Schedule' : 'Send'}
               shortcut={keyLabel('enter')}
@@ -1163,6 +1199,17 @@ function DraftEditor(
                 </HintButton>
               )
             })}
+            <HintButton label="Share Draft" shortcut={sharing.shared ? undefined : keyLabel('s')}
+              description={sharing.shared ? undefined : 'Share this draft in a shared conversation. Your drafts are private until you share them.'}
+              pressed={sharing.shared} disabled={sharing.pending}
+              className="ComposeForm-share-draft-button ComposeForm-submit-text secondary"
+              onClick={toggleShare}>
+              Share{!(popped && (dates.schedule || dates.reminder)) &&
+                <span className={dates.schedule ? 'cq-hide-draft-extra-compact' : 'cq-hide-draft-most-compact'}> draft</span>}
+              <span aria-hidden="true" className={'AnimatedSlider SliderContainer switch' + (sharing.shared ? ' checked' : '')}>
+                <span className="slider" />
+              </span>
+            </HintButton>
             <div className="ComposeForm-actionPane-spacer" />
             <div className="ComposeForm-icons">
               <HintButton
@@ -1387,6 +1434,15 @@ function DraftEditor(
             }}
           />
         )}
+        {shareDialog && (
+          <ShareDraftDialog
+            onClose={closeShareDialog}
+            onShare={(people) => {
+              closeShareDialog()
+              void sharing.write(people)
+            }}
+          />
+        )}
         {dialog && (
           <Alert
             title={dialog.title}
@@ -1459,6 +1515,11 @@ function DraftEditor(
             {hint.text}
           </span>
         </HintTooltip>
+      )}
+      {sharing.notice && (
+        <QueuedMessage key={sharing.notice.text} type="info" autoHide onClose={sharing.dismiss} onUndo={sharing.notice.undo}>
+          {sharing.notice.text}
+        </QueuedMessage>
       )}
       {(busy || toast) && (
         <QueuedMessage

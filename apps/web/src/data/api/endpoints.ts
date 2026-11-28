@@ -78,6 +78,8 @@ export const endpoints = {
   snippets: (a: string) => account(a) + '/snippets',
   contacts: (a: string, q: string) => account(a) + '/contacts?q=' + e(q),
   drafts: (a: string) => account(a) + '/drafts',
+  shareDraft: (a: string) => account(a) + '/drafts/share',
+  unshareDraft: (a: string) => account(a) + '/drafts/unshare',
   attachment: (a: string, m: string, id: string) =>
     account(a) + '/attachments/' + e(m) + '/' + e(id),
 }

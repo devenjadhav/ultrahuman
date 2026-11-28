@@ -2,6 +2,8 @@ import type {
   Account,
   Contact,
   Draft,
+  DraftShareState,
+  ShareDraftRequest,
   Label,
   ListId,
   Message,
@@ -57,6 +59,7 @@ export function fakeServer(mailbox?: Account, bus = new EventBus()) {
     likelyNonPerson: false,
   }))
   const threads = new Map<string, Thread>(),
+    shares = new Map<string, DraftShareState>(),
     drafts = new Map<string, Draft>(),
     queue = new Map<string, QueuedModifier>()
   const labels: Label[] = [
@@ -276,11 +279,38 @@ export function fakeServer(mailbox?: Account, bus = new EventBus()) {
       }
       return json([...drafts.values()])
     }
+    if (p === url.shareDraft(a) || p === url.unshareDraft(a)) {
+      const body: ShareDraftRequest = JSON.parse(String(init?.body))
+      const [, owner, , threadId, , draftId] = body.path.split('/').map(decodeURIComponent)
+      const d = draftId && drafts.get(draftId)
+      if (!d || owner !== a || (d.threadId ?? 'draft:' + d.id) !== threadId) return missing()
+      const share = p === url.shareDraft(a)
+      if (share && [...shares.keys()].some((id) => (drafts.get(id)?.threadId ?? 'draft:' + id) === threadId))
+        return new Response(null, { status: 409 })
+      const container: DraftShareState = share
+        ? { draftId: d.id, status: 'team-shared', participants: body.add, name: body.name,
+            sharedAt: Date.now(), link: base + '/teams/' + a + '/containers/' + crypto.randomUUID() }
+        : { draftId: d.id, status: 'private', participants: [], sharedAt: null, link: null }
+      if (share) shares.set(d.id, container)
+      else shares.delete(d.id)
+      bus.emit({ type: 'threads.changed', accountId: a, threadIds: [threadId!] })
+      return json({ container, link: container.link })
+    }
     if (p === url.thread(a, last)) {
-      const t = threads.get(last)
+      const related = [...drafts.values()].filter((d) => (d.threadId ?? 'draft:' + d.id) === last)
+      const draft = related[0]
+      const t = threads.get(last) ?? (draft && {
+        id: last, accountId: a, subject: draft.subject, snippet: '', labelIds: ['DRAFT'],
+        participants: draft.to, firstMessageAt: draft.updatedAt, lastMessageAt: draft.updatedAt,
+        messageCount: 1, unreadCount: 0, hasAttachments: !!draft.attachments.length, hasDrafts: true,
+        isStarred: false, isImportant: false, isInInbox: false, isInSpam: false, isInTrash: false,
+        messages: [], meta: {},
+      })
+      const draftShares = related.flatMap((d) => shares.get(d.id) ?? [])
       return t
         ? json({
             ...t,
+            meta: { ...t.meta, draftShares, sharedDraft: draftShares.length > 0 },
             messages: t.messages?.map((m) => ({
               ...m,
               bodyText: m.snippet + '\n\nBest,\n' + m.from.name,
@@ -325,8 +355,10 @@ export function fakeServer(mailbox?: Account, bus = new EventBus()) {
         else threads.delete(key)
       }
       if (m.type === 'saveDraft') drafts.set(m.draft.id, m.draft)
-      if (m.type === 'sendDraft' || m.type === 'discardDraft')
+      if (m.type === 'sendDraft' || m.type === 'discardDraft') {
         drafts.delete(m.draftId)
+        shares.delete(m.draftId)
+      }
       if (m.type === 'createLabel')
         labels.push({ id: m.name, name: m.name, accountId: a, type: 'user' })
       const item: QueuedModifier = {

@@ -157,7 +157,10 @@ export function CommandSystemProvider({
     selectionCount: region === 'list' ? mail.selection.selected.size : 0,
     perform: (id, arg) => mail.perform(id, arg, region),
   }
-  const sharedDraft = !!mail.draftId && !!mail.threads[0]?.meta.sharedDraft
+  const shareMeta = mail.threads[0]?.meta
+  const sharedDraft = !!mail.draftId && shareMeta?.draftShares?.some(
+    (s) => s.draftId === mail.draftId && s.status === 'team-shared',
+  )
   const commands = useMemo(() => {
     const makeGo = (id: string, name: string): AppCommand => ({
       id,

@@ -744,7 +744,7 @@ function Reader(
                         >
                           <span className="MessagePane-focus-corners" />
                           <span className="MessagePane-from">
-                            <DraftHeaderText {...m} />
+                            <DraftHeaderText {...m} shared={t.meta.draftShares?.some((s) => s.draftId === savedDraftId(m) && s.status === 'team-shared')} />
                           </span>
                         </button>
                       )}
