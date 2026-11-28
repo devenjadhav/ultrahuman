@@ -337,3 +337,35 @@ test('expanding a quote keeps the wide message fitted to its original width', as
   })
   expect(widths).not.toContain('640px')
 })
+
+test('an unrelated thread change keeps the highlighted body warm', async ({ page, stack }) => {
+  const inbox = await stack.api('/lists/inbox')
+  // Opening a read conversation avoids a second event from marking it read.
+  const first = inbox.threads.find(t => !t.unreadCount && !t.hasDrafts && t.messageCount === 1)
+  const others = inbox.threads.filter(t => t.id !== first.id)
+  const changed = others[0]
+  let socket
+  await page.routeWebSocket('**/events', ws => { socket = ws })
+  let refreshed = false
+  await page.route('**/lists/inbox*', route => route.fulfill({ json: {
+    ...inbox,
+    threads: [first, ...others.map(t => refreshed && t.id === changed.id
+      ? { ...t, subject: 'Updated other conversation' }
+      : t)],
+  } }))
+  const detailPath = '/threads/' + first.id
+  let reads = 0
+  page.on('request', req => { if (req.url().endsWith(detailPath)) reads++ })
+  const warmed = page.waitForResponse(res => res.url().endsWith(detailPath))
+  await page.goto(stack.web + '0/inbox')
+  await expect(page.locator('.ThreadListItem.isHighlighted')).toHaveId('ThreadListItem-' + first.id)
+  await (await warmed).finished()
+  refreshed = true
+  socket.send(JSON.stringify({
+    type: 'threads.changed', accountId: stack.account, threadIds: [changed.id], listIds: ['inbox'],
+  }))
+  await expect(rows(page).filter({ hasText: 'Updated other conversation' })).toBeVisible()
+  await page.keyboard.press('Enter')
+  await expect(page.frameLocator('.SandboxedRender').locator('body')).toContainText(/\S/)
+  expect(reads).toBe(1)
+})

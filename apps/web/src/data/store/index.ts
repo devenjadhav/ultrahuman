@@ -402,6 +402,7 @@ export class Mailbox {
     l: ListId,
     mode: 'first' | 'more' | 'refresh' = 'first',
     signal?: AbortSignal,
+    { keepMatchingPreloads = mode !== 'refresh' } = {},
   ) {
     if (l === 'search:' || this.state.searchPreview === l) return
     const old = this.list(l)
@@ -441,7 +442,7 @@ export class Mailbox {
                 if (version !== this.generation.get(l) || signal?.aborted)
                   return
                 if (mode !== 'more' && (!old.loaded || previewOnly)) {
-                  this.ingest(preview.threads, mode !== 'refresh')
+                  this.ingest(preview.threads, keepMatchingPreloads)
                   this.patch(l, {
                     loaded: preview.threads.length > 0,
                     ids: preview.threads.map((t) => t.id),
@@ -472,7 +473,7 @@ export class Mailbox {
         total = page.totalEstimate ?? ids.length
         pages++
       } while (mode === 'refresh' && cursor && pages < old.pages)
-      this.ingest(rows, mode !== 'refresh')
+      this.ingest(rows, keepMatchingPreloads)
       const current = this.list(l)
       ids = [...new Set(ids)].filter((id) => {
         const t = this.state.threads[id],
