@@ -61,3 +61,13 @@ No core files were edited. Consider adding `unreadCount?: number` and `partial?:
 ## Spec availability
 
 The final review included the corpus schema and the published search (07) and scheduling (09) specs. The main checkout had not yet published 08-data-model-sync, 10-split-inbox-automation or 17-labels-folders-move. For those areas this implementation follows the shared types, the requested behavior and the available corpus.
+
+## 2026-11-28 · Cached reader and local draft sharing
+
+UX-071 serves a complete cached thread from SQLite while incremental sync holds the account lane. Both paths return the same transactional optimistic projection. Synthetic threads, missing bodies and unresolved provider draft links still use the lane. The held-sync regression covers a pending star, a body download and draft import. Its service read budget is 100 ms. End-to-end browser render latency was outside this verification.
+
+UX-018 adds account-scoped draft share and unshare routes, SQLite ACLs, per-draft status in thread detail and list projections, and post-commit WebSocket invalidation. Each account can share one draft per conversation. The ACL follows the local draft through provider thread assignment. Core adds DraftShareState, ShareDraftRequest, UnshareDraftRequest, DraftShareResponse and ThreadMeta.draftShares. [Client contract and examples](HANDOFF-SHARE.md)
+
+Repository typecheck passed before both commits. The server suite passed 55 tests after UX-071 and 59 after UX-018. The final repository suite passed 632 tests. The opt-in live Gmail test was skipped in each run. Tests used isolated profiles and ephemeral HTTP listeners.
+
+The client owns the Compose toggle, share dialog, confirmation, toasts and renderer link handling. The generated URL uses the local account as its team namespace. Participant state is local to this installation. All tracked changes are in the server, core types and contracts.

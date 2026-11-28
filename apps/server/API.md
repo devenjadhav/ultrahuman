@@ -27,6 +27,8 @@ The HTTP base is `http://127.0.0.1:7777`. All account path parameters are local 
 | DELETE | `/api/modifiers/:id` | Local queue ID | `QueueCancellationResult` with `cancelled:true`, status `failed` and error `Cancelled`. A replay that has begun returns 409. |
 | GET | `/api/:account/drafts` | — | `Draft[]` for local and imported compose records. Open a provider draft thread to import its body for editing. |
 | POST | `/api/:account/drafts` | `Draft`, reusing the same local ID for edits | `EnqueueResponse` for the queued save |
+| POST | `/api/:account/drafts/share` | `ShareDraftRequest` with `path`, sharer `name`, and `add: EmailAddress[]` | `DraftShareResponse` with local link and team-shared container. Existing conversation share returns 409 |
+| POST | `/api/:account/drafts/unshare` | `UnshareDraftRequest` with `path` | `{link:null,container}` with private status and empty participants |
 | GET | `/api/:account/labels` | — | `Label[]`. A queued creation has a provisional ID until Gmail acknowledges it. |
 | POST | `/api/:account/labels` | `{name:string,color?:Label['color']}` | `EnqueueResponse` for the queued creation |
 | GET | `/api/:account/contacts` | Optional `q`, case-insensitive name or address substring | Up to 50 ranked `Contact` objects |
@@ -106,3 +108,5 @@ Enable Gmail, People and Google Calendar in the OAuth project. Existing accounts
 Settings and catalog invalidations carry accountId, collection and revision. A completed Google login emits accounts.changed with accountId and attemptId. Catalog writes invalidate all accounts that can see the changed shared snippet. The creating mailbox owns new shared snippets. Unattributed legacy shared snippets remain readable. Settings and archive policy have separate compare-and-swap revisions. Aliases and vacation writes return provider results. Account removal leaves the cached mailbox in the private data directory under its former local ID. Reconnecting after removal creates a new local account. Export streams the local cache and omits credentials and attachment bytes.
 
 Use the dedicated auto-label routes to change provider-backed definitions. GET settings includes the dialog representation. Archive policy and account color are also reflected in the settings document.
+
+Draft share paths use `users/{accountId}/threads/{threadId}/messages/{draftId}` with each ID encoded independently. Both operations require an existing compose record in the indicated mailbox and thread, otherwise they return 404. Each success publishes `threads.changed`. [Payloads and client wiring](HANDOFF-SHARE.md)

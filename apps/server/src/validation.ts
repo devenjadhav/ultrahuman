@@ -11,6 +11,21 @@ const addr = z.object({
     name: z.string().max(1024).optional(),
   }),
   recipients = z.array(addr).max(500);
+// IDs are opaque. Split before decoding so a literal slash can occur in an ID.
+const segment = z.string().transform((s, ctx) => {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    ctx.addIssue({ code: 'custom', message: 'Invalid path encoding' });
+    return z.NEVER;
+  }
+}).pipe(id);
+const draftPath = z.string().transform((path) => path.split('/')).pipe(
+  z.tuple([z.literal('users'), segment, z.literal('threads'), segment, z.literal('messages'), segment]),
+).transform(([, accountId, , threadId, , draftId]) => ({ accountId, threadId, draftId }));
+export const unshareDraft = z.object({ path: draftPath });
+export const shareDraft = unshareDraft.extend({ name: z.string().max(1024), add: recipients });
+
 const attachment = z.object({
   id,
   messageId: id,

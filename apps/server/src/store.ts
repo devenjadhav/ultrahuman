@@ -6,6 +6,9 @@ import type {
   Account,
   Contact,
   Draft,
+  DraftShareState,
+  DraftShareResponse,
+  ShareDraftRequest,
   ListId,
   ListPage,
   Message,
@@ -94,6 +97,10 @@ export class Store {
         CREATE TABLE IF NOT EXISTS messages(account TEXT,id TEXT,thread_id TEXT,timestamp INTEGER,json TEXT,full INTEGER,PRIMARY KEY(account,id));
         CREATE INDEX IF NOT EXISTS by_thread ON messages(account,thread_id,timestamp);
         CREATE TABLE IF NOT EXISTS draft_links(account TEXT,draft TEXT,message TEXT,thread TEXT,PRIMARY KEY(account,draft),UNIQUE(account,message));
+        CREATE TABLE IF NOT EXISTS draft_shares(
+          account TEXT NOT NULL, id TEXT NOT NULL, thread_id TEXT NOT NULL, json TEXT NOT NULL,
+          PRIMARY KEY(account,id), UNIQUE(account,thread_id)
+        );
         CREATE TABLE IF NOT EXISTS lists(account TEXT,id TEXT,PRIMARY KEY(account,id));
         CREATE TABLE IF NOT EXISTS list_ids(account TEXT,list TEXT,thread_id TEXT,sort INTEGER,PRIMARY KEY(account,thread_id,list));
         CREATE INDEX IF NOT EXISTS list_page ON list_ids(account,list,sort DESC,thread_id DESC);
@@ -165,7 +172,7 @@ export class Store {
       .prepare('INSERT OR REPLACE INTO ' + t + ' VALUES(?,?,?)')
       .run(a, id, JSON.stringify(value));
   }
-  del(t: Collection, a: string, id: string) {
+  del(t: Collection | 'draft_shares', a: string, id: string) {
     this.db
       .prepare('DELETE FROM ' + t + ' WHERE account=? AND id=?')
       .run(a, id);
@@ -405,6 +412,7 @@ export class Store {
         if (draft) {
           this.unlinkDraft(a, draft);
           this.del('base_drafts', a, draft);
+          this.del('draft_shares', a, draft);
           this.projectDraft(a, draft);
         }
       }
@@ -509,6 +517,78 @@ export class Store {
         JSON.stringify(job),
       );
   }
+  private draftsForThread(a: string, threadId: string) {
+    return this.db
+      .prepare(
+        `
+      SELECT d.json, s.json AS share FROM drafts d
+      LEFT JOIN draft_shares s ON s.account=d.account AND s.id=d.id
+      WHERE d.account=? AND coalesce(json_extract(d.json,'$.threadId'),'draft:'||d.id)=?
+    `,
+      )
+      .all(a, threadId) as { json: string; share: string | null }[];
+  }
+  private privateDraft(draftId: string): DraftShareState {
+    return {
+      draftId,
+      status: 'private',
+      participants: [],
+      link: null,
+      sharedAt: null,
+    };
+  }
+  setDraftShare(
+    a: string,
+    path: { accountId: string; threadId: string; draftId: string },
+    share?: Pick<ShareDraftRequest, 'name' | 'add'>,
+  ): DraftShareResponse {
+    return this.db.transaction(() => {
+      const { threadId, draftId } = path;
+      const draft = this.get<Draft>('drafts', a, draftId);
+      if (
+        path.accountId !== a ||
+        !draft ||
+        (draft.threadId ?? 'draft:' + draftId) !== threadId
+      )
+        throw new Fault(404, 'Draft not found');
+      let container = this.privateDraft(draftId);
+      if (share) {
+        if (
+          this.db
+            .prepare(
+              'SELECT 1 FROM draft_shares WHERE account=? AND thread_id=?',
+            )
+            .get(a, threadId)
+        )
+          throw new Fault(409, 'Conversation is already shared');
+        const participants = new Map(
+          share.add.map((p) => [p.email.toLowerCase(), p]),
+        );
+        const link =
+          'http://127.0.0.1:5173/teams/' +
+          encodeURIComponent(a) +
+          '/containers/cont_' +
+          randomUUID();
+        container = {
+          status: 'team-shared',
+          draftId,
+          name: share.name,
+          link,
+          participants: [...participants.values()],
+          sharedAt: Date.now(),
+        };
+        this.db
+          .prepare(
+            'INSERT INTO draft_shares(account,id,thread_id,json) VALUES(?,?,?,?)',
+          )
+          .run(a, draftId, threadId, JSON.stringify(container));
+      } else {
+        this.del('draft_shares', a, draftId);
+      }
+      this.project(a, threadId);
+      return { link: container.link, container };
+    })();
+  }
   project(a: string, id: string, body = false): Thread | undefined {
     const row = this.db
       .prepare('SELECT rowid FROM threads WHERE account=? AND id=?')
@@ -548,13 +628,14 @@ export class Store {
             });
         }
       }
-    const drafts = this.db
-      .prepare(
-        "SELECT json FROM drafts WHERE account=? AND coalesce(json_extract(json,'$.threadId'),'draft:'||id)=?",
-      )
-      .all(a, id);
-    for (const row of drafts) {
+    for (const row of this.draftsForThread(a, id)) {
       const d = unpack<Draft>(row)!;
+      const share: DraftShareState = row.share
+        ? JSON.parse(row.share)
+        : this.privateDraft(d.id);
+      (meta.draftShares ??= []).push(share);
+      if (share.status === 'team-shared') meta.sharedDraft = true;
+      else meta.sharedDraft ??= false;
       if (d.scheduledSendAt) meta.scheduledSendAt = d.scheduledSendAt;
       const failed = this.get<string | boolean>('kv', a, 'sendFailed:' + d.id);
       if (failed)
@@ -670,13 +751,16 @@ export class Store {
   }
   projectDraft(a: string, id: string) {
     let d = this.get<Draft>('base_drafts', a, id);
+    let retained = !!d;
     for (const { modifier: m } of this.jobs(a)) {
-      if (m.type === 'saveDraft' && m.draft.id === id)
+      if (m.type === 'saveDraft' && m.draft.id === id) {
+        retained = true;
         d = {
           ...m.draft,
           threadId: m.draft.threadId ?? d?.threadId,
           providerDraftId: d?.providerDraftId,
         };
+      }
       if ('draftId' in m && m.draftId === id)
         d =
           m.type === 'sendDraft' && m.sendAt && d
@@ -687,8 +771,26 @@ export class Store {
               }
             : undefined;
     }
-    if (d) this.put('drafts', a, id, d);
-    else this.del('drafts', a, id);
+    if (d) {
+      this.put('drafts', a, id, d);
+      // Follow the provider-assigned thread. If two drafts converge on a
+      // conversation, keep the ACL already authorized for that conversation.
+      const thread = d.threadId ?? 'draft:' + id;
+      this.db
+        .prepare(
+          'UPDATE OR IGNORE draft_shares SET thread_id=? WHERE account=? AND id=? AND thread_id<>?',
+        )
+        .run(thread, a, id, thread);
+      this.db
+        .prepare(
+          'DELETE FROM draft_shares WHERE account=? AND id=? AND thread_id<>?',
+        )
+        .run(a, id, thread);
+    } else {
+      this.del('drafts', a, id);
+      // Pending sends/discards can roll back. Keep their ACL until settlement.
+      if (!retained) this.del('draft_shares', a, id);
+    }
   }
   refresh(job: Job) {
     const m = job.modifier;
@@ -891,6 +993,7 @@ export class Store {
             });
           else {
             this.del('base_drafts', a, m.draftId);
+            this.del('draft_shares', a, m.draftId);
             this.unlinkDraft(a, m.draftId);
           }
         }
