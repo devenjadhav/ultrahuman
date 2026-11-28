@@ -24,6 +24,7 @@ import {
   type Draft,
   type Label,
   type ProviderFactory,
+  type ShareDraftRequest,
   type Snippet,
   type SplitInbox,
   type ServerEvent,
@@ -438,6 +439,22 @@ export function service(
       draft: d,
     });
   });
+  function updateShare(
+    a: string,
+    path: z.infer<typeof schema.unshareDraft>['path'],
+    share?: Pick<ShareDraftRequest, 'name' | 'add'>,
+  ) {
+    const result = store.setDraftShare(a, path, share);
+    emit({ type: 'threads.changed', accountId: a, threadIds: [path.threadId] });
+    return result;
+  }
+  app.post<Route>('/api/:account/drafts/share', async (req) => {
+    const body = schema.shareDraft.parse(req.body);
+    return updateShare(req.params.account, body.path, body);
+  });
+  app.post<Route>('/api/:account/drafts/unshare', async (req) =>
+    updateShare(req.params.account, schema.unshareDraft.parse(req.body).path),
+  );
   app.get<Route>('/api/:account/labels', async (req) =>
     store.labels(req.params.account),
   );

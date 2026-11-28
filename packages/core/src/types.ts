@@ -128,6 +128,7 @@ export interface ThreadMeta {
   autoReminder?: boolean;
   reminderError?: string;
   sharedDraft?: boolean;
+  draftShares?: DraftShareState[];
 }
 
 export interface Thread {
@@ -402,4 +403,20 @@ export interface SyncStatus {
   progress?: { done: number; total?: number };
   lastSyncedAt?: UnixMillis;
   error?: string;
+}
+
+/** Local ACL for one compose record, keyed by its stable Draft.id. */
+export type DraftShareState = { draftId: DraftId } & (
+  | { status: 'private'; participants: []; link: null; sharedAt: null }
+  | { status: 'team-shared'; participants: EmailAddress[]; link: string; sharedAt: UnixMillis; name: string }
+);
+
+export interface UnshareDraftRequest { path: string }
+export interface ShareDraftRequest extends UnshareDraftRequest {
+  name: string;
+  add: EmailAddress[];
+}
+export interface DraftShareResponse {
+  link: string | null;
+  container: DraftShareState;
 }

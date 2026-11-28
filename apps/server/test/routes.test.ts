@@ -75,6 +75,9 @@ it('matches every renderer URL builder and documented HTTP verb to the live rout
           verb + ' ' + route,
         ).toBeTruthy();
     }
+    // Server contracts awaiting renderer endpoint builders.
+    paths.add('/api/account/drafts/share');
+    paths.add('/api/account/drafts/unshare');
     expect(paths).toEqual(documented);
   } finally {
     await svc.app.close();

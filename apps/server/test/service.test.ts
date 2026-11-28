@@ -160,6 +160,51 @@ it('projects every system list, account-scoped labels, splits and keyset cursors
   );
   expect(() => svc.store.page(a, 'sent', page.nextCursor!)).toThrow();
 });
+it('opens a cached projection during sync while hydration and draft import wait', async () => {
+  await svc.engine.syncPage(a);
+  const body = { ...msg('cached'), bodyText: 'Cached body' };
+  remote.set(body.id, [body]);
+  svc.store.update(a, body.id, [msg(body.id)]);
+  enqueue({ type: 'star', accountId: a, threadIds: [body.id], starred: true });
+  const expected = await svc.engine.open(a, body.id);
+  expect(expected.messages?.[0]?.isStarred).toBe(true);
+  svc.store.update(a, 'partial', [msg('partial')]);
+  remote.set('partial', [{ ...msg('partial'), bodyText: 'Downloaded' }]);
+  svc.store.update(a, 'unlinked', [msg('unlinked', ['DRAFT'])], true);
+  provider.draftId = vi.fn(async () => 'provider-draft');
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  let entered!: () => void;
+  const started = new Promise<void>((resolve) => { entered = resolve; });
+  history.mockImplementationOnce(async () => {
+    entered();
+    await gate;
+    return { ids: [], historyId: '20' };
+  });
+  const sync = svc.engine.syncPage(a);
+  await started;
+  let finished = 0;
+  const waiting = Promise.all(['partial', 'unlinked'].map((id) =>
+    svc.engine.open(a, id).then((thread) => { finished++; return thread; }),
+  ));
+  try {
+    const start = performance.now();
+    const actual = await Promise.race([
+      svc.engine.open(a, body.id),
+      new Promise((resolve) => setTimeout(resolve, 100)),
+    ]);
+    expect(performance.now() - start).toBeLessThan(100);
+    expect(actual).toEqual(expected);
+    expect(finished).toBe(0);
+    expect(provider.draftId).not.toHaveBeenCalled();
+  } finally {
+    release();
+    await sync;
+    const [hydrated] = await waiting;
+    expect(hydrated?.messages?.[0]?.bodyText).toBe('Downloaded');
+    expect(svc.store.hasDraftLink(a, 'unlinked')).toBe(true);
+  }
+});
 it('indexes metadata and cached bodies with porter stemming, edits and removal', () => {
   svc.store.update(
     a,
@@ -573,6 +618,183 @@ it('publishes committed thread changes over the loopback WebSocket', async () =>
   } finally {
     ws.terminate();
   }
+});
+
+const threadId = 'draft:' + draft.id;
+const sharePath = (accountId = a, thread = threadId) =>
+  ['users', accountId, 'threads', thread, 'messages', draft.id]
+    .map(encodeURIComponent)
+    .join('/');
+const participants = [{ email: 'ada@example.org', name: 'Ada' }];
+const shareBody = { path: sharePath(), name: 'Me', add: participants };
+const postShare = (verb: 'share' | 'unshare', payload: object, owner = a) =>
+  svc.app.inject({
+    method: 'POST',
+    url: '/api/' + owner + '/drafts/' + verb,
+    payload,
+  });
+const readMeta = async (id: string) =>
+  (
+    await svc.app.inject({ url: '/api/test/threads/' + encodeURIComponent(id) })
+  ).json().meta;
+
+it('persists draft sharing across restart and publishes share and unshare commits', async () => {
+  enqueue({ type: 'saveDraft', accountId: a, draft });
+  const { WebSocket } = await import('ws');
+  const listen = await svc.app.listen({ host: '127.0.0.1', port: 0 });
+  const ws = new WebSocket(listen.replace('http:', 'ws:') + '/events');
+  const event = {
+    type: 'threads.changed',
+    accountId: a,
+    threadIds: [threadId],
+  };
+  try {
+    await once(ws, 'open');
+    const shared = once(ws, 'message');
+    const response = await postShare('share', shareBody);
+    expect(response.statusCode).toBe(200);
+    const { link, container } = response.json();
+    expect(link).toMatch(
+      /^http:\/\/127\.0\.0\.1:5173\/teams\/test\/containers\/cont_/,
+    );
+    expect(container).toEqual({
+      status: 'team-shared',
+      draftId: draft.id,
+      name: 'Me',
+      link,
+      participants,
+      sharedAt: expect.any(Number),
+    });
+    expect(JSON.parse(String((await shared)[0]))).toEqual(event);
+    expect(await readMeta(threadId)).toMatchObject({
+      sharedDraft: true,
+      draftShares: [container],
+    });
+    const conflict = await postShare('share', shareBody);
+    expect(conflict.statusCode).toBe(409);
+    expect(conflict.json()).toEqual({
+      error: 'Conversation is already shared',
+    });
+    const stopped = once(ws, 'message');
+    const unshared = await postShare('unshare', { path: shareBody.path });
+    const privateState = {
+      draftId: draft.id,
+      status: 'private',
+      participants: [],
+      link: null,
+      sharedAt: null,
+    };
+    expect(unshared.json()).toEqual({ link: null, container: privateState });
+    expect(JSON.parse(String((await stopped)[0]))).toEqual(event);
+    expect(await readMeta(threadId)).toMatchObject({
+      sharedDraft: false,
+      draftShares: [privateState],
+    });
+    const again = (await postShare('share', shareBody)).json();
+    expect(again.link).not.toBe(link);
+    ws.terminate();
+    await svc.app.close();
+    svc = service(dir, 18772, () => provider);
+    expect(await readMeta(threadId)).toMatchObject({
+      sharedDraft: true,
+      draftShares: [again.container],
+    });
+  } finally {
+    ws.terminate();
+  }
+});
+
+it('checks account, conversation and draft ownership and validates encoded paths and participants', async () => {
+  svc.store.put('accounts', '', 'other', { ...account, id: 'other' });
+  enqueue({ type: 'saveDraft', accountId: a, draft });
+  for (const action of ['share', 'unshare'] as const) {
+    expect((await postShare(action, shareBody, 'other')).statusCode).toBe(404);
+    expect(
+      (await postShare(action, { ...shareBody, path: sharePath('other') }))
+        .statusCode,
+    ).toBe(404);
+    expect(
+      (
+        await postShare(
+          action,
+          { ...shareBody, path: sharePath('other') },
+          'other',
+        )
+      ).statusCode,
+    ).toBe(404);
+    expect(
+      (
+        await postShare(action, {
+          ...shareBody,
+          path: sharePath(a, 'wrong-thread'),
+        })
+      ).statusCode,
+    ).toBe(404);
+    expect(
+      (
+        await postShare(action, {
+          ...shareBody,
+          path: 'users/%/threads/t/messages/d',
+        })
+      ).statusCode,
+    ).toBe(400);
+  }
+  expect(
+    (await postShare('share', { ...shareBody, add: [{ email: 'bad' }] }))
+      .statusCode,
+  ).toBe(400);
+  expect((await readMeta(threadId)).sharedDraft).toBe(false);
+});
+
+it('reserves the conversation ACL while an optimistic discard can still roll back', async () => {
+  const thread = 'reply-thread';
+  for (const id of [draft.id, 'second'])
+    enqueue({
+      type: 'saveDraft',
+      accountId: a,
+      draft: { ...draft, id, threadId: thread },
+    });
+  const first = { ...shareBody, path: sharePath(a, thread) };
+  const second = {
+    ...shareBody,
+    path: 'users/test/threads/reply-thread/messages/second',
+  };
+  const shared = (await postShare('share', first)).json().container;
+  const discard = enqueue({
+    type: 'discardDraft',
+    accountId: a,
+    draftId: draft.id,
+  });
+  expect((await postShare('share', second)).statusCode).toBe(409);
+  svc.engine.cancel(discard);
+  expect((await readMeta(thread)).draftShares).toContainEqual(shared);
+});
+
+it('keeps the ACL through save replay and removes it on confirmed discard', async () => {
+  enqueue({ type: 'saveDraft', accountId: a, draft });
+  const { container } = (await postShare('share', shareBody)).json();
+  const assigned = 'provider/thread';
+  replay.mockResolvedValueOnce({
+    providerDraftId: 'g',
+    message: { id: 'm', threadId: assigned },
+  });
+  remote.set(assigned, [msg('m', ['DRAFT'], 5, assigned)]);
+  await svc.engine.replayOne(a);
+  expect(await readMeta(assigned)).toMatchObject({
+    sharedDraft: true,
+    draftShares: [container],
+  });
+  expect((await postShare('unshare', { path: sharePath() })).statusCode).toBe(
+    404,
+  );
+  expect(
+    (await postShare('share', { ...shareBody, path: sharePath(a, assigned) }))
+      .statusCode,
+  ).toBe(409);
+  enqueue({ type: 'discardDraft', accountId: a, draftId: draft.id });
+  await svc.engine.replayOne(a);
+  enqueue({ type: 'saveDraft', accountId: a, draft });
+  expect((await readMeta(threadId)).sharedDraft).toBe(false);
 });
 
 it('streams the local search preview before the terminal provider result', async () => {
