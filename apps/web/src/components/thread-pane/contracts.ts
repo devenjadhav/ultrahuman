@@ -19,6 +19,7 @@ export type ThreadAction =
 export type Ticket = ReturnType<ReturnType<typeof useDispatchModifier>>
 export type ComposeKind = 'reply' | 'replyAll' | 'forward'
 export interface ComposeIntent {
+  draftId?: string
   kind: ComposeKind
   messageId: string
   threadId: string
@@ -76,6 +77,7 @@ export interface ThreadPaneProps {
   sourceList?: ListId
   markRead?: boolean
   standaloneKeys?: boolean
+  inlineDraftId?: string
   inlineComposeHidden?: boolean
   renderInlineCompose?(intent: ComposeIntent): ReactNode
   onComposeIntent?(intent: ComposeIntent): void

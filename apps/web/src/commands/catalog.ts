@@ -360,6 +360,7 @@ const scopeAdditions: Record<string, string[]> = {
   ],
   'action-pane': [
     ...searchFilters,
+    'BACK',
     'GO_TO_INBOX',
     'GO_TO_STARRED',
     'GO_TO_THREAD_LIST',

@@ -358,3 +358,50 @@
   padding-top: 2px;
   margin-bottom: 2px;
 }
+
+.ComposeForm-glyph-origin,
+:is(.Theme-light, .Theme-dark) .ComposeForm-glyph-classic {
+  display: none;
+}
+:is(.Theme-light, .Theme-dark) .ComposeForm-glyph-origin {
+  display: inline-block;
+}
+
+/* Retain the extracted footer hit areas inside the thread pane button reset
+   (web_style.page.css 31538–31550 and spec 05 action pane table). */
+.ComposeForm .ComposeForm-submit-clickable {
+  padding: 10px;
+}
+.ComposeForm .ComposeForm-icon {
+  padding: 8px;
+}
+:is(.Theme-snow:not(.Theme-light), .Theme-carbon:not(.Theme-dark)) .ComposeForm-icon {
+  padding: 10px;
+  margin: -13px -10px -9px;
+}
+.ShareAvailability .ComposeForm-glyph-classic {
+  height: 12px;
+}
+
+/* Spec 05 footer table and web_style.page.css 31609–31644. The reader
+   button reset otherwise supplies its 24px message line height here. */
+.ComposeForm .ComposeForm-submit-text {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: bold;
+}
+@media (max-resolution: 1dppx) {
+  .ComposeForm .ComposeForm-submit-text {
+    font-size: 13px;
+  }
+}
+.ComposeForm .ComposeForm-icon {
+  line-height: 0;
+}
+:is(.Theme-snow:not(.Theme-light), .Theme-carbon:not(.Theme-dark)) .ComposeForm-icon-icon {
+  opacity: .3;
+  transition: opacity 150ms ease;
+}
+:is(.Theme-snow:not(.Theme-light), .Theme-carbon:not(.Theme-dark)) .ComposeForm-icon:is(:hover, :focus-visible) .ComposeForm-icon-icon {
+  opacity: .5;
+}

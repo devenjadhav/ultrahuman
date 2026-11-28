@@ -12,7 +12,8 @@ import type { Draft, Message } from '@ultrahuman/core'
 import type Squire from 'squire-rte'
 import { AccountContext, DataContext, detachReplySubject } from '../../data/hooks'
 import { fakeServer } from '../../data/dev/fakeServer'
-import { ComposeForm } from './ComposeForm'
+import { createRef } from 'react'
+import { ComposeForm, type ComposeCommands } from './ComposeForm'
 import {
   createDraft,
   parseRecipients,
@@ -126,16 +127,17 @@ async function mount() {
   const { account, box, runtime } = await fixture(),
     stop = runtime.start(false),
     id = 'compose-test',
+    commands = createRef<ComposeCommands>(),
     onClose = vi.fn()
   render(
     <DataContext.Provider value={runtime}>
       <AccountContext.Provider value={account.id}>
-        <ComposeForm draftId={id} kind="new" onClose={onClose} />
+        <ComposeForm draftId={id} kind="new" onClose={onClose} commands={commands} />
       </AccountContext.Provider>
     </DataContext.Provider>,
   )
   const subject = await screen.findByPlaceholderText('Subject')
-  return { account, box, runtime, stop, id, onClose, subject }
+  return { account, box, runtime, stop, id, onClose, subject, commands }
 }
 it('closes pristine drafts with Escape and confirms discard for an edited draft', async () => {
   const first = await mount()
@@ -417,5 +419,18 @@ it('allows a confirmed discard after autosave fails without leaving a stale save
   await waitFor(() => expect(onClose).toHaveBeenCalledWith('discarded'))
   expect(box.state.retryableErrors).toEqual([])
   expect(box.state.drafts[id]).toBeUndefined()
+  stop()
+})
+
+it('keeps a draft open when navigation cannot flush the latest edit', async () => {
+  const { box, commands, subject, onClose, stop } = await mount()
+  const navigate = vi.fn()
+  vi.spyOn(box.api, 'post').mockRejectedValueOnce(new Error('save failed'))
+  fireEvent.change(subject, { target: { value: 'Keep editing' } })
+  act(() => commands.current!.leave(navigate))
+  await waitFor(() => expect(box.state.retryableErrors[0]?.message).toBe('Sorry! Failed to save draft.'))
+  expect(navigate).not.toHaveBeenCalled()
+  expect(onClose).not.toHaveBeenCalled()
+  expect(subject).toHaveProperty('value', 'Keep editing')
   stop()
 })

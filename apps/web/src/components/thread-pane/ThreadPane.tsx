@@ -1,3 +1,5 @@
+import { customLabelStyle, threadLabelClass } from '../threadLabel'
+import { DraftHeaderText } from '../compose/DraftHeaderText'
 import { mailText } from '../mailText'
 import { moveLabels, moveNotice, spamNotice } from '../../commands/labels'
 import { snoozeNotice } from '../../commands/snooze'
@@ -12,6 +14,8 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
+  type CSSProperties,
   type ForwardedRef,
 } from 'react'
 import { ThreadActionDialog, type Panel } from './ThreadActionDialog'
@@ -30,8 +34,7 @@ import { bodyParts, nativeReader, resolveFiles } from './model'
 import { LinkPreview } from './LinkPreview'
 import { MessagePane } from './MessagePane'
 import { ThreadBanners, ThreadSummary } from './Cards'
-import { Icon } from './ThreadGlyph'
-import { Tool } from './primitives'
+import { PaneBack, Tool } from './primitives'
 import { AttachmentPreview } from './Attachments'
 import { useReaderKeys } from './shortcuts'
 import type {
@@ -78,18 +81,7 @@ function Connected(p: ConnectedProps) {
   if (t?.messages?.length) seen.current = true
   return (
     <div className="ThreadPaneView isVisible" ref={pane} tabIndex={-1}>
-      <aside className="ActionPane-floating">
-        <button
-          className="ActionPane-floating-clickable"
-          aria-label="Back to list"
-          title="Back to list (Esc)"
-          onClick={p.onBack ?? closeThread}
-        >
-          <span className="ActionPane-floating-back-button">
-            <Icon name="ArrowLeft" />
-          </span>
-        </button>
-      </aside>
+      <PaneBack onBack={p.onBack ?? closeThread} />
       {t?.messages?.length ? (
         <Reader {...p} subject={subject} thread={t} messages={t.messages} />
       ) : (
@@ -139,10 +131,26 @@ function Connected(p: ConnectedProps) {
     </div>
   )
 }
+// Account settings apply the appearance to the document, including OS changes in auto mode.
+function subscribeToColorMode(notify: () => void) {
+  const observer = new MutationObserver(notify)
+  observer.observe(document.body, { attributes: true, attributeFilter: ['data-origin-mode'] })
+  return () => observer.disconnect()
+}
 function Reader(
   p: ConnectedProps & { thread: Thread; messages: Message[]; subject: string },
 ) {
-  const { thread: t, messages, subject } = p
+  const { thread: t, subject } = p
+  const [compose, setCompose] = useState<(ComposeIntent & { savedRow?: Message }) | null>(null)
+  const messages = useMemo(() => {
+    if (!compose) return p.messages
+    const hasAnchor = p.messages.some((m) => m.id === compose.messageId)
+    // Keep a resumed editor mounted if sync removes its row before send/discard settles.
+    const rows = !hasAnchor && compose.savedRow ? [...p.messages, compose.savedRow] : p.messages
+    if ((!hasAnchor && !compose.savedRow) || !p.inlineDraftId) return rows
+    // The service projects linked drafts as local:<draft id> (server/model.ts draftMessage).
+    return rows.filter((m) => m.id === compose.messageId || !m.isDraft || m.id !== 'local:' + p.inlineDraftId)
+  }, [p.messages, p.inlineDraftId, compose])
   const runtime = useRuntime()
   const dispatch = useDispatchModifier()
   const labels = useLabels(p.accountId)
@@ -153,7 +161,8 @@ function Reader(
     ...(account?.aliases.map((a) => a.email) ?? []),
   ].flatMap((s) => (s ? [s.toLowerCase()] : []))
   const { theme } = useTheme()
-  const dark = theme === 'dark' || theme === 'carbon'
+  const mode = useSyncExternalStore(subscribeToColorMode, () => document.body.dataset.originMode)
+  const dark = mode ? mode === 'dark' : theme === 'dark' || theme === 'carbon'
   const last = messages[messages.length - 1]!
   const trashMarker = (m: Message) =>
     m.labelIds.includes('TRASH') &&
@@ -173,7 +182,6 @@ function Reader(
   )
   const [details, setDetails] = useState<Record<string, boolean>>({})
   const [quotes, setQuotes] = useState<Record<string, boolean>>({})
-  const [compose, setCompose] = useState<ComposeIntent | null>(null)
   const [panel, setPanel] = useState<Panel>(null)
   const [preview, setPreview] = useState<PreviewState | null>(null)
   const summary =
@@ -263,13 +271,17 @@ function Reader(
     open(m, true)
     setQuotes((old) => ({ ...old, [m.id]: !old[m.id] }))
   }
+  function savedDraftId(m: Message) {
+    return p.renderInlineCompose && m.isDraft && m.id.startsWith('local:') ? m.id.slice(6) : undefined
+  }
   function respond(kind: ComposeKind, id = active.id) {
     const m = messages.find((m) => m.id === id)
     if (!m) return
     position(m)
-    const intent = { kind, threadId: t.id, messageId: id }
+    const draftId = savedDraftId(m)
+    const intent = { kind, threadId: t.id, messageId: id, draftId }
     open(m, true)
-    setCompose(intent)
+    setCompose(draftId ? { ...intent, savedRow: m } : intent)
     p.onComposeIntent?.(intent)
   }
   const muteLabelName = '[Superhuman]/Muted'
@@ -399,9 +411,10 @@ function Reader(
     scrollAcross: (direction) => {
       if (scroll.current) scroll.current.scrollLeft += direction * 80
     },
-    expand: () => open(active, true),
+    expand: () => savedDraftId(active) ? respond('reply') : open(active, true),
     collapse: () => open(active, false),
     toggleExpansion: () => {
+      if (savedDraftId(active)) return respond('reply')
       if (!expanded(active)) open(active, true)
       else if (
         bodyParts(active).quoted &&
@@ -490,8 +503,9 @@ function Reader(
     },
   }
   useImperativeHandle(p.controllerRef, () => c)
+  const standaloneReader = !!p.standaloneKeys && !panel && !preview
   useReaderKeys(
-    !!p.standaloneKeys && !panel && !preview,
+    standaloneReader,
     c,
     p.onNavigateThread,
     (kind) =>
@@ -499,7 +513,10 @@ function Reader(
   )
   return (
     <>
-      <section className="ThreadPane-container layout-ThreadPane">
+      <section
+        className={'ThreadPane-container layout-ThreadPane' +
+          (standaloneReader && !compose ? ' Focus-THREAD_MESSAGES' : '')}
+      >
         <div className="ThreadPane">
           <div className="ThreadPane-header-container">
             <header ref={header} className="ThreadPane-header">
@@ -558,7 +575,15 @@ function Reader(
                 >
                   {subject || '-'}
                 </span>
-                <span className="ThreadPane-header-labels">
+                <span
+                  className="ThreadPane-header-labels"
+                  onKeyDown={(event) => {
+                    // Let the focused label button handle native activation.
+                    if ((event.key === 'Enter' || event.key === ' ') &&
+                        !event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey)
+                      event.stopPropagation()
+                  }}
+                >
                   {labels
                     .filter(
                       (l) =>
@@ -568,12 +593,10 @@ function Reader(
                     )
                     .map((l) => (
                       <button
-                        className="ThreadLabel"
+                        className={threadLabelClass(l)}
+                        title={l.name}
+                        style={customLabelStyle(l.color) as CSSProperties}
                         key={l.id}
-                        style={{
-                          background: l.color?.background,
-                          color: l.color?.text,
-                        }}
                         onClick={() =>
                           p.onOpenLabel
                             ? p.onOpenLabel(l.id)
@@ -639,7 +662,24 @@ function Reader(
               <div className="ThreadPane-table">
                 <ThreadBanners thread={t} />
                 {messages.map((m) =>
-                  trashMarker(m) && !revealed[m.id] ? (
+                  savedDraftId(m) ? (
+                    <div key={m.id} data-message-id={m.id}>
+                      {(compose?.messageId !== m.id ||
+                        (p.inlineDraftId !== compose.draftId && p.messages.includes(m))) && (
+                        <button
+                          className={'MessagePane-collapsed' + (active.id === m.id ? ' isFocus' : '')}
+                          onFocus={() => setFocus(m.id)}
+                          onClick={() => respond('reply', m.id)}
+                        >
+                          <span className="MessagePane-focus-corners" />
+                          <span className="MessagePane-from">
+                            <DraftHeaderText {...m} />
+                          </span>
+                        </button>
+                      )}
+                      {compose?.messageId === m.id && p.renderInlineCompose?.(compose)}
+                    </div>
+                  ) : trashMarker(m) && !revealed[m.id] ? (
                     <div
                       key={m.id}
                       className="ThreadShareMarker"

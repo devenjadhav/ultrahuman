@@ -105,6 +105,10 @@
 .ContactPane .ContactThread {
   color: var(--origin-color-text-base-subdued);
 }
+/* Spec 12 contact insights and recent threads, AA text on classic panels. */
+:is(.Theme-snow:not(.Theme-light), .Theme-carbon:not(.Theme-dark)) .ContactPane :is(.ContactInsights, .ContactThread) {
+  color: var(--origin-color-neutral-contrast-high);
+}
 .ContactInsights div + div {
   margin-top: 8px;
 }
@@ -299,4 +303,39 @@
 .ContactSelectorItem[aria-disabled='true'] {
   cursor: default;
   opacity: 0.55;
+}
+
+/* Spec 12 button table, web_style.page.css 211510–211717 and 212166–212214. */
+.ContactPane-button-container {
+  display: flex;
+  margin: -4px 0 24px;
+}
+.ContactPane .ContactPane-edit-profile-button {
+  margin: 4px 0 1px;
+  position: relative;
+  top: 1px;
+  padding: 13px 8px 10px;
+  font-size: 14px;
+  line-height: 4px;
+  border: 1px solid var(--origin-color-button-ghost-content-default);
+  border-radius: var(--origin-radius-button-small);
+  color: var(--origin-color-button-ghost-content-default);
+  background: var(--origin-color-button-ghost-fill-default);
+}
+.ContactPane .ContactPane-edit-profile-button:hover {
+  text-decoration: none;
+  background: var(--origin-color-button-ghost-fill-hover);
+}
+:is(.Theme-snow:not(.Theme-light), .Theme-carbon:not(.Theme-dark)) .ContactPane-edit-profile-button {
+  top: 2px;
+  border: 0;
+  border-radius: 2px;
+  background: #aeb1dd;
+  color: #27292d;
+  font-size: 12px;
+  font-weight: bold;
+  text-transform: uppercase;
+}
+.Theme-carbon:not(.Theme-dark) .ContactPane-edit-profile-button {
+  box-shadow: 0 0 6px #aeb1dd, 0 2px 12px rgb(174 177 221 / 20%);
 }

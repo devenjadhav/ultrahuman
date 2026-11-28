@@ -22,7 +22,6 @@
 .ThreadListView
   button:where(
     .Folder-name,
-    .ThreadListItem-checkmark-clickable,
     .ThreadLabel-clickable,
     .ThreadActions-button
   ) {
@@ -160,6 +159,17 @@
 .ThreadListItem-doneIcon {
   color: var(--origin-color-actions-done-default);
 }
+/* The owner's inbox reference uses type for ordinary unread mail. Use the
+   contrast-mode weights from web_style.page.css 152176 and 152211–152214. */
+.ThreadListItem:not(.isRead) .ThreadListItem-subject {
+  font-weight: 600;
+}
+.ThreadListItem.isRead .ThreadListItem-from-label-font {
+  font-weight: normal;
+}
+.ThreadStatus-unread:not(.ThreadStatus-snooze-unread, .ThreadStatus-failed-unread, .hasHighContrastIndicator *)::before {
+  content: none;
+}
 .ThreadStatus-unread::before {
   transform-origin: 11px 7.5px;
   transition: transform 300ms cubic-bezier(0.38, 0.87, 0.64, 1.65);
@@ -178,33 +188,6 @@
     var(--origin-mail-color-steel-10)
   );
   color: var(--label-foreground-color, var(--origin-mail-color-steel-90));
-}
-/* Keep the kit's light/dark inversion and use the nearest AA swatch for
-   these seven provider colors. The substitutions apply only to the chip. */
-.ThreadListItem .ThreadLabel.background-fb4c2f {
-  --origin-mail-color-cinnamon-40: var(--origin-mail-color-cinnamon-30);
-}
-.ThreadListItem .ThreadLabel.background-a46a21 {
-  --origin-mail-color-ochre-80: var(--origin-mail-color-ochre-90);
-}
-.ThreadListItem .ThreadLabel.background-aa8831 {
-  --origin-mail-color-olive-80: var(--origin-mail-color-olive-90);
-}
-.ThreadListItem .ThreadLabel.background-2a9c68 {
-  --origin-mail-color-storm-40: var(--origin-mail-color-storm-30);
-}
-.ThreadListItem .ThreadLabel.background-4a86e8 {
-  --origin-mail-color-cobalt-40: var(--origin-mail-color-cobalt-30);
-}
-.ThreadListItem .ThreadLabel.background-3c78d8 {
-  --origin-mail-color-navy-40: var(--origin-mail-color-navy-30);
-}
-.ThreadListItem .ThreadLabel.background-b65775 {
-  --origin-mail-color-pink-40: var(--origin-mail-color-pink-30);
-}
-/* The extracted palette references slate-5. The kit starts at slate-0 and -10. */
-.ThreadListItem .ThreadLabel.background-f3f3f3 {
-  --origin-mail-color-slate-5: var(--origin-mail-color-slate-10);
 }
 .ThreadList.isUnreadMode .ThreadListItem.isRead:not(.isSelected) .ThreadLabel {
   opacity: 1;

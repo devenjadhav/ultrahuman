@@ -144,6 +144,12 @@ test('retrying a failed draft read restores the saved editor', async ({
   await error.getByRole('button', { name: 'Retry' }).press('Enter')
   await expect(p.getByPlaceholder('Subject')).toHaveValue(draft.subject)
   await expect(body(p)).toHaveText('Keep my paragraph.')
+  const paragraph = body(p).locator('p')
+  await expect.poll(() => paragraph.evaluate((el) => {
+    const doc = el.ownerDocument
+    const rect = el.getBoundingClientRect()
+    return rect.top >= 0 && rect.bottom <= doc.defaultView.frameElement.clientHeight
+  })).toBe(true)
   await expect(
     p.getByRole('combobox', { name: 'To', exact: true }),
   ).toBeFocused()
@@ -269,6 +275,28 @@ test('Try Again saves the latest draft after a pre-send failure and leaves deliv
   await p.getByRole('button', { name: 'Instant Send' }).click()
   await expect.poll(saved).toBeUndefined()
   expect(sends).toEqual([original.id])
+})
+
+test('a saved inline reply has one surface and reopens the same draft', async ({ inbox: p, stack }) => {
+  await p.keyboard.press('Enter')
+  const cards = p.locator('.MessagePane')
+  await cards.first().waitFor()
+  const count = await cards.count()
+  await p.keyboard.press('r')
+  await body(p).fill('Resume this saved reply.')
+  const saved = async () => (await stack.api('/drafts')).find((d) => d.bodyHtml.includes('Resume this saved reply.'))
+  await expect.poll(async () => (await saved())?.providerDraftId).toBeTruthy()
+  const original = await saved()
+  await expect.poll(async () => (await stack.api('/threads/' + original.threadId)).messages
+    .some((m) => m.id === 'local:' + original.id)).toBe(true)
+  await expect(cards).toHaveCount(count)
+  await p.reload()
+  await p.getByRole('button', { name: /^Draft to / }).press('Enter')
+  await expect(body(p)).toHaveText('Resume this saved reply.')
+  await body(p).fill('Edited the original reply.')
+  await expect.poll(async () => (await stack.api('/drafts')).find((d) => d.id === original.id)?.bodyHtml)
+    .toContain('Edited the original reply.')
+  await expect(cards).toHaveCount(count)
 })
 
 test('changing a reply subject retries the replacement save before discarding the original', async ({
@@ -455,4 +483,34 @@ test('an idle offline reply keeps its text and shows only the Offline bar on ref
   await expect(page.locator('.Notification')).toHaveCount(1)
   await expect(page.locator('.Notification')).toContainText('Sorry! Failed to save draft.')
   await expect(page.getByRole('button', { name: 'Try Again' })).toBeVisible()
+})
+
+test('new message shows the sender card and availability action and saves on header navigation', async ({
+  inbox: p, stack,
+}) => {
+  await p.keyboard.press('c')
+  await expect(p.getByRole('heading', { name: 'New Message' })).toBeVisible()
+  await expect(p.getByRole('combobox', { name: 'To', exact: true })).toBeFocused()
+  const profile = p.getByRole('complementary', { name: 'Contact profile' })
+  const accounts = await (await p.request.get(stack.server + '/api/accounts')).json()
+  const sender = accounts.find((account) => account.id === stack.account)
+  await expect(profile.locator('.ContactPane-name bdi')).toHaveText(sender.displayName || sender.email)
+  await expect(profile.locator('.ContactEmail bdi')).toHaveText(sender.email)
+  await expect(profile.getByRole('button', { name: 'Edit Profile' })).toBeVisible()
+  const editor = body(p)
+  const placeholder = () => editor.evaluate((el) => getComputedStyle(el, '::before').content)
+  await expect.poll(placeholder).toMatch(/Tip: Hit .*J for AI/)
+  await p.getByRole('button', { name: 'Share availability', exact: true }).click()
+  const dialog = p.getByRole('dialog', { name: 'Share Availability' })
+  await expect(dialog).toBeVisible()
+  await p.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  const subject = 'Save before leaving New Message'
+  await p.getByPlaceholder('Subject').fill(subject)
+  await editor.fill('Keep this draft.')
+  await expect.poll(placeholder).toBe('none')
+  await p.getByRole('button', { name: 'Next thread' }).click()
+  await expect(rows(p).first()).toBeVisible()
+  await expect.poll(async () => (await stack.api('/drafts')).find((d) => d.subject === subject)?.bodyHtml)
+    .toContain('Keep this draft.')
 })

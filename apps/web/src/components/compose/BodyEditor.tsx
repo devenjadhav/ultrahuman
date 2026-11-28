@@ -98,7 +98,7 @@ function frameSource(base: string) {
     nonce +
     "'; style-src 'unsafe-inline'; font-src 'self' data:; img-src data: blob: 'self' " +
     origin +
-    '; base-uri \'none\'; form-action \'none\'"><style>html,body{margin:0;background:transparent}body{overflow:hidden}.Squire{outline:none;min-height:20px;font-size:12px;line-height:20px;overflow-wrap:anywhere;position:relative}.Squire[data-empty="true"]:focus:before{content:attr(placeholder);position:absolute;opacity:.55;pointer-events:none}blockquote{border-left:2px solid #aaa;margin:0 0 0 4px;padding-left:12px}img{max-width:100%;height:auto}a{color:#4a8fe1}@media(max-resolution:1dppx){.Squire{font-size:13px}}</style><div class="Squire" role="textbox" aria-multiline="true" aria-label="Message body"></div><script nonce="' +
+    '; base-uri \'none\'; form-action \'none\'"><style>html,body{margin:0;background:transparent}body{overflow:hidden}.Squire{outline:none;min-height:20px;font-size:12px;line-height:20px;overflow-wrap:anywhere;position:relative}.Squire[data-empty="true"]:before{content:attr(placeholder);position:absolute;opacity:.45;white-space:pre-wrap;word-break:break-word;pointer-events:none}blockquote{border-left:2px solid #aaa;margin:0 0 0 4px;padding-left:12px}img{max-width:100%;height:auto}a{color:#4a8fe1}@media(max-resolution:1dppx){.Squire{font-size:13px}}</style><div class="Squire" role="textbox" aria-multiline="true" aria-label="Message body"></div><script nonce="' +
     nonce +
     '">' +
     squireScript.replace(/<\/script/gi, '<\\/script') +
@@ -152,9 +152,9 @@ export const BodyEditor = forwardRef<BodyApi, Props>(
           !root.querySelector('img'),
       )
       if (root.dataset.empty !== empty) root.dataset.empty = empty
-      frame.current.style.height =
-        Math.max(20, Math.ceil(root.getBoundingClientRect().height / 4) * 4) +
-        'px'
+      // Spec 05 §3, _adjustSandboxHeight: include collapsed paragraph margins.
+      const height = root.ownerDocument.documentElement.getBoundingClientRect().height
+      frame.current.style.height = Math.max(20, Math.ceil(height / 4) * 4) + 'px'
     }
     function position() {
       const ed = editor.current
@@ -317,7 +317,7 @@ export const BodyEditor = forwardRef<BodyApi, Props>(
       doc.addEventListener('selectionchange', position)
       ed.addEventListener('input', notify)
       const size = new ResizeObserver(resize)
-      size.observe(root)
+      size.observe(doc.documentElement)
       const outside = (e: PointerEvent) => {
         if (!(e.target as Element).closest('.TextFormatter-tooltip')) {
           setMode(null)

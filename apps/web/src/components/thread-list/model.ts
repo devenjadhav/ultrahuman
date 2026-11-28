@@ -281,27 +281,3 @@ export function listEntries(
   })
   return entries
 }
-
-export function labelColor(label: Label) {
-  const palette = [
-    'default',
-    'seoul',
-    'pink',
-    'green',
-    'purple',
-    'lavender',
-    'orange',
-    'graypink',
-  ]
-  let hash = 0
-  for (const ch of label.name.toLowerCase())
-    hash = ((hash << 5) - hash + ch.charCodeAt(0)) | 0
-  const fallback =
-    label.id === 'SPAM'
-      ? 'watermelon'
-      : label.id === 'TRASH'
-        ? 'default'
-        : palette[Math.abs(hash) % palette.length]!
-  // Matching classes select the theme-specific foreground paired with this swatch.
-  return (label.color?.background || fallback).replace(/^#/, '').toLowerCase()
-}

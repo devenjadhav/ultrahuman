@@ -1,3 +1,4 @@
+import { threadLabelClass } from '../threadLabel'
 import { Keys, Tooltip } from '@ultrahuman/ui'
 import { formatRelative } from '@ultrahuman/core/dates'
 import {
@@ -36,7 +37,6 @@ import {
   senderInfo,
   senderLabels,
   visibleLabels,
-  labelColor,
 } from './model'
 
 import { addressHit, rowTerms, RowHighlight } from './searchHighlights'
@@ -464,7 +464,7 @@ export const ThreadListItem = memo(function ThreadListItem({
             <CheckBox checked={selected} />
           </span>
         </button>
-        <Status t={t} highlighted={highlighted} now={now} />
+        <Status key={id} t={t} highlighted={highlighted} now={now} />
         <button
           type="button"
           className="ThreadListItem-from"
@@ -498,7 +498,6 @@ export const ThreadListItem = memo(function ThreadListItem({
         </button>
         <div className="ThreadListItem-subject-snippet">
           {chips.map((l) => {
-            const color = labelColor(l)
             return (
               <button
                 className="ThreadLabel-clickable"
@@ -512,9 +511,7 @@ export const ThreadListItem = memo(function ThreadListItem({
                 }}
               >
                 <span
-                  className={
-                    'ThreadLabel background-' + color + ' text-' + color
-                  }
+                  className={threadLabelClass(l)}
                   title={l.name}
                 >
                   {l.id === 'SPAM' && account?.provider === 'outlook'
@@ -549,7 +546,13 @@ export const ThreadListItem = memo(function ThreadListItem({
         !selected &&
         (!t.hasDrafts || t.meta.sharedDraft) &&
         listId !== 'spam' ? (
-          <ThreadActions c={c} thread={t} now={now} unreadMode={unreadMode} />
+          <ThreadActions
+            key={'actions-' + id}
+            c={c}
+            thread={t}
+            now={now}
+            unreadMode={unreadMode}
+          />
         ) : (
           <span className="ThreadListItem-metadata">
             {t.hasAttachments ? (
@@ -591,7 +594,7 @@ export const ThreadListItem = memo(function ThreadListItem({
         )}
       </div>
       {withAttachments && (
-        <AttachmentCards id={id} onPreview={onPreviewAttachment} />
+        <AttachmentCards key={id} id={id} onPreview={onPreviewAttachment} />
       )}
     </div>
   )

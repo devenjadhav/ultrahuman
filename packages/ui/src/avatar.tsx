@@ -151,7 +151,8 @@ export function Avatar({
     <div
       className={'Avatar' + (small ? ' Avatar-small' : '')}
       style={{ width: dimension, height: dimension }}
-      aria-label={name ?? email}
+      role={Crm || memberSince || showStatusBadge || Rsvp ? 'group' : 'img'}
+      aria-label={name || email || undefined}
     >
       {!photo &&
         (initial ? (

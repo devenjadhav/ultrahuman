@@ -1,5 +1,16 @@
 import { test, expect, rows, focus, rowId, hasLabel } from '../fixture.mjs'
 
+test('clicking the inbox checkbox selects and deselects its conversation', async ({ inbox: page }) => {
+  const row = rows(page).nth(2)
+  const inbox = page.url()
+  await row.getByRole('button', { name: 'Select conversation', exact: true }).click()
+  await expect(row).toHaveAttribute('aria-selected', 'true')
+  await expect(page).toHaveURL(inbox)
+  await row.getByRole('button', { name: 'Deselect conversation', exact: true }).click()
+  await expect(row).toHaveAttribute('aria-selected', 'false')
+  await expect(page).toHaveURL(inbox)
+})
+
 test('inbox order, j/k, reader body and restored cursor @smoke', async ({
   inbox: p,
   stack,
@@ -21,6 +32,7 @@ test('inbox order, j/k, reader body and restored cursor @smoke', async ({
     await p.keyboard.press(key)
     await expect(focus(p)).toHaveAttribute('id', 'ThreadListItem-' + ids[index])
   }
+  const cursorRow = await focus(p).elementHandle()
   await p.keyboard.press('Enter')
   await expect(p).toHaveURL(new RegExp('/thread/' + ids[1]))
   const frame = p.locator('iframe[sandbox="allow-same-origin"]:visible').last()
@@ -32,9 +44,64 @@ test('inbox order, j/k, reader body and restored cursor @smoke', async ({
     .slice(0, 4)
     .join(' ')
   await expect(frame.contentFrame().locator('body')).toContainText(opening)
+  expect(await cursorRow.evaluate((row) => row.isConnected)).toBe(true)
+  await expect(p.getByRole('grid', { name: /conversations/i })).toHaveCount(0)
   await p.keyboard.press('End')
   await p.keyboard.press('Escape')
   await expect(focus(p)).toHaveAttribute('id', 'ThreadListItem-' + ids[1])
+  expect(await cursorRow.evaluate((row) => row === document.querySelector('.ThreadListItem.isHighlighted'))).toBe(true)
+  await cursorRow.dispose()
+})
+
+test('return from a resized reader reveals the cursor beyond virtual overscan', async ({
+  inbox: page,
+}) => {
+  const grid = page.getByRole('grid', { name: /conversations/i })
+  await page.setViewportSize({ width: 1440, height: 1360 })
+  await page.keyboard.press('End')
+  await expect.poll(() => grid.evaluate(el => el.scrollTop)).toBeGreaterThan(0)
+  const id = await focus(page).getAttribute('id')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('iframe.SandboxedRender:visible').last()).toBeVisible()
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await expect(page.locator('#' + id)).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(grid).toBeFocused()
+  await expect(focus(page)).toHaveAttribute('id', id)
+  await expect(focus(page)).toBeInViewport({ ratio: 1 })
+
+  const offset = await grid.evaluate(el => el.scrollTop)
+  await page.keyboard.press('Enter')
+  await expect(page.locator('iframe.SandboxedRender:visible').last()).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(grid).toBeFocused()
+  expect(await grid.evaluate(el => el.scrollTop)).toBe(offset)
+})
+
+test('Escape and Backspace on the reader back arrow restore the list cursor', async ({
+  inbox: p,
+}) => {
+  await p.keyboard.press('j')
+  const id = await rowId(focus(p))
+  for (const key of ['Escape', 'Backspace']) {
+    await p.keyboard.press('Enter')
+    await expect(p.locator('iframe.SandboxedRender:visible').last()).toBeVisible()
+    // The first message can collapse. The last message always goes back.
+    await p.keyboard.press('Home')
+    const first = p.locator('.MessagePane').first()
+    const collapsed = first.locator('.MessagePane-collapsed')
+    if (await collapsed.isVisible()) await collapsed.click()
+    await expect(first.locator('.MessagePane-expanded.isFocus')).toBeVisible()
+    await p.keyboard.press('ArrowLeft')
+    await expect(p.getByRole('button', { name: 'Back to list' })).toBeFocused()
+    await p.keyboard.press(key)
+    await expect(collapsed).toBeVisible()
+    await expect(p.getByRole('button', { name: 'Back to list' })).toBeFocused()
+    await p.keyboard.press(key)
+    await expect(p).toHaveURL(/\/0\/inbox$/)
+    await expect(p.locator('.ThreadList:visible')).toBeFocused()
+    await expect(focus(p)).toHaveAttribute('id', 'ThreadListItem-' + id)
+  }
 })
 
 test('archive advances cursor and undo restores provider inbox @smoke', async ({
@@ -123,6 +190,14 @@ test('U toggles read status in the row and on Gmail', async ({
     await expect
       .poll(() => focus(p).evaluate((row) => row.classList.contains('isRead')))
       .toBe(!desired)
+    await expect(focus(p).locator('.ThreadListItem-from-label-font')).toHaveCSS(
+      'font-weight', desired ? '700' : '400',
+    )
+    await expect(focus(p).locator('.ThreadListItem-subject')).toHaveCSS(
+      'font-weight', desired ? '600' : '400',
+    )
+    const dot = focus(p).locator('.ThreadStatus-unread')
+    expect(await dot.evaluate(el => getComputedStyle(el, '::before').content)).toBe('none')
   }
 })
 test('offline navigation keeps cached rows and reconnects to the same mailbox', async ({

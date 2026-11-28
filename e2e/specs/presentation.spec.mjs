@@ -25,6 +25,14 @@ for (const theme of ['light', 'dark']) {
     })
   }
 }
+test('Enter and Space open the focused reader label', async ({ page, fakeURL }) => {
+  for (const key of ['Enter', 'Space']) {
+    await page.goto(new URL('/0/thread/t4', fakeURL).href)
+    await page.getByRole('button', { name: 'Work', exact: true }).press(key)
+    await expect(page).toHaveURL(/\/0\/list\/label%3AWork$/i)
+  }
+})
+
 test('responsive rem ladder @smoke', async ({ inbox: page }) => {
   for (const [width, size] of [
     [1280, '13.5px'],
@@ -139,5 +147,76 @@ for (const [appearance, fill] of [
     await compose.focus()
     await page.keyboard.press('Enter')
     await expect(page.locator('.ComposeForm:visible')).toBeVisible()
+  })
+}
+
+for (const appearance of ['snow', 'carbon', 'light', 'dark']) {
+  test('reader email follows the ' + appearance + ' appearance', async ({ page, fakeURL }) => {
+    await page.addInitScript((appearance) => {
+      localStorage.setItem('ultrahuman.ui', JSON.stringify({ appearance }))
+    }, appearance)
+    await page.goto(fakeURL)
+    await openView(page, 'thread')
+    const frame = page.locator('iframe.SandboxedRender:visible').first()
+    const dark = appearance === 'carbon' || appearance === 'dark'
+    await expect(frame).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    await expect(frame.contentFrame().locator('.uh-simple')).toHaveCount(dark ? 1 : 0)
+    if (dark) {
+      await expect(frame.contentFrame().locator('.uh-simple')).toHaveCSS('color', 'rgb(232, 234, 237)')
+    }
+  })
+}
+
+for (const appearance of ['snow', 'carbon', 'light', 'dark']) {
+  test('reader card and message focus in ' + appearance, async ({ page, fakeURL }) => {
+    await page.addInitScript((appearance) => {
+      localStorage.setItem('ultrahuman.ui', JSON.stringify({ appearance }))
+    }, appearance)
+    await page.goto(fakeURL)
+    await openView(page, 'thread')
+    const card = page.locator('.MessagePane-expanded.isFocus')
+    const stripe = card.locator('.MessagePane-focus-corners')
+    const classic = ['snow', 'carbon'].includes(appearance)
+    await expect(stripe).toHaveCSS('width', classic ? '3px' : '4px')
+    const color = classic ? 'rgb(190, 193, 228)' : await page.locator('.ThreadPaneView').evaluate(el => {
+      const probe = document.createElement('span')
+      probe.style.color = 'var(--origin-color-border-base-active)'
+      el.append(probe)
+      const color = getComputedStyle(probe).color
+      probe.remove()
+      return color
+    })
+    await expect(stripe).toHaveCSS('background-color', color)
+    await expect(card).toHaveCSS('border-radius', '4px')
+    const actions = card.locator('.MessagePane-action-buttons')
+    await expect(actions.getByRole('button')).toHaveCount(2)
+    for (const name of ['Reply', 'Forward']) {
+      const icon = actions.getByRole('button', { name, exact: true }).locator('svg:visible')
+      await expect(icon).toHaveCount(1)
+      await expect(icon).toHaveCSS('width', classic ? '13px' : '14px')
+    }
+    await page.keyboard.press('Control+k')
+    await expect(page.locator('.Command-inner')).toBeVisible()
+    await expect(stripe).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    await page.keyboard.press('Escape')
+    await expect(stripe).toHaveCSS('background-color', color)
+  })
+}
+
+for (const appearance of ['snow', 'carbon']) {
+  test('classic compose accessibility in ' + appearance, async ({ page, fakeURL }) => {
+    await page.addInitScript((appearance) => {
+      localStorage.setItem('ultrahuman.ui', JSON.stringify({ appearance }))
+    }, appearance)
+    await page.goto(fakeURL)
+    await openView(page, 'compose')
+    await expect(page.locator('.FooterSyncStatus')).toBeVisible()
+    await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') })
+    const serious = await page.evaluate(async () =>
+      (await axe.run(document)).violations
+        .filter((v) => v.impact === 'critical' || v.impact === 'serious')
+        .map((v) => [v.id, v.nodes.map((n) => n.target)]),
+    )
+    expect(serious).toEqual([])
   })
 }

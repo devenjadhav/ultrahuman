@@ -63,7 +63,7 @@ function useActions(listId: ListId, bindings: ListBindings) {
               ? [...state().selected]
               : state().ids.slice(state().focus, state().focus + 1)
           ).filter(valid)
-    function focus(rank: number, scroll = true) {
+    function focus(rank = state().focus, scroll = true) {
       if (!state().ids[rank] || state().departing.has(state().ids[rank]!))
         return
       if (state().focus !== rank) cursor.setFocus(rank)

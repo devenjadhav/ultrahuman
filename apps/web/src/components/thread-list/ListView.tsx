@@ -37,6 +37,7 @@ import {
 } from './controller'
 import { ThreadListItem, ThreadActions } from './ThreadListItem'
 import { bindListKeys } from './preview/keys'
+import { rowKeys } from './rowKeys'
 import { useColumns } from './columns'
 import { ContextMenu } from './ContextMenu'
 import { useRowHover } from './pointer'
@@ -112,6 +113,10 @@ export function ListDialog({
     </Dialog>
   )
 }
+
+// .ThreadList has 2px of top padding (web_style.page.css:154639).
+// Virtual offsets include this inset. Rows and the highlight already inherit it in CSS.
+const listInset = 2
 
 function ThreadList(props: ListViewProps) {
   const { accountId, listId, unreadMode = false } = props
@@ -194,9 +199,36 @@ function ThreadList(props: ListViewProps) {
     estimateSize,
     getItemKey,
     overscan: 6,
+    scrollMargin: listInset,
     initialOffset: list.anchor,
   })
   const items = v.getVirtualItems()
+  const committedKeys = useRef(new Map<string, number>())
+  const activeControl = document.activeElement
+  const focusedRow = activeControl?.closest('.ThreadListItem')
+  const focusedRowId =
+    focusedRow && scroll.current?.contains(focusedRow)
+      ? focusedRow.id.slice('ThreadListItem-'.length)
+      : undefined
+  const keys = useMemo(
+    () => rowKeys(
+      committedKeys.current,
+      items.map((item) => entries[item.index]!.id),
+      focusedRowId,
+    ),
+    [items, entries, focusedRowId],
+  )
+  useLayoutEffect(() => {
+    committedKeys.current = keys
+    // Moving a retained row can blur its button. An evicted row returns focus
+    // to the grid so the next key cannot act on a different conversation.
+    if (focusedRowId && document.activeElement === document.body) {
+      const target = activeControl instanceof HTMLElement && activeControl.isConnected
+        ? activeControl
+        : scroll.current
+      target?.focus({ preventScroll: true })
+    }
+  }, [keys, focusedRowId, activeControl])
   const first = items[0],
     last = items.at(-1),
     end = last ? entries[last.index]?.rank : undefined
@@ -220,7 +252,7 @@ function ThreadList(props: ListViewProps) {
       const shift =
         index === undefined
           ? 0
-          : (v.getOffsetForIndex(index, 'start')?.[0] ?? 0)
+          : Math.max(0, (v.getOffsetForIndex(index, 'start')?.[0] ?? 0) - listInset)
       if (shift) v.scrollToOffset(offset.current + shift)
       setShowBanner(true)
     }
@@ -377,7 +409,7 @@ function ThreadList(props: ListViewProps) {
     (item) => item.index === indexByRank[list.focus],
   )
   const transform = highlighted
-    ? `translateY(${highlighted.start}px) scaleY(${highlighted.size / 36})`
+    ? `translateY(${highlighted.start - listInset}px) scaleY(${highlighted.size / 36})`
     : ''
   const focusedId = list.ids[list.focus],
     selected = list.selected.size
@@ -632,12 +664,12 @@ function ThreadList(props: ListViewProps) {
         <div className="ThreadList-window" style={{ height: v.getTotalSize() }}>
           <div
             className="ThreadList-window-items"
-            style={{ transform: `translateY(${first?.start ?? 0}px)` }}
+            style={{ transform: `translateY(${(first?.start ?? listInset) - listInset}px)` }}
           >
             {items.map((item) => {
               const row = entries[item.index]!
               return row.heading ? (
-                <div className="ThreadListSeparator" role="row" key={row.id}>
+                <div className="ThreadListSeparator" role="row" key={keys.get(row.id)}>
                   <time
                     role="gridcell"
                     dateTime={new Date(row.date!).toISOString()}
@@ -649,7 +681,7 @@ function ThreadList(props: ListViewProps) {
                 <ThreadListItem
                   match={list.matches?.[row.id]}
                   onPreviewAttachment={props.onPreviewAttachment}
-                  key={row.id}
+                  key={keys.get(row.id)}
                   {...{
                     ...row,
                     listId,

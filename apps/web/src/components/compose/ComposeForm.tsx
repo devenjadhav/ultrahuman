@@ -1,3 +1,4 @@
+import { DraftHeaderText } from './DraftHeaderText'
 import { HintTooltip, Key, QueuedMessage } from '@ultrahuman/ui'
 import {
   useContext,
@@ -56,6 +57,11 @@ import {
   type Signatures,
 } from './model'
 import {
+  IconCalendar,
+  IconLegacyRoundedCalendar,
+  IconLegacySnippet,
+  IconLegacyPaperclip,
+  IconLegacyDiscard,
   IconSparkleGlyph,
   IconPaperclip,
   IconLegacyDownChevronRounded,
@@ -71,6 +77,7 @@ import { validate, type AlertInfo } from './validation'
 import './compose.css'
 
 export interface ComposeCommands {
+  leave(onClosed?: () => void): void
   focusBody(): void
   insertEmoji(): void
   insertImage(): void
@@ -93,6 +100,7 @@ export interface ComposeFormProps {
   message?: Message
   poppedOut?: boolean
   initiallyPoppedOut?: boolean
+  onShareAvailability?: () => void
   onRequestSearch?: () => void
   onFocusMain?: () => void
   onPopChange?: (popped: boolean) => void
@@ -286,6 +294,9 @@ function DraftEditor(
       setSnippetField('body')
       body.current?.focus()
     },
+    leave: (onClosed) => {
+      if (!busy && !closing) void escape(onClosed)
+    },
     focusBody: () => body.current?.focus(),
     insertImage: () => images.current?.click(),
     includeOriginalAttachments: () => {
@@ -400,10 +411,11 @@ function DraftEditor(
       }),
     [box, busy, draftId],
   )
-  function finish(reason: 'saved' | 'discarded' | 'sent') {
+  function finish(reason: 'saved' | 'discarded' | 'sent', onClosed?: () => void) {
     setClosed(true)
     snapshots.delete(draftId)
-    p.onClose?.(reason)
+    if (onClosed) onClosed()
+    else p.onClose?.(reason)
   }
   useEffect(() => {
     if (phase === 'sent' && !closed) finish('sent')
@@ -501,7 +513,7 @@ function DraftEditor(
     }
   }, [closing])
   useEffect(() => () => p.onDiscardPending?.(null), [p.onDiscardPending])
-  async function discard() {
+  async function discard(onClosed?: () => void) {
     clearDiscardNotice()
     if (root.current) p.onDiscardPending?.(draftId)
     setClosing(true)
@@ -519,7 +531,7 @@ function DraftEditor(
       }, 'Try Again')
     })
     if (!root.current) return
-    if (discarded) finish('discarded')
+    if (discarded) finish('discarded', onClosed)
     else {
       restoreDiscardFocus.current = true
       p.onDiscardPending?.(null)
@@ -534,7 +546,7 @@ function DraftEditor(
       confirm: () => void discard(),
     })
   }
-  async function escape() {
+  async function escape(onClosed?: () => void) {
     if (dialog) {
       setDialog(null)
       return
@@ -559,10 +571,10 @@ function DraftEditor(
         draft.reminderAt ||
         draft.bodyHtml !== seed.bodyHtml)
     if (!changed) {
-      void discard()
+      void discard(onClosed)
       return
     }
-    if (await flushForClose()) finish('saved')
+    if (await flushForClose() && root.current) finish('saved', onClosed)
   }
   function submit(markDone = false, skip: string[] = []) {
     if (busy || closing || readers.current.size) return
@@ -799,9 +811,6 @@ function DraftEditor(
     popped && !message ? 'standAlone' : '',
     header.details ? 'ccBccFromShown' : '',
   ].join(' ')
-  const names = [...draft.to, ...draft.cc, ...draft.bcc].map(
-    (a) => a.name || a.email,
-  )
   const form = (
     <div className="ComposeFormController">
       <div
@@ -920,14 +929,7 @@ function DraftEditor(
                 }
                 onClick={() => focusField('to')}
               >
-                <span className="ComposeForm-collapsed-header-text">
-                  <span className="ComposeForm-draft">Draft</span>
-                  {names.length
-                    ? ' to ' +
-                      names.slice(0, 15).join(', ') +
-                      (names.length > 15 ? '…' : '')
-                    : ''}
-                </span>
+                <DraftHeaderText {...draft} />
               </button>
             )}
           </div>
@@ -1171,6 +1173,17 @@ function DraftEditor(
               >
                 <IconSparkleGlyph size={16} />
               </HintButton>
+              {p.onShareAvailability && (
+                <HintButton
+                  label="Share availability"
+                  shortcut={keyLabel('shift+a')}
+                  className="ComposeForm-icon ShareAvailability"
+                  onClick={p.onShareAvailability}
+                >
+                  <IconLegacyRoundedCalendar className="ComposeForm-glyph-classic" />
+                  <IconCalendar size={16} className="ComposeForm-glyph-origin" />
+                </HintButton>
+              )}
               <HintButton
                 label="Insert snippet"
                 shortcut=";"
@@ -1180,7 +1193,8 @@ function DraftEditor(
                   openSnippets()
                 }}
               >
-                <IconSnippets size={16} />
+                <IconLegacySnippet className="ComposeForm-glyph-classic" />
+                <IconSnippets size={16} className="ComposeForm-glyph-origin" />
               </HintButton>
               <HintButton
                 label="Attach"
@@ -1189,7 +1203,8 @@ function DraftEditor(
                 className="ComposeForm-icon Attach"
                 onClick={() => picker.current?.click()}
               >
-                <IconPaperclip size={16} />
+                <IconLegacyPaperclip className="ComposeForm-glyph-classic" />
+                <IconPaperclip size={16} className="ComposeForm-glyph-origin" />
               </HintButton>
               <input
                 className="Attach-file-input"
@@ -1217,7 +1232,8 @@ function DraftEditor(
                 className="ComposeForm-icon Discard"
                 onClick={confirmDiscard}
               >
-                <IconTrash size={16} />
+                <IconLegacyDiscard className="ComposeForm-glyph-classic" />
+                <IconTrash size={16} className="ComposeForm-glyph-origin" />
               </HintButton>
             </div>
           </div>

@@ -78,6 +78,7 @@ interface Data {
   drafts: Record<string, Draft>
   threads: Record<string, Thread>
   messages: Record<string, Message>
+  searchPreview?: ListId
   lists: Partial<Record<ListId, ListState>>
   labels: Label[]
   contacts: Record<string, Contact>
@@ -142,6 +143,41 @@ export class Mailbox {
       lists: { ...this.state.lists, [l]: { ...this.list(l), ...p } },
     })
   }
+  async previewSearch(query: string, signal: AbortSignal) {
+    const list = `search:${query}` as const
+    if (this.state.lists[list]) return
+    const path = url.search(this.id, query, undefined, false)
+    const page = await this.api.get<ListPage>(path, signal)
+    if (signal.aborted || this.state.lists[list] || !page.threads.length) return
+    this.ingest(page.threads, true)
+    this.store.setState({
+      searchPreview: list,
+      lists: {
+        ...this.state.lists,
+        [list]: {
+          ...emptyList,
+          loaded: true,
+          ids: page.threads.map((thread) => thread.id),
+          total: page.totalEstimate ?? page.threads.length,
+          unreadCount: page.unreadCount ?? 0,
+          matches: page.matches,
+          partial: true,
+          partialReason: 'pending',
+        },
+      },
+    })
+  }
+  endSearchPreview(query: string, keep: boolean) {
+    const list = this.state.searchPreview
+    if (!list || list !== `search:${query}`) return
+    if (keep) {
+      this.store.setState({ searchPreview: undefined })
+    } else {
+      const lists = { ...this.state.lists }
+      delete lists[list]
+      this.store.setState({ lists, searchPreview: undefined })
+    }
+  }
   bulkMembers(target: BulkSelectionTarget, ids: string[]) {
     const include = new Set(target.include),
       exclude = new Set(target.exclude)
@@ -183,10 +219,20 @@ export class Mailbox {
     }
     this.store.setState({ threads, messages })
   }
-  ingest(rows: Thread[]) {
+  ingest(rows: Thread[], keepMatchingPreloads = false) {
     for (const t of rows) {
-      this.dropPreload(t.id)
       const old = this.base.get(t.id)
+      // Inbox and split pages can deliver the same summary while its body
+      // is warming. Compare only the (at most three) speculative rows.
+      if (this.preloads.has(t.id)) {
+        const sameSummary =
+          keepMatchingPreloads &&
+          old &&
+          !old.messages &&
+          !t.messages &&
+          JSON.stringify(old) === JSON.stringify(t)
+        if (!sameSummary) this.dropPreload(t.id)
+      }
       // The service also projects queued writes. Keep the rollback baseline until
       // the corresponding job settles, even if its invalidation arrives first.
       if (
@@ -341,6 +387,7 @@ export class Mailbox {
     mode: 'first' | 'more' | 'refresh' = 'first',
     signal?: AbortSignal,
   ) {
+    if (l === 'search:' || this.state.searchPreview === l) return
     const old = this.list(l)
     // A local preview can be displayed before the first provider page completes.
     const previewOnly = old.partial && old.pages === 0
@@ -378,7 +425,7 @@ export class Mailbox {
                 if (version !== this.generation.get(l) || signal?.aborted)
                   return
                 if (mode !== 'more' && (!old.loaded || previewOnly)) {
-                  this.ingest(preview.threads)
+                  this.ingest(preview.threads, mode !== 'refresh')
                   this.patch(l, {
                     loaded: preview.threads.length > 0,
                     ids: preview.threads.map((t) => t.id),
@@ -409,7 +456,7 @@ export class Mailbox {
         total = page.totalEstimate ?? ids.length
         pages++
       } while (mode === 'refresh' && cursor && pages < old.pages)
-      this.ingest(rows)
+      this.ingest(rows, mode !== 'refresh')
       const current = this.list(l)
       ids = [...new Set(ids)].filter((id) => {
         const t = this.state.threads[id],

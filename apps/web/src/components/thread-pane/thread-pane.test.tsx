@@ -42,19 +42,21 @@ async function setup(
   const runtime = previewRuntime([thread])
   const post = vi.spyOn(runtime.api, 'post')
   const ref = createRef<ThreadPaneController>()
-  const result = render(
+  const tree = (options: Partial<ThreadPaneProps>) => (
     <DataContext.Provider value={runtime}>
       <ThreadPane
         ref={ref}
         accountId={account.id}
         threadId={id}
         standaloneKeys
-        {...props}
+        {...options}
       />
-    </DataContext.Provider>,
+    </DataContext.Provider>
   )
+  const result = render(tree(props))
+  const updateProps = (options: Partial<ThreadPaneProps>) => result.rerender(tree({ ...props, ...options }))
   await waitFor(() => expect(ref.current).toBeTruthy())
-  return { ...result, ref, thread, post, runtime }
+  return { ...result, ref, thread, post, runtime, updateProps }
 }
 describe('reader interactions', () => {
   it('renders decoded subject and collapsed snippet text and measures the visible subject', async () => {
@@ -68,6 +70,22 @@ describe('reader interactions', () => {
     const snippet = container.querySelector('.MessagePane-snippet')!
     expect(snippet.textContent).toBe("Don't miss the <b>final</b> proof.")
     expect(snippet.childElementCount).toBe(0)
+  })
+  it('renders email in the applied document color mode and updates the open message on a switch', async () => {
+    const { container } = await setup()
+    const frame = container.querySelector('iframe.SandboxedRender')!
+    const previous = document.body.dataset.originMode
+    try {
+      document.body.dataset.originMode = 'dark'
+      await waitFor(() => expect(frame.classList.contains('isDark')).toBe(true))
+      expect(frame.getAttribute('srcdoc')).toContain('class="uh-dark"')
+      document.body.dataset.originMode = 'light'
+      await waitFor(() => expect(frame.classList.contains('isDark')).toBe(false))
+      expect(frame.getAttribute('srcdoc')).not.toContain('class="uh-dark"')
+    } finally {
+      if (previous) document.body.dataset.originMode = previous
+      else delete document.body.dataset.originMode
+    }
   })
   it('opens unread messages and drafts, retaining them after the automatic mark-read. The last message stays expanded.', async () => {
     const t = fixtureThread('proof', 'Unread thread')
@@ -126,6 +144,29 @@ describe('reader interactions', () => {
       participants({ ...self, bcc: self.to }, [account.email], true, false),
     ).toBe('Me to Bcc: Me')
   })
+  it('shows message-specific reply actions and places read receipts outside the card body', async () => {
+    const thread = fixtureThread('proof', 'Group thread')
+    // This message is a direct reply within a conversation that has other participants.
+    thread.messages![0]!.cc = []
+    const { container, ref } = await setup('proof', {
+      messageStatus: () => ({ readStatus: 'Opened at least once', openedBy: ['Maya', 'Ben'] }),
+    }, thread)
+    const last = container.querySelector<HTMLElement>('article:last-of-type')!
+    expect(within(last).getByRole('button', { name: 'Reply all' })).toBeTruthy()
+    expect(last.querySelector('.MessagePane-from .ReadStatus')).toBeTruthy()
+    expect(last.querySelector('.MessagePane-expanded + .MessageFooterIndicators')?.textContent)
+      .toContain('Opened by Maya and Ben')
+    act(() => {
+      ref.current!.firstMessage()
+    })
+    act(() => ref.current!.expand())
+    const first = container.querySelector<HTMLElement>('article')!
+    expect(within(first).queryByRole('button', { name: 'Reply all' })).toBeNull()
+    expect(within(first).getByRole('button', { name: 'Forward' })).toBeTruthy()
+    expect(within(first).queryByRole('button', { name: 'Star message' })).toBeNull()
+    act(() => ref.current!.toggleDetails())
+    expect(within(first).getByRole('button', { name: 'Star message' })).toBeTruthy()
+  })
   it('shows address details and cycles trimmed content via keyboard', async () => {
     await setup()
     fireEvent.keyDown(window, { key: 'H', shiftKey: true })
@@ -177,6 +218,27 @@ describe('reader interactions', () => {
     fireEvent.keyDown(window, { key: 'n' })
     expect(ref.current!.messageId).toBe('proof-5')
     expect(container.querySelector('textarea')).toBeNull()
+  })
+  it('keeps other projected drafts editable when a reply is already mounted', async () => {
+    const thread = fixtureThread('proof', 'Drafts')
+    const parent = thread.messages!.at(-1)!
+    for (const id of ['one', 'two']) {
+      thread.messages!.push({ ...parent, id: 'local:' + id, isDraft: true, labelIds: ['DRAFT'], cc: [], bcc: [], to: [{ email: id + '@example.com' }] })
+    }
+    const resume = vi.fn()
+    const { container, ref, updateProps } = await setup('proof', {
+      inlineDraftId: 'one',
+      renderInlineCompose: () => <textarea aria-label="Editor" />,
+      onComposeIntent: resume,
+    }, thread)
+    act(() => ref.current!.reply(parent.id))
+    expect(container.querySelector('[data-message-id="local:one"]')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Draft to two@example.com' }))
+    updateProps({ inlineDraftId: 'two' })
+    expect(screen.queryByRole('button', { name: 'Draft to two@example.com' })).toBeNull()
+    expect(resume).toHaveBeenLastCalledWith(expect.objectContaining({ draftId: 'two' }))
+    expect(screen.getByRole('textbox').closest('[data-message-id]')?.getAttribute('data-message-id')).toBe('local:two')
+    expect(screen.getByRole('button', { name: 'Draft to one@example.com' })).toBeTruthy()
   })
   it('hides the reply and its divider together while discard is pending', async () => {
     const { ref, container } = await setup('proof', {

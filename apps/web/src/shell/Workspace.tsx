@@ -57,7 +57,8 @@ import {
   type ComposeIntent,
   type ComposeKind,
 } from '../components/thread-pane'
-import { ContactPane, type ContactIntent } from '../components/contacts'
+import { PaneBack, Tool } from '../components/thread-pane/primitives'
+import { ContactPane, SenderProfile, type ContactIntent } from '../components/contacts'
 import {
   ComposeForm,
   type ComposeCommands,
@@ -83,9 +84,11 @@ function InlineDraft({
   intent,
   ...props
 }: { intent: ComposeIntent } & Omit<ComposeFormProps, 'kind'>) {
-  const message = useMessageBody(intent.messageId)
-  return message ? (
-    <ComposeForm {...props} message={message} kind={intent.kind} />
+  const box = useMailbox()
+  const saved = useStore(box.store, (s) => intent.draftId ? s.drafts[intent.draftId] : undefined)
+  const message = useMessageBody(intent.draftId ? saved?.inReplyToMessageId ?? '' : intent.messageId)
+  return intent.draftId || message ? (
+    <ComposeForm {...props} message={message} kind={saved?.kind ?? intent.kind} />
   ) : null
 }
 export interface WorkspaceProps {
@@ -173,6 +176,7 @@ export function Workspace({
   const [inline, setInline] = useState<{
     id: string
     thread: string
+    session: number
     detachedId?: string
     discarding?: boolean
   } | null>(null)
@@ -215,6 +219,7 @@ export function Workspace({
     ? parseRoute(history.state?.composeFrom ?? '/' + index + '/inbox')
     : mailRoute
   const threadId = visibleMailRoute.kind === 'thread' ? visibleMailRoute.threadId : undefined
+  const composing = visibleMailRoute.kind === 'compose' && !pop && !windowDraft
   const sidebarEmail = threadId
     ? sender?.email
     : search.active
@@ -381,6 +386,27 @@ export function Workspace({
     if (history.state?.composeFrom) history.back()
     else mail()
   }
+  function leaveDraft() {
+    if (editor.current) editor.current.leave()
+    else closeDraft()
+  }
+  function navigateFromDraft(direction: -1 | 1) {
+    const state = box.list(listId)
+    const thread = draft && box.state.drafts[draft]?.threadId
+    const rank = thread ? state.ids.indexOf(thread) : -1
+    const neighbors =
+      rank < 0
+        ? []
+        : direction === 1
+          ? state.ids.slice(rank + 1)
+          : state.ids.slice(0, rank).reverse()
+    const next = neighbors.find((id) => !state.departing.has(id))
+    editor.current?.leave(() => {
+      setDetached(null)
+      if (next) open(next)
+      else go(listId)
+    })
+  }
   function reply(id: string, kind: ComposeKind, popped = false) {
     setRequest({ threadId: id, kind, popped })
     setPop(popped)
@@ -470,6 +496,12 @@ export function Workspace({
       if (id === 'UNDO') return undo()
       if (ctx.region === 'compose' && editor.current && id in editorActions) {
         editor.current[editorActions[id as keyof typeof editorActions]]()
+        return true
+      }
+      if (ctx.region === 'action-pane' && id === 'BACK') {
+        if (composing) leaveDraft()
+        else if (reader.current) reader.current.back()
+        else closeThread()
         return true
       }
       if (ctx.region === 'thread') {
@@ -563,10 +595,14 @@ export function Workspace({
         document
           .querySelector<HTMLElement>('.ActionPane-floating-clickable')
           ?.focus()
-      else if (id === 'ACTION_PANE_BACK') closeThread()
-      else if (id === 'ACTION_PANE_UP_DOWN')
-        adjacent(/(up|k|p)$/.test(intent.argument?.key ?? '') ? -1 : 1)
-      else if (
+      else if (id === 'ACTION_PANE_BACK') {
+        if (composing) leaveDraft()
+        else closeThread()
+      } else if (id === 'ACTION_PANE_UP_DOWN') {
+        const direction = /(up|k|p)$/.test(intent.argument?.key ?? '') ? -1 : 1
+        if (composing) navigateFromDraft(direction)
+        else adjacent(direction)
+      } else if (
         id.startsWith('LABEL_SWITCHER_') &&
         id !== 'LABEL_SWITCHER_CLOSE'
       ) {
@@ -600,6 +636,7 @@ export function Workspace({
   )
   const composeProps = {
     commands: editor,
+    onShareAvailability: provider ? share : undefined,
     signatures: Object.fromEntries(
       accountAliases(account).map((alias) => [
         alias,
@@ -756,11 +793,11 @@ export function Workspace({
                         <InviteCards provider={provider} threadId={threadId} />
                       ),
                       onComposeIntent: (intent) => {
-                        const id = crypto.randomUUID()
+                        const id = intent.draftId ?? crypto.randomUUID()
                         if (intro.current) {
                           intro.current = false
                           const message = box.state.messages[intent.messageId]
-                          if (message) {
+                          if (message && !intent.draftId) {
                             const seeded = createDraft(
                               id,
                               'replyAll',
@@ -787,14 +824,16 @@ export function Workspace({
                             })
                           }
                         }
-                        setInline({ id, thread: intent.threadId })
+                        if (intent.draftId && inline?.detachedId) setPop(false)
+                        setInline((current) => ({ id, thread: intent.threadId, session: (current?.session ?? 0) + 1 }))
                       },
+                      inlineDraftId: inline?.detachedId ?? inlineId,
                       inlineComposeHidden: discardingInline,
                       renderInlineCompose: (intent) =>
                         inlineId && (
                           <InlineDraft
                             {...composeProps}
-                            key={inlineId}
+                            key={inline?.session}
                             intent={intent}
                             draftId={inlineId}
                             onDraftIdChange={(detachedId) =>
@@ -839,9 +878,46 @@ export function Workspace({
                 (discardingCompose ? '' : ' isVisible') +
                 (pop || windowDraft ? ' shell-draft-detached' : '')
               }
+              onKeyDown={(event) => {
+                if (event.key === 'Escape' && (event.target as Element).closest('.ActionPane-floating, .ThreadPane-header')) {
+                  event.preventDefault()
+                  event.stopPropagation()
+                  leaveDraft()
+                }
+              }}
             >
+              {composing && <PaneBack onBack={leaveDraft} />}
               <div className="ThreadPane-container layout-ThreadPane">
-                {form}
+                <div className="ThreadPane">
+                  {composing && (
+                    <div className="ThreadPane-header-container">
+                      <header className="ThreadPane-header isSingleEditableDraft">
+                        <div className="ThreadPane-subject-label">
+                          <div className="ThreadActions">
+                            <Tool
+                              label="Previous thread"
+                              keys="K"
+                              icon="CaretSmallUp"
+                              legacy="LegacyActionChevronUp"
+                              onClick={() => navigateFromDraft(-1)}
+                            />
+                            <Tool
+                              label="Next thread"
+                              keys="J"
+                              icon="CaretSmallDown"
+                              legacy="LegacyActionChevronDown"
+                              onClick={() => navigateFromDraft(1)}
+                            />
+                          </div>
+                          <span role="heading" aria-level={1} className="ThreadPane-subject">New Message</span>
+                        </div>
+                      </header>
+                    </div>
+                  )}
+                  <div className="ThreadPane-messages">
+                    <div className="ThreadPane-table">{form}</div>
+                  </div>
+                </div>
               </div>
             </div>
           )}
@@ -854,7 +930,18 @@ export function Workspace({
         >
           <Resize side="right" />
           <div className="shell-sidebar">
-            {sidebarEmail && (
+            {composing && right ? (
+              <SenderProfile
+                account={account}
+                onIntent={(intent) => {
+                  if (intent.type === 'edit-profile') contactIntent(intent)
+                  else editor.current?.leave(() => contactIntent(intent))
+                }}
+                onSearch={(q) => editor.current?.leave(() =>
+                  navigate({ kind: 'search', accountIndex: index, q }),
+                )}
+              />
+            ) : sidebarEmail && (
               <ContactPane
                 accountId={account.id}
                 email={sidebarEmail}
@@ -866,6 +953,7 @@ export function Workspace({
             account={account}
             checklist={
               !threadId &&
+              !composing &&
               !showSettings &&
               !windowDraft &&
               visible[0]?.id === account.id

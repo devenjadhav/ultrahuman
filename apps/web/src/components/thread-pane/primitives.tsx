@@ -2,18 +2,35 @@ import type { ReactNode } from 'react'
 import { Dialog, Tooltip, Key, Overlay, useModalFocus } from '@ultrahuman/ui'
 import { Icon, type IconName } from './ThreadGlyph'
 
+export function PaneBack({ onBack }: { onBack(): void }) {
+  return (
+    <aside className="ActionPane-floating">
+      <button
+        className="ActionPane-floating-clickable"
+        aria-label="Back to list"
+        title="Back to list (Esc)"
+        onClick={onBack}
+      >
+        <span className="ActionPane-floating-back-button">
+          <Icon name="ArrowLeft" />
+        </span>
+      </button>
+    </aside>
+  )
+}
+
 export function Tool({
   label,
   keys,
   icon,
   onClick,
-  pressed,
+  legacy,
 }: {
   label: string
   keys?: string
   icon: IconName
   onClick(): void
-  pressed?: boolean
+  legacy?: IconName
 }) {
   return (
     <Tooltip
@@ -27,13 +44,12 @@ export function Tool({
         type="button"
         className="ThreadActions-button"
         aria-label={label}
-        aria-pressed={pressed}
         onClick={(e) => {
           e.stopPropagation()
           onClick()
         }}
       >
-        <Icon name={icon} />
+        <Icon name={icon} legacy={legacy} />
       </button>
     </Tooltip>
   )

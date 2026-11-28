@@ -1,4 +1,4 @@
-import { useEffect, useRef, type Ref, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, type Ref, type RefObject } from 'react'
 import { useThreadRow } from '../data/hooks'
 import {
   ThreadPane,
@@ -6,7 +6,7 @@ import {
   type ThreadPaneProps,
   type ComposeKind,
 } from '../components/thread-pane'
-import { ListView, type ListViewProps } from '../components/thread-list'
+import { ListView, useThreadListController, type ListViewProps } from '../components/thread-list'
 import { SearchBar, useSearchController } from '../components/search'
 import { SearchView } from './SearchView'
 
@@ -32,6 +32,26 @@ export function MailView({
 }) {
   const search = useSearchController()
   const messages = useThreadRow(thread?.threadId ?? '')?.messages
+  const controller = useThreadListController(list.listId)
+  const listPane = useRef<HTMLDivElement>(null)
+  const readerVisible = !!thread
+  const previousReader = useRef(readerVisible)
+  useLayoutEffect(() => {
+    if (listPane.current) listPane.current.inert = readerVisible || composeVisible
+    if (
+      previousReader.current &&
+      !readerVisible &&
+      !composeVisible &&
+      !search.active &&
+      document.activeElement === document.body
+    ) {
+      controller?.focus()
+      listPane.current
+        ?.querySelector<HTMLElement>('[role="grid"]')
+        ?.focus({ preventScroll: true })
+    }
+    previousReader.current = readerVisible
+  }, [readerVisible, composeVisible, search.active, controller])
   const applied = useRef<ReplyRequest | null>(null)
   useEffect(() => {
     if (
@@ -47,7 +67,12 @@ export function MailView({
   }, [request, thread?.threadId, messages, reader])
   return (
     <>
-      <div className="shell-list" hidden={!!thread || composeVisible}>
+      <div
+        ref={listPane}
+        className="shell-list"
+        data-behind-reader={readerVisible && !composeVisible ? '' : undefined}
+        hidden={readerVisible || composeVisible}
+      >
         {search.active && <SearchBar />}
         {search.active && search.resultQuery && (
           <SearchView query={search.resultQuery} accountId={list.accountId} />
