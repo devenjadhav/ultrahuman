@@ -602,7 +602,24 @@ export class Engine {
       this.report(a, { phase: 'idle', lastSyncedAt: cp.lastSyncedAt });
     return !!page.next || phase === 'initial';
   }
-  open(a: string, id: string) {
+  async open(a: string, id: string) {
+    const project = () => {
+      const thread = this.store.db.transaction(() =>
+        this.store.project(a, id, true),
+      )();
+      if (!thread) throw new Fault(404, 'Thread not found');
+      return thread;
+    };
+    if (
+      !id.startsWith('draft:') &&
+      this.store.full(a, id) &&
+      !this.store.messages(a, id).some(
+        (m) => m.isDraft && !this.store.hasDraftLink(a, m.id),
+      )
+    ) {
+      if (!this.store.get('accounts', '', a)) throw new Fault(404, 'Account not found');
+      return project();
+    }
     return this.lane(a, async () => {
       if (!this.store.full(a, id) && !id.startsWith('draft:')) {
         try {
@@ -621,11 +638,7 @@ export class Engine {
           }
         }
       }
-      const thread = this.store.db.transaction(() =>
-        this.store.project(a, id, true),
-      )();
-      if (!thread) throw new Fault(404, 'Thread not found');
-      return thread;
+      return project();
     });
   }
   search(a: string, q: string, cursor: string | undefined, limit: number) {

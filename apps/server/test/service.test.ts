@@ -160,6 +160,51 @@ it('projects every system list, account-scoped labels, splits and keyset cursors
   );
   expect(() => svc.store.page(a, 'sent', page.nextCursor!)).toThrow();
 });
+it('opens a cached projection during sync while hydration and draft import wait', async () => {
+  await svc.engine.syncPage(a);
+  const body = { ...msg('cached'), bodyText: 'Cached body' };
+  remote.set(body.id, [body]);
+  svc.store.update(a, body.id, [msg(body.id)]);
+  enqueue({ type: 'star', accountId: a, threadIds: [body.id], starred: true });
+  const expected = await svc.engine.open(a, body.id);
+  expect(expected.messages?.[0]?.isStarred).toBe(true);
+  svc.store.update(a, 'partial', [msg('partial')]);
+  remote.set('partial', [{ ...msg('partial'), bodyText: 'Downloaded' }]);
+  svc.store.update(a, 'unlinked', [msg('unlinked', ['DRAFT'])], true);
+  provider.draftId = vi.fn(async () => 'provider-draft');
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  let entered!: () => void;
+  const started = new Promise<void>((resolve) => { entered = resolve; });
+  history.mockImplementationOnce(async () => {
+    entered();
+    await gate;
+    return { ids: [], historyId: '20' };
+  });
+  const sync = svc.engine.syncPage(a);
+  await started;
+  let finished = 0;
+  const waiting = Promise.all(['partial', 'unlinked'].map((id) =>
+    svc.engine.open(a, id).then((thread) => { finished++; return thread; }),
+  ));
+  try {
+    const start = performance.now();
+    const actual = await Promise.race([
+      svc.engine.open(a, body.id),
+      new Promise((resolve) => setTimeout(resolve, 100)),
+    ]);
+    expect(performance.now() - start).toBeLessThan(100);
+    expect(actual).toEqual(expected);
+    expect(finished).toBe(0);
+    expect(provider.draftId).not.toHaveBeenCalled();
+  } finally {
+    release();
+    await sync;
+    const [hydrated] = await waiting;
+    expect(hydrated?.messages?.[0]?.bodyText).toBe('Downloaded');
+    expect(svc.store.hasDraftLink(a, 'unlinked')).toBe(true);
+  }
+});
 it('indexes metadata and cached bodies with porter stemming, edits and removal', () => {
   svc.store.update(
     a,
