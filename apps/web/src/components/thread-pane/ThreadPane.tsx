@@ -19,18 +19,19 @@ import {
   type ForwardedRef,
 } from 'react'
 import { ThreadActionDialog, type Panel } from './ThreadActionDialog'
-import { findUnsubscribe } from './mail-render.js'
 import type { Label, Message, Modifier, Thread } from '@ultrahuman/core'
 import {
   AccountContext,
   useAccounts,
   useDispatchModifier,
   useLabels,
+  useMailbox,
   useRuntime,
   useThread,
 } from '../../data/hooks'
 import { closeThread, navigate } from '../../data/router'
-import { bodyParts, nativeReader, resolveFiles } from './model'
+import { bodyParts, hasUnsubscribe, nativeReader, resolveFiles } from './model'
+import { hasEarlierUnsubscribe, scanReaderLinks, unsubscribeStatus } from './bodyParts'
 import { LinkPreview } from './LinkPreview'
 import { MessagePane } from './MessagePane'
 import { ThreadBanners, ThreadSummary } from './Cards'
@@ -77,6 +78,10 @@ function Connected(p: ConnectedProps) {
     () => mailText(t?.subject ?? '', 'subject'),
     [t?.subject],
   )
+  const mailbox = useMailbox(p.accountId)
+  // useThread promotes a completed preload in its mount layout effect, before
+  // paint. Once the pane has mounted, always render its normal loading/error UI.
+  const skipInitialFallback = !pane.current && mailbox.hasPrefetchedThread(p.threadId)
   const seen = useRef(false)
   if (t?.messages?.length) seen.current = true
   return (
@@ -84,7 +89,7 @@ function Connected(p: ConnectedProps) {
       <PaneBack onBack={p.onBack ?? closeThread} />
       {t?.messages?.length ? (
         <Reader {...p} subject={subject} thread={t} messages={t.messages} />
-      ) : (
+      ) : !skipInitialFallback && (
         <section className="ThreadPane-container layout-ThreadPane">
           <div className="ThreadPane">
             <div className="ThreadPane-header-container">
@@ -156,10 +161,18 @@ function Reader(
   const labels = useLabels(p.accountId)
   const accounts = useAccounts()
   const account = accounts.find((a) => a.id === p.accountId)
-  const own = [
+  const own = useMemo(() => [
     account?.email,
     ...(account?.aliases.map((a) => a.email) ?? []),
-  ].flatMap((s) => (s ? [s.toLowerCase()] : []))
+  ].flatMap((s) => (s ? [s.toLowerCase()] : [])), [account?.email, account?.aliases])
+  const group = useMemo(() => {
+    let others = 0
+    for (const person of t.participants) {
+      if (!own.includes(person.email.toLowerCase())) others++
+      if (others > 1) return true
+    }
+    return false
+  }, [t.participants, own])
   const { theme } = useTheme()
   const mode = useSyncExternalStore(subscribeToColorMode, () => document.body.dataset.originMode)
   const dark = mode ? mode === 'dark' : theme === 'dark' || theme === 'carbon'
@@ -217,18 +230,63 @@ function Reader(
     )
     return () => clearTimeout(timer)
   }, [notice])
-  const source = useMemo(
-    () =>
-      [...messages]
-        .reverse()
-        .find((m) => Object.keys(findUnsubscribe(m)).length),
-    [messages],
-  )
+  const [linkRevision, setLinkRevision] = useState(0)
+  const mailbox = runtime.mailbox(p.accountId)
+  const { source, pending } = useMemo(() => {
+    let earlierMatch: boolean | undefined
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const message = messages[i]!
+      const status = unsubscribeStatus(message, mailbox)
+      if (status === undefined) {
+        // An older match guarantees the button's position even if this body
+        // contains a newer target. Otherwise determine availability before paint.
+        earlierMatch ??= hasEarlierUnsubscribe(messages, i, mailbox)
+        if (earlierMatch) return { pending: message }
+        if (hasUnsubscribe(message, mailbox)) return { source: message }
+      }
+      if (status) return { source: message }
+    }
+    return {}
+  }, [messages, mailbox, linkRevision])
+  const confirming = panel === 'unsubscribe'
+  const confirmationSource = useMemo(() => {
+    if (!confirming || !pending) return source
+    // A shortcut or click can arrive before the worker replies.
+    return [...messages].reverse().find(message => hasUnsubscribe(message, mailbox))
+  }, [confirming, pending, source, messages, mailbox])
+  useEffect(() => {
+    if (!pending) return
+    const controller = new AbortController()
+    scanReaderLinks(pending, controller.signal, () => setLinkRevision(value => value + 1))
+    return () => controller.abort()
+  }, [pending])
   const expanded = (m: Message) =>
     m.id === last.id ||
     m.isDraft ||
     compose?.messageId === m.id ||
     (opened[m.id] ?? m.isUnread)
+  const firstExpanded = messages.findIndex(m =>
+    expanded(m) && (!trashMarker(m) || revealed[m.id]) &&
+    (!savedDraftId(m) || compose?.messageId === m.id || m.id === active.id),
+  )
+  // SWITCH_THREAD leaves four collapsed rows above the first expanded message.
+  // page.js 325348, 325634–325650, 325678–325682: each row is 11 × 4px.
+  const collapsedOffset = Math.max(0, firstExpanded - 4) * 44
+  const entryOffset = useRef(collapsedOffset)
+  const initialScrollClass = entryOffset.current ? ' isScrolled' : ''
+  useLayoutEffect(() => {
+    const pane = scroll.current
+    const offset = entryOffset.current
+    if (!pane || !offset) return
+    // The first size notification runs after layout and before paint. Setting
+    // scrollTop here avoids forcing layout during the React commit.
+    const observer = new ResizeObserver(() => {
+      observer.disconnect()
+      if (pane.scrollTop === 0) pane.scrollTop = offset
+    })
+    observer.observe(pane)
+    return () => observer.disconnect()
+  }, [])
   useLayoutEffect(() => {
     if (newest.current === last.id) return
     newest.current = last.id
@@ -267,7 +325,7 @@ function Reader(
     if (!value) setQuotes((old) => ({ ...old, [m.id]: false }))
   }
   function toggleQuote(m: Message) {
-    if (!bodyParts(m).quoted) return
+    if (!bodyParts(m, runtime.mailbox(m.accountId)).quoted) return
     open(m, true)
     setQuotes((old) => ({ ...old, [m.id]: !old[m.id] }))
   }
@@ -417,7 +475,7 @@ function Reader(
       if (savedDraftId(active)) return respond('reply')
       if (!expanded(active)) open(active, true)
       else if (
-        bodyParts(active).quoted &&
+        bodyParts(active, runtime.mailbox(active.accountId)).quoted &&
         (!quotes[active.id] || active === last || active.isDraft)
       )
         toggleQuote(active)
@@ -511,6 +569,14 @@ function Reader(
     (kind) =>
       p.onPopOutCompose?.({ kind, threadId: t.id, messageId: active.id }),
   )
+  const today = new Date(Date.now()).setHours(0, 0, 0, 0)
+  // Spec 04 §4.3: one expanded date format for all headers in the browser’s current zone.
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  const exactDate = useMemo(() => new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
+    hour: 'numeric', minute: '2-digit', hour12: true, timeZoneName: 'short',
+  }), [timeZone])
   return (
     <>
       <section
@@ -519,7 +585,7 @@ function Reader(
       >
         <div className="ThreadPane">
           <div className="ThreadPane-header-container">
-            <header ref={header} className="ThreadPane-header">
+            <header ref={header} className={'ThreadPane-header' + initialScrollClass}>
               <div className="ThreadPane-subject-label">
                 <div className="ThreadActions">
                   <Tool
@@ -617,7 +683,7 @@ function Reader(
                     ))}
                 </span>
               </div>
-              {source && !summaryOpen ? (
+              {(source || pending) && !summaryOpen ? (
                 <button
                   className="ThreadPane-header-status"
                   onClick={c.unsubscribe}
@@ -637,7 +703,7 @@ function Reader(
             <div className="ThreadPane-gradient" aria-hidden="true" />
           </div>
           <div
-            className="ThreadPane-messages"
+            className={'ThreadPane-messages' + initialScrollClass}
             ref={scroll}
             onScroll={(e) => {
               const el = e.currentTarget
@@ -658,6 +724,11 @@ function Reader(
                 'ThreadPane-messages-content' +
                 (summaryOpen ? ' isSummaryExpanded' : '')
               }
+              style={collapsedOffset ? {
+                minHeight: summaryOpen
+                  ? `max(100vh, calc(100% + ${collapsedOffset}px))`
+                  : `calc(100% + ${collapsedOffset}px)`,
+              } : undefined}
             >
               <div className="ThreadPane-table">
                 <ThreadBanners thread={t} />
@@ -700,7 +771,10 @@ function Reader(
                       key={m.id}
                       thread={t}
                       message={m}
+                      today={today}
+                      exactDate={exactDate}
                       own={own}
+                      group={group}
                       expanded={expanded(m)}
                       focused={active.id === m.id}
                       dark={dark}
@@ -730,6 +804,7 @@ function Reader(
                           m.isStarred ? 'Star removed.' : 'Starred.',
                         )
                       }
+                      renderCalendarInvite={p.renderCalendarInvite}
                       invite={p.invites?.[m.id]}
                       onRespond={
                         p.onRsvp ? (r) => p.onRsvp?.(m.id, r) : undefined
@@ -784,7 +859,7 @@ function Reader(
           active={active}
           base={runtime.api.base}
           controller={c}
-          source={source}
+          source={confirmationSource}
           labels={labels}
           canMute={account?.provider !== 'outlook'}
           muted={muted}

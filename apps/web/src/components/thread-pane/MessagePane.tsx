@@ -4,26 +4,29 @@ import { useMemo, useState, type ReactNode } from 'react'
 import type { Message, Thread } from '@ultrahuman/core'
 import {
   formatListDate,
-  formatMessageDate,
   formatRelative,
   formatSnoozeBadge,
 } from '@ultrahuman/core/dates'
-import { useMessageBody, useRuntime } from '../../data/hooks'
-import { useCalendarAttachment } from './calendar'
+import { useMailbox, useMessageBody, useRuntime } from '../../data/hooks'
+import { parseInvite, useCalendarAttachment } from './calendar'
 import { Icon } from './ThreadGlyph'
 import { Tool } from './primitives'
 import { MessageBody } from './MessageBody'
 import { DownloadAll } from './DownloadAll'
-import { sanitizeEmailHtml } from './mail-render.js'
+import { inlineAttachmentMetadata } from './blockedImages'
+import { cidAttachmentKey } from './attachmentUrls'
 import { AttachmentCard } from './Attachments'
-import { participants, resolveFiles } from './model'
+import { addressName, bodyParts, expandedParticipants, resolveFiles } from './model'
 import { CalendarInvite, type Invite, type RSVP } from './Cards'
 import type { ComposeKind, PreviewState, MessageStatus } from './contracts'
 
 interface Props {
   message: Message
+  today: number
+  exactDate: Intl.DateTimeFormat
   thread: Thread
   own: string[]
+  group: boolean
   expanded: boolean
   focused: boolean
   details: boolean
@@ -37,6 +40,7 @@ interface Props {
   star(): void
   onPreview(state: PreviewState): void
   onLinkHover(url: string): void
+  renderCalendarInvite?(ics: string): ReactNode
   invite?: Invite
   onRespond?: (r: RSVP) => void
   inlineHidden?: boolean
@@ -72,10 +76,14 @@ export function MessagePane(p: Props) {
   const m = p.message
   const [original, setOriginal] = useState(false)
   const [showImages, setShowImages] = useState(false)
-  const group =
-    p.thread.participants.filter((a) => !p.own.includes(a.email.toLowerCase()))
-      .length > 1
-  const label = participants(m, p.own, p.expanded, group)
+  const header = useMemo(() => {
+    if (!p.expanded) return
+    const replyAll = buildReplyRecipients(m, 'replyAll', p.own)
+    return {
+      ...expandedParticipants(m, p.own, p.group),
+      showReplyAll: replyAll.to.length + replyAll.cc.length > 1,
+    }
+  }, [p.expanded, m, p.own, p.group])
   const self =
     p.own.includes(m.from.email.toLowerCase()) &&
     !m.cc.length &&
@@ -84,7 +92,6 @@ export function MessagePane(p: Props) {
     m.to.every((a) => p.own.includes(a.email.toLowerCase()))
   const readStatus =
     p.status?.readStatus ?? (self ? "You're reading this right now" : undefined)
-  const replyAll = buildReplyRecipients(m, 'replyAll', p.own)
   const indicator = readStatus && (
     <span
       className={'ReadStatus' + (p.status?.opened === false ? '' : ' isOpened')}
@@ -98,21 +105,28 @@ export function MessagePane(p: Props) {
       />
     </span>
   )
+  const collapsedSnippet = p.expanded ? undefined : m.snippet
+  const snippet = useMemo(
+    () => collapsedSnippet && mailText(collapsedSnippet, 'snippet'),
+    [collapsedSnippet],
+  )
   const date = m.date ?? m.internalDate
   const scheduled = m.isDraft && p.thread.meta.scheduledSendAt
-  const time = (
-    <time
-      className={'MessagePane-datetime' + (scheduled ? ' isScheduled' : '')}
-      dateTime={new Date(date).toISOString()}
-      title={formatMessageDate(date)}
-    >
-      {scheduled
-        ? 'Scheduled: ' + formatSnoozeBadge(scheduled)
-        : p.details && p.expanded
-          ? formatMessageDate(date)
-          : formatListDate(date)}
-    </time>
-  )
+  const detailed = p.details && p.expanded
+  const time = useMemo(() => {
+    const title = p.exactDate.format(date)
+    return (
+      <time
+        className={'MessagePane-datetime' + (scheduled ? ' isScheduled' : '')}
+        dateTime={new Date(date).toISOString()}
+        title={title}
+      >
+        {scheduled
+          ? 'Scheduled: ' + formatSnoozeBadge(scheduled, p.today)
+          : detailed ? title : formatListDate(date, p.today)}
+      </time>
+    )
+  }, [date, scheduled, detailed, p.today, p.exactDate])
   return (
     <article
       className="MessagePane"
@@ -121,15 +135,15 @@ export function MessagePane(p: Props) {
       onFocus={p.focus}
       onMouseDown={p.focus}
     >
-      {!p.expanded ? (
+      {!header ? (
         <button
           className={'MessagePane-collapsed' + (p.focused ? ' isFocus' : '')}
           onClick={p.toggle}
           aria-expanded={false}
         >
           <span className="MessagePane-focus-corners" />
-          <span className="MessagePane-from">{label}{indicator}</span>
-          <span className="MessagePane-snippet">{mailText(m.snippet, 'snippet')}</span>
+          <span className="MessagePane-from">{addressName(m.from, p.own)}{indicator}</span>
+          <span className="MessagePane-snippet">{snippet}</span>
           {m.hasAttachments && <Icon name="Paperclip" />}
           {time}
         </button>
@@ -157,9 +171,9 @@ export function MessagePane(p: Props) {
               title="Details (Shift H)"
             >
               <span className="MessageParticipantList">
-                <span className="MessageParticipantList-full">{label}</span>
+                <span className="MessageParticipantList-full">{header.full}</span>
                 <span className="MessageParticipantList-condensed">
-                  {participants(m, p.own, true, group, true)}
+                  {header.condensed}
                 </span>
               </span>
               {indicator}
@@ -176,7 +190,7 @@ export function MessagePane(p: Props) {
                 legacy="LegacyReply"
                 onClick={() => p.compose('reply')}
               />
-              {replyAll.to.length + replyAll.cc.length > 1 && (
+              {header.showReplyAll && (
                 <Tool
                   label="Reply all"
                   keys="A"
@@ -253,24 +267,21 @@ function ExpandedContent(
     [body.attachments, body.accountId, body.id, base],
   )
   const forwarded = /^fwd:/i.test(body.subject)
-  const parsedInvite = useCalendarAttachment(
-    files,
-    p.own,
-    !p.invite && !forwarded,
-  )
-  const invite = !forwarded && (p.invite ?? parsedInvite)
-  const unreferenced = useMemo(
-    () =>
-      new Set(
-        sanitizeEmailHtml(body.bodyHtml ?? '', {
-          attachments: files,
-        }).unreferencedInlineAttachments.map((f) => f.id),
-      ),
-    [body.bodyHtml, files],
-  )
+  const ics = useCalendarAttachment(files, !forwarded && (!p.invite || !!p.renderCalendarInvite))
+  const invite = !forwarded && (p.invite ?? (ics && parseInvite(ics, p.own)))
+  const calendarCard = ics && p.renderCalendarInvite?.(ics)
+  const mailbox = useMailbox(body.accountId)
+  const parts = useMemo(() => bodyParts(body, mailbox), [mailbox, body.bodyHtml, body.bodyText])
+  const attachmentKey = useMemo(() => cidAttachmentKey(files), [files])
+  const preparedMatchesFiles = parts.attachmentKey === attachmentKey
+  const inlineMetadata = useMemo(() => {
+    if (preparedMatchesFiles && parts.inlineMetadata) return parts.inlineMetadata
+    if (files.some(file => file.isInline && file.contentId))
+      return inlineAttachmentMetadata(body.bodyHtml ?? '', files)
+  }, [body.bodyHtml, files, parts.inlineMetadata, preparedMatchesFiles])
   const cards = files.filter(
     (f) =>
-      (!f.isInline || unreferenced.has(f.id)) &&
+      (!f.isInline || !f.contentId || inlineMetadata?.unreferenced.has(f.id)) &&
       !(
         invite &&
         (/\.ics$/i.test(f.filename) || f.mimeType.startsWith('text/calendar'))
@@ -278,8 +289,11 @@ function ExpandedContent(
   )
   return (
     <div className="MessagePane-iframe-wrapper">
-      {invite && <CalendarInvite invite={invite} onRespond={p.onRespond} />}
+      {calendarCard || (invite && <CalendarInvite invite={invite} onRespond={p.onRespond} />)}
       <MessageBody
+        parts={parts}
+        preparedMatchesFiles={preparedMatchesFiles}
+        hasBlockedImages={inlineMetadata?.hasBlockedImages}
         showImages={p.showImages}
         onShowImages={p.onShowImages}
         message={body}

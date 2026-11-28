@@ -27,16 +27,18 @@ import type {
 import { useMailbox, useThread, useThreadRow } from '../../data/hooks'
 import { endpoints } from '../../data/api/endpoints'
 import type { ThreadListController } from './controller'
-import { rowCopy } from './rowCopy'
+import { rowCopy, rowSnippet } from './rowCopy'
 import { measure, fitCopy } from './textMetrics'
 import { CheckBox, Icon } from './ListGlyph'
 import {
   dateInfo,
+  type listDateFormatter,
   reminderTooltip,
   fitNames,
   senderInfo,
   senderLabels,
-  visibleLabels,
+  singleSenderName,
+  type rowLabelSelector,
 } from './model'
 
 import { addressHit, rowTerms, RowHighlight } from './searchHighlights'
@@ -287,9 +289,11 @@ export function ThreadActions({
 function Status({
   t,
   highlighted,
+  interactive,
   now,
 }: {
   t: Thread
+  interactive: boolean
   highlighted: boolean
   now: number
 }) {
@@ -304,79 +308,72 @@ function Status({
       className="ThreadStatus"
       title={highlighted && (unread || t.isStarred) ? title : undefined}
     >
-      <span
-        aria-hidden="true"
-        className={
-          'ThreadStatus-unread' +
-          (reminder ? ' ThreadStatus-snooze-unread' : '') +
-          (unread || reminder ? '' : ' ThreadStatus-exit')
-        }
-      />
-      <span
-        aria-hidden="true"
-        className={
-          'ThreadStatus-star-frame' +
-          (t.isStarred ? ' ThreadStatus-starred' : '') +
-          (unread && t.isStarred ? ' isUnreadAndStarred' : '')
-        }
-      />
+      {(interactive || unread || reminder) && (
+        <span
+          aria-hidden="true"
+          className={
+            'ThreadStatus-unread' +
+            (reminder ? ' ThreadStatus-snooze-unread' : '') +
+            (unread || reminder ? '' : ' ThreadStatus-exit')
+          }
+        />
+      )}
+      {(interactive || t.isStarred) && (
+        <span
+          key={interactive ? 'star' : String(unread)}
+          aria-hidden="true"
+          className={
+            'ThreadStatus-star-frame' +
+            (t.isStarred ? ' ThreadStatus-starred' : '') +
+            (unread && t.isStarred ? ' isUnreadAndStarred' : '')
+          }
+        />
+      )}
     </span>
   )
 }
 
-export interface RowProps {
-  match?: SearchMatch
-  onPreviewAttachment?(threadId: string, attachment: Attachment): void
-  id: string
-  rank: number
-  listId: ListId
-  account?: Account
-  labels: Label[]
-  c: ThreadListController
-  selected: boolean
-  highlighted: boolean
-  departing: boolean
-  arriving?: boolean
-  multi: boolean
-  unreadMode: boolean
-  senderWidth: number
-  centerWidth?: number
-  now: number
-}
-export const ThreadListItem = memo(function ThreadListItem({
-  id,
-  rank,
-  listId,
-  account,
-  labels,
-  c,
-  selected,
-  highlighted,
-  departing,
-  arriving,
+const RowLabel = memo(function RowLabel({
+  label,
+  outlook,
   multi,
-  unreadMode,
-  senderWidth,
-  centerWidth = 600,
-  onPreviewAttachment,
-  match,
-  now,
-}: RowProps) {
-  const t = useThreadRow(id)
-  const search = listId.startsWith('search:'),
-    query = search ? listId.slice(7).trim() : ''
-  const terms = useMemo(() => rowTerms(query), [query])
-  const { text: subject, runs: subjectRuns } = useMemo(
-    () => rowCopy(t?.subject ?? '', match?.subject, false),
-    [t?.subject, match?.subject],
+  goToList,
+}: {
+  label: Label
+  outlook: boolean
+  multi: boolean
+  goToList: ThreadListController['goToList']
+}) {
+  return (
+    <button
+      className="ThreadLabel-clickable"
+      title={label.name}
+      onClick={(e) => {
+        if (!multi && !e.shiftKey && !e.metaKey && !e.ctrlKey) {
+          e.stopPropagation()
+          goToList(`label:${label.id}`)
+        }
+      }}
+    >
+      <span className={threadLabelClass(label)} title={label.name}>
+        {label.id === 'SPAM' && outlook ? 'Junk' : label.name}
+      </span>
+    </button>
   )
-  const { text: snippet, runs: snippetRuns } = useMemo(
-    () => rowCopy(t?.snippet ?? '', match?.snippet, true),
-    [t?.snippet, match?.snippet],
-  )
-  if (!t) return <div className="ThreadListItem ThreadListItem-empty" />
-  const withAttachments = search && t.hasAttachments
-  const { contacts, prefix } = senderInfo(t, listId)
+})
+
+function rowSender(
+  t: Thread,
+  contacts: Thread['participants'],
+  account: Account | undefined,
+  terms: ReturnType<typeof rowTerms>,
+  match: SearchMatch | undefined,
+  width: number,
+) {
+  if (contacts.length === 1 && !terms.from && !terms.to) {
+    const name = singleSenderName(contacts[0]!, account)
+    return { names: [name], display: name }
+  }
   const hitEmails = new Set<string>()
   const hits = [
     ...(terms.from
@@ -398,17 +395,87 @@ export const ThreadListItem = memo(function ThreadListItem({
       hitEmails.has(contact.email.toLowerCase()) ? [i] : [],
     ),
   )
-  const date = dateInfo(t, listId, now)
-  const count = search && t.messageCount > 1 ? ' (' + t.messageCount + ')' : ''
   const visible = fitNames(
     names,
-    prefix || listId === 'sent'
-      ? Infinity
-      : senderWidth - (count ? measure(count) : 0),
+    width,
     measure,
     matched,
   )
-  const chips = visibleLabels(t, listId, labels)
+  const senderParts = visible.map((index, i) => {
+    const separator = i === 0 ? '' : index === visible[i - 1]! + 1 ? ', ' : ' .. '
+    if (!matched.has(index)) return separator + names[index]
+    return (
+      <Fragment key={senders[index]!.contact.email}>
+        {separator}<span className="Snippet-highlight">{names[index]}</span>
+      </Fragment>
+    )
+  })
+  return { names, display: matched.size ? senderParts : senderParts.join('') }
+}
+
+export interface RowProps {
+  match?: SearchMatch
+  onPreviewAttachment?(threadId: string, attachment: Attachment): void
+  id: string
+  rank: number
+  listId: ListId
+  account?: Account
+  labelsForRow: ReturnType<typeof rowLabelSelector>
+  c: ThreadListController
+  selected: boolean
+  highlighted: boolean
+  departing: boolean
+  arriving?: boolean
+  multi: boolean
+  unreadMode: boolean
+  senderWidth: number
+  dateFormatter?: ReturnType<typeof listDateFormatter>
+  centerWidth?: number
+  now: number
+}
+export const ThreadListItem = memo(function ThreadListItem({
+  id,
+  rank,
+  listId,
+  account,
+  labelsForRow,
+  c,
+  selected,
+  highlighted,
+  departing,
+  arriving,
+  multi,
+  unreadMode,
+  senderWidth,
+  centerWidth = 600,
+  dateFormatter,
+  onPreviewAttachment,
+  match,
+  now,
+}: RowProps) {
+  const t = useThreadRow(id)
+  const search = listId.startsWith('search:'),
+    query = search ? listId.slice(7).trim() : ''
+  const terms = useMemo(() => rowTerms(query), [query])
+  const { text: subject, runs: subjectRuns } = useMemo(
+    () => rowCopy(t?.subject ?? '', match?.subject, false),
+    [t?.subject, match?.subject],
+  )
+  const { text: snippet, runs: snippetRuns } = useMemo(
+    () => rowSnippet(t, match?.snippet),
+    [t, match?.snippet],
+  )
+  if (!t) return <div className="ThreadListItem ThreadListItem-empty" />
+  const interactiveStatus = highlighted || selected
+  const withAttachments = search && t.hasAttachments
+  const { contacts, prefix } = senderInfo(t, listId)
+  const date = dateInfo(t, listId, now, dateFormatter)
+  const count = search && t.messageCount > 1 ? ' (' + t.messageCount + ')' : ''
+  const { names, display } = rowSender(
+    t, contacts, account, terms, match,
+    prefix || listId === 'sent' ? Infinity : senderWidth - (count ? measure(count) : 0),
+  )
+  const chips = labelsForRow(t)
   const { title, preview, truncated } = fitCopy(
     subject,
     snippet,
@@ -423,9 +490,16 @@ export const ThreadListItem = memo(function ThreadListItem({
     else c.open(id)
     c.focus(rank, false)
   }
+  const read = !t.unreadCount
+  let senderClasses = 'ThreadListItem-from-label ThreadListItem-from-label-font'
+  if (read) {
+    senderClasses += ' isReadSender'
+    if (unreadMode && !selected) senderClasses += ' isContrastSender'
+  }
   const classes = [
     'ThreadListItem',
-    !t.unreadCount && 'isRead',
+    read && 'isRead',
+    unreadMode && read && !selected && !highlighted && 'isContrastRead',
     selected && 'isSelected',
     highlighted && 'isHighlighted',
     departing && 'ThreadListItem-transition-out',
@@ -464,7 +538,15 @@ export const ThreadListItem = memo(function ThreadListItem({
             <CheckBox checked={selected} />
           </span>
         </button>
-        <Status key={id} t={t} highlighted={highlighted} now={now} />
+        {/* page.js 356438–356445: ordinary rows have static status children.
+            Keep enter/exit transitions scoped to the active conversation. */}
+        <Status
+          key={interactiveStatus ? id : undefined}
+          t={t}
+          highlighted={highlighted}
+          interactive={interactiveStatus}
+          now={now}
+        />
         <button
           type="button"
           className="ThreadListItem-from"
@@ -472,7 +554,7 @@ export const ThreadListItem = memo(function ThreadListItem({
           aria-label={`${multi ? (selected ? 'Deselect' : 'Select') : 'Open'} conversation: ${[names.join(', '), subject].filter(Boolean).join(' — ')}`}
         >
           <span
-            className="ThreadListItem-from-label ThreadListItem-from-label-font"
+            className={senderClasses}
             dir="auto"
           >
             {prefix && (
@@ -481,64 +563,39 @@ export const ThreadListItem = memo(function ThreadListItem({
                 {names.length > 0 && 'to '}
               </>
             )}
-            {visible.map((index, i) => (
-              <Fragment key={senders[index]!.contact.email}>
-                {i > 0 && (index === visible[i - 1]! + 1 ? ', ' : ' .. ')}
-                {matched.has(index) ? (
-                  <span className="Snippet-highlight">{names[index]}</span>
-                ) : (
-                  names[index]
-                )}
-              </Fragment>
-            ))}
+            {display}
           </span>
           {count && (
             <span className="ThreadListItem-message-count">{count}</span>
           )}
         </button>
         <div className="ThreadListItem-subject-snippet">
-          {chips.map((l) => {
-            return (
-              <button
-                className="ThreadLabel-clickable"
-                key={l.id}
-                title={l.name}
-                onClick={(e) => {
-                  if (!multi && !e.shiftKey && !e.metaKey && !e.ctrlKey) {
-                    e.stopPropagation()
-                    c.goToList(`label:${l.id}`)
-                  }
-                }}
-              >
-                <span
-                  className={threadLabelClass(l)}
-                  title={l.name}
-                >
-                  {l.id === 'SPAM' && account?.provider === 'outlook'
-                    ? 'Junk'
-                    : l.name}
-                </span>
-              </button>
-            )
-          })}
+          {chips.map((label) => (
+            <RowLabel
+              key={label.id}
+              label={label}
+              multi={multi}
+              outlook={account?.provider === 'outlook'}
+              goToList={c.goToList}
+            />
+          ))}
           {subject && (
-            <div className="ThreadListItem-subject" dir="auto">
-              <RowHighlight
-                text={title}
-                query={terms.text}
-                runs={subjectRuns}
-              />
+            <div
+              className={read ? 'ThreadListItem-subject' : 'ThreadListItem-subject isUnreadSubject'}
+              dir="auto"
+            >
+              {terms.text ? (
+                <RowHighlight text={title} query={terms.text} runs={subjectRuns} />
+              ) : title}
             </div>
           )}
           <div
             dir="auto"
             className={'ThreadListItem-snippet' + (subject ? '' : ' noSubject')}
           >
-            <RowHighlight
-              text={preview}
-              query={terms.text}
-              runs={snippetRuns}
-            />
+            {terms.text ? (
+              <RowHighlight text={preview} query={terms.text} runs={snippetRuns} />
+            ) : preview}
             {truncated && <span className="Snippet-ellipsis">…</span>}
           </div>
         </div>

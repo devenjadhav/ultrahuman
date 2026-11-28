@@ -4,6 +4,7 @@ import {
   IconPencilSquircle181793,
   IconSearch,
 } from '@ultrahuman/ui/icons'
+import { prepareBodyParts } from '../thread-pane/bodyParts'
 import { LoadFailure } from '../LoadFailure'
 import { MailboxErrors } from '../MailboxErrors'
 import { Dialog, QueuedMessage } from '@ultrahuman/ui'
@@ -16,7 +17,7 @@ import {
   useState,
 } from 'react'
 import type { ReactNode } from 'react'
-import { useVirtualizer } from '@tanstack/react-virtual'
+import { observeElementOffset, useVirtualizer } from '@tanstack/react-virtual'
 import type { ListId, Attachment } from '@ultrahuman/core'
 import { getSnoozePresets } from '@ultrahuman/core/dates'
 import {
@@ -43,7 +44,7 @@ import { ContextMenu } from './ContextMenu'
 import { useRowHover } from './pointer'
 import { GetMeToZero } from './GetMeToZero'
 import { CheckBox, Icon } from './ListGlyph'
-import { emptyMessage, inboxFamily, listEntries, listTitle } from './model'
+import { emptyMessage, inboxFamily, listDateFormatter, listEntries, listTitle, rowLabelSelector } from './model'
 import './source.css'
 import '../search/search-icon.css'
 import './list.css'
@@ -131,21 +132,28 @@ function ThreadList(props: ListViewProps) {
     labels = useLabels(accountId),
     { splits } = useCatalog(accountId)
   useEffect(() => {
+    const controller = new AbortController()
     // Superhuman schedules listPreload work during idle time (page.js 245947).
-    const warm = () =>
-      box.prefetchThreads([
+    const warm = async () => {
+      const thread = await box.prefetchThreads([
         list.ids[list.focus],
         list.ids[list.focus - 1],
         list.ids[list.focus + 1],
       ])
-    if (typeof requestIdleCallback === 'function') {
-      const task = requestIdleCallback(warm, { timeout: 100 })
-      return () => cancelIdleCallback(task)
+      if (thread?.messages) prepareBodyParts(thread.messages, box, controller.signal)
     }
-    const task = setTimeout(warm, 0)
-    return () => clearTimeout(task)
+    const cancel = typeof requestIdleCallback === 'function'
+      ? cancelIdleCallback
+      : clearTimeout
+    const task = typeof requestIdleCallback === 'function'
+      ? requestIdleCallback(warm, { timeout: 100 })
+      : window.setTimeout(warm, 0)
+    return () => {
+      cancel(task)
+      controller.abort()
+    }
   }, [box, list.ids, list.focus])
-  useEffect(() => () => box.prefetchThreads([]), [box])
+  useEffect(() => () => { void box.prefetchThreads([]) }, [box])
   const sync = useSyncStatus()
   const [hideEmpty, setHideEmpty] = useState(
     () => localStorage.getItem(accountId + ':hideEmptySplits') === 'true',
@@ -178,6 +186,7 @@ function ThreadList(props: ListViewProps) {
     const timer = setInterval(() => setNow(Date.now()), 60000)
     return () => clearInterval(timer)
   }, [])
+  const dateFormatter = useMemo(() => listDateFormatter(now), [now])
   const today = new Date(now).toDateString()
   const entries = useMemo(
     () => listEntries(list.ids, list.getThreadAt, listId, new Date(today)),
@@ -193,6 +202,9 @@ function ThreadList(props: ListViewProps) {
   const scroll = useRef<HTMLDivElement>(null)
   const estimateSize = useCallback((i: number) => entries[i]!.height, [entries])
   const getItemKey = useCallback((i: number) => entries[i]!.id, [entries])
+  const offset = useRef(list.anchor)
+  const anchorTimer = useRef<ReturnType<typeof setTimeout>>()
+  const setAnchor = list.setAnchor
   const v = useVirtualizer({
     count: entries.length,
     getScrollElement: () => scroll.current,
@@ -201,6 +213,20 @@ function ThreadList(props: ListViewProps) {
     overscan: 6,
     scrollMargin: listInset,
     initialOffset: list.anchor,
+    // Share the native offset read. Reading scrollTop after the virtual window
+    // commits would force layout of the newly recycled rows.
+    observeElementOffset: (instance, notify) =>
+      observeElementOffset(instance, (top, scrolling) => {
+        if (scrolling) {
+          offset.current = top
+          setShadow(top > 0)
+          if (!top) setShowBanner(false)
+          setContext(null)
+          clearTimeout(anchorTimer.current)
+          anchorTimer.current = setTimeout(() => setAnchor(offset.current), 100)
+        }
+        notify(top, scrolling)
+      }),
   })
   const items = v.getVirtualItems()
   const committedKeys = useRef(new Map<string, number>())
@@ -236,8 +262,7 @@ function ThreadList(props: ListViewProps) {
     if (end !== undefined && list.cursor && !list.error && !list.pending)
       list.onRangeEnd(end)
   }, [end, list.cursor, list.onRangeEnd, list.pending, list.error])
-  const startId = useRef(list.ids[0]),
-    offset = useRef(list.anchor)
+  const startId = useRef(list.ids[0])
   useLayoutEffect(() => {
     const head = list.ids[0],
       previous = startId.current
@@ -288,25 +313,9 @@ function ThreadList(props: ListViewProps) {
       return () => clearTimeout(timer)
     }
   }, [arrivals])
-  const setAnchor = list.setAnchor
-  useEffect(() => {
-    const el = scroll.current
-    if (!el) return
-    let timer: ReturnType<typeof setTimeout>
-    const onScroll = () => {
-      setContext(null)
-      offset.current = el.scrollTop
-      setShadow(el.scrollTop > 0)
-      if (!el.scrollTop) setShowBanner(false)
-      clearTimeout(timer)
-      timer = setTimeout(() => setAnchor(offset.current), 100)
-    }
-    el.addEventListener('scroll', onScroll, { passive: true })
-    return () => {
-      clearTimeout(timer)
-      el.removeEventListener('scroll', onScroll)
-      setAnchor(offset.current)
-    }
+  useEffect(() => () => {
+    clearTimeout(anchorTimer.current)
+    setAnchor(offset.current)
   }, [setAnchor])
   const go =
     props.onListChange ??
@@ -433,6 +442,7 @@ function ThreadList(props: ListViewProps) {
       return () => document.documentElement.classList.remove('isInboxZero')
     }
   }, [zero])
+  const labelsForRow = useMemo(() => rowLabelSelector(labels, listId), [labels, listId])
   const title = listTitle(listId, labels, splits)
   const { senderWidth, centerWidth } = useColumns(scroll)
   const foldersMenu = props.onFolders ?? (() => setMenu({ kind: 'folders' }))
@@ -685,12 +695,13 @@ function ThreadList(props: ListViewProps) {
                   {...{
                     ...row,
                     listId,
-                    labels,
+                    labelsForRow,
                     account,
                     c,
                     unreadMode,
                     senderWidth,
                     centerWidth,
+                    dateFormatter,
                     now,
                   }}
                   selected={list.selected.has(row.id)}

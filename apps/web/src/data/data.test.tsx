@@ -6,6 +6,7 @@ import {
   AccountContext,
   DataContext,
   useList,
+  useLabels,
   useThread,
   useContactProfile,
   useMessageBody,
@@ -255,6 +256,61 @@ describe('mailbox', () => {
     expect(post.mock.calls[1]).toEqual(post.mock.calls[0])
     expect(box.state.threads[plain.id]?.isStarred).toBe(true)
   })
+  it('publishes updated summaries without replacing hydrated message snapshots', async () => {
+    const box = fakeServer().mailbox('demo')
+    await box.load('inbox')
+    const summary = box.state.threads.t1!
+    await box.detail(summary.id)
+    const hydrated = box.state.messages
+    box.ingest([{ ...summary, subject: 'Updated subject' }])
+    expect(box.state.threads.t1?.subject).toBe('Updated subject')
+    expect(box.state.messages).toBe(hydrated)
+
+    const original = hydrated.m1!
+    const settle = box.begin({
+      type: 'modifyMessageLabels', accountId: box.id,
+      messageIds: [original.id], add: ['STARRED'], remove: [],
+    })
+    expect(box.state.messages.m1?.labelIds).toContain('STARRED')
+    settle(false)
+    expect(box.state.messages.m1).toEqual(original)
+    const restored = box.state.messages
+    box.remove(summary.id)
+    expect(box.state.messages.m1).toBeUndefined()
+    expect(restored.m1).toEqual(original)
+  })
+  it('opens a warmed row before navigation and consumes that preload once', async () => {
+    const box = fakeServer().mailbox('demo')
+    await box.load('inbox')
+    await box.prefetchThreads(['t1'])
+    const get = vi.spyOn(box.api, 'get')
+    const change = vi.fn()
+    const unsubscribe = box.store.subscribe(change)
+    box.openPrefetchedThread('t1')
+    expect(box.state.messages.m1?.bodyText).toBeTruthy()
+    expect(box.state.details.t1?.loading).toBe(false)
+    await box.detail('t1')
+    expect(change).toHaveBeenCalledTimes(1)
+    expect(get).not.toHaveBeenCalled()
+    await box.detail('t1')
+    expect(get).toHaveBeenCalledTimes(1)
+    unsubscribe()
+  })
+  it.each([false, true])('publishes the body and its ready status together (prefetched=%s)', async (prefetched) => {
+    const box = fakeServer().mailbox('demo')
+    await box.load('inbox')
+    if (prefetched) await box.prefetchThreads(['t1'])
+    const snapshots: { hasBody: boolean; loading?: boolean }[] = []
+    const unsubscribe = box.store.subscribe((state) => {
+      snapshots.push({ hasBody: !!state.messages.m1, loading: state.details.t1?.loading })
+    })
+    await box.detail('t1')
+    unsubscribe()
+    expect(snapshots).toEqual([
+      ...(prefetched ? [] : [{ hasBody: false, loading: true }]),
+      { hasBody: true, loading: false },
+    ])
+  })
   it('keeps only the cursor window warm without marking messages read', async () => {
     const b = fakeServer().mailbox('demo')
     await b.load('inbox')
@@ -266,8 +322,7 @@ describe('mailbox', () => {
     const get = vi
       .spyOn(b.api, 'get')
       .mockImplementation(async (path) => details.get(path))
-    b.prefetchThreads(['t1', 't2'])
-    await Promise.resolve()
+    expect(await b.prefetchThreads(['t1', 't2'])).toEqual(details.get(endpoints.thread(b.id, 't1')))
     expect(b.state.threads.t1?.messages).toBeUndefined()
     expect(b.state.threads.t1?.unreadCount).toBe(1)
     b.prefetchThreads(['t1', 't3'])
@@ -425,6 +480,48 @@ it('shares GET requests while allowing one consumer to cancel', async () => {
   resolve(Response.json(['ok']))
   expect(await other).toEqual(['ok'])
   expect(f).toHaveBeenCalledOnce()
+})
+it('shares a loaded label catalog with the reader, including an empty catalog, and follows server changes', async () => {
+  const runtime = fakeServer()
+  const box = runtime.mailbox('demo')
+  const stop = runtime.start(false)
+  const get = vi.spyOn(box.api, 'get')
+  const wrapper = ({ children }: PropsWithChildren) => (
+    <DataContext.Provider value={runtime}>{children}</DataContext.Provider>
+  )
+  try {
+    get.mockResolvedValueOnce([])
+    const list = renderHook(() => useLabels(box.id), { wrapper })
+    const initial = list.result.current
+    await waitFor(() => expect(list.result.current).not.toBe(initial))
+    const reader = renderHook(() => useLabels(box.id), { wrapper })
+    const reads = () => get.mock.calls.filter(([path]) => path === endpoints.labels(box.id))
+    expect(reader.result.current).toBe(list.result.current)
+    expect(reads()).toHaveLength(1)
+    act(() => runtime.bus.emit({ type: 'labels.changed', accountId: box.id }))
+    await waitFor(() => expect(reader.result.current.some(label => label.name === 'Work')).toBe(true))
+    expect(list.result.current).toBe(reader.result.current)
+    expect(reads()).toHaveLength(2)
+  } finally {
+    stop()
+  }
+})
+it('keeps a newer label refresh when the first read finishes late and retries after failure', async () => {
+  const box = fakeServer().mailbox('demo')
+  const get = vi.spyOn(box.api, 'get')
+  get.mockRejectedValueOnce(new Error('offline'))
+  await expect(box.loadLabels()).rejects.toThrow('offline')
+  let finish!: (labels: []) => void
+  get.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+  const initial = box.loadLabels()
+  await box.refreshLabels()
+  const fresh = box.state.labels
+  expect(fresh.length).toBeGreaterThan(0)
+  finish([])
+  await initial
+  expect(box.state.labels).toBe(fresh)
+  await box.loadLabels()
+  expect(get).toHaveBeenCalledTimes(3)
 })
 it('renders a list, opens a thread, fetches its body and autosaves a draft on unmount', async () => {
   const r = fakeServer(),

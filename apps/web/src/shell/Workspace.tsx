@@ -24,13 +24,12 @@ import {
   useRoute,
 } from '../data/router'
 import { preferences } from '../data/preferences'
-import { useRoutedCalendarController, validDay } from '../components/calendar'
+import { CalendarInvite, useRoutedCalendarController, validDay } from '../components/calendar'
 import {
   routeCalendar,
   useShellCalendar,
   calendarTitle,
 } from './adapters/calendar'
-import { InviteCards } from './adapters/InviteCards'
 import {
   composeFrame,
   AvailabilityDialog,
@@ -146,7 +145,7 @@ export function Workspace({
   const sender = useStore(box.store, (s) => s.messages[messageId]?.from)
   const right = useStore(
     preferences,
-    (s) => !(s as typeof s & { contactsCollapsed?: boolean }).contactsCollapsed,
+    (s) => !s.contactsCollapsed,
   )
   const toggleRight = () =>
     preferences.setState((s) => ({ ...s, contactsCollapsed: right }))
@@ -210,6 +209,7 @@ export function Workspace({
   const accountSettings = useSettings(account.id)
   const visible = settings.visibleAccounts(accounts)
   const showSettings = route.kind === 'settings'
+  const rightPaneHidden = !showSettings && (isCalendar || !right || !!windowDraft)
   const previousRoute = useRef(route)
   if (!showSettings && !isCalendar) previousRoute.current = route
   const mailRoute = previousRoute.current
@@ -344,6 +344,7 @@ export function Workspace({
     }
     const rank = box.list(listId).ids.indexOf(id)
     if (rank >= 0) list?.focus(rank, false)
+    box.openPrefetchedThread(id)
     navigate({ kind: 'thread', accountIndex: index, threadId: id })
   }
   function adjacent(direction: 1 | -1, afterAction = false) {
@@ -789,9 +790,11 @@ export function Workspace({
                       threadId,
                       sourceList: listId,
                       onNavigateThread: adjacent,
-                      renderNudge: provider && (
-                        <InviteCards provider={provider} threadId={threadId} />
-                      ),
+                      renderCalendarInvite: provider ? (ics) => (
+                        <div className="shell-calendar-invite">
+                          <CalendarInvite provider={provider} ics={ics} />
+                        </div>
+                      ) : undefined,
                       onComposeIntent: (intent) => {
                         const id = intent.draftId ?? crypto.randomUUID()
                         if (intro.current) {
@@ -924,7 +927,7 @@ export function Workspace({
         </div>
         <aside
           id="shell-right-pane"
-          hidden={!showSettings && (isCalendar || !right || !!windowDraft)}
+          hidden={rightPaneHidden}
           className="RightPane layout-RightPane"
           style={paneStyle(rightWidth)}
         >
@@ -943,6 +946,7 @@ export function Workspace({
               />
             ) : sidebarEmail && (
               <ContactPane
+                collapsed={rightPaneHidden}
                 accountId={account.id}
                 email={sidebarEmail}
                 onIntent={contactIntent}
@@ -1000,6 +1004,11 @@ export function Workspace({
       {threadId && !isCalendar && (
         <button
           className="shell-contact-toggle"
+          onKeyDown={(event) => {
+            if ((event.key === 'Enter' || event.key === ' ') &&
+                !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey)
+              event.stopPropagation()
+          }}
           aria-expanded={right}
           onClick={toggleRight}
           aria-label={right ? 'Hide contact pane' : 'Show contact pane'}

@@ -766,6 +766,21 @@
   max-width: 80vw;
   max-height: 80vh;
 }
+/* web_style.page.css:142588–142616. The lightbox inherits the theme face and white text. */
+.AttachmentPreview-image-alt-text {
+  position: relative;
+  top: 3px;
+  font-size: 12px;
+  font-weight: bold;
+  line-height: 12px;
+  -webkit-font-smoothing: antialiased;
+}
+@media (max-resolution: 1dppx) {
+  .AttachmentPreview-image-alt-text {
+    font-size: 13px;
+    letter-spacing: .005em;
+  }
+}
 .AttachmentPreview iframe {
   width: min(80vw, 900px);
   height: 80vh;
@@ -1198,3 +1213,7 @@
   box-shadow: 0 -1px rgba(0,0,0,.04), 0 -.5px rgba(255,255,255,.05);
 }
 .ThreadPane-header.isScrolled + .ThreadPane-gradient { opacity: 1; }
+/* Keep the entry fade when the reader starts scrolled (CSS 116925–116940). */
+@starting-style {
+  .ThreadPane-header.isScrolled + .ThreadPane-gradient { opacity: 0; }
+}

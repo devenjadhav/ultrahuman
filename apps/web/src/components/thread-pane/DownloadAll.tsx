@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { zipSync } from 'fflate'
+import { Alert } from '@ultrahuman/ui'
 import type { Attachment } from '@ultrahuman/core'
 
 function safeName(name: string) {
@@ -15,7 +17,8 @@ export function DownloadAll({
   files: Attachment[]
   subject: string
 }) {
-  const [state, setState] = useState<'idle' | 'busy' | 'error'>('idle')
+  const [state, setState] = useState<'idle' | 'busy' | 'error' | 'offline'>('idle')
+  const button = useRef<HTMLButtonElement>(null)
   const current = useRef<AbortController>()
   useEffect(() => () => current.current?.abort(), [])
   async function download() {
@@ -24,7 +27,6 @@ export function DownloadAll({
     current.current = ac
     setState('busy')
     try {
-      const { zipSync } = await import('fflate')
       const archive: Record<string, Uint8Array> = Object.create(null)
       for (const file of files) {
         const response = await fetch(file.url!, { signal: ac.signal })
@@ -47,7 +49,7 @@ export function DownloadAll({
       setTimeout(() => URL.revokeObjectURL(href), 60000)
       setState('idle')
     } catch {
-      if (!ac.signal.aborted) setState('error')
+      if (!ac.signal.aborted) setState(navigator.onLine ? 'error' : 'offline')
     } finally {
       current.current = undefined
     }
@@ -55,12 +57,28 @@ export function DownloadAll({
   return (
     <div className="downloadLine">
       <button
+        ref={button}
         className="downloadAll"
         disabled={state === 'busy'}
+        onKeyDown={(event) => {
+          if ((event.key === ' ' || event.key === 'Enter') &&
+              !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey)
+            event.stopPropagation()
+        }}
         onClick={() => void download()}
       >
         {state === 'busy' ? 'Preparing to download…' : 'Download all'}
       </button>
+      {state === 'offline' && (
+        <Alert
+          title="Sorry!"
+          text={'These attachments are not available offline.\nPlease check your connection and try again.'}
+          onClose={() => {
+            setState('idle')
+            requestAnimationFrame(() => button.current?.focus({ preventScroll: true }))
+          }}
+        />
+      )}
       {state === 'error' && (
         <span role="alert">An error occurred. Please try again later.</span>
       )}

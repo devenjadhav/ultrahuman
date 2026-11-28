@@ -5,7 +5,7 @@ import type {
   ListId,
   Thread,
 } from '@ultrahuman/core'
-import { formatListDate, formatSnoozeBadge } from '@ultrahuman/core/dates'
+import { formatListDate } from '@ultrahuman/core/dates'
 
 export const inboxFamily = (id: ListId) =>
   ['inbox', 'important', 'other'].includes(id) || id.startsWith('split:')
@@ -22,16 +22,33 @@ export function listTitle(
   return id[0]!.toUpperCase() + id.slice(1)
 }
 
+// Account refreshes replace the catalog objects. Share their address lookup
+// across rows without retaining accounts that have been replaced.
+const addressesByAccount = new WeakMap<Account, ReadonlySet<string>>()
+const noAddresses: ReadonlySet<string> = new Set()
+
+function accountAddresses(account?: Account) {
+  if (!account) return noAddresses
+  const cached = addressesByAccount.get(account)
+  if (cached) return cached
+  const addresses = new Set([account.email.toLowerCase()])
+  for (const alias of account.aliases ?? []) addresses.add(alias.email.toLowerCase())
+  addressesByAccount.set(account, addresses)
+  return addresses
+}
+
+// Spec 03 §4.6: a single contact uses the full display name or address.
+export function singleSenderName(contact: EmailAddress, account?: Account) {
+  const email = contact.email.toLowerCase()
+  return accountAddresses(account).has(email) ? 'Me' : contact.name?.trim() || email
+}
+
 export function senderLabels(
   contacts: EmailAddress[],
   account?: Account,
   keep = new Set<string>(),
 ) {
-  const me = new Set(
-    [account?.email, ...(account?.aliases ?? []).map((a) => a.email)].map((s) =>
-      s?.toLowerCase(),
-    ),
-  )
+  const me = accountAddresses(account)
   const byEmail = new Map<string, EmailAddress>()
   for (const contact of contacts) {
     const key = contact.email.toLowerCase()
@@ -52,18 +69,18 @@ export function senderLabels(
   const visible = unique.filter(
     (c) => !me.has(c.email.toLowerCase()) || keep.has(c.email.toLowerCase()),
   )
+  if (visible.length === 1) {
+    const contact = visible[0]!
+    return [{ contact, name: singleSenderName(contact, account) }]
+  }
   return visible.map((c) => {
     const name = c.name?.trim()
     const email = c.email.toLowerCase()
     const label = me.has(email)
       ? 'Me'
       : name
-        ? visible.length === 1
-          ? name
-          : name.split(/\s+/)[0]!
-        : visible.length === 1
-          ? email
-          : email.split('@')[0]!
+        ? name.split(/\s+/)[0]!
+        : email.split('@')[0]!
     return { contact: c, name: label }
   })
 }
@@ -146,17 +163,82 @@ export function reminderTooltip(
   return 'Returning: ' + day + time + (onlyIfNoReply ? ' if no reply' : '')
 }
 
-export function dateInfo(t: Thread, listId: ListId, now = Date.now()) {
+// Spec 03 §4.6: only today's ordinary dates include a time. Adjacent rows
+// usually share a local calendar day, even across a daylight-saving change.
+export function listDateFormatter(now: number) {
+  const midnight = new Date(now).setHours(0, 0, 0, 0)
+  const tomorrow = new Date(now).setHours(24, 0, 0, 0)
+  const dayAfterTomorrow = new Date(now).setHours(48, 0, 0, 0)
+  let cachedDay: number | undefined
+  let label = ''
+  function formatDate(date: number) {
+    if (date === 4e12 || date === 5e12)
+      return formatListDate(date, now)
+    if (date >= midnight && date < tomorrow) {
+      const local = new Date(date)
+      const hours = local.getHours()
+      const minutes = String(local.getMinutes()).padStart(2, '0')
+      return (hours % 12 || 12) + ':' + minutes + (hours < 12 ? ' AM' : ' PM')
+    }
+    const day = new Date(date).setHours(0, 0, 0, 0)
+    if (day !== cachedDay) {
+      label = formatListDate(date, now)
+      cachedDay = day
+    }
+    return label
+  }
+
+  // Distinct deadlines share the same display formats for this list clock.
+  let monthDay: Intl.DateTimeFormat | undefined
+  let time: Intl.DateTimeFormat | undefined
+  function deadlineTitle(at: number, label: string) {
+    if (at === 4e12 || at === 5e12) return label
+    let day: string
+    if (at >= midnight && at < tomorrow) day = 'Today'
+    else if (at >= tomorrow && at < dayAfterTomorrow) day = 'Tomorrow'
+    else {
+      monthDay ??= new Intl.DateTimeFormat('en-US', {
+        month: 'short', day: 'numeric',
+      })
+      day = monthDay.format(at)
+    }
+    time ??= new Intl.DateTimeFormat('en-US', {
+      hour: 'numeric', minute: '2-digit', hour12: true,
+    })
+    return day + ', ' + time.format(at)
+  }
+
+  // Bulk reminders and scheduled sends can share the same instant. Keep just
+  // the last formatted deadline for this list clock, independent of its prefix.
+  let deadline: { at: number; label: string; title: string } | undefined
+  function formatDeadline(at: number) {
+    if (deadline?.at !== at) {
+      const label = formatDate(at)
+      deadline = { at, label, title: deadlineTitle(at, label) }
+    }
+    return deadline
+  }
+  return { formatDate, formatDeadline }
+}
+
+export function dateInfo(
+  t: Thread,
+  listId: ListId,
+  now = Date.now(),
+  formatter = listDateFormatter(now),
+) {
   const { scheduledSendAt, reminder, snoozedUntil } = t.meta
   const at = scheduledSendAt ?? reminder?.at ?? snoozedUntil
-  if (at != null)
+  if (at != null) {
+    const deadline = formatter.formatDeadline(at)
     return {
       text:
         (scheduledSendAt != null ? 'Scheduled: ' : 'Remind me: ') +
-        formatListDate(at, now),
+        deadline.label,
       modifier: scheduledSendAt != null ? 'scheduled' : 'snoozed',
-      title: formatSnoozeBadge(at, now),
+      title: deadline.title,
     }
+  }
   const message = t.messages
     ?.filter((m) =>
       listId === 'sent'
@@ -169,22 +251,33 @@ export function dateInfo(t: Thread, listId: ListId, now = Date.now()) {
   const date =
     (!listId.startsWith('search:') && message?.internalDate) || t.lastMessageAt
   return {
-    text: date ? formatListDate(date, now) : '',
+    text: date ? formatter.formatDate(date) : '',
     modifier: '',
     title: date ? new Date(date).toLocaleString() : '',
   }
 }
 
-export function visibleLabels(t: Thread, list: ListId, labels: Label[]) {
-  return labels.filter(
-    (l) =>
-      t.labelIds.includes(l.id) &&
-      list !== 'label:' + l.id &&
-      l.messageListVisibility !== 'hide' &&
-      ((l.type === 'user' && !l.name.startsWith('[Superhuman]')) ||
-        (l.id === 'TRASH' && list.startsWith('search:')) ||
-        (l.id === 'SPAM' && list !== 'spam' && t.isInSpam)),
-  )
+// Spec 03, _computeLabels: hide the current folder and filter system labels.
+export function rowLabelSelector(labels: Label[], list: ListId) {
+  const visible = new Map<string, { label: Label; rank: number; spamOnly: boolean }>()
+  for (const label of labels) {
+    if (label.messageListVisibility === 'hide' || list === 'label:' + label.id)
+      continue
+    const userLabel = label.type === 'user' && !label.name.startsWith('[Superhuman]')
+    const trash = label.id === 'TRASH' && list.startsWith('search:')
+    const spam = label.id === 'SPAM' && list !== 'spam'
+    if (userLabel || trash || spam) {
+      visible.set(label.id, { label, rank: visible.size, spamOnly: spam && !userLabel })
+    }
+  }
+  return (thread: Thread) => {
+    const chips = []
+    for (const id of new Set(thread.labelIds)) {
+      const chip = visible.get(id)
+      if (chip && (!chip.spamOnly || thread.isInSpam)) chips.push(chip)
+    }
+    return chips.sort((a, b) => a.rank - b.rank).map(chip => chip.label)
+  }
 }
 
 export function emptyMessage(id: ListId, offline: boolean, template?: string) {
@@ -210,9 +303,7 @@ const months =
   'January February March April May June July August September October November December'.split(
     ' ',
   )
-function dateGroup(at: number, now: Date) {
-  const d = new Date(at),
-    age = civilDay(now) - civilDay(d)
+function dateGroup(d: Date, age: number, now: Date, weekAgo: Date) {
   const month = months[d.getMonth()]!
   if (age <= 0) return 'Today'
   if (age === 1) return 'Yesterday'
@@ -227,40 +318,45 @@ function dateGroup(at: number, now: Date) {
   if (d.getFullYear() !== now.getFullYear())
     return month + ' ' + d.getFullYear()
   if (d.getMonth() === now.getMonth()) return 'Earlier this month'
-  const week = new Date(now)
-  week.setDate(week.getDate() - 7)
-  return week.getMonth() === d.getMonth() ? 'Earlier in ' + month : month
+  return weekAgo.getMonth() === d.getMonth() ? 'Earlier in ' + month : month
 }
 export function listEntries(
   ids: string[],
   at: (i: number) => Thread | undefined,
   list: ListId,
   now = new Date(),
-) {
+): ListEntry[] {
   const search = list.startsWith('search:')
-  const segmented =
-    !search && !['snoozed', 'reminders', 'scheduled'].includes(list)
+  if (search || ['snoozed', 'reminders', 'scheduled'].includes(list)) {
+    return ids.map((id, rank) => ({
+      id,
+      rank,
+      height: search && at(rank)?.hasAttachments ? 68 : 36,
+    }))
+  }
   const groups: {
     heading: string
     recent: boolean
     date: number
     entries: ListEntry[]
   }[] = []
+  const today = civilDay(now)
+  const weekAgo = new Date(now)
+  weekAgo.setDate(weekAgo.getDate() - 7)
+  let previousAge: number | undefined
+  let heading = ''
   ids.forEach((id, rank) => {
-    const t = at(rank),
-      date = t?.lastMessageAt ?? 0
-    const heading = segmented ? dateGroup(date, now) : ''
-    const age = segmented ? civilDay(now) - civilDay(new Date(date)) : 0
+    const date = at(rank)?.lastMessageAt ?? 0
+    const day = new Date(date)
+    const age = today - civilDay(day)
+    if (age !== previousAge) heading = dateGroup(day, age, now, weekAgo)
+    previousAge = age
     let group = groups.at(-1)
     if (!group || group.heading !== heading) {
       group = { heading, recent: age > 0 && age < 7, date, entries: [] }
       groups.push(group)
     }
-    group.entries.push({
-      id,
-      rank,
-      height: search && t?.hasAttachments ? 68 : 36,
-    })
+    group.entries.push({ id, rank, height: 36 })
   })
   const entries: ListEntry[] = []
   const mergeFrom = groups.findIndex(

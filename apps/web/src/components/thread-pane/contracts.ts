@@ -92,6 +92,7 @@ export interface ThreadPaneProps {
   summary?: Summary
   onSummarize?(): void
   messageStatus?(message: Message): MessageStatus | undefined
+  renderCalendarInvite?(ics: string): ReactNode
   renderNudge?: ReactNode
 }
 export interface PreviewState {

@@ -970,7 +970,7 @@
 .SYWPopup:has(> .CalendarCreateEventRepeat) {
   width: min(550px, calc(100vw - 36px));
 }
-.SYWPopup:has(> .CalendarCreateEventRepeat) .Repeat-days button {
+.SYWPopup > .CalendarCreateEventRepeat .Repeat-days button {
   width: 40px;
   border-radius: 8px;
 }

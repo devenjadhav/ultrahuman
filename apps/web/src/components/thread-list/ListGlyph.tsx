@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import {
   IconNonOriginMultiselectCheckmarkChecked,
   IconNonOriginMultiselectCheckmarkUnchecked,
@@ -25,10 +26,10 @@ export function Icon({ name, size = 16 }: { name: IconName; size?: number }) {
   return <Glyph size={size} />
 }
 
-export function CheckBox({ checked }: { checked: boolean }) {
+export const CheckBox = memo(function CheckBox({ checked }: { checked: boolean }) {
   return checked ? (
     <IconNonOriginMultiselectCheckmarkChecked />
   ) : (
     <IconNonOriginMultiselectCheckmarkUnchecked />
   )
-}
+})

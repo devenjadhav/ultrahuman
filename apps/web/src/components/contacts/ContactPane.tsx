@@ -5,7 +5,7 @@ import { AccountContext, useAccounts, useMailbox, useRuntime } from '../../data/
 import { navigate, useRoute } from '../../data/router'
 import { Avatar } from '@ultrahuman/ui'
 import { Icon } from './ContactGlyph'
-import { recentThreadsQuery, useAddressContact, usePaneProfile } from './profile'
+import { recentThreadsQuery, useAddressContact, useContactProfile } from './profile'
 
 import domains from './popular-domains.json'
 const popularDomains = new Set(domains)
@@ -66,7 +66,7 @@ export function ContactPane(props: PaneProps) {
 }
 function ActiveContactPane(props: PaneProps) {
   const runtime = useRuntime()
-  const data = usePaneProfile(props.email)
+  const data = useContactProfile(props.email)
   const accounts = useAccounts(),
     route = useRoute()
   const index = accounts.findIndex((a) => a.id === props.accountId)

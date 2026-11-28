@@ -14,7 +14,7 @@ Verification completed after merging the mail-render review:
 - Vite production bundle using the preview HTML as the entry. Vite reports a bundle-size advisory for the standalone entry.
 - Chromium exercised measured srcdoc bodies, image/text/PDF previews, viewer arrow keys and Escape, reply focus, archive and advance, unsubscribe confirmation, blocked images, calendar RSVP, snooze, both themes, and the 390 px layout. The 900 px newsletter entered wide mode. The downloaded ZIP passed its integrity check and contained all three fixtures.
 
-The single additional dependency is `fflate`, loaded on demand for Download all. Refresh the repository lockfile at integration. The root lockfile belongs to the integration branch.
+The single additional dependency is `fflate`, bundled with the reader so Download all can zip locally available files offline. Refresh the repository lockfile at integration. The root lockfile belongs to the integration branch.
 
 ## Shell, list and keyboard integration
 

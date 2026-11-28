@@ -9,9 +9,11 @@ import {
   waitFor,
 } from '@testing-library/react'
 import { useState } from 'react'
-import type { Account, ListId, Thread } from '@ultrahuman/core'
+import type { Account, Label, ListId, Thread } from '@ultrahuman/core'
+import { formatListDate, formatSnoozeBadge } from '@ultrahuman/core/dates'
 import { fakeServer } from '../../data/dev/fakeServer'
 import { AccountContext, DataContext } from '../../data/hooks'
+import { CheckBox } from './ListGlyph'
 import { ListView } from './ListView'
 import { ThreadListItem } from './ThreadListItem'
 import {
@@ -19,7 +21,9 @@ import {
   type ThreadListController,
 } from './controller'
 import {
+  rowLabelSelector,
   dateInfo,
+  listDateFormatter,
   emptyMessage,
   reminderTooltip,
   fitNames,
@@ -85,9 +89,23 @@ beforeAll(() => {
     },
   )
 })
+it('keeps catalog order and filters folder, hidden and system chips on recycled rows', () => {
+  const labels = ['first', 'SPAM', 'hidden', 'TRASH', 'last', '[Superhuman]internal'].map(id => ({
+    accountId: user.id, id, name: id,
+    type: id === 'TRASH' || id === 'SPAM' ? 'system' as const : 'user' as const,
+    messageListVisibility: id === 'hidden' ? 'hide' as const : 'show' as const,
+  }))
+  const row = { ...thread, labelIds: ['TRASH', 'last', 'last', 'hidden', 'SPAM', 'first', '[Superhuman]internal', 'gone'] }
+  const search = rowLabelSelector(labels, 'search:notes')
+  expect(search(row).map(l => l.id)).toEqual(['first', 'TRASH', 'last'])
+  expect(search({ ...row, isInSpam: true }).map(l => l.id)).toEqual(['first', 'SPAM', 'TRASH', 'last'])
+  expect(rowLabelSelector(labels, 'label:first')(row).map(l => l.id)).toEqual(['last'])
+})
 describe('sender column', () => {
   it.each([
     [[person], ['Ana Lee']],
+    [[{ email: 'Alias@Example.com', name: 'Alex Smith' }], ['Me']],
+    [[{ email: 'Ana@Example.org', name: '  ' }], ['ana@example.org']],
     [[{ email: 'Ana@Example.org' }], ['ana@example.org']],
     [[{ email: user.email }, { email: 'ALIAS@example.com' }], ['Me']],
     [[{ email: user.email }, person], ['Ana Lee']],
@@ -118,6 +136,26 @@ describe('sender column', () => {
     expect(senderLabels([person, { email: person.email.toUpperCase() }], user)).toEqual([
       { contact: person, name: 'Ana Lee' },
     ])
+  })
+  it('updates the Me label when the active account gains or loses an alias', () => {
+    const runtime = fakeServer()
+    const box = runtime.mailbox(user.id)
+    box.ingest([thread])
+    box.patch('all', { loaded: true, ids: [thread.id], total: 1 })
+    runtime.accounts.setState({ items: [user] })
+    const view = render(
+      <DataContext.Provider value={runtime}>
+        <ListView accountId={user.id} listId="all" />
+      </DataContext.Provider>,
+    )
+    const label = view.container.querySelector('.ThreadListItem-from-label')
+    expect(label?.textContent).toBe('Ana Lee')
+    act(() => runtime.accounts.setState({
+      items: [{ ...user, aliases: [{ email: person.email.toUpperCase() }] }],
+    }))
+    expect(label?.textContent).toBe('Me')
+    act(() => runtime.accounts.setState({ items: [user] }))
+    expect(label?.textContent).toBe('Ana Lee')
   })
   it('fits middle names starting at the end and preserves a search match', () => {
     const names = ['Ann', 'Bill', 'Chris', 'Di']
@@ -191,6 +229,74 @@ it('prioritizes scheduled send over reminder and snooze, then the standard date'
       .text,
   ).toBe('3/21/2025')
 })
+it('reuses a bulk deadline across row types and refreshes it when the list clock changes', () => {
+  const tomorrow = +new Date(2026, 10, 24, 9)
+  const formatter = listDateFormatter(now)
+  const reminder = { ...thread, meta: { snoozedUntil: tomorrow } }
+  const scheduled = { ...thread, meta: { scheduledSendAt: tomorrow } }
+  const first = formatter.formatDeadline(tomorrow)
+  expect(dateInfo(reminder, 'inbox', now, formatter)).toEqual({
+    text: 'Remind me: NOV 24', title: 'Tomorrow, 9:00 AM', modifier: 'snoozed',
+  })
+  expect(dateInfo(scheduled, 'scheduled', now, formatter)).toEqual({
+    text: 'Scheduled: NOV 24', title: 'Tomorrow, 9:00 AM', modifier: 'scheduled',
+  })
+  expect(formatter.formatDeadline(tomorrow)).toBe(first)
+  expect(formatter.formatDeadline(tomorrow + 60000).title).toBe('Tomorrow, 9:01 AM')
+  expect(listDateFormatter(tomorrow).formatDeadline(tomorrow).title).toBe('Today, 9:00 AM')
+})
+it('keeps distinct deadline labels and exact local times across calendar boundaries', () => {
+  const clocks = [
+    new Date(2026, 2, 7, 12),
+    new Date(2026, 9, 31, 12),
+    new Date(2026, 11, 31, 12),
+  ]
+  for (const now of clocks) {
+    const formatter = listDateFormatter(+now)
+    const midnight = new Date(now).setHours(0, 0, 0, 0)
+    for (const minutes of [-1, 0, 30, 1439, 1440, 1500, 1560, 2879, 2880, 2940, 4320]) {
+      const at = midnight + minutes * 60000
+      expect(formatter.formatDeadline(at)).toEqual({
+        at,
+        label: formatListDate(at, now),
+        title: formatSnoozeBadge(at, now),
+      })
+    }
+    for (const [at, label] of [[4e12, 'Someday'], [5e12, 'Never']] as const)
+      expect(formatter.formatDeadline(at)).toEqual({ at, label, title: label })
+  }
+})
+it('shares older day labels while keeping same-day times and exact tooltips per message', () => {
+  const formatter = listDateFormatter(now)
+  const { formatDate } = formatter
+  const first = +new Date(2026, 10, 22, 0, 5)
+  const last = +new Date(2026, 10, 22, 23, 55)
+  for (const at of [first, last]) {
+    const row = dateInfo({ ...thread, lastMessageAt: at }, 'search:', now, formatter)
+    expect(row.text).toBe('NOV 22')
+    expect(row.title).toBe(new Date(at).toLocaleString())
+  }
+  expect(formatDate(+new Date(2025, 10, 22))).toBe('11/22/2025')
+  expect(formatDate(now)).toBe('9:05 AM')
+  expect(formatDate(now + 60000)).toBe('9:06 AM')
+  expect(formatDate(4e12)).toBe('Someday')
+  expect(formatDate(5e12)).toBe('Never')
+  expect(listDateFormatter(+new Date(2026, 10, 24)).formatDate(now)).toBe('NOV 23')
+})
+it('uses local midnight boundaries and a 12-hour clock on short and long days', () => {
+  for (const [month, day] of [[2, 8], [10, 1]] as const) {
+    const format = listDateFormatter(+new Date(2026, month, day, 12)).formatDate
+    const start = +new Date(2026, month, day)
+    const end = +new Date(2026, month, day + 1)
+    for (let at = start; at < end; at += 15 * 60000) {
+      expect(format(at)).toBe(new Date(at).toLocaleTimeString('en-US', {
+        hour: 'numeric', minute: '2-digit', hour12: true,
+      }))
+    }
+    expect(format(end)).toBe(month === 2 ? 'MAR 9' : 'NOV 2')
+    expect(format(start - 1)).toBe(month === 2 ? 'MAR 7' : 'OCT 31')
+  }
+})
 it('segments dated folders, drops leading headings and sizes search attachments', () => {
   const rows = [
     thread,
@@ -206,6 +312,25 @@ it('segments dated folders, drops leading headings and sizes search attachments'
       (e) => e.height,
     ),
   ).toEqual([36, 68])
+})
+it('groups adjacent local dates across the month boundary and a repeated day', () => {
+  const today = new Date(2026, 10, 3)
+  const dates = [
+    today,
+    new Date(2026, 10, 2, 23),
+    new Date(2026, 10, 2),
+    new Date(2026, 10, 1),
+    new Date(2026, 9, 31),
+    new Date(2026, 9, 1),
+    new Date(2025, 9, 1),
+  ]
+  const ids = dates.map((_, i) => String(i))
+  const rows = dates.map((date) => ({ ...thread, lastMessageAt: +date }))
+  const entries = listEntries(ids, (i) => rows[i], 'inbox', today)
+  expect(entries.map((entry) => entry.heading ?? entry.id)).toEqual([
+    '0', 'Last 7 days', '1', '2', '3', '4', 'Earlier in October', '5',
+    'October 2025', '6',
+  ])
 })
 it.each([
   ['inbox', false, undefined, "You've hit Inbox Zero!"],
@@ -243,7 +368,7 @@ it.each([
           rank={2}
           account={user}
           listId="search:notes"
-          labels={[]}
+          labelsForRow={rowLabelSelector([], 'search:notes')}
           c={{} as ThreadListController}
           selected={state === 'selected'}
           highlighted={['highlighted', 'draft', 'selected'].includes(state)}
@@ -260,6 +385,198 @@ it.each([
   container.querySelectorAll('svg').forEach((svg) => svg.replaceChildren())
   container.querySelector('.ThreadListItem-datetime')?.removeAttribute('title')
   expect(container.firstElementChild).toMatchSnapshot()
+})
+it('groups recycled read rows only while contrast is on and the row is inactive', () => {
+  const runtime = fakeServer()
+  const mailbox = runtime.mailbox('demo')
+  mailbox.ingest([{ ...thread, unreadCount: 0 }])
+  const row = (unreadMode: boolean, selected = false, highlighted = false) => (
+    <DataContext.Provider value={runtime}>
+      <AccountContext.Provider value="demo">
+        <ThreadListItem
+          id={thread.id} rank={0} listId="inbox" labelsForRow={() => []}
+          c={{} as ThreadListController} senderWidth={180} now={now}
+          selected={selected} highlighted={highlighted} departing={false}
+          multi={selected} unreadMode={unreadMode}
+        />
+      </AccountContext.Provider>
+    </DataContext.Provider>
+  )
+  const view = render(row(false))
+  const sender = view.container.querySelector('.ThreadListItem-from-label-font')!
+  const subject = view.container.querySelector('.ThreadListItem-subject')!
+  expect(sender.classList.contains('isReadSender')).toBe(true)
+  expect(sender.classList.contains('isContrastSender')).toBe(false)
+  const classes = view.getByRole('row').classList
+  expect(classes.contains('isContrastRead')).toBe(false)
+  view.rerender(row(true))
+  expect(classes.contains('isContrastRead')).toBe(true)
+  expect(sender.classList.contains('isContrastSender')).toBe(true)
+  view.rerender(row(true, true))
+  expect(sender.classList.contains('isContrastSender')).toBe(false)
+  expect(classes.contains('isContrastRead')).toBe(false)
+  view.rerender(row(true, false, true))
+  expect(sender.classList.contains('isContrastSender')).toBe(true)
+  expect(classes.contains('isContrastRead')).toBe(false)
+  view.rerender(row(true))
+  expect(classes.contains('isContrastRead')).toBe(true)
+  expect(subject.classList.contains('isUnreadSubject')).toBe(false)
+  act(() => mailbox.ingest([{ ...thread, unreadCount: 1 }]))
+  expect(subject.classList.contains('isUnreadSubject')).toBe(true)
+  expect(sender.classList.contains('isContrastSender')).toBe(false)
+  expect(sender.classList.contains('isReadSender')).toBe(false)
+  expect(classes.contains('isContrastRead')).toBe(false)
+})
+it('keeps checkbox masks local to each slot as selection changes', () => {
+  const slots = (selected: boolean) => (
+    <><CheckBox checked={selected} /><CheckBox checked={false} /></>
+  )
+  const view = render(slots(false))
+  function maskIds() {
+    return Array.from(view.container.querySelectorAll('svg'), (svg) => {
+      const id = svg.querySelector('mask')!.id
+      expect(svg.querySelector('use[mask]')?.getAttribute('mask')).toBe('url(#' + id + ')')
+      return id
+    })
+  }
+  const [first, second] = maskIds()
+  expect(first).not.toBe(second)
+  view.rerender(slots(true))
+  expect(maskIds()).toEqual([expect.stringContaining('CheckmarkChecked'), second])
+  view.rerender(slots(false))
+  expect(maskIds()).toEqual([expect.stringContaining('CheckmarkUnchecked'), second])
+})
+it('recycles static status and keeps animated indicators scoped to the active conversation', () => {
+  const runtime = fakeServer()
+  const box = runtime.mailbox('demo')
+  const read = { ...thread, unreadCount: 0 }
+  const starred = { ...thread, id: 'starred', isStarred: true }
+  const reminder = { ...read, id: 'reminder', meta: { reminder: { at: now, onlyIfNoReply: false } } }
+  box.ingest([read, starred, reminder])
+  const slot = (id: string, highlighted = false, selected = false) => (
+    <DataContext.Provider value={runtime}>
+      <AccountContext.Provider value="demo">
+        <ThreadListItem
+          id={id} rank={0} listId="inbox" labelsForRow={() => []}
+          c={{} as ThreadListController} senderWidth={180} now={now}
+          selected={selected} highlighted={highlighted} departing={false}
+          multi={selected} unreadMode={false}
+        />
+      </AccountContext.Provider>
+    </DataContext.Provider>
+  )
+  const view = render(slot(read.id))
+  const status = view.container.querySelector('.ThreadStatus')!
+  expect(status.childElementCount).toBe(0)
+  view.rerender(slot(starred.id))
+  expect(view.container.querySelector('.ThreadStatus')).toBe(status)
+  expect(status.querySelector('.ThreadStatus-starred.isUnreadAndStarred')).toBeTruthy()
+  view.rerender(slot(reminder.id))
+  expect(status.childElementCount).toBe(1)
+  expect(status.querySelector('.ThreadStatus-snooze-unread')).toBeTruthy()
+  view.rerender(slot(read.id, false, true))
+  const sprite = view.container.querySelector('.ThreadStatus-star-frame')!
+  expect(sprite).toBeTruthy()
+  act(() => box.ingest([{ ...read, isStarred: true }]))
+  expect(view.container.querySelector('.ThreadStatus-starred')).toBe(sprite)
+  act(() => box.ingest([read]))
+  expect(view.container.querySelector('.ThreadStatus-star-frame')).toBe(sprite)
+  expect(sprite.classList.contains('ThreadStatus-starred')).toBe(false)
+  view.rerender(slot(starred.id, true))
+  expect(view.container.querySelector('.ThreadStatus-starred')).not.toBe(sprite)
+})
+it('updates the fitted sender text in place when a virtual slot changes thread', () => {
+  const runtime = fakeServer()
+  const contacts = ['Ann', 'Bill', 'Chris', 'Di'].map(name => ({ name, email: name + '@example.net' }))
+  runtime.mailbox('demo').ingest([thread, { ...thread, id: 'group', senders: contacts }])
+  const slot = (id: string, senderWidth: number, listId: ListId = 'inbox') => (
+    <DataContext.Provider value={runtime}>
+      <AccountContext.Provider value="demo">
+        <ThreadListItem
+          id={id} rank={0} listId={listId} labelsForRow={() => []}
+          c={{} as ThreadListController} senderWidth={senderWidth} now={now}
+          selected={false} highlighted={false} departing={false} multi={false} unreadMode={false}
+        />
+      </AccountContext.Provider>
+    </DataContext.Provider>
+  )
+  const view = render(slot(thread.id, 180))
+  const label = view.container.querySelector('.ThreadListItem-from-label')!
+  const text = label.firstChild
+  expect(text?.textContent).toBe('Ana Lee')
+  view.rerender(slot('group', 20))
+  expect(text?.textContent).toBe('Ann .. Di')
+  view.rerender(slot('group', 180))
+  expect(label.firstChild).toBe(text)
+  expect(label.childNodes).toHaveLength(1)
+  expect(text?.textContent).toBe('Ann, Bill, Chris, Di')
+  view.rerender(slot(thread.id, 20, 'search:from:ana@example.org'))
+  expect(label.querySelector('.Snippet-highlight')?.textContent).toBe('Ana Lee')
+  view.rerender(slot(thread.id, 20, 'search:notes'))
+  expect(label.querySelector('.Snippet-highlight')).toBeNull()
+  expect(label.textContent).toBe('Ana Lee')
+})
+it('switches a mounted row between plain copy and search hits', () => {
+  const runtime = fakeServer()
+  runtime.mailbox('demo').ingest([thread])
+  const row = (listId: ListId) => (
+    <DataContext.Provider value={runtime}>
+      <AccountContext.Provider value="demo">
+        <ThreadListItem
+          id={thread.id} rank={0} listId={listId} labelsForRow={() => []}
+          c={{} as ThreadListController} senderWidth={180} now={now}
+          selected={false} highlighted={false} departing={false} multi={false} unreadMode={false}
+        />
+      </AccountContext.Provider>
+    </DataContext.Provider>
+  )
+  const view = render(row('inbox'))
+  const subject = view.container.querySelector('.ThreadListItem-subject')!
+  const snippet = view.container.querySelector('.ThreadListItem-snippet')!
+  for (const listId of ['search:notes', 'search:in:inbox', 'inbox'] as const) {
+    view.rerender(row(listId))
+    expect(subject.textContent).toBe('Meeting notes')
+    expect(snippet.textContent).toBe('Here are the notes.')
+    for (const field of [subject, snippet]) {
+      if (listId === 'search:notes') {
+        expect(field.querySelector('.Snippet-highlight')?.textContent).toBe('notes')
+      } else {
+        expect(field.childElementCount).toBe(0)
+      }
+    }
+  }
+})
+it('keeps label controls current when their row slot and catalog are reused', () => {
+  const runtime = fakeServer()
+  runtime.mailbox('demo').ingest([thread, { ...thread, id: 'second' }])
+  const actions = { goToList: vi.fn(), toggleSelect: vi.fn(), focus: vi.fn() }
+  const work: Label = { accountId: 'demo', id: 'Work', name: 'Work', type: 'user' }
+  const slot = (id: string, label: Label, multi = false) => (
+    <DataContext.Provider value={runtime}>
+      <AccountContext.Provider value="demo">
+        <ThreadListItem
+          id={id} rank={0} listId="inbox" labelsForRow={rowLabelSelector([label], 'inbox')}
+          c={actions as unknown as ThreadListController} senderWidth={180} now={now}
+          selected={false} highlighted={false} departing={false} multi={multi} unreadMode={false}
+        />
+      </AccountContext.Provider>
+    </DataContext.Provider>
+  )
+  const view = render(slot(thread.id, work))
+  const chip = screen.getByRole('button', { name: 'Work' })
+  view.rerender(slot('second', work, true))
+  fireEvent.click(chip)
+  expect(actions.toggleSelect).toHaveBeenCalledWith('second')
+  expect(actions.goToList).not.toHaveBeenCalled()
+
+  view.rerender(slot('second', {
+    ...work, name: 'Renamed', color: { background: '#4986E7', text: '#ffffff' },
+  }))
+  expect(screen.getByRole('button', { name: 'Renamed' })).toBe(chip)
+  expect(chip.title).toBe('Renamed')
+  expect(chip.firstElementChild?.classList.contains('text-4986e7')).toBe(true)
+  fireEvent.click(chip)
+  expect(actions.goToList).toHaveBeenCalledWith('label:Work')
 })
 it('exposes independent row controls and routes each click to its own action', () => {
   const runtime = fakeServer()
@@ -278,7 +595,7 @@ it('exposes independent row controls and routes each click to its own action', (
           id={thread.id}
           rank={0}
           listId="inbox"
-          labels={[
+          labelsForRow={rowLabelSelector([
             {
               id: 'Work',
               name: 'Work',
@@ -286,7 +603,7 @@ it('exposes independent row controls and routes each click to its own action', (
               type: 'user',
               color: { background: '#4986E7', text: '#ffffff' },
             },
-          ]}
+          ], 'inbox')}
           c={actions as unknown as ThreadListController}
           highlighted
           selected={false}
@@ -504,6 +821,26 @@ it('publishes one account-scoped controller and resolves select-all across every
   expect(box.list('inbox').selected.size).toBe(0)
   root.rerender(<Shell show={false} />)
   expect(controller).toBeUndefined()
+})
+
+it('persists the last scroll offset on settle and when leaving before the debounce', async () => {
+  const runtime = fakeServer()
+  const box = runtime.mailbox('demo')
+  const view = render(
+    <DataContext.Provider value={runtime}>
+      <ListView accountId="demo" listId="all" />
+    </DataContext.Provider>,
+  )
+  const grid = await screen.findByRole('grid')
+  const shadow = view.container.querySelector('.ThreadListView-header-gradient')!
+  fireEvent.scroll(grid, { target: { scrollTop: 180 } })
+  expect(shadow.classList.contains('show')).toBe(true)
+  await waitFor(() => expect(box.list('all').anchor).toBe(180))
+  fireEvent.scroll(grid, { target: { scrollTop: 0 } })
+  expect(shadow.classList.contains('show')).toBe(false)
+  fireEvent.scroll(grid, { target: { scrollTop: 72 } })
+  view.unmount()
+  expect(box.list('all').anchor).toBe(72)
 })
 
 it('offers new messages when mail arrives above a scrolled viewport', async () => {

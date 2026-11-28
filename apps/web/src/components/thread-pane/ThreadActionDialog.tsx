@@ -2,6 +2,7 @@ import { GenericList } from '@ultrahuman/ui'
 import { useState } from 'react'
 import type { Thread, Message, Label } from '@ultrahuman/core'
 import { getSnoozePresets } from '@ultrahuman/core/dates'
+import { useMailbox } from '../../data/hooks'
 import { Modal } from './primitives'
 import { sanitizeEmailHtml } from './mail-render.js'
 import { bodyParts, openExternal, resolveFiles } from './model'
@@ -52,6 +53,7 @@ export function ThreadActionDialog({
   confirmUnsubscribe,
   setDate,
 }: Props) {
+  const mailbox = useMailbox(t.accountId)
   const [when, setWhen] = useState('')
   const [ifNoReply, setIfNoReply] = useState(
     (panel === 'snooze'
@@ -109,7 +111,7 @@ export function ThreadActionDialog({
         {panel === 'open' && (
           <>
             <div className="ThreadPane-action-menu">
-              {sanitizeEmailHtml(bodyParts(active).visible, {}).links.map(
+              {sanitizeEmailHtml(bodyParts(active, mailbox).visible, {}).links.map(
                 (link, i) => (
                   <button
                     key={i}

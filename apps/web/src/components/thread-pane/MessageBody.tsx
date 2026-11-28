@@ -5,21 +5,23 @@ import type { Attachment, Message } from '@ultrahuman/core'
 import {
   buildEmailDocument,
   observeEmailFrame,
-  sanitizeEmailHtml,
 } from './mail-render.js'
-import { preferences } from '../../data/preferences'
+import type { BodyParts } from './bodyParts'
+import { containsBlockedImages } from './blockedImages'
+import { imageAllowed, preferences } from '../../data/preferences'
 import {
   allowImages,
-  bodyParts,
-  imageAllowed,
   nativeReader,
   openExternal,
 } from './model'
 
 interface Props {
   message: Message
+  parts: BodyParts
+  preparedMatchesFiles: boolean
   files: Attachment[]
   dark: boolean
+  hasBlockedImages?: boolean
   showImages: boolean
   onShowImages(): void
   quoted: boolean
@@ -28,8 +30,13 @@ interface Props {
   onPreview(file: Attachment): void
   onLinkHover(url: string): void
 }
+type PreparedDocument = NonNullable<BodyParts['preparedDocument']>
+// Keep the last policy/theme variant only as long as its worker-prepared source.
+const renderedVariants = new WeakMap<PreparedDocument, PreparedDocument>()
+
 export function EmailFrame({
   html,
+  preparedDocument,
   files,
   blocked,
   dark,
@@ -39,24 +46,40 @@ export function EmailFrame({
   onLinkHover,
 }: {
   html: string
+  preparedDocument?: PreparedDocument
   files: Attachment[]
   blocked: boolean
   dark: boolean
   title: string
 } & Pick<Props, 'onFocus' | 'onPreview' | 'onLinkHover'>) {
   const doc = useMemo(
-    () =>
-      buildEmailDocument(html, {
+    () => {
+      if (preparedDocument) {
+        if (preparedDocument.blocked === blocked && preparedDocument.dark === dark)
+          return preparedDocument.srcDoc
+        const variant = renderedVariants.get(preparedDocument)
+        if (variant?.blocked === blocked && variant.dark === dark) return variant.srcDoc
+      }
+      const srcDoc = buildEmailDocument(html, {
         attachments: files,
         blockRemoteImages: blocked,
         darkMode: dark,
-      }),
-    [html, files, blocked, dark],
+      })
+      if (preparedDocument) renderedVariants.set(preparedDocument, { blocked, dark, srcDoc })
+      return srcDoc
+    },
+    [preparedDocument, html, files, blocked, dark],
   )
   const frameRef = useRef<HTMLIFrameElement>(null)
   const { theme } = useTheme()
+  // Load installs the fonts in each new srcdoc. A theme change can also
+  // update an already loaded document without navigating the frame.
+  const loadedTheme = useRef<typeof theme>()
   useEffect(() => {
-    if (frameRef.current) syncEmailFonts(frameRef.current)
+    if (loadedTheme.current !== undefined && loadedTheme.current !== theme && frameRef.current) {
+      syncEmailFonts(frameRef.current)
+      loadedTheme.current = theme
+    }
   }, [theme])
   const cleanup = useRef<() => void>()
   const current = useRef({ onFocus, onPreview, onLinkHover })
@@ -79,16 +102,12 @@ export function EmailFrame({
           'body{font-size:14px;line-height:24px}@media(max-resolution:1dppx){body{font-size:15px}}.uh-dark{background:transparent}'
         content.head.append(style)
         syncEmailFonts(frame)
-        const stop = observeEmailFrame(frame, (url) => {
-          if (url.startsWith('#'))
-            content.getElementById(url.slice(1))?.scrollIntoView()
-          else openExternal(url)
-        })
+        loadedTheme.current = theme
         const wrapper = frame.parentElement!
         // Measure at the reading column before deciding whether a newsletter needs
         // a wider card. Observing the parent also catches shell resizes.
-        const measure = () => {
-          const column = Math.min(640, wrapper.clientWidth)
+        const columnWidth = () => Math.min(640, wrapper.clientWidth)
+        const fitColumn = (column: number) => {
           if (!column) return
           content.body.style.zoom = '1'
           frame.style.width = column + 'px'
@@ -99,10 +118,34 @@ export function EmailFrame({
           else if (width > column && width <= column * 1.25 + 2)
             content.body.style.zoom = String(column / width)
         }
-        const observer = new ResizeObserver(measure)
+        const measureOnLoad = (event: Event) => {
+          // The initial fit already includes our inline stylesheet. Its load
+          // event arrives later, even though its rules applied synchronously.
+          if (event.target !== style) fitColumn(columnWidth())
+        }
+        // Measure height at the fitted width. The first wrapper notification can
+        // then reuse both dimensions, including for paragraphs reflowed by wide mode.
+        content.body.style.display = 'flow-root'
+        let previousColumn = columnWidth()
+        fitColumn(previousColumn)
+        const stop = observeEmailFrame(frame, (url) => {
+          if (url.startsWith('#'))
+            content.getElementById(url.slice(1))?.scrollIntoView()
+          else openExternal(url)
+        })
+        let previousHeight = frame.style.height
+        const observer = new ResizeObserver(() => {
+          const column = columnWidth()
+          // Opening a quote changes the wrapper height. Only refit this message
+          // if its reading column or its own measured content height changed.
+          const height = frame.style.height
+          if (column === previousColumn && height === previousHeight) return
+          previousColumn = column
+          previousHeight = height
+          fitColumn(column)
+        })
         observer.observe(wrapper)
-        content.addEventListener('load', measure, true)
-        measure()
+        content.addEventListener('load', measureOnLoad, true)
         const focus = () => current.current.onFocus()
         const click = (event: MouseEvent) => {
           const image = (event.target as Element)?.closest?.('img')
@@ -144,7 +187,7 @@ export function EmailFrame({
         cleanup.current = () => {
           stop()
           observer.disconnect()
-          content.removeEventListener('load', measure, true)
+          content.removeEventListener('load', measureOnLoad, true)
           content.removeEventListener('keydown', key)
           content.removeEventListener('pointerdown', focus)
           content.removeEventListener('click', click)
@@ -160,13 +203,17 @@ export function MessageBody(props: Props) {
   const allowed = useStore(preferences, (s) =>
     imageAllowed(s, m.accountId, m.from.email),
   )
-  const parts = useMemo(() => bodyParts(m), [m.bodyHtml, m.bodyText])
+  const { parts, preparedMatchesFiles } = props
   const blocked = !allowed && !props.showImages
   const hasImages = useMemo(
-    () =>
-      sanitizeEmailHtml(parts.visible + parts.quoted, { attachments: files })
-        .blockedUrls.length > 0,
-    [parts, files],
+    () => {
+      if (!blocked) return false
+      // The inline attachment scan already inspects image URLs in the full message.
+      if (props.hasBlockedImages !== undefined) return props.hasBlockedImages
+      if (preparedMatchesFiles && parts.hasBlockedImages !== undefined) return parts.hasBlockedImages
+      return !!m.bodyHtml && containsBlockedImages(m.bodyHtml, parts, files)
+    },
+    [blocked, props.hasBlockedImages, m.bodyHtml, parts, files, preparedMatchesFiles],
   )
   const frame = {
     files,
@@ -197,6 +244,7 @@ export function MessageBody(props: Props) {
         {...frame}
         title={'Message from ' + (m.from.name || m.from.email)}
         html={parts.visible}
+        preparedDocument={preparedMatchesFiles ? parts.preparedDocument : undefined}
       />
       {parts.quoted && (
         <button

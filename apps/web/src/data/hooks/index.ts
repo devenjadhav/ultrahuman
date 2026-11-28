@@ -58,12 +58,7 @@ function useRequest(
 export function useLabels(a: string) {
   const b = useMailbox(a)
   useRequest(
-    useCallback(
-      async (signal) => {
-        b.store.setState({ labels: await b.api.get(url.labels(a), signal) })
-      },
-      [a, b],
-    ),
+    useCallback((signal) => b.loadLabels(signal), [b]),
     b,
   )
   return useStore(b.store, (s) => s.labels)

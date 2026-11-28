@@ -2,6 +2,7 @@ import { createStore } from 'zustand/vanilla'
 import type { ListId } from '@ultrahuman/core'
 export interface Preferences {
   searchHistory: Record<string, import('@ultrahuman/core').SearchHistoryEntry[]>
+  contactsCollapsed?: boolean
   showSenderFullNames?: boolean
   threadImageSenders: Record<string, string[]>
   commandPreferences?: {
@@ -20,6 +21,9 @@ export interface Preferences {
   theme: 'snow' | 'carbon'
   lastLists: Record<string, ListId>
   paneWidths: Record<string, number>
+}
+export function imageAllowed(state: Preferences, account: string, sender: string) {
+  return state.threadImageSenders?.[account]?.includes(sender.trim().toLowerCase()) ?? false
 }
 let saved: Partial<Preferences> = {}
 try {

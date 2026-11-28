@@ -128,6 +128,53 @@ it('restores the same list DOM after opening and escaping a conversation', async
   expect(document.activeElement).toBe(list)
   expect(list?.getAttribute('aria-activedescendant')).toBe(cursorId)
 })
+it('loads the focused sender profile when the collapsed sidebar is opened', async () => {
+  const runtime = fakeServer()
+  const get = vi.spyOn(runtime.api, 'get')
+  const search = vi.spyOn(runtime.api, 'searchPage')
+  const previous = preferences.getState()
+  preferences.setState({ contactsCollapsed: true })
+  try {
+    history.replaceState({}, '', '/0/thread/t1')
+    render(<App runtime={runtime} live={false} />)
+    await waitFor(() => expect(document.querySelector('.MessagePane-expanded')).toBeTruthy())
+    const email = 'jon.bell@example.org'
+    const readProfile = () => get.mock.calls.some(([path]) =>
+      path.endsWith('/contacts?q=' + encodeURIComponent(email)),
+    )
+    const readRecent = () => get.mock.calls.some(([path]) =>
+      path.endsWith('/contacts/' + encodeURIComponent(email) + '/threads?limit=5'),
+    )
+    expect(document.querySelector('.ContactPane')).toBeNull()
+    expect(readRecent()).toBe(false)
+    expect(readProfile()).toBe(false)
+    expect(search).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Show contact pane' }))
+    await waitFor(() => expect(document.querySelector('.ContactEmail bdi')?.textContent).toBe(email))
+    expect(readProfile()).toBe(true)
+    expect(readRecent()).toBe(true)
+    expect(search).not.toHaveBeenCalled()
+  } finally {
+    cleanup()
+    preferences.setState(previous, true)
+  }
+})
+it('keeps native activation on the contact toggle and forwards modified shortcuts', async () => {
+  history.replaceState({}, '', '/0/thread/t1')
+  render(<App runtime={fakeServer()} live={false} />)
+  const button = await screen.findByRole('button', { name: 'Hide contact pane' })
+  const onDocumentKey = vi.fn((event: KeyboardEvent) => event.preventDefault())
+  document.addEventListener('keydown', onDocumentKey)
+  try {
+    expect(fireEvent.keyDown(button, { key: 'Enter' })).toBe(true)
+    expect(fireEvent.keyDown(button, { key: ' ' })).toBe(true)
+    expect(onDocumentKey).not.toHaveBeenCalled()
+    fireEvent.keyDown(button, { key: 'Enter', shiftKey: true })
+    expect(onDocumentKey).toHaveBeenCalledOnce()
+  } finally {
+    document.removeEventListener('keydown', onDocumentKey)
+  }
+})
 it('routes list, message, and editor commands to their scoped controllers', () => {
   expect(listActions).toMatchObject({
     MOVE_DOWN: 'focusNext',

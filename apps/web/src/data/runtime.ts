@@ -98,7 +98,7 @@ export class Runtime {
           break
         case 'labels.changed': {
           const box = this.mailbox(e.accountId)
-          box.backgroundRead(url.labels(box.id), () => box.labels())
+          box.backgroundRead(url.labels(box.id), () => box.refreshLabels())
           break
         }
         case 'catalog.changed': {
@@ -128,7 +128,7 @@ export class Runtime {
             if (box.state.catalogReady) void box.catalog()
             if (box.state.settings) box.backgroundRead(url.settings(box.id), () => box.settings())
             box.backgroundRead(url.sync(box.id), () => box.sync())
-            box.backgroundRead(url.labels(box.id), () => box.labels())
+            box.backgroundRead(url.labels(box.id), () => box.refreshLabels())
           }
         })
       : () => {}

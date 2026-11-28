@@ -1,58 +1,29 @@
-import type { Attachment, EmailAddress, Message } from '@ultrahuman/core'
-import { splitQuotedHtml, splitQuotedText, textToHtml } from './mail-render.js'
+import type { EmailAddress, Message } from '@ultrahuman/core'
 import { preferences } from '../../data/preferences'
-import { endpoints } from '../../data/api/endpoints'
+export { resolveFiles } from './attachmentUrls'
 
-export function bodyParts(m: Message) {
-  if (m.bodyHtml) return splitQuotedHtml(m.bodyHtml)
-  const { visible, quoted } = splitQuotedText(m.bodyText ?? '')
-  return {
-    visible: textToHtml(visible),
-    quoted: quoted ? textToHtml(quoted) : '',
-  }
-}
+export { bodyParts, hasUnsubscribe } from './bodyParts'
+
 export function addressName(person: EmailAddress, own: string[]) {
   if (own.includes(person.email.toLowerCase())) return 'Me'
   return person.name || person.email || 'Unknown'
 }
-export function participants(
-  m: Message,
-  own: string[],
-  expanded: boolean,
-  group: boolean,
-  condensed = false,
-) {
+export function expandedParticipants(m: Message, own: string[], group: boolean) {
   const sender = addressName(m.from, own)
-  const recipients = [...m.to, ...m.cc, ...m.bcc].map((p) =>
-    addressName(p, own),
-  )
-  if (!expanded) return sender
-  if (sender === 'Me' && recipients.every((r) => r === 'Me'))
-    return m.bcc.length ? 'Me to Bcc: Me' : 'Note to self'
-  if (!recipients.length || !(group || sender === 'Me')) return sender
-  return (
-    sender +
-    ' to ' +
-    (condensed && recipients.length > 1
-      ? recipients[0] + ' +' + (recipients.length - 1)
-      : recipients.join(', '))
-  )
-}
-type ImagePreferences = { threadImageSenders?: Record<string, string[]> }
-export function imageAllowed(
-  state: ReturnType<typeof preferences.getState> & ImagePreferences,
-  account: string,
-  sender: string,
-) {
-  return (
-    state.threadImageSenders?.[account]?.includes(
-      sender.trim().toLowerCase(),
-    ) ?? false
-  )
+  if (!group && sender !== 'Me') return { full: sender, condensed: sender }
+  const recipients = [...m.to, ...m.cc, ...m.bcc].map(person => addressName(person, own))
+  if (sender === 'Me' && recipients.every(name => name === 'Me')) {
+    const label = m.bcc.length ? 'Me to Bcc: Me' : 'Note to self'
+    return { full: label, condensed: label }
+  }
+  if (!recipients.length) return { full: sender, condensed: sender }
+  const full = sender + ' to ' + recipients.join(', ')
+  const condensed = recipients.length === 1 ? full :
+    sender + ' to ' + recipients[0] + ' +' + (recipients.length - 1)
+  return { full, condensed }
 }
 export function allowImages(account: string, sender: string) {
-  const state: ReturnType<typeof preferences.getState> & ImagePreferences =
-    preferences.getState()
+  const state = preferences.getState()
   const previous = state.threadImageSenders ?? {}
   const next = {
     ...state,
@@ -64,26 +35,6 @@ export function allowImages(account: string, sender: string) {
     },
   }
   preferences.setState(next)
-}
-export function resolveFiles(message: Message, base: string): Attachment[] {
-  return message.attachments.map((file) => {
-    const fallback = endpoints.attachment(
-      message.accountId,
-      message.id,
-      file.id,
-    )
-    let url = new URL(fallback, base)
-    if (file.url && URL.canParse(file.url, base)) {
-      const supplied = new URL(file.url, base)
-      if (
-        (supplied.protocol === 'blob:' &&
-          supplied.origin === location.origin) ||
-        supplied.href === url.href
-      )
-        url = supplied
-    }
-    return { ...file, url: url.href }
-  })
 }
 export interface NativeReader {
   openExternal?(url: string): Promise<void>

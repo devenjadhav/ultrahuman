@@ -1,4 +1,4 @@
-import type { SearchRun } from '@ultrahuman/core'
+import type { SearchRun, Thread } from '@ultrahuman/core'
 import { mailText } from '../mailText'
 
 // Promotional preheaders use repeated invisible characters interleaved with
@@ -41,4 +41,18 @@ export function rowCopy(
     return { ...run, text: value }
   })
   return { text, runs }
+}
+
+// The virtual window recycles row components. Keep transformed copy with the
+// summary that owns it, so revisiting a row needn't parse its markup again.
+const cleanedSnippets = new WeakMap<Pick<Thread, 'snippet'>, { source: string; text: string }>()
+
+export function rowSnippet(thread: Pick<Thread, 'snippet'> | undefined, indexed?: SearchRun[]) {
+  const source = thread?.snippet ?? ''
+  if (!thread || indexed) return rowCopy(source, indexed, true)
+  const cached = cleanedSnippets.get(thread)
+  if (cached?.source === source) return { text: cached.text }
+  const copy = rowCopy(source, undefined, true)
+  if (copy.text !== source) cleanedSnippets.set(thread, { source, text: copy.text })
+  return copy
 }

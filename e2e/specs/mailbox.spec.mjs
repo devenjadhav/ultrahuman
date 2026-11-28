@@ -53,6 +53,67 @@ test('inbox order, j/k, reader body and restored cursor @smoke', async ({
   await cursorRow.dispose()
 })
 
+test('a collapsed reader sidebar waits for Show contact pane and loads the current sender', async ({
+  page, stack,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('ultrahuman.ui', JSON.stringify({ contactsCollapsed: true })))
+  const profileReads = []
+  page.on('request', request => {
+    const url = new URL(request.url())
+    const q = url.searchParams.get('q')
+    if (/\/contacts\/[^/]+\/threads$/.test(url.pathname))
+      profileReads.push(decodeURIComponent(url.pathname.split('/').at(-2)) + ':' + url.searchParams.get('limit'))
+    if ((url.pathname.endsWith('/contacts') && q?.includes('@')) ||
+        (url.pathname.endsWith('/search') && q?.startsWith('from:'))) profileReads.push(q)
+  })
+  await page.goto(new URL('/0/inbox', stack.web).href)
+  await rows(page).first().click()
+  await expect(page.locator('.MessagePane-expanded.isFocus')).toBeVisible()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Escape')
+  const row = rows(page).nth(2)
+  const id = await rowId(row)
+  await row.click()
+  const message = page.locator('.MessagePane-expanded.isFocus')
+  await expect(message).toBeVisible()
+  const messageId = await message.locator('..').getAttribute('data-message-id')
+  const detail = await stack.api('/threads/' + id)
+  const email = detail.messages.find(m => m.id === messageId).from.email
+  expect(profileReads).toEqual([])
+  await page.getByRole('button', { name: 'Show contact pane' }).click()
+  await expect(page.locator('.ContactEmail bdi')).toHaveText(email)
+  await expect.poll(() => profileReads).toContain(email)
+  await expect.poll(() => profileReads).toContain(email.toLowerCase() + ':5')
+  const recent = await stack.api('/contacts/' + encodeURIComponent(email) + '/threads?limit=5')
+  expect(recent.threads.length).toBeGreaterThan(0)
+  await expect(page.locator('.ContactThread span')).toHaveText(
+    recent.threads.filter(t => t.id !== id).slice(0, 4).map(t => t.subject || '(no subject)'),
+  )
+  expect(profileReads).not.toContain('from:' + email + ' OR to:' + email)
+  await page.getByRole('button', { name: 'Hide contact pane' }).click()
+  await expect(page.locator('#shell-right-pane')).toBeHidden()
+  await expect(message).toBeVisible()
+})
+
+test('Enter and Space activate the focused contact pane toggle', async ({ inbox: page }) => {
+  await focus(page).click()
+  const hide = page.getByRole('button', { name: 'Hide contact pane' })
+  const show = page.getByRole('button', { name: 'Show contact pane' })
+  await expect(page.locator('.ContactEmail bdi')).toBeVisible()
+  const reader = page.url()
+  await hide.focus()
+  for (const key of ['Enter', 'Space']) {
+    await page.keyboard.press(key)
+    await expect(show).toBeFocused()
+    await expect(page.locator('#shell-right-pane')).toBeHidden()
+    await page.keyboard.press(key)
+    await expect(hide).toBeFocused()
+    await expect(page.locator('.ContactEmail bdi')).toBeVisible()
+    await expect(page).toHaveURL(reader)
+    await expect(page.locator('.MessagePane-inlineCompose')).toHaveCount(0)
+  }
+})
+
 test('return from a resized reader reveals the cursor beyond virtual overscan', async ({
   inbox: page,
 }) => {
@@ -470,4 +531,71 @@ test('inbox snippet ellipsis follows visible copy after preheader padding', asyn
   await expect(snippet('Short preview')).toHaveText('Last day.', { timeout: 15000 })
   await expect(snippet('Padding only')).toBeEmpty()
   await expect(snippet('Long preview')).toHaveText(/^Weekly offers.*…$/)
+})
+
+test('opening a long read conversation leaves four rows above the final reply', async ({ page, stack }) => {
+  const { threads: [first] } = await stack.api('/lists/inbox')
+  await page.route('**/threads/' + first.id, async route => {
+    const response = await route.fetch()
+    const thread = await response.json()
+    const last = thread.messages.at(-1)
+    thread.messages = Array.from({ length: 17 }, (_, i) => ({
+      ...last, id: 'edition-' + i, isUnread: false, isDraft: false,
+      date: last.internalDate + i, internalDate: last.internalDate + i,
+      bodyHtml: '<p>Edition ' + i + '</p>', attachments: [],
+    }))
+    await route.fulfill({ response, json: thread })
+  })
+  await page.goto(stack.web + '0/inbox')
+  await expect(rows(page).first()).toHaveAttribute('id', 'ThreadListItem-' + first.id)
+  await page.keyboard.press('Enter')
+  const reply = page.locator('[data-message-id="edition-16"] iframe')
+  await expect(reply.contentFrame().locator('body')).toHaveText('Edition 16')
+  await expect(reply).toBeInViewport({ ratio: 1 })
+  const pane = page.locator('.ThreadPane-messages')
+  await expect.poll(() => pane.evaluate(el => el.scrollTop)).toBe(12 * 44)
+  const header = page.locator('.ThreadPane-header')
+  await expect(header).toHaveClass(/isScrolled/)
+  await pane.evaluate(el => { el.scrollTop = 0 })
+  await expect(header).not.toHaveClass(/isScrolled/)
+  await expect(pane).not.toHaveClass(/isScrolled/)
+  await pane.evaluate(el => { el.scrollTop = 40 })
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await expect.poll(() => pane.evaluate(el => el.scrollTop)).toBe(40)
+})
+
+test('expanding a calendar invitation loads one attachment into its message', async ({ page, stack }) => {
+  const { threads: [first] } = await stack.api('/lists/inbox')
+  await page.route('**/threads/' + first.id, async route => {
+    const response = await route.fetch()
+    const thread = await response.json()
+    const last = thread.messages.at(-1)
+    thread.messages = [
+      { ...last, id: 'invite-note', subject: 'Review', isUnread: false, isDraft: false,
+        attachments: [{ id: 'event', messageId: 'invite-note', filename: 'review.ics',
+          mimeType: 'text/calendar', size: 200, isInline: false }] },
+      { ...last, attachments: [], isUnread: false },
+    ]
+    await route.fulfill({ response, json: thread })
+  })
+  let reads = 0
+  await page.route('**/attachments/invite-note/event', route => {
+    reads++
+    return route.fulfill({
+      contentType: 'text/calendar',
+      body: ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'UID:design-review',
+        'DTSTART:20261126T120000Z', 'DTEND:20261126T123000Z', 'SUMMARY:Design review',
+        'END:VEVENT', 'END:VCALENDAR'].join('\r\n'),
+    })
+  })
+  await page.goto(stack.web + '0/inbox')
+  await expect(rows(page).first()).toHaveAttribute('id', 'ThreadListItem-' + first.id)
+  await page.keyboard.press('Enter')
+  const message = page.locator('[data-message-id="invite-note"]')
+  await expect(message.locator('.MessagePane-collapsed')).toBeVisible()
+  expect(reads).toBe(0)
+  await message.locator('.MessagePane-collapsed').click()
+  await expect(message.getByRole('article', { name: 'Design review' }).getByRole('button', { name: 'Add To Calendar' })).toBeVisible()
+  await expect(message.getByText('review.ics')).toHaveCount(0)
+  expect(reads).toBe(1)
 })
