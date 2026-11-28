@@ -9,6 +9,8 @@
 - `Gmail.draftId()` interpolates the raw Message-ID header into a Gmail `q=` (perf only).
 - Sync status flaps between `initial` and `error: "Sync failed. Retrying automatically."` during a large backfill (observed 2026-11-24 on a 4.5k-thread inbox) while progress keeps advancing; engine.ts:875 swallows the cause. Log the underlying error (HTTP status, Gmail reason, backoff delay) at warn level and expose `retryAt`/`attempt` in `/api/:account/sync` so the UI can say "Rate limited, retrying in 30 s" instead of a generic failure.
 
+- Draft sharing (codex/server-fastpath, UX-018 server portion): `store.setDraftShare` hard-codes the renderer origin `http://127.0.0.1:5173` into the share link; derive it from the request origin / a configured renderer URL (Electron serves a different origin), or return a relative path and let the client absolutise it. Client toggle/dialog/toasts still to be wired per `apps/server/HANDOFF-SHARE.md`.
+
 ## packages/mail-render
 - Add an input size cap (a few MB) at the sync/host layer: parse5 is quadratic on nesting depth (20k divs → 2.2 s) and attribute count (40k attrs → 3.3 s).
 - Light-DOM class passthrough: sender `class` survives; hosts must render in a shadow root or iframe (default). Consider prefixing classes `email-`.
