@@ -5,12 +5,16 @@ export function HintButton({
   label,
   shortcut,
   description,
+  pressed,
+  disabled,
   children,
   className = '',
   onClick,
 }: {
   label: string
   shortcut?: string
+  pressed?: boolean
+  disabled?: boolean
   description?: string
   children: ReactNode
   className?: string
@@ -48,6 +52,8 @@ export function HintButton({
       <button
         type="button"
         aria-label={label}
+        aria-pressed={pressed}
+        disabled={disabled}
         className={'ComposeHint ' + className}
         onClick={onClick}
       >

@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useMemo, useRef } from 'react'
 import { flushSync } from 'react-dom'
 import { useStore } from 'zustand'
 import type { ListId, Modifier, Thread } from '@ultrahuman/core'
@@ -74,8 +74,14 @@ export function useCommandMailbox(
   const theme = useStore(preferences, (s) => s.theme)
   const dispatch = useDispatchModifier(),
     ticket = useRef<ReturnType<typeof dispatch>>()
+  const draftThread = useMemo(() => {
+    if (!draftId || draft?.threadId) return draft?.threadId
+    const local = 'draft:' + draftId
+    if (entities[local]) return local
+    return Object.values(entities).find((t) => t.meta.draftShares?.some((s) => s.draftId === draftId))?.id
+  }, [draftId, draft?.threadId, entities])
   const id = draftId
-    ? draft?.threadId
+    ? draftThread
     : route.kind === 'thread'
       ? route.threadId
       : list.ids[cursor.focus]

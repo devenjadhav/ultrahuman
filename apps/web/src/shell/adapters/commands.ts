@@ -48,6 +48,7 @@ export const readerActions = {
   ACTION_PANE_BACK: 'back',
 } as const satisfies Record<string, keyof ThreadPaneController>
 export const editorActions = {
+  TOGGLE_SHARE_DRAFT: 'toggleShare',
   ATTACH: 'attach',
   INSERT_IMAGE: 'insertImage',
   INSERT_EMOJI: 'insertEmoji',

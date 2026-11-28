@@ -405,3 +405,113 @@
 :is(.Theme-snow:not(.Theme-light), .Theme-carbon:not(.Theme-dark)) .ComposeForm-icon:is(:hover, :focus-visible) .ComposeForm-icon-icon {
   opacity: .5;
 }
+
+/* web_style.page.css 26581–26608, 30225–30286 */
+.ComposeForm .AnimatedSlider {
+  vertical-align: top;
+  margin-left: 8px;
+}
+.ComposeForm .DraftShareStatus {
+  margin-bottom: 4px;
+  font-weight: 600;
+  line-height: 24px;
+  color: var(--origin-color-text-base-subdued);
+}
+
+/* Shared-draft footer spacing and compact labels, web_style.page.css 31287–31332. */
+.ComposeForm-actionPane.Flag-Shared-Drafts-On .ComposeForm-submit-clickable,
+.ComposeForm-actionPane.Flag-Shared-Drafts-On .ComposeForm-remind-me-clickable {
+    margin-right: 12px
+}
+
+@container compose-form-action-pane (max-width: 640px) {
+
+    .ComposeForm-actionPane.Flag-Shared-Drafts-On .ComposeForm-submit-clickable,
+    .ComposeForm-actionPane.Flag-Shared-Drafts-On .ComposeForm-remind-me-clickable {
+        margin-right: 8px
+    }
+}
+
+@container compose-form-action-pane (max-width: 450px) {
+
+    .ComposeForm-actionPane.Flag-Shared-Drafts-On .ComposeForm-submit-clickable,
+    .ComposeForm-actionPane.Flag-Shared-Drafts-On .ComposeForm-remind-me-clickable {
+        margin-right: 4px
+    }
+}
+
+.isPopoutReply .ComposeForm-actionPane.Flag-Shared-Drafts-On .ComposeForm-submit-clickable,
+.isPopoutReply .ComposeForm-actionPane.Flag-Shared-Drafts-On .ComposeForm-remind-me-clickable {
+    margin-right: 6px
+}
+
+@container compose-form-action-pane (max-width: 450px) {
+
+    .ComposeForm-actionPane.Flag-Shared-Drafts-On.has-both-dates .ComposeForm-submit-clickable,
+    .ComposeForm-actionPane.Flag-Shared-Drafts-On.has-both-dates .ComposeForm-remind-me-clickable {
+        margin-right: 0
+    }
+}
+
+@container compose-form-action-pane (max-width: 480px) {
+    .cq-hide-draft-most-compact {
+        display: none
+    }
+}
+
+@container compose-form-action-pane (max-width: 560px) {
+    .cq-hide-draft-extra-compact {
+        display: none
+    }
+}
+
+
+/* web_style.page.css 31904–31909 */
+.ComposeForm .ComposeForm-share-draft-button {
+  display: block;
+  padding: 10px;
+  margin: -10px;
+  cursor: pointer;
+}
+
+/* AnimatedSlider, page.js 238957–238986. The 60 fps track finishes entering
+   at frame 9.6, then the knob reaches the right edge at frame 28.8. */
+.ComposeForm .AnimatedSlider {
+  transform: scale(1);
+  transition: transform 160ms ease-out, display 480ms allow-discrete;
+}
+.ComposeForm .AnimatedSlider:not(.checked) {
+  display: none;
+  transform: scale(0);
+  transition-delay: 320ms, 0ms;
+}
+@starting-style {
+  .ComposeForm .AnimatedSlider.checked {
+    transform: scale(0);
+  }
+  .ComposeForm .AnimatedSlider.checked > .slider::before {
+    transform: translateX(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ComposeForm .AnimatedSlider,
+  .ComposeForm .AnimatedSlider .slider,
+  .ComposeForm .AnimatedSlider .slider::before {
+    transition: none;
+  }
+}
+
+/* ShareThreadDialog actions, web_style.page.css 180109–180131. */
+.Dialog-Share-Thread .Dialog-action-container {
+  height: 52px;
+  padding-top: 16px;
+  border-top: 1px solid var(--origin-color-border-base-default);
+}
+.Dialog-Share-Thread .Dialog-action {
+  border: 0;
+  height: 36px;
+  top: 0;
+}
+.Dialog-Share-Thread .Dialog-action.isSecondary {
+  background: transparent;
+}

@@ -434,3 +434,16 @@ it('keeps a draft open when navigation cannot flush the latest edit', async () =
   expect(subject).toHaveProperty('value', 'Keep editing')
   stop()
 })
+
+it('rebuilds a stale share path with separately encoded account, thread and local draft IDs', async () => {
+  const { writeDraftShare, draftSharePath } = await import('./draftSharing')
+  const { ApiError } = await import('../../data/api/client')
+  const { account, box } = await fixture()
+  expect(draftSharePath('a/b', 'draft:g/d', 'gmail:x/y')).toBe('users/a%2Fb/threads/draft%3Ag%2Fd/messages/gmail%3Ax%2Fy')
+  const get = vi.spyOn(box.api, 'get').mockResolvedValue([{ id: 'gmail:x/y', threadId: 'new/thread' }])
+  const container = { draftId: 'gmail:x/y', status: 'private', participants: [], link: null, sharedAt: null }
+  const post = vi.spyOn(box.api, 'post').mockRejectedValueOnce(new ApiError(404, '')).mockResolvedValue({ container })
+  await expect(writeDraftShare(box, account, container.draftId, 'old')).resolves.toEqual({ threadId: 'new/thread', container })
+  expect(get).toHaveBeenCalledTimes(1)
+  expect(post).toHaveBeenLastCalledWith('/api/demo/drafts/unshare', { path: 'users/demo/threads/new%2Fthread/messages/gmail%3Ax%2Fy' })
+})

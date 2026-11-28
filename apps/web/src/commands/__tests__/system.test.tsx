@@ -96,7 +96,9 @@ describe('mailbox keyboard entry points', () => {
       expect(seen.at(-1)).toBe('TOGGLE_SHARE_DRAFT')
       act(() =>
         box.ingest([
-          { ...thread, meta: { ...thread.meta, sharedDraft: true } },
+          { ...thread, meta: { ...thread.meta, sharedDraft: true, draftShares: [{
+            draftId: draft.id, status: 'team-shared', participants: [], name: 'Alex', link: 'local', sharedAt: 1,
+          }] } },
         ]),
       )
       key('K', { ctrlKey: true, shiftKey: true })
