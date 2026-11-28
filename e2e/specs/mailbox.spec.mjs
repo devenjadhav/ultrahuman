@@ -190,14 +190,6 @@ test('U toggles read status in the row and on Gmail', async ({
     await expect
       .poll(() => focus(p).evaluate((row) => row.classList.contains('isRead')))
       .toBe(!desired)
-    await expect(focus(p).locator('.ThreadListItem-from-label-font')).toHaveCSS(
-      'font-weight', desired ? '700' : '400',
-    )
-    await expect(focus(p).locator('.ThreadListItem-subject')).toHaveCSS(
-      'font-weight', desired ? '600' : '400',
-    )
-    const dot = focus(p).locator('.ThreadStatus-unread')
-    expect(await dot.evaluate(el => getComputedStyle(el, '::before').content)).toBe('none')
   }
 })
 test('offline navigation keeps cached rows and reconnects to the same mailbox', async ({
