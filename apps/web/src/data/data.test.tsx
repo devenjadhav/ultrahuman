@@ -407,6 +407,19 @@ describe('mailbox', () => {
     await waitFor(() => expect(box.state.threads.t1).toBeUndefined())
     expect(box.state.retryableErrors).toHaveLength(0)
   })
+  it.each([
+    { ids: ['t2'], kept: true },
+    { ids: ['t1'], kept: false },
+    { ids: undefined, kept: false },
+  ])('reconciles prefetched bodies on refresh (ids=$ids, kept=$kept)', async ({ ids, kept }) => {
+    const runtime = fakeServer()
+    const box = runtime.mailbox('demo')
+    await box.load('inbox')
+    await box.prefetchThreads(['t1'])
+    runtime.refresh(box, ids, ['inbox'])
+    await waitFor(() => expect(box.list('inbox').pending).toBe(false))
+    expect(box.hasPrefetchedThread('t1')).toBe(kept)
+  })
   it('refreshes affected lists on server events', async () => {
     const r = fakeServer(),
       b = r.mailbox('demo'),

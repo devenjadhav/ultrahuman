@@ -65,18 +65,24 @@ export class Runtime {
     ids?: string[],
     lists = Object.keys(box.state.lists) as import('@ultrahuman/core').ListId[],
   ) {
+    const keepMatchingPreloads = ids !== undefined
     if (!ids) {
       box.prefetchThreads([])
       ids = Object.keys(box.state.threads).filter(
         (id) => box.state.threads[id]?.messages,
       )
     }
-    for (const l of lists) if (box.state.lists[l]) void box.load(l, 'refresh')
     for (const id of ids) {
       if (!box.state.threads[id]) continue
       box.invalidateDetail(id)
       if (box.state.threads[id]?.messages)
         box.refreshDetail(id)
+    }
+    // A scoped change invalidates the named bodies, even if their summaries
+    // stay identical. Other speculative bodies can survive list reconciliation.
+    for (const l of lists) {
+      if (box.state.lists[l])
+        void box.load(l, 'refresh', undefined, { keepMatchingPreloads })
     }
   }
   start(live = true) {
