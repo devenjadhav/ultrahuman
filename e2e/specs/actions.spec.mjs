@@ -40,6 +40,27 @@ test('theme change survives reload', async ({ inbox: p }) => {
   await expect(p.locator('body')).toHaveAttribute('data-origin-mode', 'dark')
 })
 
+test('Increase Unread Contrast changes row weights and preserves the unread dot', async ({ inbox: p }) => {
+  const read = rows(p).and(p.locator('.isRead')).first()
+  const unread = rows(p).and(p.locator(':not(.isRead)')).first()
+  for (const mode of ['Default', 'Increase Unread Contrast', 'Decrease Unread Contrast']) {
+    if (mode !== 'Default') await command(p, mode)
+    const increased = mode === 'Increase Unread Contrast'
+    await expect(read.locator('.ThreadListItem-from-label-font')).toHaveCSS('font-weight', increased ? '400' : '700')
+    await expect(read.locator('.ThreadListItem-subject')).toHaveCSS('font-weight', '400')
+    await expect(unread.locator('.ThreadListItem-from-label-font')).toHaveCSS('font-weight', '700')
+    await expect(unread.locator('.ThreadListItem-subject')).toHaveCSS('font-weight', increased ? '600' : '400')
+    const dot = unread.locator('.ThreadStatus-unread')
+    const style = await dot.evaluate(el => {
+      const { content, backgroundImage, transform } = getComputedStyle(el, '::before')
+      return { content, backgroundImage, transform }
+    })
+    expect(style.content).toBe('" "')
+    expect(style.backgroundImage).toContain('data:image/svg+xml')
+    expect(style.transform).toBe('none')
+  }
+})
+
 for (const folder of ['trash', 'snoozed']) {
   test('move focused thread to ' + folder, async ({ inbox: p, stack }) => {
     const id = await rowId(focus(p))
