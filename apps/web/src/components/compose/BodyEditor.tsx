@@ -242,7 +242,7 @@ export const BodyEditor = forwardRef<BodyApi, Props>(
       root.setAttribute('placeholder', latest.current.placeholder)
       function theme() {
         syncEmailFonts(f)
-        root.style.color = getComputedStyle(f).color
+        doc.body.style.color = getComputedStyle(f).color
       }
       theme()
       resize()

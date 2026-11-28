@@ -220,3 +220,24 @@ for (const appearance of ['snow', 'carbon']) {
     expect(serious).toEqual([])
   })
 }
+
+for (const [appearance, foreground] of [
+  ['carbon', 'rgb(233, 234, 234)'],
+  ['dark', 'rgb(255, 255, 255)'],
+]) {
+  test('compose and reply text inherit the ' + appearance + ' foreground', async ({ page, fakeURL }) => {
+    await page.addInitScript((appearance) => {
+      localStorage.setItem('ultrahuman.ui', JSON.stringify({ appearance }))
+    }, appearance)
+    for (const view of ['compose', 'thread']) {
+      await page.goto(fakeURL)
+      await openView(page, view)
+      if (view === 'thread') await page.keyboard.press('r')
+      const frame = page.frameLocator('iframe.Sandbox')
+      const editor = frame.getByRole('textbox', { name: 'Message body' })
+      await editor.pressSequentially('The meeting starts at noon.')
+      await expect(editor.getByText('The meeting starts at noon.', { exact: true })).toHaveCSS('color', foreground)
+      await expect(frame.locator('body')).toHaveCSS('color', foreground)
+    }
+  })
+}
