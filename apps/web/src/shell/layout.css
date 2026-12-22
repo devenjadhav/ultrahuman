@@ -388,3 +388,20 @@ body:has(.LayerTarget-modal > .Command, .LayerTarget-modal > .ShortcutsHelp)
 .shell-availability > .ShareAvailability > h2 {
   display: none;
 }
+.LeftRail-app-switcher button {
+  color: var(--origin-color-menu-icon-default);
+  transition: color 75ms cubic-bezier(0.25, 0.08, 0.01, 0.96);
+}
+.LeftRail-app-switcher button:is(:hover, .active) {
+  color: var(--origin-color-menu-icon-hover);
+}
+.isInboxZero .LeftRail-app-switcher button {
+  color: var(--origin-color-icon-light-default);
+}
+.isInboxZero .LeftRail-app-switcher button:is(:hover, .active) {
+  color: var(--origin-color-icon-light-hover);
+}
+/* The envelope ships with its own fill, the calendar with currentColor. */
+.LeftRail-app-switcher button path {
+  fill: currentColor;
+}

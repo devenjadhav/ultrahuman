@@ -13,7 +13,8 @@ import { CalendarInvite } from '../Invite'
 import { CalendarController } from '../controller'
 import { FakeCalendarProvider } from '../fake'
 import { SeeYourWeekPage } from '../Page'
-import { ShareAvailability } from '../availability'
+import { MeetWith, ShareAvailability } from '../availability'
+import { GoogleCalendarProvider } from '../google'
 import google from './fixtures/google.ics?raw'
 afterEach(() => {
   cleanup()
@@ -62,6 +63,7 @@ it('renders 9am on both sides of the DST weekend and supports create/edit/delete
     name: 'Studio standup',
   })
   expect(blocks).toHaveLength(5)
+  expect(screen.queryByText('Booking Pages')).toBeNull()
   expect(blocks.every((b) => b.style.top === '396px')).toBe(true)
   act(() => controller.prev())
   await waitFor(() =>
@@ -154,4 +156,100 @@ it('reads and updates account calendar URLs including browser navigation', async
     window.dispatchEvent(new Event('popstate'))
   })
   expect(document.querySelectorAll('.SYWCalendarDay')).toHaveLength(7)
+})
+
+it('finds times despite a holidays calendar and cancels without searching again', async () => {
+  const asked: string[][] = []
+  const fetcher = vi.fn(
+    async (input: URL | RequestInfo, init?: RequestInit) => {
+      if (String(input).includes('calendarList'))
+        return Response.json({
+          items: [
+            { id: 'me@example.com', summary: 'Me', accessRole: 'owner' },
+            {
+              id: 'en.uk#holiday@group.v.calendar.google.com',
+              summary: 'Holidays',
+              accessRole: 'reader',
+            },
+          ],
+        })
+      const ids = JSON.parse(String(init!.body)).items.map(
+        (i: { id: string }) => i.id,
+      )
+      asked.push(ids)
+      return Response.json({
+        calendars: Object.fromEntries(
+          ids.map((id: string) => [
+            id,
+            /holiday|private/.test(id)
+              ? { busy: [], errors: [{ reason: 'notFound' }] }
+              : { busy: [] },
+          ]),
+        ),
+      })
+    },
+  )
+  render(
+    <MeetWith
+      provider={
+        new GoogleCalendarProvider(
+          'a',
+          'me@example.com',
+          'http://localhost',
+          fetcher,
+        )
+      }
+      date="2026-03-02"
+      zone="UTC"
+      now={new Date('2026-03-02T08:00Z')}
+      onPick={() => {}}
+    />,
+  )
+  const find = (email: string) => {
+    fireEvent.change(screen.getByLabelText('Meet with'), {
+      target: { value: email },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Find Time' }))
+  }
+  find('guest@example.com')
+  await screen.findByRole('button', { name: /9:00 AM/ })
+  expect(asked).toEqual([['me@example.com', 'guest@example.com']])
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(screen.queryByRole('button', { name: /9:00 AM/ })).toBeNull()
+  screen.getByRole('button', { name: 'Find Time' })
+  find('private@example.com')
+  expect((await screen.findByRole('alert')).textContent).toBe(
+    'Availability unavailable for private@example.com',
+  )
+  expect(screen.queryByText('Show next availability')).toBeNull()
+})
+
+it('shows the last loaded week at once when the calendar is reopened', async () => {
+  const provider = new FakeCalendarProvider('2026-11-23', 'UTC')
+  const page = () => (
+    <SeeYourWeekPage
+      provider={provider}
+      controller={
+        new CalendarController('UTC', () => new Date('2026-11-23T12:00Z'))
+      }
+    />
+  )
+  const first = render(page())
+  expect(screen.queryAllByText(/Studio standup/)).toHaveLength(0)
+  const count = (await screen.findAllByText(/Studio standup/)).length
+  first.unmount()
+  // Google has not answered yet, and a change elsewhere dropped the range cache.
+  provider.invalidate()
+  const calendars = await provider.listCalendars()
+  let answer = () => {}
+  vi.spyOn(provider, 'listCalendars').mockReturnValue(
+    new Promise((resolve) => {
+      answer = () => resolve(calendars.slice(0, 1))
+    }),
+  )
+  render(page())
+  expect(screen.getAllByText(/Studio standup/)).toHaveLength(count)
+  expect(screen.getByText('Personal')).toBeTruthy()
+  await act(async () => answer())
+  await waitFor(() => expect(screen.queryByText('Personal')).toBeNull())
 })

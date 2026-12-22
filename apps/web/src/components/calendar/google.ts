@@ -126,6 +126,7 @@ export class GoogleCalendarProvider
         color: nearestColor(c.backgroundColor),
         writable: ['writer', 'owner'].includes(c.accessRole),
         busyOnly: c.accessRole === 'freeBusyReader',
+        generated: c.id.endsWith('@group.v.calendar.google.com'),
         timeZone: c.timeZone ?? browserZone,
         primary: c.primary,
       }),

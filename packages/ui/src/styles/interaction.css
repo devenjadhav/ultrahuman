@@ -3,6 +3,9 @@
   border: 0; padding: 0; background: transparent; color: inherit; font: inherit; cursor: pointer;
 }
 .Dialog-close .Close-icon { display: block }
+/* The X stays 24px/32px from the corner; as a button it needs a box that fits it. */
+.Dialog-close { top: 12px; right: 20px; padding: 12px; border-radius: 6px; line-height: 0 }
+.Dialog-close .Close-clickable { display: block; margin: 0; padding: 0 }
 .Dialog { overflow-y: auto; max-width: 100% }
 .Dialog[data-size=small] { width: 340px }
 .Dialog[data-size=large] { width: 582px }

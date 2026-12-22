@@ -12,33 +12,37 @@ export interface Folder {
   hidden?: boolean
   count?: number
 }
+export const builtInSplits = [
+  {
+    id: 'inbox',
+    name: 'Inbox',
+    tip: 'Every conversation not marked done',
+  },
+  {
+    id: 'important',
+    name: 'Important',
+    tip: 'Direct, personal, and high priority messages.',
+  },
+  {
+    id: 'other',
+    name: 'Other',
+    tip: 'Split conversations from marketing, social networks, and automatic updates.',
+  },
+] as const
 export function useFolders(
   active: ListId,
   splits: SplitInbox[],
   hideEmpty: boolean,
   showUnread: boolean,
+  hideOther = false,
 ) {
   const box = useMailbox()
   const folders = useMemo<Folder[]>(
     () => [
-      {
-        id: 'inbox',
-        name: 'Inbox',
-        tip: 'Every conversation not marked done',
-        hideWhenEmpty: false,
-      },
-      {
-        id: 'important',
-        name: 'Important',
-        tip: 'Direct, personal, and high priority messages.',
-        hideWhenEmpty: false,
-      },
-      {
-        id: 'other',
-        name: 'Other',
-        tip: 'Split conversations from marketing, social networks, and automatic updates.',
-        hideWhenEmpty: hideEmpty,
-      },
+      ...builtInSplits.map((s) => ({
+        ...s,
+        hideWhenEmpty: s.id === 'other' && (hideOther || hideEmpty),
+      })),
       ...[...splits]
         .sort((a, b) => a.position - b.position)
         .map((s) => ({
@@ -48,7 +52,7 @@ export function useFolders(
           hideWhenEmpty: s.hideWhenEmpty || hideEmpty,
         })),
     ],
-    [splits, hideEmpty],
+    [splits, hideEmpty, hideOther],
   )
   useEffect(() => {
     if (!inboxFamily(active)) return

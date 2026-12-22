@@ -63,17 +63,31 @@ function loadSettings(key: string): Settings {
     return defaults
   }
 }
+type CalendarData = { events: CalendarEvent[]; calendars: Calendar[] }
+/** Last loaded weeks, so leaving the calendar and coming back never blanks it. */
+const loaded = new WeakMap<CalendarProvider, Map<string, CalendarData>>()
+function remember(provider: CalendarProvider, key: string, data: CalendarData) {
+  const weeks = loaded.get(provider) ?? new Map<string, CalendarData>()
+  loaded.set(provider, weeks)
+  weeks.delete(key)
+  weeks.set(key, data)
+  if (weeks.size > 12) weeks.delete(weeks.keys().next().value!)
+}
 function useCalendarData(
   provider: CalendarProvider,
   start: string,
   end: string,
 ) {
-  const [data, set] = useState<{
-    events: CalendarEvent[]
-    calendars: Calendar[]
-    error?: string
-    loading: boolean
-  }>({ events: [], calendars: [], loading: true })
+  const key = start + '/' + end
+  const initial = () => {
+    const last = loaded.get(provider)?.get(key)
+    return last
+      ? { ...last, loading: false }
+      : { events: [], calendars: [], loading: true }
+  }
+  const [data, set] = useState<
+    CalendarData & { error?: string; loading: boolean }
+  >(initial)
   useEffect(() => {
     let generation = 0
     const refresh = () => {
@@ -83,7 +97,9 @@ function useCalendarData(
         provider.listEvents({ start, end }),
       ]).then(
         ([calendars, events]) => {
-          if (g === generation) set({ events, calendars, loading: false })
+          if (g !== generation) return
+          remember(provider, key, { events, calendars })
+          set({ events, calendars, loading: false })
         },
         (e) => {
           if (g === generation)
@@ -91,7 +107,7 @@ function useCalendarData(
         },
       )
     }
-    set({ events: [], calendars: [], loading: true })
+    set(initial())
     refresh()
     const off = provider.subscribe(refresh)
     window.addEventListener('focus', provider.invalidate)
@@ -182,6 +198,8 @@ function MiniMonth({
   )
 }
 export interface CalendarPageProps {
+  /** Off until a booking service can publish the pages and give them a link. */
+  bookingPages?: boolean
   provider: CalendarProvider
   controller?: CalendarController
   onClose?: () => void
@@ -199,6 +217,7 @@ export function SeeYourWeekPage({
   onRequestAI,
   onInsert,
   dayBackground,
+  bookingPages = false,
 }: CalendarPageProps) {
   const { controller, date, view, create, todayRequest } =
       useCalendarController(supplied),
@@ -631,33 +650,35 @@ export function SeeYourWeekPage({
                 })
               }
             />
-            <section>
-              <header className="CalendarAccountList-header">
-                <Icon name="link" />
-                <h2>Booking Pages</h2>
-                <button
-                  aria-label="Add booking page"
-                  onClick={() => {
-                    setBooking(undefined)
-                    setTool('booking')
-                  }}
-                >
-                  <Icon name="plus" />
-                </button>
-              </header>
-              {settings.bookings.map((b, i) => (
-                <button
-                  className="CalendarRow"
-                  key={i}
-                  onClick={() => {
-                    setBooking(i)
-                    setTool('booking')
-                  }}
-                >
-                  {b.title}
-                </button>
-              ))}
-            </section>
+            {bookingPages && (
+              <section>
+                <header className="CalendarAccountList-header">
+                  <Icon name="link" />
+                  <h2>Booking Pages</h2>
+                  <button
+                    aria-label="Add booking page"
+                    onClick={() => {
+                      setBooking(undefined)
+                      setTool('booking')
+                    }}
+                  >
+                    <Icon name="plus" />
+                  </button>
+                </header>
+                {settings.bookings.map((b, i) => (
+                  <button
+                    className="CalendarRow"
+                    key={i}
+                    onClick={() => {
+                      setBooking(i)
+                      setTool('booking')
+                    }}
+                  >
+                    {b.title}
+                  </button>
+                ))}
+              </section>
+            )}
             <section>
               <header className="CalendarAccountList-header">
                 <Icon name="calendar" />
