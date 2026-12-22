@@ -31,6 +31,7 @@ import {
 } from '../../data/hooks'
 import { navigate } from '../../data/router'
 import { SplitTabs, useFolders } from '../split-inbox/SplitTabs'
+import { useSettings } from '../settings/store'
 import {
   useMountedController,
   type ListCallbacks,
@@ -163,6 +164,7 @@ function ThreadList(props: ListViewProps) {
     splits,
     props.hideEmptySplits ?? hideEmpty,
     unreadMode,
+    useSettings(accountId).flags.hideOtherWhenEmpty,
   )
   const [selectingAll, setSelectingAll] = useState(false)
   const [scanning, setScanning] = useState(false),

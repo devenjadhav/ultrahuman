@@ -141,6 +141,10 @@ export const buildAvailabilityText = (block: AvailabilityBlock) =>
   renderAvailability(block, false)
 export const buildAvailabilityHtml = (block: AvailabilityBlock) =>
   renderAvailability(block, true)
+const reason = (e: unknown) => (e instanceof Error ? e.message : String(e))
+const isEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)
+const conflictIds = async (provider: CalendarProvider) =>
+  (await provider.listCalendars()).filter((c) => !c.generated).map((c) => c.id)
 function useFreeTimes(
   provider: CalendarProvider,
   day: string,
@@ -165,14 +169,13 @@ function useFreeTimes(
     let active = true
     setResponse(undefined)
     async function load() {
-      const calendars = await provider.listCalendars()
       const busy = await provider.freeBusy(rangeFor(days, zone), [
-        ...new Set([...calendars.map((c) => c.id), ...guests]),
+        ...new Set([...(await conflictIds(provider)), ...guests]),
       ])
       if (active) setResponse({ key, busy: Object.values(busy).flat() })
     }
     void load().catch((e) => {
-      if (active) setResponse({ key, busy: [], error: String(e) })
+      if (active) setResponse({ key, busy: [], error: reason(e) })
     })
     return () => {
       active = false
@@ -266,7 +269,9 @@ export function ShareAvailability({
     [error, setError] = useState(''),
     [pending, setPending] = useState(false)
   const guests = guest.split(/[,;\s]+/).filter(Boolean)
-  const checkedGuests = guests.filter((email) => !ignored.includes(email))
+  const checkedGuests = guests.filter(
+    (email) => isEmail(email) && !ignored.includes(email),
+  )
   const free = useFreeTimes(
     provider,
     day,
@@ -280,12 +285,14 @@ export function ShareAvailability({
     setPending(true)
     setError('')
     try {
+      if (!guests.every(isEmail))
+        throw Error('Enter a full email address for each guest.')
       if (createBookingLink && !navigator.onLine)
         throw Error('Sharing availability is not available when offline.')
       if (createBookingLink && !guests.length)
         throw Error('Include at least one attendee to share availability.')
       const ids = [
-        ...(await provider.listCalendars()).map((c) => c.id),
+        ...(await conflictIds(provider)),
         ...checkedGuests,
       ]
       const sorted = [...selected].sort((a, b) =>
@@ -319,7 +326,7 @@ export function ShareAvailability({
         output,
       )
     } catch (e) {
-      setError(String(e))
+      setError(reason(e))
     } finally {
       setPending(false)
     }
@@ -534,11 +541,19 @@ export function MeetWith({
         />
         <div className="MeetWith-findTimeContainer">
           {submitted ? (
-            <button type="button" onClick={() => setSubmitted('')}>
+            // Keyed so this node never becomes the submit button mid-click.
+            <button
+              key="cancel"
+              type="button"
+              onClick={() => {
+                setGuest('')
+                setSubmitted('')
+              }}
+            >
               Cancel
             </button>
           ) : (
-            <button disabled={!guest} type="submit">
+            <button key="find" disabled={!guest} type="submit">
               Find Time
             </button>
           )}
@@ -616,7 +631,7 @@ function FindTimes({
       ) : (
         'No availability this week'
       )}
-      {offset < 14 && (
+      {offset < 14 && !free.error && !free.loading && (
         <button onClick={() => setOffset(offset + 7)}>
           Show next availability
         </button>
@@ -722,51 +737,59 @@ export function RecurringAvailability({
       <label>
         Description
         <textarea
+          rows={2}
           value={s.description ?? ''}
           onChange={(e) => set({ ...s, description: e.target.value })}
         />
       </label>
       <fieldset>
         <legend>Scheduling Window</legend>
-        <label>
-          Minimum notice (hours)
+        <label className="RecurringAvailability-buffer">
+          Require
           <input
             type="number"
+            aria-label="Minimum notice (hours)"
             min="0"
             max="99"
             value={s.minimumNotice}
             onChange={(e) => set({ ...s, minimumNotice: +e.target.value })}
           />
+          {s.minimumNotice === 1 ? 'hour' : 'hours'} minimum notice
         </label>
-        <label>
-          Book ahead (days)
+        <label className="RecurringAvailability-buffer">
+          Book up to
           <input
             type="number"
+            aria-label="Book ahead (days)"
             min="1"
             max="60"
             value={s.daysAhead}
             onChange={(e) => set({ ...s, daysAhead: +e.target.value })}
           />
+          {s.daysAhead === 1 ? 'day' : 'days'} in the future
         </label>
       </fieldset>
-      <div className="Repeat-days">
-        {['Sun', 'Mon', 'Tue', 'Wed', 'Thur', 'Fri', 'Sat'].map((d, i) => (
-          <button
-            type="button"
-            key={d}
-            aria-pressed={s.weekdays.includes(i)}
-            onClick={() =>
-              set({
-                ...s,
-                weekdays: s.weekdays.includes(i)
-                  ? s.weekdays.filter((n) => n !== i)
-                  : [...s.weekdays, i],
-              })
-            }
-          >
-            {d}
-          </button>
-        ))}
+      <div className="RecurringAvailability-field">
+        <span aria-hidden="true">Days</span>
+        <div className="Repeat-days" role="group" aria-label="Available days">
+          {['Sun', 'Mon', 'Tue', 'Wed', 'Thur', 'Fri', 'Sat'].map((d, i) => (
+            <button
+              type="button"
+              key={d}
+              aria-pressed={s.weekdays.includes(i)}
+              onClick={() =>
+                set({
+                  ...s,
+                  weekdays: s.weekdays.includes(i)
+                    ? s.weekdays.filter((n) => n !== i)
+                    : [...s.weekdays, i],
+                })
+              }
+            >
+              {d}
+            </button>
+          ))}
+        </div>
       </div>
       <label>
         From
@@ -813,23 +836,34 @@ export function RecurringAvailability({
             onChange={(e) => set({ ...s, cohosts: e.target.value.split(',') })}
           />
         </label>
-        {calendars.map((c) => (
-          <label key={c.id}>
-            <input
-              type="checkbox"
-              checked={(s.conflictCalendars ?? []).includes(c.id)}
-              onChange={(e) =>
-                set({
-                  ...s,
-                  conflictCalendars: e.target.checked
-                    ? [...(s.conflictCalendars ?? []), c.id]
-                    : s.conflictCalendars?.filter((id) => id !== c.id),
-                })
-              }
-            />
-            {c.name}
-          </label>
-        ))}
+        {calendars.length > 0 && (
+          <div className="RecurringAvailability-field">
+            <span aria-hidden="true">Your Calendars</span>
+            <div
+              className="RecurringAvailability-calendars"
+              role="group"
+              aria-label="Your Calendars"
+            >
+              {calendars.map((c) => (
+                <label key={c.id} className="RecurringAvailability-calendar-row">
+                  <input
+                    type="checkbox"
+                    checked={(s.conflictCalendars ?? []).includes(c.id)}
+                    onChange={(e) =>
+                      set({
+                        ...s,
+                        conflictCalendars: e.target.checked
+                          ? [...(s.conflictCalendars ?? []), c.id]
+                          : s.conflictCalendars?.filter((id) => id !== c.id),
+                      })
+                    }
+                  />
+                  <span>{c.name}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
       </fieldset>
       <footer>
         <button

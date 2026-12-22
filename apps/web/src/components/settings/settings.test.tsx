@@ -170,6 +170,46 @@ it('validates reserved or duplicate splits and saves a new query over the servic
   })
   expect(validateSplit('work', 'from:b', writes)).toMatch(/already exists/)
 })
+it('lists the built-in splits and hides empty ones individually or together', async () => {
+  const team: SplitInbox = {
+    id: 'team',
+    accountId: 'a',
+    name: 'Team',
+    position: 0,
+    hideWhenEmpty: false,
+    rule: { kind: 'query', query: 'from:example.com' },
+  }
+  const writes: SplitInbox[] = []
+  const rt = runtime((path, m, body) => {
+    if (m === 'POST') {
+      writes.push(body as SplitInbox)
+      return body
+    }
+    return path.endsWith('/splits') ? [team] : []
+  })
+  const view = provider(
+    rt,
+    <Splits id="a" section="split-inbox" close={() => {}} />,
+  )
+  await screen.findByText('Team')
+  for (const name of ['Inbox', 'Important', 'Other']) screen.getByText(name)
+  fireEvent.click(screen.getByText('Inactive'))
+  expect(screen.queryByText('Important')).toBeNull()
+  screen.getByText('When you turn off a Split, it will appear here.')
+  view.unmount()
+  provider(
+    rt,
+    <Splits id="a" section="hide-empty-split-inboxes" close={() => {}} />,
+  )
+  const other = (await screen.findByLabelText('Other')) as HTMLInputElement
+  expect(screen.queryByLabelText('Important')).toBeNull()
+  fireEvent.click(other)
+  expect(new SettingsStore().account('a').flags.hideOtherWhenEmpty).toBe(true)
+  fireEvent.click(screen.getByText('Select all'))
+  await screen.findByText('Unselect all')
+  expect(other.checked).toBe(true)
+  expect(writes).toEqual([{ ...team, hideWhenEmpty: true }])
+})
 it('saves the snippet shortcut, escaped body and inserted variable', async () => {
   let saved: Snippet | undefined
   const rt = runtime((_p, m, body) => {

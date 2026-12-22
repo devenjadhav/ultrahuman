@@ -119,6 +119,7 @@ function Preview() {
               </button>
             </nav>
             <SeeYourWeekPage
+              bookingPages
               provider={provider}
               controller={controller}
               dayBackground={<CalendarInvite provider={provider} ics={ics} />}

@@ -696,8 +696,7 @@
 .CalendarCreateEvent label > textarea,
 .CalendarCreateEvent label > select,
 .ShareAvailability label > input,
-.ShareAvailability label > select,
-.RecurringAvailability label > input {
+.ShareAvailability label > select {
   flex: 1;
   margin-left: auto;
   max-width: 78%;
@@ -773,8 +772,7 @@
   padding: 14px 0 0;
   justify-content: flex-end;
 }
-.CalendarCreateEventRepeat input[type='number'],
-.RecurringAvailability input[type='number'] {
+.CalendarCreateEventRepeat input[type='number'] {
   width: 56px;
 }
 .Repeat-days {
@@ -977,13 +975,87 @@
 .SYWPopup:has(.RecurringAvailability) {
   scrollbar-width: thin;
 }
+.CalendarSurface .RecurringAvailability :is(label, .RecurringAvailability-field) {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 12px;
+  font-size: 12px;
+  line-height: 20px;
+}
+.CalendarSurface
+  .RecurringAvailability
+  :is(input:not([type='checkbox']), select, textarea) {
+  width: 100%;
+}
+.CalendarSurface
+  :is(
+    input:not([type='checkbox'], [type='radio']),
+    select,
+    textarea
+  ):focus-visible {
+  outline: 0;
+  border-bottom-color: var(--origin-color-border-base-active);
+  box-shadow: 0 1px 0 var(--origin-color-border-base-active);
+}
+.RecurringAvailability textarea {
+  resize: vertical;
+}
 .RecurringAvailability fieldset {
-  border: 1px solid var(--origin-color-border-base-subdued);
-  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  margin: 6px 0 0;
+  padding: 0;
+  border: 0;
+}
+.RecurringAvailability legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 20px;
+}
+.CalendarSurface .RecurringAvailability .RecurringAvailability-buffer {
+  display: flex;
+  gap: 6px;
+}
+.CalendarSurface .RecurringAvailability .RecurringAvailability-buffer input {
+  width: 44px;
+  text-align: center;
+}
+.RecurringAvailability .Repeat-days {
+  justify-content: space-between;
+}
+.CalendarSurface .RecurringAvailability .Repeat-days button {
+  flex: 1;
+  padding-inline: 0;
+}
+.CalendarSurface .RecurringAvailability .RecurringAvailability-calendar-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.RecurringAvailability-calendar-row input {
+  flex: none;
+  width: 14px;
+  height: 14px;
   margin: 0;
 }
-.RecurringAvailability fieldset label + label {
-  margin-top: 8px;
+.RecurringAvailability-calendar-row span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.CalendarSurface .RecurringAvailability > footer {
+  position: sticky;
+  bottom: 0;
+  margin: 0 -20px -20px;
+  padding: 14px 20px 16px;
+  background: var(--origin-color-background-elevated-default);
 }
 .SYWCalendarDay-events {
   display: flex;
@@ -1108,3 +1180,13 @@
 }
 
 .CalendarPopup-mask .Overlay-backdrop { background: transparent; }
+/* The legacy icons ship with red and blue placeholder fills. */
+.CalendarGlyph [fill='red'] {
+  fill: currentColor;
+}
+.CalendarGlyph circle[fill='blue'] {
+  fill: none;
+}
+.CalendarGlyph path[fill='blue'] {
+  fill: var(--origin-color-background-base-default);
+}

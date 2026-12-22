@@ -7,6 +7,7 @@ import { useRuntime, useCatalog, useMailbox, useLabels } from '../../data/hooks'
 import { plainText, escapedHtml, settings, useSettings } from './store'
 import { Dialog, Toggle, Actions } from './primitives'
 import { openSettings } from './controller'
+import { builtInSplits } from '../split-inbox/SplitTabs'
 function useSettingsCatalog(id: string) {
   const catalog = useCatalog(id),
     box = useMailbox(id)
@@ -216,12 +217,16 @@ export function Splits({
   const library = section === 'split-inbox-library',
     hide = section === 'hide-empty-split-inboxes'
   const shown = splits.filter(
-    (s) => hide || !!p.flags['inactive:' + s.id] === inactive,
+    (s) => !!p.flags['inactive:' + s.id] === (!hide && inactive),
   )
-  async function toggle(s: SplitInbox, value: boolean) {
+  const hideOther = !!p.flags.hideOtherWhenEmpty,
+    allHidden = hideOther && shown.every((s) => s.hideWhenEmpty)
+  async function toggle(rows: SplitInbox[], value: boolean) {
     setBusy(true)
     try {
-      await settings.saveSplit(rt, { ...s, hideWhenEmpty: value })
+      for (const s of rows)
+        if (s.hideWhenEmpty !== value)
+          await settings.saveSplit(rt, { ...s, hideWhenEmpty: value })
       fail('')
     } catch (e) {
       fail(String(e))
@@ -239,7 +244,13 @@ export function Splits({
             : 'Split Inbox Settings'
       }
       close={close}
-      className={library ? 'SplitInboxTemplateLibrary-dialog' : ''}
+      className={
+        library
+          ? 'SplitInboxTemplateLibrary-dialog'
+          : hide
+            ? 'HideEmptySplitsSettings'
+            : 'SplitInboxSettings'
+      }
     >
       {library ? (
         <>
@@ -301,12 +312,54 @@ export function Splits({
               </div>
             </>
           )}
-          {!hide && !shown.length && (
-            <p>
-              {inactive
-                ? 'When you turn off a Split, it will appear here.'
-                : 'When you add a Split, it will appear here.'}
-            </p>
+          {hide && (
+            <>
+              <div className="HideEmptySplitsSettings-subheader">
+                <p>
+                  Choose which Split Inboxes are hidden when they have no
+                  messages.
+                </p>
+                <button
+                  className="link"
+                  disabled={busy}
+                  onClick={() => {
+                    settings.setFlag(id, 'hideOtherWhenEmpty', !allHidden)
+                    void toggle(shown, !allHidden)
+                  }}
+                >
+                  {allHidden ? 'Unselect all' : 'Select all'}
+                </button>
+              </div>
+              <div className="Settings-listrow">
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={hideOther}
+                    onChange={(e) =>
+                      settings.setFlag(
+                        id,
+                        'hideOtherWhenEmpty',
+                        e.target.checked,
+                      )
+                    }
+                  />
+                  Other
+                </label>
+              </div>
+            </>
+          )}
+          {!hide &&
+            !inactive &&
+            builtInSplits.map((s) => (
+              <div className="Settings-listrow" key={s.id}>
+                <div className="grow">
+                  <strong>{s.name}</strong>
+                  <small>{s.tip}</small>
+                </div>
+              </div>
+            ))}
+          {!hide && inactive && !shown.length && (
+            <p>When you turn off a Split, it will appear here.</p>
           )}
           {shown.map((s, i) => (
             <div
@@ -324,7 +377,7 @@ export function Splits({
                     type="checkbox"
                     checked={s.hideWhenEmpty}
                     disabled={busy}
-                    onChange={(e) => void toggle(s, e.target.checked)}
+                    onChange={(e) => void toggle([s], e.target.checked)}
                   />
                   {s.name}
                 </label>

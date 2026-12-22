@@ -44,6 +44,7 @@ export function Toggle({
   return (
     <div className="Footer-row">
       <UiToggle
+        size="small"
         label={label}
         checked={checked}
         title={title}

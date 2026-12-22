@@ -195,9 +195,30 @@
     background: var(--origin-color-button-primary-fill-default);
     color: var(--origin-color-button-primary-content-default);
   }
-  label:not(.ThemePicker-Label) {
+  label:not(.ThemePicker-Label, .origin-switch) {
     display: block;
     margin: 12px 0 6px;
+  }
+  .Footer-row > .origin-switch {
+    align-items: center;
+    max-width: none;
+  }
+  .origin-switch-indicator {
+    flex: none;
+  }
+  .origin-switch-indicator:has(:focus-visible) {
+    outline: 2px solid var(--origin-color-border-base-active);
+    outline-offset: 2px;
+    border-radius: 12px;
+  }
+  .Footer-section .Footer-row > label:not(.ThemePicker-Label) {
+    display: flex;
+    flex: 1;
+    flex-direction: row-reverse;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0;
+    cursor: pointer;
   }
   input:not([type='checkbox'], [type='radio']),
   textarea,
@@ -747,16 +768,49 @@ body:is(.Theme-carbon:not(.Theme-dark), .Theme-snow:not(.Theme-light))
   .AutoArchiveTabs {
     display: flex;
     align-items: center;
-    gap: 18px;
+    gap: 24px;
     margin: 16px 0;
     border-bottom: 1px solid var(--origin-color-border-base-default);
   }
   .AutoArchiveTabs button {
+    border-bottom: 2px solid transparent;
     border-radius: 0;
+    margin-bottom: -1px;
     padding: 0 0 6px;
   }
+  .AutoArchiveTabs button:hover:not(:disabled) {
+    background: none;
+  }
+  .AutoArchiveTabs button:not(.link, [aria-pressed='true']) {
+    color: var(--origin-color-text-base-subdued);
+  }
   .AutoArchiveTabs button[aria-pressed='true'] {
-    border-bottom: 3px solid var(--origin-color-border-selected-active);
+    border-bottom-color: var(--origin-color-border-selected-active);
+  }
+  .AutoArchiveTabs .link {
+    margin-left: auto;
+  }
+  .HideEmptySplitsSettings-subheader {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 8px;
+  }
+  .HideEmptySplitsSettings-subheader p {
+    flex: 1;
+    margin: 0;
+  }
+  .Settings-listrow > label:not(.ThemePicker-Label) {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    cursor: pointer;
+  }
+  .Settings-listrow > label input {
+    flex: none;
+    margin: 0;
   }
   .AutoArchiveGroup {
     border: 1px solid var(--origin-color-border-base-subdued);
@@ -811,6 +865,28 @@ body:is(.Theme-carbon:not(.Theme-dark), .Theme-snow:not(.Theme-light))
   align-items: flex-start;
   gap: 20px;
   margin-bottom: 20px;
+}
+.uh-settings.SplitInboxSettings.Dialog {
+  overflow-y: auto;
+}
+.uh-settings.Dialog .Dialog-content > .Dialog-close {
+  margin: 0;
+  padding: 12px;
+}
+.uh-settings.Dialog .Dialog-content > .Dialog-close .Close-clickable {
+  padding: 0;
+}
+.uh-settings.SplitInboxSettings .Dialog-action-container {
+  border-top: 0;
+}
+.uh-settings.SplitInboxSettings button.grow {
+  padding-inline: 0;
+}
+.Theme-dark .uh-settings.Dialog:not([data-origin-mode='light']) {
+  color-scheme: dark;
+}
+.uh-settings .SplitInboxSettings-header-row .isPrimary {
+  flex: none;
 }
 .uh-settings .SplitInboxSettings-header-row p {
   flex: 1;

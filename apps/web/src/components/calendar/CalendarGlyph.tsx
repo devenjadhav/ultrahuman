@@ -22,7 +22,7 @@ const glyphs = {
 }
 export function Icon({ name }: { name: keyof typeof glyphs }) {
   const Glyph = glyphs[name]
-  return <Glyph size={16} />
+  return <Glyph size={16} className="CalendarGlyph" />
 }
 export function Chevron({ right = false }: { right?: boolean }) {
   return right ? (
