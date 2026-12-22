@@ -9,7 +9,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as replyModel from '@ultrahuman/mail-render'
 import { formatListDate, formatMessageDate } from '@ultrahuman/core/dates'
 import { DataContext } from '../../data/hooks'
@@ -30,7 +30,7 @@ import { hasEarlierUnsubscribe, prepareBodyParts } from './bodyParts'
 import * as mailCopy from '../mailText'
 import * as readerModel from './model'
 import * as mailRender from './mail-render.js'
-beforeAll(() => {
+beforeEach(() => {
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -182,7 +182,7 @@ describe('reader interactions', () => {
   })
   it('refits a wide message for column, content-height and image changes', () => {
     const callbacks = new Map<Element, () => void>()
-    vi.spyOn(globalThis, 'ResizeObserver').mockImplementation((callback) => {
+    vi.spyOn(globalThis, 'ResizeObserver').mockImplementation(function (callback) {
       const observer: ResizeObserver = {
         observe: element => callbacks.set(element, () => callback([], observer)),
         unobserve: element => callbacks.delete(element),
@@ -256,7 +256,7 @@ describe('reader interactions', () => {
     ['short conversation', 4, -1, -1, 0, 0],
   ] as const)('positions a %s once on entry', async (_, count, unread, draft, offset, priorScroll) => {
     const notifications = new Map<Element, () => void>()
-    vi.spyOn(globalThis, 'ResizeObserver').mockImplementation(callback => {
+    vi.spyOn(globalThis, 'ResizeObserver').mockImplementation(function (callback) {
       const elements = new Set<Element>()
       const observer: ResizeObserver = {
         observe(el) {
@@ -538,7 +538,7 @@ describe('reader interactions', () => {
     const message = { ...thread.messages![0]!, bodyHtml: '<p>Newsletter</p>'.repeat(2500) }
     const worker = { postMessage: vi.fn(), terminate: vi.fn(), onmessage: vi.fn() }
     const prior = Object.getOwnPropertyDescriptor(globalThis, 'Worker')
-    Object.defineProperty(globalThis, 'Worker', { configurable: true, value: vi.fn(() => worker) })
+    Object.defineProperty(globalThis, 'Worker', { configurable: true, value: vi.fn(function () { return worker }) })
     try {
       const split = vi.spyOn(mailRender, 'splitQuotedHtml')
       const parts = { visible: message.bodyHtml, quoted: '' }
@@ -584,7 +584,7 @@ describe('reader interactions', () => {
     const mailbox = previewRuntime([thread]).mailbox(account.id)
     const bodyHtml = '<a href="https://letters.example">Archive</a>'.repeat(1000)
     const message = { ...thread.messages![0]!, bodyHtml, listUnsubscribe: undefined }
-    const makeWorker = vi.fn(() => ({ postMessage: vi.fn(), terminate: vi.fn(), onmessage: vi.fn() }))
+    const makeWorker = vi.fn(function () { return { postMessage: vi.fn(), terminate: vi.fn(), onmessage: vi.fn() } })
     const prior = Object.getOwnPropertyDescriptor(globalThis, 'Worker')
     Object.defineProperty(globalThis, 'Worker', { configurable: true, value: makeWorker })
     try {
@@ -622,7 +622,7 @@ describe('reader interactions', () => {
     ]
     const postMessage = vi.fn()
     const prior = Object.getOwnPropertyDescriptor(globalThis, 'Worker')
-    Object.defineProperty(globalThis, 'Worker', { configurable: true, value: vi.fn(() => ({ postMessage })) })
+    Object.defineProperty(globalThis, 'Worker', { configurable: true, value: vi.fn(function () { return { postMessage } }) })
     try {
       const signal = new AbortController().signal
       prepareBodyParts([...skipped, reply], mailbox, signal)
@@ -645,7 +645,7 @@ describe('reader interactions', () => {
     const newsletter = { ...thread.messages![0]!, isUnread: false, listUnsubscribe: undefined, bodyHtml }
     const reply = { ...newsletter, id: 'reply', bodyHtml: '<p>Thanks!</p>' }
     const worker = { postMessage: vi.fn(), terminate: vi.fn(), onmessage: vi.fn() }
-    vi.stubGlobal('Worker', vi.fn(() => worker))
+    vi.stubGlobal('Worker', vi.fn(function () { return worker }))
     try {
       const signal = new AbortController().signal
       prepareBodyParts([newsletter, { ...reply, listUnsubscribe: '<mailto:leave@example.org>' }], mailbox, signal)
@@ -679,7 +679,7 @@ describe('reader interactions', () => {
     const newer = { ...older, id: 'newer', bodyHtml: html + 'Newer' }
     const reply = { ...older, id: 'reply', bodyHtml: '<p>Thanks!</p>' }
     const worker = { postMessage: vi.fn(), terminate: vi.fn(), onmessage: vi.fn() }
-    vi.stubGlobal('Worker', vi.fn(() => worker))
+    vi.stubGlobal('Worker', vi.fn(function () { return worker }))
     try {
       const signal = new AbortController().signal
       prepareBodyParts([older, reply], mailbox, signal)
@@ -710,7 +710,7 @@ describe('reader interactions', () => {
     const reply = { ...newer, id: 'reply', bodyHtml: 'Thanks!' }
     const messages = [edition('earliest'), older, newer, reply]
     const worker = { postMessage: vi.fn(), terminate: vi.fn(), onmessage: vi.fn() }
-    const createWorker = vi.fn(() => worker)
+    const createWorker = vi.fn(function () { return worker })
     vi.stubGlobal('Worker', createWorker)
     try {
       const controller = new AbortController()
@@ -745,7 +745,7 @@ describe('reader interactions', () => {
     const reply = { ...newsletter, id: 'reply',
       bodyHtml: '<p>Thanks</p>'.repeat(3000) + '<a href="https://example.org">Archive</a>' }
     const messages = [newsletter, reply]
-    const makeWorker = vi.fn(() => ({ postMessage: vi.fn(), terminate: vi.fn(), onmessage: vi.fn() }))
+    const makeWorker = vi.fn(function () { return { postMessage: vi.fn(), terminate: vi.fn(), onmessage: vi.fn() } })
     vi.stubGlobal('Worker', makeWorker)
     try {
       const controller = new AbortController()
@@ -783,7 +783,7 @@ describe('reader interactions', () => {
       bodyHtml: '<p>Newsletter</p>'.repeat(2400) + '<a href="https://letters.example/out">Unsubscribe</a>' }
     const newer = { ...edition, id: 'newer', bodyHtml: '<a href="https://letters.example">Archive</a>'.repeat(1000) }
     const worker = { postMessage: vi.fn(), terminate: vi.fn(), onmessage: vi.fn() }
-    vi.stubGlobal('Worker', vi.fn(() => worker))
+    vi.stubGlobal('Worker', vi.fn(function () { return worker }))
     try {
       prepareBodyParts([edition, newer, { ...newer, id: 'reply', bodyHtml: 'Thanks!' }], mailbox, new AbortController().signal)
       expect(hasUnsubscribe(edition, mailbox)).toBe(true)
@@ -835,7 +835,7 @@ describe('reader interactions', () => {
       thread.messages!.push(edition, { ...edition, id: 'reply', bodyHtml: '<p>Thanks!</p>' })
       const worker = { postMessage: vi.fn(), terminate: vi.fn(), onerror: vi.fn(), onmessage: vi.fn() }
       const original = Object.getOwnPropertyDescriptor(globalThis, 'Worker')
-      Object.defineProperty(globalThis, 'Worker', { configurable: true, value: vi.fn(() => worker) })
+      Object.defineProperty(globalThis, 'Worker', { configurable: true, value: vi.fn(function () { return worker }) })
       try {
         const detect = vi.spyOn(mailRender, 'findUnsubscribe')
         const { ref } = await setup(thread.id, {}, thread)
@@ -865,7 +865,7 @@ describe('reader interactions', () => {
     const message = { ...thread.messages![0]!, bodyHtml: undefined, bodyText }
     const worker = { postMessage: vi.fn(), terminate: vi.fn() }
     const prior = Object.getOwnPropertyDescriptor(globalThis, 'Worker')
-    Object.defineProperty(globalThis, 'Worker', { configurable: true, value: vi.fn(() => worker) })
+    Object.defineProperty(globalThis, 'Worker', { configurable: true, value: vi.fn(function () { return worker }) })
     try {
       const signal = new AbortController().signal
       prepareBodyParts([{ ...message, bodyHtml: '<p>Minutes</p>' }], mailbox, signal)
@@ -890,7 +890,7 @@ describe('reader interactions', () => {
     }
     const worker = { postMessage: vi.fn(), terminate: vi.fn(), onmessage: vi.fn() }
     const prior = Object.getOwnPropertyDescriptor(globalThis, 'Worker')
-    Object.defineProperty(globalThis, 'Worker', { configurable: true, value: vi.fn(() => worker) })
+    Object.defineProperty(globalThis, 'Worker', { configurable: true, value: vi.fn(function () { return worker }) })
     try {
       prepareBodyParts([message], mailbox, new AbortController().signal)
       expect(worker.postMessage).toHaveBeenCalledWith(expect.objectContaining({ scanBodyLinks: true }))
@@ -982,7 +982,7 @@ describe('reader interactions', () => {
     const mailbox = previewRuntime([thread]).mailbox(account.id)
     const worker = { postMessage: vi.fn(), terminate: vi.fn(), onmessage: vi.fn() }
     const prior = Object.getOwnPropertyDescriptor(globalThis, 'Worker')
-    Object.defineProperty(globalThis, 'Worker', { configurable: true, value: vi.fn(() => worker) })
+    Object.defineProperty(globalThis, 'Worker', { configurable: true, value: vi.fn(function () { return worker }) })
     try {
       prepareBodyParts([message], mailbox, new AbortController().signal)
       const { attachments, blocked, dark } = worker.postMessage.mock.calls[0]![0]
